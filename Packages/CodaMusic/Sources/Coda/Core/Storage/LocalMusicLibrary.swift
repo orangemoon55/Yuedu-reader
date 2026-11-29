@@ -270,7 +270,7 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
     private static func netEaseSong(from track: Track) -> ProviderSong? {
         guard track.id > 0 else { return nil }
         return ProviderSong(id: track.id, name: track.name, artists: track.artistNames,
-            album: track.album.name, coverURL: track.album.picUrl.flatMap(URL.init(string)),
+            album: track.album.name, coverURL: track.album.picUrl.flatMap(URL.init(string:)),
             duration: track.duration, source: .netease, fee: track.fee)
     }
 }

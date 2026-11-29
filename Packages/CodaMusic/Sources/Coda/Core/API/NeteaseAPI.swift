@@ -719,6 +719,7 @@ enum NeteaseAPI {
         }
     }
 
+    @MainActor
     static func songAudioQualityOptions(id: Int, playbackProvider: MusicProvider? = nil) async throws -> [AudioQualityOption] {
         let context = MusicProviderContext.shared
         let provider = playbackProvider ?? context.current
@@ -727,7 +728,7 @@ enum NeteaseAPI {
         }
         let browseTicket = playbackProvider == nil ? context.ticket : nil
         let playbackSession = playbackProvider.map(PlaybackProviderSession.init)
-        func checkSession() throws {
+        @MainActor func checkSession() throws {
             try Task.checkCancellation()
             if let browseTicket { try context.check(browseTicket) }
             if let playbackSession { try playbackSession.check() }
