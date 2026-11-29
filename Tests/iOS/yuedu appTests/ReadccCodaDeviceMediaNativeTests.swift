@@ -3,6 +3,39 @@ import XCTest
 
 /// Native WebKit checks: deliberately local script/fixtures; zero HTTP calls.
 final class ReadccCodaDeviceMediaNativeTests: XCTestCase {
+    #if os(iOS)
+    /// Verify the real deck lifecycle premise used by the account invalidation guard.
+    /// Clear synchronously at loading, before format suspension or player creation:
+    /// this cannot fetch a remote URL, produce sound, or leave an unresolved load.
+    @MainActor func testIOSDeckInstallationIdentityPrecedesReadinessAndClearRejectsOldInstance() async throws {
+        let deck = AudioPlaybackDeck()
+        defer { deck.onStateChanged = nil; deck.clear() }
+        XCTAssertNil(deck.itemID)
+        XCTAssertFalse(deck.hasCurrentItem)
+        var installations: [UUID] = []
+        deck.onStateChanged = {
+            guard deck.state == .loading else { return }
+            XCTAssertFalse(deck.isReady)
+            XCTAssertTrue(deck.hasCurrentItem)
+            XCTAssertEqual(deck.itemIdentifier, 42)
+            if let id = deck.itemID { installations.append(id) }
+            else { XCTFail("Loading must own an installation UUID") }
+            deck.clear()
+        }
+        let missingLocalFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("never-created-" + UUID().uuidString + ".wav")
+        for _ in 0..<2 {
+            let loaded = await deck.load(missingLocalFile, identifier: 42, autoplay: false)
+            XCTAssertFalse(loaded)
+            XCTAssertEqual(deck.state, .idle)
+            XCTAssertNil(deck.itemID)
+            XCTAssertNil(deck.itemIdentifier)
+            XCTAssertFalse(deck.hasCurrentItem)
+        }
+        XCTAssertEqual(installations.count, 2)
+        XCTAssertEqual(Set(installations).count, 2, "Same track ID must get a distinct installation UUID")
+    }
+    #endif
     @MainActor func testImportedSourceSearchResolveAndRemoveAreActuallyWired() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("coda-source-native-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

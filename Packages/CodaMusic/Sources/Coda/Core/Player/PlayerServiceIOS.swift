@@ -2038,7 +2038,7 @@ final class PlayerService: ObservableObject {
     /// interrupts an already-installed audible deck.
     func invalidateUnfinishedPlaybackResolution() {
         guard currentTrack?.isDeviceMedia != true else { return }
-        guard trackResolution != nil, !deckLoaded else { return }
+        guard trackResolution != nil, engine.itemID == nil else { return }
         resolveGeneration += 1
         trackResolution?.task.cancel()
         trackResolution = nil
