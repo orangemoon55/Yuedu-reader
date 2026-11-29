@@ -315,7 +315,7 @@ struct SearchView: View {
         scope.providers == [account.provider] && account.provider == MusicProviderContext.shared.current
     }
     private var resultKey: String {
-        "\(account.sessionRevision):\(account.provider.rawValue):\(scope.rawValue):\(model.tab.rawValue):\(searchText)"
+        "\(account.sessionRevision):\(account.authenticationEpoch):\(account.provider.rawValue):\(scope.rawValue):\(model.tab.rawValue):\(searchText)"
     }
     private var categoryTabs: [SearchViewModel.Tab] {
         [.songs, .artists, .albums, .playlists].filter { supportsCategory($0) }
@@ -340,8 +340,20 @@ struct SearchView: View {
             if !supportsCategory(model.tab) { model.tab = .songs }
         }
         .onChange(of: model.tab) { _ in cancelProviderSwitch() }
-        .onDisappear { cancelProviderSwitch() }
-        .onChange(of: isActive) { active in if !active { cancelProviderSwitch() } }
+        .onDisappear {
+            cancelProviderSwitch()
+            songModel.cancelInFlight()
+        }
+        .onChange(of: isActive) { active in
+            if !active {
+                cancelProviderSwitch()
+                songModel.cancelInFlight()
+            }
+        }
+        .onChange(of: account.authenticationEpoch) { _ in
+            cancelProviderSwitch()
+            songModel.cancelInFlight()
+        }
         .onChange(of: musicAccounts.searchActivationGeneration) { _ in cancelProviderSwitch() }
         .onChange(of: musicAccounts.searchSessionIdentity) { session in
             if !musicAccounts.searchSessionLifecycle.owns(providerSwitchGeneration, session: session) {
@@ -352,7 +364,7 @@ struct SearchView: View {
             model.setProvider(provider)
             if !supportsCategory(model.tab) { model.tab = .songs }
         }
-        .task(id: resultKey) { await loadResults() }
+        .task(id: "\(resultKey):active=\(isActive)") { await loadResults() }
         .task(id: "\(resultKey):keywords") {
             searchKeywords = []
             // Suggestions also belong to a single platform, not an aggregate.
@@ -387,6 +399,7 @@ struct SearchView: View {
     }
 
     private func loadResults() async {
+        guard isActive else { return }
         let request = resultKey
         let query = keyword
         let selectedScope = scope
@@ -417,16 +430,18 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             HStack(spacing: Theme.Spacing.small) {
                 inlineSearchField
-                Button {
-                    searchFocused = false
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .frame(width: 44, height: 44)
+                if CodaEmbeddedUIPolicy.showsSearchSettingsShortcut(embedded: ReadccHostBridge.isEmbedded) {
+                    Button {
+                        searchFocused = false
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("设置")
+                    .accessibilityIdentifier("codaSearch.settings")
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("设置")
-                .accessibilityIdentifier("codaSearch.settings")
             }
             .padding(.horizontal, phoneLayout.contentInset)
             providerMenu

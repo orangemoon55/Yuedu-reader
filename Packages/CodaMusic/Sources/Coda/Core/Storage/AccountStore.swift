@@ -8,6 +8,8 @@ final class AccountStore: ObservableObject {
 
     @Published private(set) var provider = MusicProviderContext.shared.current
     @Published private(set) var sessionRevision = UUID()
+    /// Nonsecret epoch rotated on NetEase login/logout/replacement, including guest transitions.
+    @Published private(set) var authenticationEpoch = UUID()
     @Published var profile: UserProfile?
     @Published var likedTrackIDs: Set<Int> = []
     @Published var userPlaylists: [PlaylistSummary] = []
@@ -88,6 +90,9 @@ final class AccountStore: ObservableObject {
     }
 
     func changeProvider(_ value: MusicProvider) async {
+        // Cancel only a not-yet-installed resolution; the current audible deck
+        // is intentionally independent of browse/account scope changes.
+        PlayerService.shared.invalidateUnfinishedPlaybackResolution()
         bootstrapGeneration += 1
         cancelPlaylistSync()
         qqRenewalTask?.cancel()
@@ -103,6 +108,12 @@ final class AccountStore: ObservableObject {
         PlayerService.shared.activateAccount(scope: offlineScope)
         DownloadManager.shared.activate(accountScope: offlineScope)
         await bootstrap()
+    }
+
+    /// Rotate for authentication changes that do not change the selected provider
+    /// (notably NetEase logout and guest-to-login). Never contains credentials.
+    func noteAuthenticationChanged() {
+        authenticationEpoch = UUID()
     }
 
     /// Called at launch and after login succeeds.
@@ -236,15 +247,54 @@ final class AccountStore: ObservableObject {
     }
 
     func isLiked(_ trackID: Int) -> Bool {
-        likedTrackIDs.contains(trackID)
+        LocalMusicLibrary.shared.containsFavorite(trackID: trackID) || likedTrackIDs.contains(trackID)
     }
 
+    func isLiked(_ track: Track) -> Bool {
+        LocalMusicLibrary.shared.containsFavorite(track.musicIdentity)
+            || (track.musicProvider == provider && likedTrackIDs.contains(track.id))
+    }
+
+    /// Existing ID-only callers are player controls; recover identity from the
+    /// active track/catalog instead of interpreting the ID as the browse provider.
     func toggleLike(trackID: Int) async {
-        guard provider.supportsFavoriteChanges else { return }
-        guard isLoggedIn else {
-            ToastCenter.shared.show(String(localized: "登录后即可收藏歌曲"))
+        guard !Track.isDeviceMediaID(trackID) else { ToastCenter.shared.show("本机文件与自定义音源不写入平台收藏"); return }
+        if let current = PlayerService.shared.currentTrack, current.id == trackID {
+            await toggleLike(track: current)
             return
         }
+        if let track = PlatformMusicAPI.shared.track(id: trackID) {
+            await toggleLike(track: track)
+            return
+        }
+        guard provider.supportsFavoriteChanges, isLoggedIn else {
+            ToastCenter.shared.show(String(localized: "歌曲来源信息已失效，请从歌曲列表重新收藏"))
+            return
+        }
+        await toggleRemoteLike(trackID: trackID)
+    }
+
+    func toggleLike(track: Track) async {
+        guard !track.isDeviceMedia else { ToastCenter.shared.show("本机文件与自定义音源不写入平台收藏"); return }
+        guard (try? MusicPlaybackRouting.validate(track)) != nil else {
+            ToastCenter.shared.show(String(localized: "歌曲来源信息已失效，请重新加载歌单或搜索"))
+            return
+        }
+        guard isLoggedIn, track.musicProvider == provider, provider.supportsFavoriteChanges else {
+            do {
+                _ = try LocalMusicLibrary.shared.toggleFavorite(track)
+                libraryRevision += 1
+                objectWillChange.send()
+                NowPlayingManager.shared.refreshLikeState()
+            } catch { ToastCenter.shared.show(error.localizedDescription) }
+            return
+        }
+        await toggleRemoteLike(trackID: track.id)
+    }
+
+    private func toggleRemoteLike(trackID: Int) async {
+        guard !Track.isDeviceMediaID(trackID) else { return }
+        guard provider.supportsFavoriteChanges, isLoggedIn else { return }
         let serialize = provider == .qishui || provider == .qq
         let session = sessionRevision
         if serialize {
@@ -262,7 +312,6 @@ final class AccountStore: ObservableObject {
         libraryRefresh.invalidate()
         let like = !likedTrackIDs.contains(trackID)
         let scope = offlineScope
-        // Optimistic update
         if like { likedTrackIDs.insert(trackID) } else { likedTrackIDs.remove(trackID) }
         do {
             try await NeteaseAPI.likeTrack(id: trackID, like: like)
@@ -280,6 +329,7 @@ final class AccountStore: ObservableObject {
     /// Revoke by default. A login another device still offers is kept alive
     /// for it; sync still withdraws this device's record after sign-out.
     func logout() async throws {
+        noteAuthenticationChanged()
         try MusicAccountManager.shared.forgetCurrent()
         PlayerService.shared.resetForMusicAccountChange()
         if provider != .netease {
@@ -312,6 +362,7 @@ final class AccountStore: ObservableObject {
         guard authorization(), generation == bootstrapGeneration,
               binding == NeteaseClient.shared.authenticationFingerprint else { throw CancellationError() }
         try NeteaseClient.shared.replaceAuthentication(with: candidate.authenticationCookies())
+        noteAuthenticationChanged()
         bootstrapGeneration += 1
         PlayerService.shared.suspendForAccountChange()
         UserDefaults.standard.removeObject(forKey: "auth.lastCookieRefresh")

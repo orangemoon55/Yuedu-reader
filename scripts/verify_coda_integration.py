@@ -42,24 +42,31 @@ check('No legacy host JS music entry or bootstrap implementation',
       not (R/'Modules/Services/Music/MusicJSBootstrap.swift').exists() and
       not (R/'scripts/test_music_js_bootstrap.cjs').exists())
 check('Host music root delegates directly without legacy header or JS layout',
-      'CodaMusicDestination(isLibrary: isLibrary, onClose: onClose)' in root_view and
+      'CodaMusicDestination(isLibrary: isLibrary, onClose: onClose,' in root_view and
       '.toolbar' not in root_view and 'MusicJSSourceView' not in root_view)
 coda_ui=(R/'Tests/iOS-UI/CodaBottomBarUITests.swift').read_text()
+search_ui=(R/'Tests/iOS-UI/CodaProviderSearchUITests.swift').read_text()
 host_tests=(R/'Tests/iOS/yuedu appTests/CodaMusicHostIntegrationTests.swift').read_text()
 check('Retained Coda host tests cover audio ownership and embedded policy',
       'final class CodaMusicHostIntegrationTests' in host_tests and
       'testRepeatedTransfersStopOnlyOutgoingEngineOnce' in host_tests and
       'testEmbeddedPolicyDisablesStandaloneUpdater' in host_tests)
-check('Retained Coda UI covers home settings and standalone sync',
-      'app.buttons["codaHost.settings"]' in coda_ui and
-      'app.buttons["codaHost.sync"]' in coda_ui and
-      'app.navigationBars["同步"]' in coda_ui)
-check('Embedded settings omit sync/about and Coda returns to reading',
-      'XCTAssertFalse(app.staticTexts["同步"].exists' in coda_ui and
-      'XCTAssertFalse(app.staticTexts["关于"].exists' in coda_ui and
-      'Returning from Coda did not restore reading' in coda_ui)
-check('Retained UI rejects legacy source entry and host bar overlap',
-      'XCTAssertFalse(app.buttons["codaHost.legacySources"].exists)' in coda_ui and
-      'Only Coda\'s native tab bar may be exposed' in coda_ui and
-      'Readcc chrome overlaps Coda' in coda_ui)
+check('Coda UI preserves My settings and preference persistence',
+      'app.buttons["codaLibrary.settings"]' in coda_ui and
+      'settings.showLoginRequiredRecommendations' in coda_ui and
+      'Preference must survive settings recreation' in coda_ui)
+check('Coda native settings exposes source and local import contracts',
+      'testMyKeepsSettingsGearWithoutBookEntry' in search_ui and
+      'coda.localAudio.import' in search_ui and
+      'coda.customSource.import' in search_ui and
+      'CodaCustomSourceSection(importing: $importingCustomSource)' in (C/'Features/Pages/SettingsView.swift').read_text() and
+      'CodaAudioFileImporter(presenting: $importingLocalAudio)' in (C/'Features/Pages/LibraryView.swift').read_text())
+check('Coda recommendation context menu returns to Reading without overlap',
+      'readingAction(app)' in coda_ui and 'reading.tap()' in coda_ui and
+      'Both music origins must return to Bookshelf' in coda_ui and
+      'Host chrome overlaps Coda' in coda_ui)
+check('Retained UI rejects duplicate host search entry and reading overlap',
+      'XCTAssertFalse(app.buttons["codaHost.legacySources"].exists)' in search_ui and
+      'Reading chrome must not overlap Coda' in search_ui and
+      'XCTAssertFalse(app.buttons["codaHost.settings"].exists' in coda_ui)
 print(json.dumps({'pass':True,'meaning':'Offline source/project/resource checks only, native compilation/runtime unverified','checks':checks,'pbxproj_parser_stdout':p.stdout,'pbxproj_parser_stderr':p.stderr,'pbxproj_parser_exit':p.returncode},ensure_ascii=False,indent=2))

@@ -1135,7 +1135,9 @@ public struct IOSMainWindow: View {
         NavigationStack(path: binding(for: tab)) {
             content().appDestinations()
                 .toolbar {
-                    if tab != .home, ReadccHostBridge.isEmbedded, let onReturnToReading {
+                    if tab != .home, ReadccHostBridge.isEmbedded,
+                       CodaEmbeddedUIPolicy.showsReadingToolbarShortcut(embedded: ReadccHostBridge.isEmbedded),
+                       let onReturnToReading {
                         ToolbarItem(placement: .primaryAction) {
                             Button(action: onReturnToReading) { Image(systemName: "book") }
                                 .accessibilityLabel("返回阅读")

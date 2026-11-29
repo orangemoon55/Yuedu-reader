@@ -30,8 +30,10 @@ struct NowPlayingQualityControl: View {
         }
     }
 
+    private var currentProvider: MusicProvider { player.currentTrack?.musicProvider ?? account.provider }
+
     private func qualityTitle(_ quality: AudioQuality) -> String {
-        account.provider == .qishui ? quality.displayName : AudioQualityOption.unifiedTitle(quality: quality)
+        currentProvider == .qishui ? quality.displayName : AudioQualityOption.unifiedTitle(quality: quality)
     }
 
     private var badgeQuality: AudioQuality? {
@@ -63,7 +65,7 @@ struct NowPlayingQualityControl: View {
 
     private var options: [AudioQualityOption] {
         if playsExternalSource { return externalOptions }
-        if account.provider == .qishui {
+        if currentProvider == .qishui {
             var options = qualities
             if let currentQuality {
                 let servedOption = player.servedQishuiQualityOption.flatMap { $0.quality == currentQuality ? $0 : nil }
@@ -85,7 +87,7 @@ struct NowPlayingQualityControl: View {
             // Keep the trigger separate from the scrubber gesture.
             if !title.isEmpty { qualityMenu }
         }
-        .task(id: "\(player.currentTrack?.id ?? 0):\(account.offlineScope):\(player.currentUnblockSourceID?.rawValue ?? "")") {
+        .task(id: "\(player.currentTrack?.musicProvider.rawValue ?? ""):\(player.currentTrack?.musicIdentity.songID ?? ""):\(account.sessionRevision):\(account.authenticationEpoch):\(player.currentUnblockSourceID?.rawValue ?? "")") {
             await loadQualities()
         }
     }
@@ -171,7 +173,7 @@ struct NowPlayingQualityControl: View {
         loading = true
         failed = false
         do {
-            let result = try await NeteaseAPI.songAudioQualityOptions(id: id)
+            let result = try await MusicPlaybackRouting.qualityOptions(for: track)
             guard !Task.isCancelled, player.currentTrack?.id == id, account.offlineScope == scope else { return }
             qualities = result
             loading = false

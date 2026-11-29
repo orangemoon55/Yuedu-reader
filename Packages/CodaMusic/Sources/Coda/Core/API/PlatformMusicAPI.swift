@@ -194,6 +194,21 @@ final class PlatformMusicAPI {
         guard let song = catalog.songs[id], source(song.source) == provider else { throw MusicProviderError.missingTrack }
         return song
     }
+    func track(id: Int, provider: MusicProvider) throws -> Track {
+        let song = try self.song(id, provider: provider)
+        if provider == .netease {
+            let artists = song.artists.split(separator: "/").map { ArtistRef(id: 0, name: String($0).trimmingCharacters(in: .whitespaces)) }
+            return Track(id: song.id, song: song, artists: artists,
+                         album: AlbumRef(id: 0, name: song.album, picUrl: song.coverURL?.absoluteString))
+        }
+        return try register(song)
+    }
+    func track(id: Int) -> Track? {
+        for provider in MusicProvider.allCases {
+            if let value = try? track(id: id, provider: provider) { return value }
+        }
+        return nil
+    }
     /// Registers aggregate-search provenance without changing the native NetEase
     /// Track shape. Positive IDs remain reserved for NetEase; other providers use
     /// register(_:)'s negative, provider/handle-scoped IDs. Keeping native NetEase
@@ -760,31 +775,40 @@ final class PlatformMusicAPI {
         let summary = try Self.decode(ArtistSummary.self, ["id": id, "name": item.name, "picUrl": item.coverURL?.absoluteString ?? ""])
         return .init(artist: summary, hotSongs: try tracks(songs))
     }
-    func songAudioQualityOptions(id: Int) async throws -> [AudioQualityOption] {
-        let item = try song(id)
+    func songAudioQualityOptions(id: Int, provider requestedProvider: MusicProvider? = nil) async throws -> [AudioQualityOption] {
+        let context = MusicProviderContext.shared
+        let browseTicket = requestedProvider == nil ? context.ticket : nil
+        let provider = requestedProvider ?? self.provider
+        let playbackSession = requestedProvider.map(PlaybackProviderSession.init)
+        func checkSession() throws {
+            try Task.checkCancellation()
+            if let browseTicket { try context.check(browseTicket) }
+            if let playbackSession { try playbackSession.check() }
+        }
+        let item = try song(id, provider: provider)
+        guard source(item.source) == provider else { throw MusicProviderError.missingTrack }
         if item.kugouCloud != nil { return [] }
-        let ticket = MusicProviderContext.shared.ticket
         if item.source == .qishui, let trackID = item.qishui?.trackID {
             let options = try await QishuiMusicAPI.shared.playbackQualityOptions(trackID: trackID)
-            try MusicProviderContext.shared.check(ticket)
+            try checkSession()
             return options
         }
         if item.source == .kugou {
             let metadata = await KugouMusicAPI.shared.playbackMetadata(for: item)
-            try MusicProviderContext.shared.check(ticket)
+            try checkSession()
             catalog.songs[id] = metadata
             persist()
             let options = try await KugouMusicAPI.shared.qualityOptions(song: metadata)
-            try MusicProviderContext.shared.check(ticket)
+            try checkSession()
             return options
         }
         guard let mid = item.qqMid else { return [] }
         let bitrates = (try? await QQMusicAPI.shared.averageBitrates(songmid: mid)) ?? [:]
-        try MusicProviderContext.shared.check(ticket)
+        try checkSession()
         var options: [AudioQualityOption] = []
         for candidate: ProviderAudioQuality in [.standard, .exhigh, .lossless, .hires] {
             guard let result = try await QQMusicAPI.shared.songURLResult(songmid: mid, mediaMid: item.qqMediaMid, quality: candidate) else { continue }
-            try MusicProviderContext.shared.check(ticket)
+            try checkSession()
             guard let quality = result.quality, !options.contains(where: { $0.quality == quality }) else { continue }
             let title = AudioQualityOption.unifiedTitle(quality: quality, bitrate: bitrates[result.br], estimated: true)
             options.append(.init(quality: quality, title: title))
@@ -803,29 +827,39 @@ final class PlatformMusicAPI {
         return KugouMusicAPI.metadataQualities(metadata).compactMap { AudioQuality(rawValue: $0.rawValue) }
     }
 
-    func songURLs(ids: [Int], level: String) async throws -> [SongURLData] {
-        let ticket = MusicProviderContext.shared.ticket
+    func songURLs(ids: [Int], level: String, playbackProvider: MusicProvider? = nil) async throws -> [SongURLData] {
+        let context = MusicProviderContext.shared
+        let browseTicket = playbackProvider == nil ? context.ticket : nil
+        let requestedProvider = playbackProvider ?? context.current
+        let playbackSession = playbackProvider.map(PlaybackProviderSession.init)
+        func checkSession() throws {
+            try Task.checkCancellation()
+            if let browseTicket { try context.check(browseTicket) }
+            if let playbackSession { try playbackSession.check() }
+        }
         var result: [SongURLData] = []
         let quality = ProviderAudioQuality(rawValue: level) ?? .hires
         for id in ids {
-            let item = try song(id)
+            let item = try song(id, provider: requestedProvider)
+            let provider = source(item.source)
+            guard provider == requestedProvider else { throw MusicProviderError.missingTrack }
             let url: String?
             var actualLevel: String?
             if provider == .qishui {
                 guard let trackID = item.qishui?.trackID else { throw MusicProviderError.missingTrack }
                 let resource = try await QishuiMusicAPI.shared.playback(trackID: trackID, quality: AudioQuality(rawValue: level))
-                try MusicProviderContext.shared.check(ticket)
+                try checkSession()
                 result.append(try Self.decode(SongURLData.self, [
                     "id": id, "url": resource.url, "time": resource.durationMS, "code": 200,
                     "br": resource.bitrate ?? 0, "size": resource.size, "type": resource.format, "level": resource.level.rawValue
                 ]))
                 continue
             } else if provider == .qq {
-                guard let mid = item.qqMid else { throw MusicProviderError.missingTrack }
+                guard let mid = item.qqMid, !mid.isEmpty else { throw MusicProviderError.missingTrack }
                 let resolved = try await QQMusicAPI.shared.songURLResult(songmid: mid, mediaMid: item.qqMediaMid, quality: quality)
                 url = resolved?.url
                 actualLevel = resolved?.quality?.rawValue
-            } else {
+            } else if provider == .kugou {
                 if item.kugouCloud != nil {
                     url = try await KugouMusicAPI.shared.userCloudURL(song: item)
                 } else {
@@ -833,8 +867,10 @@ final class PlatformMusicAPI {
                     url = resolved?.url
                     actualLevel = resolved?.quality?.rawValue
                 }
+            } else {
+                throw MusicProviderError.unsupported
             }
-            try MusicProviderContext.shared.check(ticket)
+            try checkSession()
             var object: [String: Any] = ["id": id, "time": Int(item.duration * 1000), "code": url == nil ? 404 : 200]
             object["url"] = url
             object["level"] = actualLevel

@@ -24,6 +24,21 @@ extension EnvironmentValues {
     }
 }
 
+/// Item rectangles partition the allocated bar, including its visual padding.
+/// The leading/trailing items own the outer inset; adjacent cells never overlap.
+struct GlassTabBarHitCellLayout: Equatable {
+    let frame: CGRect
+
+    init(cellWidth: CGFloat, contentHeight: CGFloat, index: Int, count: Int, inset: CGFloat) {
+        let leadingInset = index == 0 ? inset : 0
+        let trailingInset = index == count - 1 ? inset : 0
+        frame = CGRect(x: CGFloat(index) * cellWidth - leadingInset,
+                       y: -inset,
+                       width: cellWidth + leadingInset + trailingInset,
+                       height: contentHeight + inset * 2)
+    }
+}
+
 /// The phone presentation is shared by iPhone and every compact app window.
 struct PhonePageLayout: DynamicProperty {
     var contentInset: CGFloat { isEnabled ? Theme.Spacing.phonePage : Theme.Layout.contentInset }
@@ -98,9 +113,12 @@ struct GlassTabBar: View {
                     .accessibilityHidden(true)
 
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    tabControl(item)
-                        .frame(width: cellW, height: contentHeight)
-                        .position(x: cellW * (CGFloat(index) + 0.5), y: contentHeight / 2)
+                    let hitFrame = GlassTabBarHitCellLayout(
+                        cellWidth: cellW, contentHeight: contentHeight,
+                        index: index, count: items.count, inset: innerInset
+                    ).frame
+                    tabControl(item, hitSize: hitFrame.size)
+                        .position(x: hitFrame.midX, y: hitFrame.midY)
                 }
             }
             .contentShape(Rectangle())
@@ -120,11 +138,11 @@ struct GlassTabBar: View {
     }
 
     @ViewBuilder
-    private func tabControl(_ item: Item) -> some View {
+    private func tabControl(_ item: Item, hitSize: CGSize) -> some View {
         if CodaEmbeddedUIPolicy.showsReadingContextMenu(embedded: ReadccHostBridge.isEmbedded,
                                                        recommendation: item.tab == .home,
                                                        hasAction: returnToBookshelf != nil) {
-            tabButton(item)
+            tabButton(item, hitSize: hitSize)
                 .contextMenu {
                     Button {
                         returnToBookshelf?()
@@ -135,12 +153,16 @@ struct GlassTabBar: View {
                 }
                 .accessibilityHint("长按显示阅读操作")
         } else {
-            tabButton(item)
+            tabButton(item, hitSize: hitSize)
         }
     }
 
-    private func tabButton(_ item: Item) -> some View {
-        Button { activate(item.tab) } label: { itemLabel(item) }
+    private func tabButton(_ item: Item, hitSize: CGSize) -> some View {
+        Button { activate(item.tab) } label: {
+            itemLabel(item)
+                .frame(width: hitSize.width, height: hitSize.height)
+                .contentShape(Rectangle())
+        }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(item.title))
             .accessibilityIdentifier("codaTab.\(item.tab)")
@@ -256,6 +278,7 @@ struct IOSMiniPlayerBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel(nowPlayingAccessibilityLabel)
             .accessibilityHint("打开正在播放")
+            .accessibilityIdentifier("iPhoneOpenNowPlaying")
 
             if !presentation.isInline {
                 PlayerTransportButton(icon: "backward.fill", label: "上一首", size: controlIconSize,

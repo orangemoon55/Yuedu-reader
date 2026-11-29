@@ -41,6 +41,10 @@ struct Track: Codable, Hashable, Identifiable {
     let id: Int
     let name: String
     let platformSong: ProviderSong?
+    /// Opaque app-owned file identity; never a path or a platform song ID.
+    let localAudioID: String?
+    /// Source-scoped, credential-free resolver input; never a resolved stream URL.
+    let customSource: CodaCustomTrackReference?
     let artists: [ArtistRef]
     let album: AlbumRef
     let durationMS: Int
@@ -61,7 +65,7 @@ struct Track: Codable, Hashable, Identifiable {
     var subtitle: String? { transNames.first ?? alias.first }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, platformSong
+        case id, name, platformSong, localAudioID, customSource
         case ar, artists
         case al, album
         case dt, duration
@@ -73,6 +77,7 @@ struct Track: Codable, Hashable, Identifiable {
         self.id = id
         name = song.name
         platformSong = song
+        localAudioID = nil; customSource = nil
         self.artists = artists
         self.album = album
         durationMS = Int(song.duration * 1000)
@@ -92,6 +97,13 @@ struct Track: Codable, Hashable, Identifiable {
         id = try c.decode(Int.self, forKey: .id)
         name = (try? c.decode(String.self, forKey: .name)) ?? ""
         platformSong = try c.decodeIfPresent(ProviderSong.self, forKey: .platformSong)
+        localAudioID = try c.decodeIfPresent(String.self, forKey: .localAudioID)
+        customSource = try c.decodeIfPresent(CodaCustomTrackReference.self, forKey: .customSource)
+        guard localAudioID == nil || CodaMediaPolicy.uuid(localAudioID!),
+              !(localAudioID != nil && customSource != nil),
+              (localAudioID == nil && customSource == nil) || platformSong == nil else { throw CodaDeviceMediaError.invalidManifest }
+        guard (localAudioID == nil && customSource == nil) || Track.isDeviceMediaID(id) else { throw CodaDeviceMediaError.invalidManifest }
+        try customSource?.validate()
         let kugouRefs = platformSong.flatMap { $0.source == .kugou ? PlatformMusicAPI.kugouReferences($0) : nil }
         artists = kugouRefs?.0 ?? (try? c.decode([ArtistRef].self, forKey: .ar))
             ?? (try? c.decode([ArtistRef].self, forKey: .artists)) ?? []
@@ -115,6 +127,10 @@ struct Track: Codable, Hashable, Identifiable {
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try customSource?.validate()
+        guard localAudioID == nil || CodaMediaPolicy.uuid(localAudioID!) else { throw CodaDeviceMediaError.invalidManifest }
+        try c.encodeIfPresent(localAudioID, forKey: .localAudioID)
+        try c.encodeIfPresent(customSource, forKey: .customSource)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
         try c.encodeIfPresent(platformSong, forKey: .platformSong)
@@ -195,6 +211,7 @@ extension Array where Element == Track {
 
 extension Track {
     var musicShareURL: URL? {
+        guard !isDeviceMedia else { return nil }
         guard let song = platformSong else { return URL(string: "https://music.163.com/#/song?id=\(id)") }
         if song.source == .qishui, let id = song.qishui?.trackID { return URL(string: "https://music.douyin.com/qishui/share/track?track_id=\(id)") }
         if song.source == .qq, let mid = song.qqMid { return URL(string: "https://y.qq.com/n/ryqq/songDetail/\(mid)") }

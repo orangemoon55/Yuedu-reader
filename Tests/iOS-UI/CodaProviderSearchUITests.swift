@@ -19,8 +19,11 @@ final class CodaProviderSearchUITests: XCTestCase {
         let header = element("codaSearch.header", in: app)
         let results = element("codaSearch.resultsScroll", in: app)
         XCTAssertTrue(header.exists)
-        XCTAssertTrue(app.navigationBars["搜索"].exists, app.debugDescription)
-        XCTAssertTrue(app.buttons["codaSearch.settings"].isHittable)
+        XCTAssertTrue(app.navigationBars["搜索"].exists)
+        XCTAssertFalse(app.buttons["codaSearch.settings"].exists,
+                       "Embedded search has no settings-gear entry")
+        XCTAssertFalse(app.buttons["codaSearch.book"].exists,
+                       "Embedded search has no book entry")
         XCTAssertTrue(element("codaSearch.category", in: app).exists)
         XCTAssertTrue(app.buttons["codaSearch.scopeMenu"].exists)
         for platform in platforms {
@@ -47,7 +50,7 @@ final class CodaProviderSearchUITests: XCTestCase {
                        "Search field scrolled with results")
         XCTAssertEqual(field.frame.height, before.height, accuracy: 2)
         XCTAssertTrue(header.isHittable)
-        XCTAssertTrue(app.buttons["codaSearch.settings"].isHittable)
+        XCTAssertFalse(app.buttons["codaSearch.settings"].exists)
         if UIDevice.current.userInterfaceIdiom != .pad {
             XCTAssertTrue(app.buttons["mediaHub.close"].isHittable)
         }
@@ -130,19 +133,26 @@ final class CodaProviderSearchUITests: XCTestCase {
     }
 
     @MainActor
-    func testSearchSettingsUsesNativeSimplifiedDestination() throws {
+    func testMyKeepsSettingsGearWithoutBookEntry() throws {
         let app = try launchMusicSearch()
         defer { app.terminate() }
-        app.buttons["codaSearch.settings"].tap()
-        XCTAssertTrue(element("settingsForm", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(app.navigationBars["设置"].exists)
-        XCTAssertFalse(app.staticTexts["同步"].exists, "Sync remains a standalone destination")
-        XCTAssertFalse(app.staticTexts["关于"].exists, "Embedded settings stay simplified")
-        app.buttons["完成"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["codaSearch.keyword"].waitForExistence(timeout: 10))
-        if UIDevice.current.userInterfaceIdiom != .pad {
-            XCTAssertTrue(app.buttons["mediaHub.close"].isHittable)
-        }
+        let my = UIDevice.current.userInterfaceIdiom == .pad
+            ? app.buttons.matching(NSPredicate(format: "label == %@", "我的")).firstMatch
+            : app.buttons["codaTab.library"].firstMatch
+        XCTAssertTrue(my.waitForExistence(timeout: 10), app.debugDescription)
+        my.tap()
+        XCTAssertTrue(app.navigationBars["我的"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["codaLibrary.settings"].waitForExistence(timeout: 10),
+                      "My keeps its settings gear")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "书")).count, 0,
+                       "My must not expose the removed book entry")
+        let localImport = app.buttons["coda.localAudio.import"].firstMatch
+        for _ in 0..<6 where !localImport.exists { app.swipeUp() }
+        XCTAssertTrue(localImport.exists, "My exposes native local audio import")
+        app.buttons["codaLibrary.settings"].tap()
+        let sourceImport = app.buttons["coda.customSource.import"].firstMatch
+        for _ in 0..<6 where !sourceImport.exists { app.swipeUp() }
+        XCTAssertTrue(sourceImport.waitForExistence(timeout: 5), "Settings exposes native LX script import")
     }
 
     @MainActor

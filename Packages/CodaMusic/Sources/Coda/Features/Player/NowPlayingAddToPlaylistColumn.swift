@@ -98,7 +98,7 @@ struct AddToPlaylistContent: View {
         .padding(.horizontal, isPlayerPanel && flushPanelEdges ? 0 : Theme.Layout.contentInset)
         .padding(.top, isPlayerPanel && flushPanelEdges ? 0 : Theme.Spacing.component)
         .padding(.bottom, isPlayerPanel && flushPanelEdges ? 0 : Theme.Spacing.small)
-        .disabled(isSaving)
+        .disabled(isSaving || track.isDeviceMedia)
         .overlay { if isSaving { ProgressView().tint(foreground) } }
         .task(id: account.authenticatedAccountID) { await loadMembership() }
         .onDisappear { isNameFocused = false }
@@ -221,6 +221,7 @@ struct AddToPlaylistContent: View {
     }
 
     private func loadMembership() async {
+        guard !track.isDeviceMedia else { return }
         included = []
         let scope = account.offlineScope
         for playlist in account.createdPlaylists {
@@ -238,6 +239,7 @@ struct AddToPlaylistContent: View {
     }
 
     private func save(to playlist: PlaylistSummary? = nil) {
+        guard !track.isDeviceMedia else { ToastCenter.shared.show("本机文件与自定义音源不写入平台歌单"); return }
         guard !isSaving else { return }
         guard account.isLoggedIn else {
             ToastCenter.shared.show("登录后即可收藏歌曲")

@@ -116,6 +116,36 @@ private enum CodaRecommendationFlow {
         }
     }
 
+    /// Actual edge coordinates, not just an enlarged accessibility frame.
+    /// Deselect before EVERY contact so a dead padding tap cannot pass by leaving
+    /// an already-selected item selected. Existing center and context-menu tests remain.
+    private static func verifyAllocatedHitTargets(_ app: XCUIApplication) {
+        for tab in ["home", "search", "library"] {
+            let target = app.buttons["codaTab.\(tab)"].firstMatch
+            for point in [CGVector(dx: 0.5, dy: 0.06), CGVector(dx: 0.5, dy: 0.94),
+                          CGVector(dx: 0.04, dy: 0.5), CGVector(dx: 0.96, dy: 0.5)] {
+                let alternate = app.buttons["codaTab.\(tab == "home" ? "search" : "home")"].firstMatch
+                assertHittable(alternate, app: app)
+                alternate.tap()
+                assertSelected(alternate, app: app)
+                XCTAssertFalse(target.isSelected, "Edge test must start with another tab selected")
+                assertHittable(target, app: app)
+                XCTAssertGreaterThanOrEqual(target.frame.height, 44)
+                target.coordinate(withNormalizedOffset: point).tap()
+                assertSelected(target, app: app)
+                XCTAssertFalse(readingAction(app).exists, "An edge tap must never invoke Reading")
+                assertHostChromeHidden(app)
+            }
+        }
+        tapTab("search", app: app)
+        XCTAssertFalse(app.buttons["codaSearch.settings"].exists, "Remove the duplicate Search gear")
+        XCTAssertFalse(app.buttons["返回阅读"].exists, "Search must not keep a top book shortcut")
+        tapTab("library", app: app)
+        XCTAssertFalse(app.buttons["返回阅读"].exists, "My must not keep a top book shortcut")
+        assertHittable(app.buttons["codaLibrary.settings"].firstMatch, app: app)
+        tapTab("home", app: app)
+    }
+
     static func verify(test: XCTestCase, root: String, iPad: Bool) throws {
         test.continueAfterFailure = false
         _ = try StoreKitTestSessions.fresh(StoreKitTestSessions.yueduPro())
@@ -144,6 +174,7 @@ private enum CodaRecommendationFlow {
             if !iPad {
                 assertSelected(home, app: app)
                 verifyBottomTabContacts(app)
+                if cycle == 0 { verifyAllocatedHitTargets(app) }
             }
             XCTAssertTrue(app.buttons["codaHost.providerSwitcher"].firstMatch.waitForExistence(timeout: 10))
             XCTAssertFalse(app.buttons["codaHost.settings"].exists, "Home must not regain its settings button")

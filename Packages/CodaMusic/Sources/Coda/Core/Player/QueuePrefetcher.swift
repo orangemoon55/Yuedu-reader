@@ -30,6 +30,7 @@ struct QueuePrefetchSource {
 final class QueuePrefetcher {
     typealias Resolver = (Track, String) async throws -> QueuePrefetchSource?
     typealias Downloader = (URLRequest) async throws -> (URL, URLResponse)
+    private struct PrefetchWindowExceeded: Error {}
     private let cache: AudioCache
     private let resolver: Resolver
     private let download: Downloader
@@ -111,9 +112,10 @@ final class QueuePrefetcher {
         while let track = tracks.first(where: { !visitedTrackIDs.contains($0.id) && !pendingDownloadTrackIDs.contains($0.id) }) {
             guard isCurrent(ticket) else { return }
             visitedTrackIDs.insert(track.id)
+            guard !track.isDeviceMedia, track.musicProvider == .netease else { continue }
             if isDownloaded(track.id) { continue }
             do {
-                if let cached = try await cache.entry(for: track.id, requestedQuality: request.quality) {
+                if let cached = try await cache.entry(for: track.id, provider: .netease, requestedQuality: request.quality) {
                     guard isCurrent(ticket) else { return }
                     guard cached.metadata.byteCount <= limits.bytes - windowBytes else { windowStopped = true; return }
                     windowBytes += cached.metadata.byteCount
@@ -128,13 +130,18 @@ final class QueuePrefetcher {
                 // A song the cache could never hold is skipped; one the window
                 // has no room for ends the window.
                 guard CachingAudioResourceLoader.canCache(contentLength: max(source.byteCount, 1), maximumSizeMB: limitMB) else { continue }
-                guard source.byteCount <= limits.bytes - windowBytes else { windowStopped = true; return }
-                let stored = try await store(source, track: track, quality: request.quality, limitMB: limitMB, ticket: ticket)
+                let windowRemaining = max(0, limits.bytes - windowBytes)
+                guard source.byteCount <= windowRemaining else { windowStopped = true; return }
+                let stored = try await store(source, track: track, quality: request.quality, limitMB: limitMB,
+                                            windowLimitBytes: windowRemaining, ticket: ticket)
                 guard isCurrent(ticket) else { return }
                 guard let stored else { continue }
                 windowBytes += stored
                 await completion(track, request.scope)
                 if isCurrent(ticket) { completedTrackIDs.append(track.id) }
+            } catch is PrefetchWindowExceeded {
+                windowStopped = true
+                return
             } catch {
                 guard isCurrent(ticket) else { return }
                 // Network trouble ends this window rather than retrying on a
@@ -147,7 +154,8 @@ final class QueuePrefetcher {
     /// Downloads one song into the cache. Returns its byte count, or nil when
     /// the cache would not keep it: too large for the limit, cleared meanwhile,
     /// or of a type it cannot name.
-    private func store(_ source: QueuePrefetchSource, track: Track, quality: String, limitMB: Int, ticket: Int) async throws -> Int64? {
+    private func store(_ source: QueuePrefetchSource, track: Track, quality: String, limitMB: Int,
+                       windowLimitBytes: Int64, ticket: Int) async throws -> Int64? {
         var urlRequest = URLRequest(url: NeteaseCDNHost.preferred(for: source.url))
         urlRequest.allowsExpensiveNetworkAccess = false
         urlRequest.allowsConstrainedNetworkAccess = false
@@ -160,12 +168,15 @@ final class QueuePrefetcher {
         guard let http, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
         let byteCount = Int64((try? temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         guard byteCount > 0 else { throw URLError(.zeroByteResource) }
+        guard byteCount <= windowLimitBytes else { throw PrefetchWindowExceeded() }
         guard CachingAudioResourceLoader.canCache(contentLength: byteCount, maximumSizeMB: limitMB) else { return nil }
         let contentType = http.mimeType ?? http.value(forHTTPHeaderField: "Content-Type")
         guard let fileExtension = source.fileExtension.flatMap({ Self.sanitized($0) })
             ?? CachingAudioResourceLoader.fileExtension(for: source.url, contentType: contentType) else { return nil }
-        let session = try await cache.beginWrite(trackID: track.id, requestedQuality: quality, servedQuality: source.servedQuality,
-                                                 source: .netease, fileExtension: fileExtension, maximumSizeMB: limitMB)
+        guard !track.isDeviceMedia, track.musicProvider == .netease else { return nil }
+        let session = try await cache.beginWrite(trackID: track.id, provider: track.musicProvider,
+            requestedQuality: quality, servedQuality: source.servedQuality,
+            source: .netease, fileExtension: fileExtension, maximumSizeMB: limitMB)
         do {
             try fileManager.removeItem(at: session.partialFileURL)
             try fileManager.moveItem(at: temporary, to: session.partialFileURL)
@@ -211,8 +222,9 @@ final class QueuePrefetcher {
     /// NetEase's own file at the chosen quality. Trials and songs it refuses
     /// are left to playback, which knows how to fall back.
     static func resolveSongURL(track: Track, quality: String) async throws -> QueuePrefetchSource? {
+        guard !track.isDeviceMedia, track.musicProvider == .netease else { return nil }
         await PlatformMusicAPI.shared.restore(track)
-        guard let data = try await NeteaseAPI.songURL(ids: [track.id], level: quality).first,
+        guard let data = try await NeteaseAPI.songURL(ids: [track.id], level: quality, playbackProvider: .netease).first,
               data.freeTrialInfo == nil, let string = data.url,
               let url = track.remotePlaybackURL(string) else { return nil }
         return .init(url: url, servedQuality: data.level, byteCount: Int64(max(data.size, 0)), fileExtension: data.type)

@@ -135,8 +135,20 @@ if [[ "${QINGYUN_REGRESSION_SCOPE:-all}" == media51 ]]; then
     -only-testing:'yuedu appTests/MediaTabMenuTests'
     -only-testing:'yuedu appTests/RootTabCustomizationTests'
     -only-testing:'yuedu appTests/ReadccBackdropBlurTests'
+    -only-testing:'yuedu appTests/ReadccCodaMusicTabEntryNativeTests'
+    -only-testing:'yuedu appTests/ReadccCodaProviderLocalLibraryContractTests'
+    -only-testing:'yuedu appTests/ReadccNowPlayingLyricsTouchPolicyTests'
+    -only-testing:'yuedu appTests/ReadccNowPlayingLyricsTouchNativeTests'
+    -only-testing:'yuedu appTests/ReadccCodaDeviceMediaNativeTests'
+    -only-testing:'yuedu appTests/ReadccCodaDeviceMediaOfflineTests'
+    -only-testing:'yuedu appTests/ReadccCodaCatalogLXBindingTests'
+    -only-testing:'yuedu appTests/ReadccCodaHTTPResponseFramingTests'
+    -only-testing:'yuedu appTests/ReadccCodaBoundedDNSResolverTests'
+    -only-testing:'yuedu appTests/ReadccCodaNetworkPolicyBoundaryTests'
     -only-testing:'yuedu appUITests/CodaIPadNavigationUITests'
+    -only-testing:'yuedu appUITests/CodaBottomBarUITests'
     -only-testing:'yuedu appUITests/CodaProviderSearchUITests'
+    -only-testing:'yuedu appUITests/CodaNowPlayingLyricsTouchUITests'
   )
 elif [[ "${QINGYUN_REGRESSION_SCOPE:-all}" == readcc35 ]]; then
   TEST_SELECTION=(
@@ -403,7 +415,8 @@ if [[ "${QINGYUN_REGRESSION_SCOPE:-all}" == media51 ]]; then
       -collect-test-diagnostics never -testLanguage zh-Hans -testRegion CN \
       CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
       -only-testing:'yuedu appUITests/CodaBottomBarUITests' \
-      -only-testing:'yuedu appUITests/CodaProviderSearchUITests'
+      -only-testing:'yuedu appUITests/CodaProviderSearchUITests' \
+      -only-testing:'yuedu appUITests/CodaNowPlayingLyricsTouchUITests'
     PHONE_STATUS=$?
     set -e
     ACTIVE_SUITE=

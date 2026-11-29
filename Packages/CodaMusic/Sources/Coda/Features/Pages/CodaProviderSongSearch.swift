@@ -92,7 +92,7 @@ final class CodaProviderSongSearchModel: ObservableObject {
              try await CodaProviderSongSearch.page(provider: provider, query: query, limit: limit, offset: offset)
          },
          sessionIdentity: @escaping SessionIdentity = {
-             "\(MusicProviderContext.shared.ticket):\(AccountStore.shared.sessionRevision)"
+             "\(MusicProviderContext.shared.ticket):\(AccountStore.shared.sessionRevision):\(AccountStore.shared.authenticationEpoch)"
          }) {
         self.pageSize = min(max(pageSize, 1), 100)
         self.loader = loader
@@ -118,6 +118,17 @@ final class CodaProviderSongSearchModel: ObservableObject {
         guard !self.query.isEmpty, !Task.isCancelled else { return }
         cursors = Dictionary(uniqueKeysWithValues: scope.providers.map { ($0, Cursor()) })
         await run(scope.providers, initial: true)
+    }
+
+    /// Stops work started by attached or button-owned Tasks without discarding
+    /// a still-valid page; a later retry/loadMore can resume from its cursor.
+    func cancelInFlight() {
+        generation = UUID()
+        activeTask?.cancel()
+        activeTask = nil
+        activeBatchID = nil
+        isLoading = false
+        isLoadingMore = false
     }
 
     func loadMore() async {

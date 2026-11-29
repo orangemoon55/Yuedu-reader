@@ -115,7 +115,7 @@ struct PlaybackQueuePlanTests {
         #expect(queue.map(\.id) == [1, 2, 3, 4, 5])
         if let lease = found.lease { try await store.release(lease) }
         // The song cache answers for a song no account downloaded.
-        let cached = try #require(try await OfflineQueueSelector.firstAvailable(candidates, scope: "c", quality: "exhigh", store: store) { $0 == 3 })
+        let cached = try #require(try await OfflineQueueSelector.firstAvailable(candidates, scope: "c", quality: "exhigh", store: store) { $0.id == 3 })
         #expect(cached.candidate.track.id == 3 && cached.lease == nil && cached.skipped == 1)
         #expect(try await OfflineQueueSelector.firstAvailable(candidates, scope: "c", quality: "exhigh", store: store) { _ in false } == nil)
     }

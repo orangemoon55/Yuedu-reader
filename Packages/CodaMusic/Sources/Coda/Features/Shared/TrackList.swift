@@ -78,6 +78,7 @@ struct TrackRow: View {
 
     private let player = PlayerService.shared
     @ObservedObject private var playback = TrackRowPlaybackState.shared
+    @ObservedObject private var deviceMedia = CodaDeviceMediaLibrary.shared
     @EnvironmentObject private var account: AccountStore
     @Environment(\.openDestination) private var openDestination
     @Environment(\.colorScheme) private var colorScheme
@@ -399,8 +400,8 @@ struct TrackRow: View {
                 TrackDownloadButton(track: track, isVisible: false)
                 #endif
             }
-            if allowsProviderActions && showsLikeButton && account.provider.supportsFavoriteChanges {
-                let liked = account.isLiked(track.id)
+            if allowsProviderActions && showsLikeButton {
+                let liked = account.isLiked(track)
                 PlayerHeartIcon(liked: liked, size: 18)
                     .frame(width: 24, height: 24)
                     .opacity(liked ? 1 : 0)
@@ -487,22 +488,52 @@ struct TrackRow: View {
 
     @ViewBuilder
     private var contextMenuItems: some View {
+        if deviceMedia.canMakeSelectedLXBoundTrack(from: track) {
+            Button("使用所选 LX 音源播放") {
+                do {
+                    let bound = try deviceMedia.makeSelectedLXBoundTrack(from: track)
+                    player.play(tracks: [bound], source: .none, startAt: bound)
+                } catch { ToastCenter.shared.show(error.localizedDescription) }
+            }
+        }
         Button("播放") { onPlay() }
-        TrackDownloadActions(track: track)
+        if !track.isDeviceMedia { TrackDownloadActions(track: track) }
         Button("下一首播放") {
             player.addToPlayNext(track)
         }
         Divider()
-        if account.provider == .qq {
+        if !track.isDeviceMedia, account.provider == .qq {
             Button("歌曲相关内容") { openDestination(.qqBrowse(.songRelated(track.id))) }
         }
-        let liked = account.isLiked(track.id)
-        if account.provider.supportsFavoriteChanges {
-        Button(liked ? String(localized: "从「我喜欢」中移除") : String(localized: "添加到「我喜欢」")) {
-            Task { await account.toggleLike(trackID: track.id) }
+        let localLibrary = LocalMusicLibrary.shared
+        let localLiked = localLibrary.containsFavorite(track.musicIdentity)
+        Button(localLiked ? "从本机收藏移除" : "添加到本机收藏") {
+            do {
+                _ = try localLibrary.toggleFavorite(track)
+                ToastCenter.shared.show(localLiked ? "已从本机收藏移除" : "已加入本机收藏")
+            } catch { ToastCenter.shared.show(error.localizedDescription) }
+        }
+        Menu("添加到本机歌单") {
+            if localLibrary.playlists.isEmpty {
+                Text("请先在“我的”创建本机歌单")
+            } else {
+                ForEach(localLibrary.playlists) { playlist in
+                    Button(playlist.name) {
+                        do {
+                            let added = try localLibrary.add(track, to: playlist.id)
+                            ToastCenter.shared.show(added ? "已加入本机歌单" : "歌曲已在歌单中")
+                        } catch { ToastCenter.shared.show(error.localizedDescription) }
+                    }
+                }
+            }
+        }
+        let remoteLiked = account.likedTrackIDs.contains(track.id)
+        if !track.isDeviceMedia && account.isLoggedIn && account.provider == track.musicProvider && account.provider.supportsFavoriteChanges {
+        Button(remoteLiked ? String(localized: "从「我喜欢」中移除") : String(localized: "添加到「我喜欢」")) {
+            Task { await account.toggleLike(track: track) }
         }
         }
-        if account.provider.supports(.playlistTrackAddition) {
+        if !track.isDeviceMedia && account.provider == track.musicProvider && account.provider.supports(.playlistTrackAddition) {
         Button("收藏到歌单…") {
             #if os(macOS)
             AddToPlaylistPresenter.shared.track = track

@@ -192,6 +192,7 @@ struct NeteaseLoginSheet: View {
                         return
                     case 803:
                         phase = .success
+                        account.noteAuthenticationChanged()
                         PlayerService.shared.resetForMusicAccountChange()
                         await account.bootstrap()
                         ToastCenter.shared.show(String(localized: "欢迎回来，\(account.profile?.nickname ?? "")"))

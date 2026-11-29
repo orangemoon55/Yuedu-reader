@@ -58,6 +58,7 @@ final class SongCommentsStore: ObservableObject {
     }
 
     func reload() async {
+        guard !Track.isDeviceMediaID(trackID) else { return }
         let request = UUID()
         generation = request
         errorMessage = nil
@@ -88,6 +89,7 @@ final class SongCommentsStore: ObservableObject {
     }
 
     func loadMore() async {
+        guard !Track.isDeviceMediaID(trackID) else { return }
         guard hasMore, !isLoading, !isLoadingMore else { return }
         let request = generation
         isLoadingMore = true
@@ -115,6 +117,7 @@ final class SongCommentsStore: ObservableObject {
     }
 
     func toggleLike(_ comment: SongComment) async {
+        guard !Track.isDeviceMediaID(trackID) else { return }
         guard !busyCommentIDs.contains(comment.id) else { return }
         let authentication = NeteaseClient.shared.authenticationFingerprint
         busyCommentIDs.insert(comment.id)
@@ -135,6 +138,7 @@ final class SongCommentsStore: ObservableObject {
 
     @discardableResult
     func send() async -> Bool {
+        guard !Track.isDeviceMediaID(trackID) else { return false }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isSubmitting else { return false }
         let authentication = NeteaseClient.shared.authenticationFingerprint
@@ -161,6 +165,7 @@ final class SongCommentsStore: ObservableObject {
     }
 
     func delete(_ comment: SongComment) async {
+        guard !Track.isDeviceMediaID(trackID) else { return }
         guard !busyCommentIDs.contains(comment.id) else { return }
         let authentication = NeteaseClient.shared.authenticationFingerprint
         busyCommentIDs.insert(comment.id)

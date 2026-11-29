@@ -47,6 +47,22 @@ struct AudioCacheTests {
         ) == nil)
     }
 
+    @Test func foreignProviderCannotReadOrWriteTheNetEaseCacheNamespace() async throws {
+        let (cache, directory) = makeCache()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await write(trackID: 42, requestedQuality: "lossless", servedQuality: "lossless",
+                        source: .netease, into: cache)
+        #expect(try await cache.entry(for: 42, provider: .qq, requestedQuality: "lossless") == nil)
+        #expect(try await cache.fallbackEntry(for: 42, provider: .qq) == nil)
+        do {
+            _ = try await cache.beginWrite(trackID: 42, provider: .qq, requestedQuality: "lossless",
+                servedQuality: nil, source: .netease, fileExtension: "mp3", maximumSizeMB: 100)
+            Issue.record("A foreign-provider stream must not enter the NetEase cache namespace")
+        } catch AudioCacheError.unsupportedProvider(let provider) {
+            #expect(provider == .qq)
+        }
+    }
+
     @Test func reportedBitrateIsKeptAndOlderMetadataStillDecodes() throws {
         let metadata = AudioCacheMetadata(trackID: 9, requestedQuality: "lossless", servedQuality: "lossless",
                                           source: .unblock("备用音源"), contentType: nil, fileName: "9.flac",

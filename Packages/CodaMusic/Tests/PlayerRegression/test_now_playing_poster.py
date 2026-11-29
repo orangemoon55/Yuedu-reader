@@ -15,6 +15,7 @@ import tree_sitter_swift
 ROOT = Path(__file__).resolve().parents[4]
 PLAYER = Path("Packages/CodaMusic/Sources/Coda/Features/Player")
 BASE = "50e7ac7"
+PARENT = "0d320ee47a1f6d9b7ccce7bd13572ca1a138ba54"
 SWIFT = ["NowPlayingView.swift", "NowPlayingFluidBackground.swift", "NowPlayingPortraitArtwork.swift",
          "NowPlayingSoftMistBackground.swift", "NowPlayingPosterControls.swift", "NowPlayingPosterLayout.swift"]
 PARSER = Parser(Language(tree_sitter_swift.language()))
@@ -26,6 +27,10 @@ def read(path):
 
 def baseline(path):
     return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=ROOT).decode()
+
+
+def parent_source(path):
+    return subprocess.check_output(["git", "show", f"{PARENT}:{path}"], cwd=ROOT).decode()
 
 
 def functions(source):
@@ -96,8 +101,10 @@ class PlayerPosterRegression(unittest.TestCase):
         self.assertIn('== .phone && size.height > size.width', self.view)
         for forbidden in ['portraitLyricsToggle', 'AppleMusicLyricsColumn', 'onTapGesture', 'portraitControlsAutoHide']:
             self.assertNotIn(forbidden, phone)
-        for token in ['PortraitLyricsSwipeObserver(expanded: false)', 'PortraitLyricsSwipeObserver(expanded: true)',
-                      '向右滑动查看完整歌词', 'portraitFullLyricsPresented = false']:
+        for token in ['NowPlayingPlayerGestureObserver(expanded: portraitFullLyricsPresented,',
+                      'contextID: AnyHashable(PhonePortraitGestureContext',
+                      'onLyrics: setPhonePortraitLyricsPresented, onDismiss: close',
+                      'setPhonePortraitLyricsPresented(false)']:
             self.assertIn(token, phone)
         self.assertEqual(phone.count('portraitPlaybackControls('), 1)
         self.assertIn('phonePoster: true', phone)
@@ -114,19 +121,92 @@ class PlayerPosterRegression(unittest.TestCase):
         for forbidden in ['onTapGesture', 'Button(', 'player.seek', 'cursor.seek']:
             self.assertNotIn(forbidden, readonly)
         self.assertIn('.task(id: expanded)', readonly)
-        self.assertNotIn('.onChange(of: cursor', readonly)
-        for token in ['pan.cancelsTouchesInView = false', 'bounds.contains(touch.location(in: self))',
-                      'shouldRecognizeSimultaneouslyWith', 'view.detach()']:
-            self.assertIn(token, source)
+        self.assertIn('.onChange(of: cursor.activeIndex)', readonly)
+        self.assertIn('guard expanded, !browsing, !voiceOver else { return }', readonly)
+        observer = read(PLAYER / 'NowPlayingPlayerGestureObserver.swift')
+        policy = read(PLAYER / 'NowPlayingPlayerGesturePolicy.swift')
+        for token in ['recognizer.cancelsTouchesInView = false', 'acceptsStart(at point: CGPoint, hitView: UIView?)',
+                      'NowPlayingPlayerGesturePolicy.contains(point, in: bounds)', 'view is UIControl',
+                      'startContext = contextID', 'contextUnchanged: startContext == contextID && startExpanded == expanded',
+                      'onDismiss?()', 'view.detach()']:
+            self.assertIn(token, observer)
+        for token in ['downwardTravel: CGFloat = 110', 'downwardDominance: CGFloat = 1.8',
+                      'scrollAtTop && isDownward(translation)', 'contextUnchanged', 'targetVisibility']:
+            self.assertIn(token, policy)
+        self.assertNotIn('player.seek', observer)
+        self.assertNotIn('player.stop', observer)
 
     def test_native_engine_and_shared_integrations_are_not_replaced(self):
-        paths = [PLAYER / name for name in ["PlayerBar.swift", "AppleMusicLyricsColumn.swift",
-                 "IOSPlaybackQueueView.swift", "IOSSystemVolumeSlider.swift", "PlaybackDeviceButton.swift",
-                 "SongCommentsColumn.swift", "NowPlayingTrackDestinationLinks.swift"]]
-        paths.append(Path("Packages/CodaMusic/Sources/Coda/Core/Player/PlayerService.swift"))
-        for path in paths:
+        unchanged = [PLAYER / name for name in ["AppleMusicLyricsColumn.swift",
+            "IOSPlaybackQueueView.swift", "IOSSystemVolumeSlider.swift", "PlaybackDeviceButton.swift",
+            "SongCommentsColumn.swift", "NowPlayingTrackDestinationLinks.swift"]]
+        for path in unchanged:
             with self.subTest(path=str(path)):
                 self.assertEqual(read(path), baseline(path))
+
+        bar_path = PLAYER / "PlayerBar.swift"
+        bar, old_bar = read(bar_path), parent_source(bar_path)
+        self.assertEqual(functions(old_bar), functions(bar), "Existing PlayerBar actions remain intact")
+        self.assertIn("account.toggleLike(track: track)", bar)
+        self.assertIn("localLibrary.favoriteIntent(for: track)", bar)
+        self.assertIn("disabled(trackID == nil)", bar)
+
+        service_path = Path("Packages/CodaMusic/Sources/Coda/Core/Player/PlayerService.swift")
+        service, old_service = read(service_path), parent_source(service_path)
+        old_functions, new_functions = functions(old_service), functions(service)
+        intentionally_changed = {"activateAccount", "loadLyrics", "play", "resolveSource", "resolveAndLoad",
+                                 "advanceOffline", "invalidateUnfinishedPlaybackResolution",
+                                 "isCurrentPlaybackResolution", "selectLyricsSource", "startPlaying", "switchAudioQuality", "schedulePrefetch",
+                                 "jumpTo", "playTrack", "addToPlayNext", "scrobbleStartIfNeeded", "restoreState"}
+        for name in set(old_functions) | set(new_functions):
+            if name not in intentionally_changed:
+                self.assertEqual(old_functions.get(name), new_functions.get(name),
+                                 f"Unrelated player behavior changed: {name}")
+        resolve_and_load = new_functions["resolveAndLoad"][0]
+        self.assertIn("&& track.musicProvider == .netease", resolve_and_load)
+        self.assertNotIn("MusicProviderContext.shared.current", resolve_and_load)
+        advance_offline = new_functions["advanceOffline"][0]
+        self.assertIn("guard track.musicProvider == .netease else { return false }", advance_offline)
+        current_resolution = new_functions["isCurrentPlaybackResolution"][0]
+        self.assertIn("generation == resolveGeneration", current_resolution)
+        self.assertIn("playbackProviderSession.check()", current_resolution)
+        invalidate = new_functions["invalidateUnfinishedPlaybackResolution"][0]
+        self.assertIn("guard trackResolution != nil, !deckLoaded else { return }", invalidate)
+        self.assertIn("trackResolution?.task.cancel()", invalidate)
+        self.assertIn("playbackProviderSession = nil", invalidate)
+        for token in ["MusicPlaybackRouting.validate(track)", "MusicPlaybackRouting.url(for: track",
+                      "MusicPlaybackRouting.preferredURL(for: track", "LyricsSource.saved(for: track)"]:
+            self.assertIn(token, service)
+
+
+    def test_device_media_delta_in_newly_allowed_functions_is_exact(self):
+        path = Path("Packages/CodaMusic/Sources/Coda/Core/Player/PlayerService.swift")
+        old, new = functions(parent_source(path)), functions(read(path))
+        # Each transform restores exactly the parent body: extra overloads,
+        # unrelated mutations or widened exceptions cannot be hidden here.
+        changes = {
+            "jumpTo": ("$0.id == track.id && $0.musicIdentity == track.musicIdentity", "$0.id == track.id"),
+            "playTrack": ("$0.id == track.id && $0.musicIdentity == track.musicIdentity", "$0.id == track.id"),
+            "addToPlayNext": ('''        do { try MusicPlaybackRouting.validate(track) }
+        catch { ToastCenter.shared.show(error.localizedDescription); return }
+        if let current = currentTrack, current.isDeviceMedia || track.isDeviceMedia,
+           current.deviceQueueScope != track.deviceQueueScope {
+            ToastCenter.shared.show("请从对应音源或本机列表开始播放，不能跨来源插入此队列")
+            return
+        }
+''', ""),
+            "scrobbleStartIfNeeded": ("        guard !track.isDeviceMedia else { return }\n", ""),
+            "restoreState": ('''                if !session.queue.isEmpty { _ = try MusicPlaybackRouting.validateQueue(session.queue) }
+                for track in session.orderedQueue + session.playNext + [session.currentTrack] {
+                    try MusicPlaybackRouting.validate(track)
+                }''', '''                guard (session.currentTrack.platformSong?.source.rawValue ?? "netease") == MusicProviderContext.shared.current.rawValue else { recentContexts = []; return }'''),
+        }
+        for name, (added, original) in changes.items():
+            with self.subTest(function=name):
+                self.assertEqual(len(old[name]), 1)
+                self.assertEqual(len(new[name]), 1)
+                self.assertEqual(new[name][0].count(added), 1)
+                self.assertEqual(new[name][0].replace(added, original, 1), old[name][0])
 
     def test_mac_renderer_implementation_retained(self):
         path = PLAYER / "NowPlayingFluidBackground.swift"
@@ -185,8 +265,14 @@ class PlayerPosterRegression(unittest.TestCase):
         self.assertNotIn("pausedInset", self.view)
         for name in ["NowPlayingSoftMistBackground.swift", "NowPlayingPortraitArtwork.swift"]:
             source = read(PLAYER / name)
-            for token in ["CADisplayLink", "Timer(", "repeatForever", "rotationEffect", "Task.sleep"]:
+            for token in ["CADisplayLink", "Timer(", "repeatForever", "rotationEffect"]:
                 self.assertNotIn(token, source)
+        # The bounded sleep suppresses auto-focus only during manual lyric browsing;
+        # it is not an animation loop and must remain cancellation-aware.
+        self.assertEqual(source.count("Task.sleep"), 1)
+        self.assertIn("Task.sleep(for: .seconds(4))", source)
+        self.assertIn("guard browsing, !dragging else { return }", source)
+        self.assertIn("guard !Task.isCancelled, !dragging else { return }", source)
 
 
 if __name__ == "__main__":

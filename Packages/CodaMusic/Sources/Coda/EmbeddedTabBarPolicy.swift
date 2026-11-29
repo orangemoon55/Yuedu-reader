@@ -34,6 +34,10 @@ public enum CodaEmbeddedUIPolicy {
     public static func canReturnToBookshelf(embedded: Bool, recommendation: Bool, hasAction: Bool) -> Bool {
         embedded && recommendation && hasAction
     }
+    /// Embedded music keeps its Reading return on the recommendation context menu.
+    public static func showsReadingToolbarShortcut(embedded: Bool) -> Bool { !embedded }
+    /// The embedded Search header omits its duplicate settings shortcut; My keeps its own.
+    public static func showsSearchSettingsShortcut(embedded: Bool) -> Bool { !embedded }
 }
 
 /// Value-only legacy contact model retained for movement/cancellation regressions.

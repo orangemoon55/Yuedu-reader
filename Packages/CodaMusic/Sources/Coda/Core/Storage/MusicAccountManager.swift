@@ -293,7 +293,7 @@ final class MusicAccountManager: ObservableObject {
     }
     /// Whether the active platform is already being browsed without an account.
     func isBrowsingAsGuest(_ provider: MusicProvider) -> Bool {
-        AccountStore.shared.provider == provider && !AccountStore.shared.isLoggedIn
+        AccountStore.shared.provider == provider && !AccountStore.shared.hasAuthCookie
     }
 
     /// Browses a platform signed out. Accounts stay in the saved list and can be
@@ -432,7 +432,6 @@ final class MusicAccountManager: ObservableObject {
     }
 
     private func activate(_ provider: MusicProvider, activationCommitted: (() -> Void)? = nil) async {
-        PlayerService.shared.resetForMusicAccountChange()
         MusicProviderContext.shared.activate(provider)
         activationCommitted?()
         await AccountStore.shared.changeProvider(provider)

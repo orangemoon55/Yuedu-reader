@@ -257,19 +257,45 @@ private struct PlayerFavoriteButtonBody: View {
     let side: CGFloat
     let tint: Color
     @EnvironmentObject private var account: AccountStore
+    @EnvironmentObject private var player: PlayerService
+    @ObservedObject private var localLibrary = LocalMusicLibrary.shared
     @State private var feedbackTrigger = 0
     @State private var isUpdating = false
 
     var body: some View {
-        let liked = trackID.map { account.isLiked($0) } ?? false
+        let activeTrack = player.currentTrack.flatMap { $0.id == trackID ? $0 : nil }
+        // ID-only call sites may still recover a catalog track, but local
+        // ownership is always checked with its provider-scoped identity.
+        let resolvedTrack = activeTrack ?? trackID.flatMap { PlatformMusicAPI.shared.track(id: $0) }
+        let localLiked = resolvedTrack.map { localLibrary.containsFavorite($0.musicIdentity) } ?? false
+        let liked = localLiked
+            || (resolvedTrack.map { account.isLiked($0) } ?? trackID.map { account.isLiked($0) } ?? false)
         Button {
             guard let trackID, !isUpdating else { return }
             let session = account.sessionRevision
             isUpdating = true
             Task { @MainActor in
                 defer { isUpdating = false }
-                await account.toggleLike(trackID: trackID)
-                if !liked, account.sessionRevision == session, account.isLiked(trackID) {
+                if let track = resolvedTrack,
+                   localLibrary.favoriteIntent(for: track) == .removeLocal {
+                    do {
+                        _ = try localLibrary.removeFavorite(track)
+                        // AccountStore also exposes this state to non-library
+                        // callers; notify it without entering remote like code.
+                        account.objectWillChange.send()
+                        NowPlayingManager.shared.refreshLikeState()
+                    } catch {
+                        ToastCenter.shared.show(error.localizedDescription)
+                    }
+                } else if let track = resolvedTrack {
+                    // No local record: preserve the existing remote/account
+                    // behavior, including the explicit local fallback.
+                    await account.toggleLike(track: track)
+                } else {
+                    await account.toggleLike(trackID: trackID)
+                }
+                let isNowLiked = resolvedTrack.map { account.isLiked($0) } ?? account.isLiked(trackID)
+                if !liked, account.sessionRevision == session, isNowLiked {
                     feedbackTrigger += 1
                 }
             }
@@ -279,7 +305,7 @@ private struct PlayerFavoriteButtonBody: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .disabled(trackID == nil || !account.provider.supportsFavoriteChanges)
+        .disabled(trackID == nil)
         .accessibilityLabel(liked ? "取消喜欢" : "喜欢")
         .accessibilityValue(liked ? "已喜欢" : "未喜欢")
         .help(liked ? String(localized: "取消喜欢") : String(localized: "喜欢"))

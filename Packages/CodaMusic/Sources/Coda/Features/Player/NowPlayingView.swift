@@ -83,8 +83,12 @@ struct NowPlayingView: View {
                 #if os(iOS)
                 if usesPortraitLayout(size: geo.size), UIDevice.current.userInterfaceIdiom == .phone,
                    geo.size.height > geo.size.width {
-                    NowPlayingSoftMistBackground(artwork: artworkImage,
-                        artworkKey: player.currentTrack?.album.picUrl, colors: colors)
+                    if portraitFullLyricsPresented && iPadPanel == .lyrics && playlistTrack == nil {
+                        NowPlayingReferenceLyricsBackground(artwork: artworkImage)
+                    } else {
+                        NowPlayingSoftMistBackground(artwork: artworkImage,
+                            artworkKey: player.currentTrack?.album.picUrl, colors: colors)
+                    }
                 } else if !backgroundIsExternal || (usesPortraitLayout(size: geo.size) && portraitShowsArtwork) {
                     backdrop
                 }
@@ -135,7 +139,7 @@ struct NowPlayingView: View {
         .task(id: currentArtworkURL) {
             await loadArtwork()
         }
-        .task(id: player.currentTrack?.id) {
+        .task(id: player.currentTrack) {
             await player.loadCurrentLyricsIfNeeded()
         }
         #endif
@@ -367,81 +371,72 @@ struct NowPlayingView: View {
         }
     }
 
-    /// A bounded content region, not a page-wide gesture. Header links, the
-    /// scrubber and transport controls remain outside the swipe observer.
+    /// Full-width upper player surface, including side padding and the blank top
+    /// area. The footer is a separate subtree: sliders/buttons never enter the
+    /// horizontal/downward observer. Queues/comments keep their own gestures.
     private func phonePortraitLyricsLayout(size: CGSize) -> some View {
         let width = max(0, min(size.width - 48, 440))
-        let controlsWidth = portraitControlsWidth(availableWidth: width, phonePoster: true)
         let showsLyrics = iPadPanel == .lyrics && playlistTrack == nil
         return VStack(spacing: 12) {
-            if showsLyrics && portraitFullLyricsPresented {
-                singleColumnTrackHeader(width: controlsWidth)
-            }
             Group {
                 if showsLyrics && portraitFullLyricsPresented {
                     NowPlayingPortraitLyrics(lyrics: player.lyrics, cursor: player.lyricsCursor,
                         expanded: true, loadFailed: player.lyricsLoadFailed)
-                        .id(player.currentTrack?.id)
+                        .id(player.currentTrack)
+                        .padding(.horizontal, 24)
                         .transition(.opacity)
-                        .background {
-                            PortraitLyricsSwipeObserver(expanded: true) {
-                                setPhonePortraitLyricsPresented($0)
-                            }
-                        }
                         .accessibilityAction(named: Text("收回完整歌词")) {
                             setPhonePortraitLyricsPresented(false)
                         }
                 } else if showsLyrics {
                     phonePortraitArtworkPoster(width: width)
+                        .frame(width: width)
                         .transition(.opacity)
-                        .background {
-                            PortraitLyricsSwipeObserver(expanded: false) {
-                                setPhonePortraitLyricsPresented($0)
-                            }
-                        }
                         .accessibilityAction(named: Text("显示完整歌词")) {
                             setPhonePortraitLyricsPresented(true)
                         }
                 } else {
                     playbackContentPanel
                         .environment(\.nowPlayingFlushPanelEdges, true)
+                        .padding(.horizontal, 24)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: size.width)
+            .frame(maxHeight: .infinity)
+            .padding(.top, 34)
             .clipped()
-            if showsLyrics {
-                HStack {
-                    if portraitFullLyricsPresented {
-                        Text("向左滑动收回歌词")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.65))
-                            .accessibilityIdentifier("portraitLyricsSwipeHint")
-                    } else {
-                        Color.clear.frame(height: 44).accessibilityHidden(true)
-                    }
-                    Spacer(minLength: 8)
-                    Button {
-                        playlistTrack = nil
-                        iPadPanel = .queue
-                        registerPortraitControlsActivity()
-                    } label: {
-                        Image(systemName: "list.bullet").frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .accessibilityLabel("待播清单")
+            .background {
+                if showsLyrics {
+                    NowPlayingPlayerGestureObserver(expanded: portraitFullLyricsPresented,
+                        contextID: AnyHashable(PhonePortraitGestureContext(track: player.currentTrack,
+                            queue: player.queue, shown: player.showNowPlaying)),
+                        onLyrics: setPhonePortraitLyricsPresented, onDismiss: close)
                 }
-                .frame(width: controlsWidth)
             }
-            // Keep one seek/transport/volume tree mounted beneath either page.
-            portraitPlaybackControls(width: width, allowsArtwork: true, metrics: posterControlMetrics, phonePoster: true)
+            .accessibilityAction(named: Text("收起播放页"), close)
+            if showsLyrics && portraitFullLyricsPresented {
+                referenceLyricsControls(width: NowPlayingReferenceLyricsLayout(width: size.width).contentWidth)
+            } else {
+                if showsLyrics {
+                    HStack {
+                        Spacer()
+                        Button(action: showPhonePortraitQueue) {
+                            Image(systemName: "list.bullet").frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain).foregroundStyle(.white)
+                        .accessibilityLabel("待播清单")
+                    }
+                    .frame(width: portraitControlsWidth(availableWidth: width, phonePoster: true))
+                }
+                // Preserve earlier shuffle/volume/quality and utility controls.
+                portraitPlaybackControls(width: width, allowsArtwork: true,
+                    metrics: posterControlMetrics, phonePoster: true)
+            }
         }
-        .frame(width: width)
-        .padding(.top, 34)
         .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(width: size.width, height: size.height)
         .onAppear { registerPortraitControlsActivity() }
-        .onChange(of: player.currentTrack?.id) { _ in
+        .onChange(of: player.currentTrack) { _ in
             portraitFullLyricsPresented = false
             registerPortraitControlsActivity()
         }
@@ -450,6 +445,32 @@ struct NowPlayingView: View {
             registerPortraitControlsActivity()
         }
         .accessibilityIdentifier("portraitNowPlaying")
+    }
+
+    private struct PhonePortraitGestureContext: Hashable {
+        let track: Track?
+        let queue: [Track]
+        let shown: Bool
+    }
+
+    private func showPhonePortraitQueue() {
+        playlistTrack = nil
+        iPadPanel = .queue
+        registerPortraitControlsActivity()
+    }
+
+    private func referenceLyricsControls(width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            NowPlayingScrubber(showsRemainingTime: true, rowHeight: 52, trackHeight: 4,
+                               tint: Color(red: 0.88, green: 0.39, blue: 0.33))
+            Color.clear.frame(height: 12)
+            NowPlayingReferenceLyricsTransport(width: width, onQueue: showPhonePortraitQueue)
+            Color.clear.frame(height: 18)
+            portraitPosterUtilityBar.frame(height: 44)
+        }
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("referenceLyricsControls")
     }
 
     /// Album cover, track identity and a non-button swipe affordance. Keeping
@@ -467,6 +488,7 @@ struct NowPlayingView: View {
                         .accessibilityLabel(player.currentTrack.map { "专辑封面：\($0.album.name)" } ?? "专辑封面")
                         .padding(.bottom, 24)
                     portraitPosterMetadata.frame(width: layout.contentWidth)
+                        .background(NowPlayingPlayerGestureExclusion())
                     Text("向右滑动查看完整歌词")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(0.64))
@@ -913,7 +935,8 @@ struct NowPlayingView: View {
                 .background(NowPlayingPosterControlDisc())
             if let track = player.currentTrack {
                 Spacer(minLength: 0)
-                NowPlayingTrackMoreMenu(track: track, onAddToPlaylist: togglePlaylistPanel,
+                NowPlayingTrackMoreMenu(track: track, showsPlaybackControls: portraitFullLyricsPresented,
+                                        onAddToPlaylist: togglePlaylistPanel,
                                         onOpenDestination: openTrackDestination)
                     .background(NowPlayingPosterControlDisc())
             }
@@ -1699,6 +1722,7 @@ struct NowPlayingTrackMoreMenu: View {
     var showsPlaybackPanels = false
     var usesPortraitStyle = true
     var onAddToPlaylist: (() -> Void)? = nil
+    var onShowQueue: (() -> Void)? = nil
     var onOpenDestination: ((Destination) -> Void)? = nil
     @EnvironmentObject private var account: AccountStore
 
@@ -2128,7 +2152,7 @@ private struct LyricsSourceMenu: View {
     @EnvironmentObject private var player: PlayerService
 
     private var selectedSourceTitle: String {
-        let mode = LyricsSource.saved(for: player.currentTrack?.id ?? 0)
+        let mode = player.currentTrack.map { LyricsSource.saved(for: $0) } ?? .automatic
         if mode == .automatic && player.lyricsSourceLoading { return "自动优选中…" }
         guard let source = player.resolvedLyricsSource else { return "" }
         let wordTimed = player.lyrics?.lines.contains { ($0.words?.count ?? 0) > 1 } == true

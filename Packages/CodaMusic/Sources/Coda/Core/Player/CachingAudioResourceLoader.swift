@@ -41,6 +41,7 @@ final class CachingAudioResourceLoader: NSObject {
     /// `NeteaseCDNHost`). Read and written on the delegate queue only.
     private var remoteURL: URL
     private let trackID: Int
+    private let provider: MusicProvider
     private let requestedQuality: String
     private let servedQuality: String?
     private let source: AudioCacheSource
@@ -143,6 +144,7 @@ final class CachingAudioResourceLoader: NSObject {
     init(
         remoteURL: URL,
         trackID: Int,
+        provider: MusicProvider = .netease,
         requestedQuality: String,
         servedQuality: String?,
         source: AudioCacheSource,
@@ -152,6 +154,7 @@ final class CachingAudioResourceLoader: NSObject {
     ) throws {
         self.remoteURL = remoteURL
         self.trackID = trackID
+        self.provider = provider
         self.requestedQuality = requestedQuality
         self.servedQuality = servedQuality
         self.source = source
@@ -510,6 +513,7 @@ final class CachingAudioResourceLoader: NSObject {
             do {
                 let writeSession = try await cache.beginWrite(
                     trackID: trackID,
+                    provider: provider,
                     requestedQuality: requestedQuality,
                     servedQuality: servedQuality,
                     source: source,

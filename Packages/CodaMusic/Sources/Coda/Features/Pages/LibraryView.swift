@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
     @State private var showSettings = false
+    @State private var importingLocalAudio = false
     @State private var showNewPlaylist = false
     @State private var newPlaylistName = ""
     @StateObject private var profileDetail = PanelResource<NeteaseAPI.UserDetailResponse?>(nil)
@@ -28,6 +29,7 @@ struct LibraryView: View {
             }
         }
         .textCase(nil)
+        .modifier(CodaAudioFileImporter(presenting: $importingLocalAudio))
         .appRootNavigationTitle(String(localized: "我的"))
         .panelRefresh(key: "ios-library:\(account.sessionRevision):\(account.libraryRevision):\(SidebarResources.playbackRevision)") { force in
             guard account.provider.supports(.profileStatistics), let uid = account.authenticatedAccountID else {
@@ -53,6 +55,7 @@ struct LibraryView: View {
                     Image(systemName: "gearshape")
                 }
                 .accessibilityLabel("设置")
+                .accessibilityIdentifier("codaLibrary.settings")
             }
         }
         .sheet(isPresented: $showSettings) {
@@ -180,6 +183,7 @@ struct LibraryView: View {
                     }
                 }
             }
+            LocalMusicLibrarySection(importingAudio: $importingLocalAudio)
             PlayerClearanceSpacer()
         }
     }
@@ -360,6 +364,7 @@ struct LibraryView: View {
                 }
             }
 
+            LocalMusicLibrarySection(importingAudio: $importingLocalAudio)
             Section {
                 PlayerClearanceSpacer()
                     .listRowBackground(Color.clear)

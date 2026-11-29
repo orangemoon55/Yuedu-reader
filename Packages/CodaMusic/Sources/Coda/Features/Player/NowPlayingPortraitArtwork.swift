@@ -72,23 +72,28 @@ struct PortraitLyricsEntranceID: Equatable {
     let prepared: Bool
 }
 
-/// Read-only text: no row buttons, tap recognizers, seek calls or player clock.
-/// Full lyrics focus once on entry, then let the user browse without fighting
-/// playback-follow. Cursor updates only change emphasis while browsing.
+/// Read-only flowing lyrics. Playback follows the cursor unless the user is
+/// browsing; a vertical drag suspends following, then resumes after an idle
+/// interval. There are no row buttons, tap recognizers or seek operations.
 struct NowPlayingPortraitLyrics: View {
     let lyrics: ParsedLyrics?
     @ObservedObject var cursor: LyricsCursor
     let expanded: Bool
     let loadFailed: Bool
-    @ScaledMetric(relativeTo: .title) private var lineSize: CGFloat = 29
+    @ScaledMetric(relativeTo: .title3) private var lineSize: CGFloat = 18
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var browsing = false
+    @State private var dragging = false
+    @State private var browseGeneration = 0
 
     var body: some View {
         GeometryReader { viewport in
             if let lyrics, !lyrics.isEmpty {
                 ScrollViewReader { proxy in
-                    ScrollView(.vertical, showsIndicators: expanded) {
-                        VStack(spacing: 26) {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 24) {
                             ForEach(Array(NowPlayingPortraitLyricWindow.indices(
                                 count: lyrics.lines.count, focus: cursor.activeIndex, expanded: expanded)), id: \.self) { index in
                                 lyricText(lyrics.lines[index], index: index)
@@ -97,13 +102,34 @@ struct NowPlayingPortraitLyrics: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, expanded ? max(24, viewport.size.height * 0.32) : 24)
+                        .padding(.vertical, expanded ? max(24, viewport.size.height * 0.62) : 24)
                         .frame(minHeight: max(0, viewport.size.height))
                     }
+                    .simultaneousGesture(DragGesture(minimumDistance: 12)
+                        .onChanged { value in
+                            guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                            if !dragging { browseGeneration &+= 1 }
+                            dragging = true
+                            browsing = true
+                        }
+                        .onEnded { _ in
+                            dragging = false
+                            browseGeneration &+= 1
+                        })
                     .task(id: expanded) {
                         guard expanded, !lyrics.lines.isEmpty else { return }
-                        let index = min(lyrics.lines.count - 1, max(0, cursor.activeIndex ?? 0))
-                        proxy.scrollTo(lyrics.lines[index].id, anchor: .center)
+                        focus(lyrics: lyrics, proxy: proxy, animated: false)
+                    }
+                    .onChange(of: cursor.activeIndex) { _ in
+                        guard expanded, !browsing, !voiceOver else { return }
+                        focus(lyrics: lyrics, proxy: proxy, animated: true)
+                    }
+                    .task(id: browseGeneration) {
+                        guard browsing, !dragging else { return }
+                        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                        guard !Task.isCancelled, !dragging else { return }
+                        browsing = false
+                        if expanded && !voiceOver { focus(lyrics: lyrics, proxy: proxy, animated: true) }
                     }
                     .accessibilityIdentifier(expanded ? "portraitFullLyricsReadOnly" : "portraitLyricsPreview")
                 }
@@ -125,13 +151,21 @@ struct NowPlayingPortraitLyrics: View {
         .accessibilityElement(children: .contain)
     }
 
+    private func focus(lyrics: ParsedLyrics, proxy: ScrollViewProxy, animated: Bool) {
+        guard !lyrics.lines.isEmpty else { return }
+        let index = min(lyrics.lines.count - 1, max(0, cursor.activeIndex ?? 0))
+        withAnimation(animated && !reduceMotion ? .easeInOut(duration: 0.45) : nil) {
+            proxy.scrollTo(lyrics.lines[index].id, anchor: UnitPoint(x: 0.5, y: 0.62))
+        }
+    }
+
     private func lyricText(_ line: LyricLine, index: Int) -> some View {
         let active = cursor.activeIndices.contains(index)
         return VStack(spacing: 8) {
             Text(line.text)
-                .font(.system(size: lineSize, weight: .semibold, design: .rounded))
-                .foregroundStyle(active ? Color(red: 0.99, green: 0.76, blue: 0.43)
-                                 : .white.opacity(contrast == .increased ? 0.78 : 0.40))
+                .font(.system(size: lineSize + (active ? 2 : 0), weight: .semibold))
+                .foregroundStyle(active ? Color(red: 1, green: 0.83, blue: 0)
+                                 : contrast == .increased ? Color.white.opacity(0.92) : Color.black.opacity(0.90))
             if let translation = line.translation, !translation.isEmpty {
                 Text(translation)
                     .font(.body)

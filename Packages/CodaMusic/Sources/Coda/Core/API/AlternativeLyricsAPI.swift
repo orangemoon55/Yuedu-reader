@@ -21,10 +21,32 @@ enum LyricsSource: String, CaseIterable, Identifiable {
         let sources = defaults.dictionary(forKey: "lyrics.trackSources") as? [String: String] ?? [:]
         return sources[String(trackID)].flatMap(Self.init(rawValue:)) ?? .automatic
     }
+    static func saved(for track: Track, defaults: UserDefaults = .standard) -> Self {
+        let sources = defaults.dictionary(forKey: "lyrics.trackSources") as? [String: String] ?? [:]
+        let key = storageKey(for: track.musicIdentity)
+        if let value = sources[key].flatMap(Self.init(rawValue:)) { return value }
+        // Preserve existing NetEase preferences while provider-aware entries are introduced.
+        if track.musicProvider == .netease {
+            return sources[String(track.id)].flatMap(Self.init(rawValue:)) ?? .automatic
+        }
+        return .automatic
+    }
     func save(for trackID: Int, defaults: UserDefaults = .standard) {
         var sources = defaults.dictionary(forKey: "lyrics.trackSources") as? [String: String] ?? [:]
         sources[String(trackID)] = self == .automatic ? nil : rawValue
         defaults.set(sources, forKey: "lyrics.trackSources")
+    }
+    func save(for track: Track, defaults: UserDefaults = .standard) {
+        var sources = defaults.dictionary(forKey: "lyrics.trackSources") as? [String: String] ?? [:]
+        let key = Self.storageKey(for: track.musicIdentity)
+        sources[key] = self == .automatic ? nil : rawValue
+        if track.musicProvider == .netease {
+            sources[String(track.id)] = self == .automatic ? nil : rawValue
+        }
+        defaults.set(sources, forKey: "lyrics.trackSources")
+    }
+    private static func storageKey(for identity: MusicTrackIdentity) -> String {
+        "provider:\(identity.provider.rawValue):\(identity.songID)"
     }
 }
 
@@ -114,9 +136,10 @@ enum AlternativeLyricsAPI {
         switch source {
         case .automatic: return []
         case .netease:
-            // A QQ, Kugou or Qishui track's id is a local handle, not a Netease id.
-            guard track.platformSong == nil else { return [] }
-            let response = try await NeteaseAPI.lyric(id: track.id)
+            // A foreign provider's app handle is not a NetEase song ID; a real
+            // NetEase track may still carry ProviderSong after local persistence.
+            guard track.musicProvider == .netease, track.id > 0 else { return [] }
+            let response = try await NeteaseAPI.lyric(id: track.id, playbackProvider: track.musicProvider)
             return [LyricsCandidate(source: .netease, id: String(track.id), title: track.name,
                 artists: track.artists.map(\.name), album: track.album.name, duration: track.duration,
                 response: response, matchedByID: true)]

@@ -1,0 +1,14 @@
+[
+  {"name":"chunk-empty-complete","wire":"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n","accepts":true,"body":""},
+  {"name":"chunk-zero-line-only","wire":"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n","accepts":false},
+  {"name":"chunk-trailer-complete","wire":"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Hash: fixture\r\n\r\n","accepts":true,"body":"x"},
+  {"name":"chunk-trailer-truncated","wire":"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Hash: fixture\r\n","accepts":false},
+  {"name":"chunk-extra-byte","wire":"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\nx","accepts":false},
+  {"name":"TE-and-CL","wire":"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n0\r\n\r\n","accepts":false},
+  {"name":"duplicate-same-CL","wire":"HTTP/1.1 200 OK\r\nContent-Length: 1\r\ncontent-length: 1\r\n\r\nx","accepts":false},
+  {"name":"duplicate-conflict-CL","wire":"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nx","accepts":false},
+  {"name":"CL-exact","wire":"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx","accepts":true,"body":"x"},
+  {"name":"CL-short","wire":"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nx","accepts":false},
+  {"name":"CL-long","wire":"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\nx","accepts":false},
+  {"name":"redirect","wire":"HTTP/1.1 302 Found\r\nLocation: https://example.test/next\r\n\r\n","accepts":false}
+]

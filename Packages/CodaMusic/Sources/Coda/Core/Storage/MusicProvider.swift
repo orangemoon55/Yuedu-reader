@@ -15,15 +15,16 @@ enum MusicProvider: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Readable by networking code without depending on the UI's executor.
-final class MusicProviderContext: @unchecked Sendable {
-    static let shared = MusicProviderContext()
+/// Browse selection is process-wide but deliberately separate from the signed-in
+/// account selected by AccountStore. Changing it invalidates browse requests only.
+final class MusicBrowsingProviderContext: @unchecked Sendable {
+    static let shared = MusicBrowsingProviderContext()
     private let lock = NSLock()
     private let defaults: UserDefaults
     private var provider: MusicProvider
     init(provider: MusicProvider? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.provider = provider ?? MusicProvider(rawValue: defaults.string(forKey: "music.provider") ?? "") ?? .netease
+        self.provider = provider ?? MusicProvider(rawValue: defaults.string(forKey: "music.browseProvider") ?? defaults.string(forKey: "music.provider") ?? "") ?? .netease
     }
     private var revision = UUID()
     var current: MusicProvider { lock.withLock { provider } }
@@ -33,7 +34,7 @@ final class MusicProviderContext: @unchecked Sendable {
     var ticket: UUID { lock.withLock { revision } }
     func activate(_ value: MusicProvider) {
         lock.withLock { provider = value; revision = UUID() }
-        defaults.set(value.rawValue, forKey: "music.provider")
+        defaults.set(value.rawValue, forKey: "music.browseProvider")
     }
     func requireNetease() throws {
         guard current == .netease else { throw MusicProviderError.unsupported }
@@ -43,6 +44,8 @@ final class MusicProviderContext: @unchecked Sendable {
         guard self.ticket == ticket else { throw CancellationError() }
     }
 }
+
+typealias MusicProviderContext = MusicBrowsingProviderContext
 
 enum MusicProviderError: LocalizedError {
     case unsupported, missingTrack, storage(OSStatus)

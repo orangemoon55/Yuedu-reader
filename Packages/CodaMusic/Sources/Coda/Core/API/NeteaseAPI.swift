@@ -719,21 +719,30 @@ enum NeteaseAPI {
         }
     }
 
-    static func songAudioQualityOptions(id: Int) async throws -> [AudioQualityOption] {
-        if MusicProviderContext.shared.current != .netease {
-            return try await PlatformMusicAPI.shared.songAudioQualityOptions(id: id)
+    static func songAudioQualityOptions(id: Int, playbackProvider: MusicProvider? = nil) async throws -> [AudioQualityOption] {
+        let context = MusicProviderContext.shared
+        let provider = playbackProvider ?? context.current
+        if provider != .netease {
+            return try await PlatformMusicAPI.shared.songAudioQualityOptions(id: id, provider: playbackProvider)
         }
-        try MusicProviderContext.shared.requireNetease()
+        let browseTicket = playbackProvider == nil ? context.ticket : nil
+        let playbackSession = playbackProvider.map(PlaybackProviderSession.init)
+        func checkSession() throws {
+            try Task.checkCancellation()
+            if let browseTicket { try context.check(browseTicket) }
+            if let playbackSession { try playbackSession.check() }
+        }
         guard id > 0 else { throw MusicProviderError.missingTrack }
         struct Response: Decodable { let songs: [SongQualityDetail] }
         let c = "[{\"id\":\(id)}]"
-        let ticket = MusicProviderContext.shared.ticket
-        let options = try await eapi(Response.self, "/v3/song/detail", ["c": c]).songs.first?.options ?? []
+        let responseData = try await client.eapi("/v3/song/detail", ["c": c])
+        try checkSession()
+        let options = try client.decoded(Response.self, from: responseData).songs.first?.options ?? []
         var checked = options.filter { ![.lossless, .hires].contains($0.quality) }
         for option in options where [.lossless, .hires].contains(option.quality) {
-            let data = try? await songURL(ids: [id], level: option.quality.rawValue).first { $0.id == id }
-            try Task.checkCancellation()
-            try MusicProviderContext.shared.check(ticket)
+            let data = try await songURL(ids: [id], level: option.quality.rawValue,
+                                         playbackProvider: playbackProvider).first { $0.id == id }
+            try checkSession()
             guard let data, data.url?.isEmpty == false, data.freeTrialInfo == nil,
                   data.code == nil || data.code == 200, let tier = data.resolvedAudioQuality else { continue }
             let bitrate = AudioQualityCheck.bitrateBPS(Double(data.br))
@@ -757,12 +766,19 @@ enum NeteaseAPI {
     /// The playback endpoint can already return the best available resource for
     /// a higher request. Probe intermediate tiers only if they can improve it.
     static func preferredSongURL(id: Int, quality: AudioQuality, alwaysHighest: Bool,
-                                 using client: NeteaseClient = .shared) async throws -> SongURLData? {
+                                 using client: NeteaseClient = .shared,
+                                 playbackProvider: MusicProvider? = nil) async throws -> SongURLData? {
         let context = MusicProviderContext.shared
-        let ticket = context.ticket
-        if context.current != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: [id], level: quality.rawValue).first }
+        let browseTicket = playbackProvider == nil ? context.ticket : nil
+        let provider = playbackProvider ?? context.current
+        if provider != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: [id], level: quality.rawValue, playbackProvider: playbackProvider).first }
         guard id > 0 else { throw MusicProviderError.missingTrack }
         let authentication = client.authenticationFingerprint
+        func checkSession() throws {
+            try Task.checkCancellation()
+            if let browseTicket { try context.check(browseTicket) }
+            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+        }
         let ranks = AudioQuality.allCases
         let basic: [AudioQuality] = [.hires, .lossless, .exhigh, .higher, .standard]
         let selectedRank = ranks.firstIndex(of: quality) ?? 0
@@ -771,14 +787,12 @@ enum NeteaseAPI {
         var bestRank = -1
         var lastError: Error?
         for candidate in candidates {
-            try context.check(ticket)
-            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            try checkSession()
             let candidateRank = ranks.firstIndex(of: candidate) ?? 0
             if best?.freeTrialInfo == nil, bestRank >= candidateRank { break }
             do {
-                let results = try await songURL(ids: [id], level: candidate.rawValue, using: client)
-                try context.check(ticket)
-                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+                let results = try await songURL(ids: [id], level: candidate.rawValue, using: client, playbackProvider: playbackProvider)
+                try checkSession()
                 let result = results.first { $0.id == id }
                 let actual = result?.resolvedAudioQuality
                 playbackLog.debug("id=\(id, privacy: .public) requested=\(candidate.rawValue, privacy: .public) returned=\(actual?.rawValue ?? "unknown", privacy: .public) code=\(result?.code ?? 0, privacy: .public) trial=\(result?.freeTrialInfo != nil, privacy: .public)")
@@ -798,8 +812,7 @@ enum NeteaseAPI {
             } catch is CancellationError { throw CancellationError() }
             catch { lastError = error }
         }
-        try context.check(ticket)
-        guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+        try checkSession()
         if let best { return best }
         if let lastError { throw lastError }
         return nil
@@ -809,20 +822,26 @@ enum NeteaseAPI {
         let data: [SongURLData]
     }
 
-    static func songURL(ids: [Int], level: String, using client: NeteaseClient = .shared) async throws -> [SongURLData] {
+    static func songURL(ids: [Int], level: String, using client: NeteaseClient = .shared,
+                        playbackProvider: MusicProvider? = nil) async throws -> [SongURLData] {
         let context = MusicProviderContext.shared
-        let ticket = context.ticket
-        if context.current != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: ids, level: level) }
+        let browseTicket = playbackProvider == nil ? context.ticket : nil
+        let provider = playbackProvider ?? context.current
+        if provider != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: ids, level: level, playbackProvider: playbackProvider) }
+        guard ids.allSatisfy({ $0 > 0 }) else { throw MusicProviderError.missingTrack }
+        let authentication = client.authenticationFingerprint
+        func checkSession() throws {
+            try Task.checkCancellation()
+            if let browseTicket { try context.check(browseTicket) }
+            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+        }
         let idString = "[" + ids.map(String.init).joined(separator: ",") + "]"
         var payload: [String: Any] = ["ids": idString, "level": level, "encodeType": "flac"]
         if level == "sky" { payload["immerseType"] = "c51" }
-        let authentication = client.authenticationFingerprint
         func request(overrides: [String: String]) async throws -> [SongURLData] {
-            try context.check(ticket)
-            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            try checkSession()
             let data = try await client.eapi("/song/enhance/player/url/v1", payload, cookieOverrides: overrides)
-            try context.check(ticket)
-            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            try checkSession()
             let streams = try client.decoded(SongURLResponse.self, from: data).data
             var checked: [SongURLData] = []
             for stream in streams {
@@ -844,9 +863,7 @@ enum NeteaseAPI {
                         result = stream.withQuality(fallback)
                     }
                 }
-                try Task.checkCancellation()
-                try context.check(ticket)
-                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+                try checkSession()
                 checked.append(result)
             }
             return checked
@@ -911,22 +928,34 @@ enum NeteaseAPI {
     }
 
     /// Same EAPI route, parameters and fallback contract as MeloX's neteaseLyrics.
-    static func lyric(id: Int, using client: NeteaseClient = .shared) async throws -> LyricResponse {
-        try MusicProviderContext.shared.requireNetease()
-        guard id > 0 else { throw MusicProviderError.missingTrack }
+    /// A supplied provider binds lookup to that track without borrowing browse state.
+    static func lyric(id: Int, using client: NeteaseClient = .shared,
+                      playbackProvider: MusicProvider? = nil) async throws -> LyricResponse {
+        let context = MusicProviderContext.shared
+        let provider = playbackProvider ?? context.current
+        guard provider == .netease, id > 0 else { throw MusicProviderError.missingTrack }
+        let browseTicket = playbackProvider == nil ? context.ticket : nil
+        let authentication = client.authenticationFingerprint
+        func checkSession() throws {
+            try Task.checkCancellation()
+            if let browseTicket { try context.check(browseTicket) }
+            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+        }
         do {
             let data = try await client.lyricsEAPI("/song/lyric/v1", [
                 "id": id, "cp": false, "tv": 0, "lv": 0, "rv": 0,
                 "kv": 0, "yv": 0, "ytv": 0, "yrv": 0
             ])
+            try checkSession()
             return try client.decoded(LyricResponse.self, from: data)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            try Task.checkCancellation()
+            try checkSession()
             let data = try await client.lyricsEAPI("/song/lyric", [
                 "id": id, "tv": -1, "lv": -1, "rv": -1, "kv": -1, "_nmclfl": 1
             ])
+            try checkSession()
             return try client.decoded(LyricResponse.self, from: data)
         }
     }

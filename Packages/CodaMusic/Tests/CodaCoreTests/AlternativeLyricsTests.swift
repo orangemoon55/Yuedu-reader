@@ -3,6 +3,32 @@ import Testing
 @testable import CodaCore
 
 @Suite struct AlternativeLyricsTests {
+    @Test func lyricSourcePreferenceIsProviderScopedAndMigratesLegacyNetEaseKey() {
+        let suite = "readcc.lyrics.identity.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func makeTrack(provider: ProviderSongSource, id: Int, qqMid: String? = nil) -> Track {
+            let song = ProviderSong(id: id, name: "fixture", artists: "artist", album: "album",
+                coverURL: nil, duration: 180, source: provider, qqMid: qqMid)
+            return Track(id: id, song: song, artists: [], album: AlbumRef(id: 0, name: "", picUrl: nil))
+        }
+        let netease = makeTrack(provider: .netease, id: 42)
+        let qq = makeTrack(provider: .qq, id: 42, qqMid: "qq-42")
+        LyricsSource.netease.save(for: netease, defaults: defaults)
+        LyricsSource.kugou.save(for: qq, defaults: defaults)
+        #expect(LyricsSource.saved(for: netease, defaults: defaults) == .netease)
+        #expect(LyricsSource.saved(for: qq, defaults: defaults) == .kugou)
+        LyricsSource.automatic.save(for: qq, defaults: defaults)
+        #expect(LyricsSource.saved(for: qq, defaults: defaults) == .automatic)
+        #expect(LyricsSource.saved(for: netease, defaults: defaults) == .netease)
+
+        defaults.set(["77": LyricsSource.lrclib.rawValue], forKey: "lyrics.trackSources")
+        let legacyNetEase = makeTrack(provider: .netease, id: 77)
+        #expect(LyricsSource.saved(for: legacyNetEase, defaults: defaults) == .lrclib)
+        LyricsSource.automatic.save(for: legacyNetEase, defaults: defaults)
+        #expect(LyricsSource.saved(for: legacyNetEase, defaults: defaults) == .automatic)
+    }
+
     private func track() throws -> Track {
         try JSONDecoder().decode(Track.self, from: Data(#"{"id":1,"name":"晴天","ar":[{"id":2,"name":"周杰伦"}],"al":{"id":3,"name":"叶惠美"},"dt":269000}"#.utf8))
     }

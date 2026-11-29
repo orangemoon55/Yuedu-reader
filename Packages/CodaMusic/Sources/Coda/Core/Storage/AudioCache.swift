@@ -50,6 +50,7 @@ enum AudioCacheError: LocalizedError {
     case invalidFileName
     case missingWriteSession
     case writeFileCreationFailed(URL)
+    case unsupportedProvider(MusicProvider)
 
     var errorDescription: String? {
         switch self {
@@ -61,6 +62,8 @@ enum AudioCacheError: LocalizedError {
             return "Audio cache write session is no longer active."
         case .writeFileCreationFailed(let url):
             return "Audio cache could not create \(url.lastPathComponent)."
+        case .unsupportedProvider(let provider):
+            return "Audio cache is not enabled for \(provider.name)."
         }
     }
 }
@@ -94,18 +97,23 @@ actor AudioCache {
 
     func entry(
         for trackID: Int,
+        provider: MusicProvider = .netease,
         requestedQuality: String,
         requiresServedQuality: Bool = false
     ) throws -> AudioCacheEntry? {
-        guard let entry = try loadEntry(trackID: trackID) else { return nil }
+        // This byte cache currently stores only NetEase and unblock streams.
+        // Never interpret another provider's numeric ID as a NetEase cache key.
+        guard provider == .netease,
+              let entry = try loadEntry(trackID: trackID) else { return nil }
         guard entry.metadata.requestedQuality == requestedQuality else { return nil }
         guard !requiresServedQuality || entry.metadata.servedQuality == requestedQuality else { return nil }
         try touch(entry.fileURL)
         return entry
     }
 
-    func fallbackEntry(for trackID: Int) throws -> AudioCacheEntry? {
-        guard let entry = try loadEntry(trackID: trackID) else { return nil }
+    func fallbackEntry(for trackID: Int, provider: MusicProvider = .netease) throws -> AudioCacheEntry? {
+        guard provider == .netease,
+              let entry = try loadEntry(trackID: trackID) else { return nil }
         try touch(entry.fileURL)
         return entry
     }
@@ -132,6 +140,7 @@ actor AudioCache {
 
     func beginWrite(
         trackID: Int,
+        provider: MusicProvider = .netease,
         requestedQuality: String,
         servedQuality: String?,
         source: AudioCacheSource,
@@ -139,6 +148,7 @@ actor AudioCache {
         fileExtension: String,
         maximumSizeMB: Int
     ) throws -> AudioCacheWriteSession {
+        guard provider == .netease else { throw AudioCacheError.unsupportedProvider(provider) }
         self.maximumSizeMB = max(maximumSizeMB, 0)
         try ensureDirectories()
         try removeInactivePartialFiles()

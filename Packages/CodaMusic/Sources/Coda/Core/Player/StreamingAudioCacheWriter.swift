@@ -16,7 +16,8 @@ final class StreamingAudioCacheWriter {
         do {
             // The response MIME type supplies an extension for opaque CDN URLs.
             let ext = CachingAudioResourceLoader.fileExtension(for: url, contentType: nil) ?? "audio"
-            let session = try await cache.beginWrite(trackID: track.id, requestedQuality: requestedQuality,
+            let session = try await cache.beginWrite(trackID: track.id, provider: track.musicProvider,
+                requestedQuality: requestedQuality,
                 servedQuality: servedQuality, source: source, servedBitrate: servedBitrate,
                 fileExtension: ext, maximumSizeMB: limit)
             do {
