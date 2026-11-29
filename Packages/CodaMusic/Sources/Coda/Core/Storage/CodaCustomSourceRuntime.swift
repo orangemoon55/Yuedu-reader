@@ -42,7 +42,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
     private(set) var initializationJSON = "{}"
     private var permitsHTTP = false
 
-    private init() {
+    private override init() {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.processPool = WKProcessPool()
