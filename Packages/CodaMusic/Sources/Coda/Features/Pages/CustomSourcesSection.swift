@@ -75,11 +75,11 @@ struct CustomSourcesPresenter: ViewModifier {
             .alert("信任并启用此音源？", isPresented: hasApproval, presenting: presentation.pendingApproval) { id in
                 Button("取消", role: .cancel) { presentation.pendingApproval = nil }
                 Button("信任并启用") { presentation.approve(id) }
-            } message: { Text("此操作将离线初始化你导入的 JavaScript。播放或搜索时脚本可通过受限的公共 HTTPS 桥联网。Coda 不提供、也不推荐任何音源，请自行审核并承担责任。") }
+            } message: { _ in Text("此操作将离线初始化你导入的 JavaScript。播放或搜索时脚本可通过受限的公共 HTTPS 桥联网。Coda 不提供、也不推荐任何音源，请自行审核并承担责任。") }
             .alert("删除自定义音源？", isPresented: hasDeletion, presenting: presentation.pendingDeletion) { id in
                 Button("取消", role: .cancel) { presentation.pendingDeletion = nil }
                 Button("删除", role: .destructive) { presentation.remove(id) }
-            } message: { Text("仅删除此音源及其脚本，不影响本地音频和其他音源。已绑定此音源的队列将不可解析。") }
+            } message: { _ in Text("仅删除此音源及其脚本，不影响本地音频和其他音源。已绑定此音源的队列将不可解析。") }
             .alert("音源操作失败", isPresented: hasError) { Button("好", role: .cancel) { } } message: { Text(presentation.importError ?? "") }
             .onDisappear { presentation.cancel() }
     }
