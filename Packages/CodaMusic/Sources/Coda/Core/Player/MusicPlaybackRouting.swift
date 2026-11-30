@@ -15,7 +15,7 @@ extension Track {
     }
     var musicIdentity: MusicTrackIdentity {
         if let localAudioID { return MusicTrackIdentity(provider: .netease, songID: localAudioID, deviceSourceID: "local") }
-        if let ref = customSource { return MusicTrackIdentity(provider: .netease, songID: ref.musicInfoJSON, deviceSourceID: ref.sourceID, customProvider: ref.provider) }
+        if let ref = customSource { return MusicTrackIdentity(provider: .netease, songID: ref.stableSongID ?? "", deviceSourceID: ref.sourceID, customProvider: ref.provider) }
         let song = platformSong
         let value: String
         switch musicProvider {
@@ -88,7 +88,8 @@ enum MusicPlaybackRouting {
             return
         }
         if let ref = track.customSource {
-            guard track.localAudioID == nil, track.platformSong == nil else { throw CodaDeviceMediaError.invalidManifest }
+            guard track.localAudioID == nil, track.platformSong == nil,
+                  ref.stableSongID != nil else { throw CodaDeviceMediaError.invalidManifest }
             try ref.validate(); return
         }
         let identity = track.musicIdentity
@@ -128,7 +129,10 @@ enum MusicPlaybackRouting {
         }
     ) async throws -> [AudioQualityOption] {
         try validate(track)
-        if track.isDeviceMedia { return [] }
+        if let ref = track.customSource {
+            return try await CodaDeviceMediaLibrary.shared.qualityOptions(ref, durationMS: track.durationMS)
+        }
+        if track.localAudioID != nil { return [] }
         let session = PlaybackProviderSession(track.musicProvider)
         let result: [AudioQualityOption]
         if track.musicProvider == .netease {

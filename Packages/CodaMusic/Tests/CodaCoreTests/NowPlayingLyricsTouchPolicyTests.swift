@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Testing
 @testable import CodaCore
 
@@ -15,9 +16,9 @@ struct NowPlayingLyricsTouchPolicyTests {
         }
     }
     @Test func oppositeDirectionsAndStaleContextCannotAct() {
-        #expect(NowPlayingPlayerGesturePolicy.finish(translation: CGSize(width: 56, height: 4),
-            expanded: false, scrollAtTop: false, contextUnchanged: true) == .lyrics(true))
         #expect(NowPlayingPlayerGesturePolicy.finish(translation: CGSize(width: -56, height: 4),
+            expanded: false, scrollAtTop: false, contextUnchanged: true) == .lyrics(true))
+        #expect(NowPlayingPlayerGesturePolicy.finish(translation: CGSize(width: 56, height: 4),
             expanded: true, scrollAtTop: false, contextUnchanged: true) == .lyrics(false))
         for expanded in [false, true] {
             for travel in [CGSize(width: 55, height: 0), CGSize(width: 72, height: 40),

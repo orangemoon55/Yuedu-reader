@@ -1,28 +1,39 @@
 import SwiftUI
 #if os(iOS)
-/// Reference-only portrait layer; never replaces the artwork player elsewhere.
-/// Use the real cover, heavily defocused under a warm brown/red veil and a dark
-/// lower falloff. No screenshot/third-party lyric text is bundled as UI artwork.
+import UIKit
+
+/// The background's dark scrim supports light text for every artwork hue.
+/// Lift the matched cover palette for controls rather than imposing warm red.
+struct NowPlayingReferenceLyricsTheme {
+    let accent: Color
+    let foreground = Color.white
+
+    init(colors: ArtworkColors) {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        guard UIColor(colors.primary).getRed(&red, green: &green, blue: &blue, alpha: &alpha),
+              [red, green, blue, alpha].allSatisfy({ $0.isFinite }) else {
+            accent = .white
+            return
+        }
+        // All channels >= 0.56: black play/pause has >= 6:1 contrast even
+        // for the darkest blue cover. Hue remains derived from actual pixels.
+        func lifted(_ value: CGFloat) -> CGFloat { min(1, max(0, value)) * 0.44 + 0.56 }
+        accent = Color(red: Double(lifted(red)), green: Double(lifted(green)), blue: Double(lifted(blue)))
+    }
+}
+
+/// Cover-derived reference portrait layer. Reuse the same palette and identity
+/// as the artwork page: warm covers stay warm, other covers are not tinted red.
 struct NowPlayingReferenceLyricsBackground: View {
     let artwork: PlatformImage?
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let artworkKey: String?
+    let colors: ArtworkColors
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color(red: 0.31, green: 0.23, blue: 0.21)
-                if let artwork, !reduceTransparency {
-                    Image(platformImage: artwork).resizable().scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .scaleEffect(1.25).blur(radius: 70, opaque: true).opacity(0.55)
-                }
-                LinearGradient(colors: [Color(red: 0.48, green: 0.43, blue: 0.40).opacity(0.65),
-                                        Color(red: 0.37, green: 0.10, blue: 0.08).opacity(0.65),
-                                        Color(red: 0.05, green: 0.015, blue: 0.01)],
-                               startPoint: .top, endPoint: .bottom)
-            }
-            .frame(width: geo.size.width, height: geo.size.height).clipped()
-        }
-        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        NowPlayingSoftMistBackground(artwork: artwork, artworkKey: artworkKey, colors: colors)
+            // Extra lyric-only scrim keeps inactive white lines readable even
+            // over white artwork highlights; hue still comes from the cover.
+            .overlay(Color.black.opacity(0.24))
+            .allowsHitTesting(false)
     }
 }
 
@@ -32,6 +43,7 @@ struct NowPlayingReferenceLyricsBackground: View {
 struct NowPlayingReferenceLyricsTransport: View {
     @EnvironmentObject private var player: PlayerService
     let width: CGFloat
+    let theme: NowPlayingReferenceLyricsTheme
     let onQueue: () -> Void
     private var playSide: CGFloat { min(82, width * 0.26) }
     private var side: CGFloat { max(0, (width - playSide) / 4) }
@@ -47,10 +59,10 @@ struct NowPlayingReferenceLyricsTransport: View {
                                   action: player.previous)
                 .background(NowPlayingPosterControlDisc())
             PlayerPlayPauseButton(isPlaying: player.isPlaying, isLoading: player.showsPlaybackLoading,
-                                  size: 32, width: playSide, tint: Color(red: 0.12, green: 0.04, blue: 0.03),
+                                  size: 32, width: playSide, tint: .black,
                                   height: playSide, action: player.togglePlayPause)
                 .background {
-                    Circle().fill(Color(red: 0.88, green: 0.39, blue: 0.33))
+                    Circle().fill(theme.accent)
                         .overlay(Circle().strokeBorder(.white.opacity(0.28), lineWidth: 1))
                         .shadow(color: .white.opacity(0.12), radius: 12)
                 }

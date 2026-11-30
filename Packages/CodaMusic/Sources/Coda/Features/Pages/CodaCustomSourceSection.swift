@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct CodaCustomSourceSection: View {
     @ObservedObject private var library = CodaDeviceMediaLibrary.shared
     @Binding var importing: Bool
+    @ObservedObject var presentation: CustomSourcesPresentation
     @State private var provider = ""
     @State private var query = ""
     @State private var results: [Track] = []
@@ -14,25 +15,61 @@ struct CodaCustomSourceSection: View {
     private var source: CodaSourceManifest? { library.sources.first { $0.id == library.selectedSourceID } }
     private var selectedProvider: CodaSourceProvider? { source?.providers.first { $0.id == provider } ?? source?.providers.first }
     var body: some View {
-        Section("自定义音源 · LX") {
-            Button { importing = true } label: { Label("导入本地 .js 音源", systemImage: "square.and.arrow.down") }
+        Section {
+            Button { importing = true } label: { Label("从文件导入", systemImage: "doc.badge.plus") }
                 .accessibilityIdentifier("coda.customSource.import")
-            Text("仅导入可信的 UTF-8 LX 脚本（512 KiB 以内）。不接受脚本网址、凭据、付费或 DRM 绕过。网络仅支持隔离的公共 HTTPS 桥；初始化离线执行。")
+            Button { presentation.link = ""; presentation.showsLinkPrompt = true } label: {
+                Label("从链接导入", systemImage: "link.badge.plus")
+            }.accessibilityIdentifier("coda.customSource.importLink")
+            Button { presentation.exportToClipboard() } label: {
+                Label("导出音源到剪贴板", systemImage: "square.and.arrow.up")
+            }.disabled(library.sources.isEmpty).accessibilityIdentifier("coda.customSource.exportClipboard")
+            Button { presentation.importFromClipboard() } label: {
+                Label("从剪贴板导入音源", systemImage: "square.and.arrow.down")
+            }.accessibilityIdentifier("coda.customSource.importClipboard")
+            Text("仅接受可信的 UTF-8 LX 脚本（512 KiB 以内）。导入不会执行，须另行确认信任并启用；只支持受限的公共 HTTPS 桥，初始化离线执行。")
                 .font(.caption).foregroundStyle(.secondary)
+            if presentation.isImporting {
+                ProgressView("正在处理音源…")
+                Button("取消操作", role: .cancel) { presentation.cancel() }
+            }
             if let error = library.errorMessage { Text(error).font(.caption).foregroundStyle(.red) }
             ForEach(library.sources) { item in
-                HStack {
-                    Button {
-                        do { try library.selectSource(item.id); resetSearch() }
-                        catch { ToastCenter.shared.show(error.localizedDescription) }
-                    } label: {
-                        Label(item.name, systemImage: item.id == library.selectedSourceID ? "checkmark.circle.fill" : "circle")
-                    }.buttonStyle(.plain)
-                    Spacer()
-                    Button(role: .destructive) {
-                        do { try library.removeSource(item.id); resetSearch() }
-                        catch { ToastCenter.shared.show(error.localizedDescription) }
-                    } label: { Image(systemName: "trash") }.buttonStyle(.plain).accessibilityLabel("删除音源 \(item.name)")
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Button {
+                            do { try library.selectSource(item.id); resetSearch() }
+                            catch { presentation.importError = error.localizedDescription }
+                        } label: {
+                            Label(item.name, systemImage: item.id == library.selectedSourceID ? "checkmark.circle.fill" : "circle")
+                        }.buttonStyle(.plain).disabled(!item.isEnabled || !item.isApproved)
+                        Spacer()
+                        Toggle("启用 \(item.name)", isOn: Binding(get: { item.isEnabled }, set: { enabled in
+                            if enabled && !item.isApproved { presentation.pendingApproval = item.id }
+                            else {
+                                do { try library.setSourceEnabled(item.id, enabled) }
+                                catch { presentation.importError = error.localizedDescription }
+                            }
+                        })).labelsHidden()
+                        Button(role: .destructive) { presentation.pendingDeletion = item.id } label: { Image(systemName: "trash") }
+                            .buttonStyle(.plain).accessibilityLabel("删除音源 \(item.name)")
+                    }
+                    if let notice = library.sourceUpdateNotices[item.id] {
+                        Text(notice).font(.caption).foregroundStyle(.orange).lineLimit(3)
+                    }
+                    if let detail = item.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                    Text(item.capabilitySummary ?? "未初始化；确认信任并启用后读取平台与音质")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Button(item.isApproved ? "重新加载" : "信任并启用") { presentation.pendingApproval = item.id }
+                        if let address = item.sourceURL {
+                            Button("重新下载") { presentation.link = address; presentation.showsLinkPrompt = true }
+                        }
+                        if let index = library.sources.firstIndex(where: { $0.id == item.id }) {
+                            Button("上移") { move(index, index - 1) }.disabled(index == 0)
+                            Button("下移") { move(index, index + 2) }.disabled(index + 1 == library.sources.count)
+                        }
+                    }.font(.caption).buttonStyle(.borderless)
                 }
             }
             if let source {
@@ -71,6 +108,8 @@ struct CodaCustomSourceSection: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+        } header: { Text("自定义音源") } footer: {
+            Text("Coda 不提供、也不推荐任何音源，导入的脚本及其访问的服务由你自行选择并承担责任，请遵守所在地法律法规。")
         }
         .onAppear { provider = library.selectedProviderID ?? source?.providers.first?.id ?? "" }
         .onChange(of: library.selectedSourceID) { _ in
@@ -78,6 +117,10 @@ struct CodaCustomSourceSection: View {
             resetSearch(resetProvider: false)
         }
         .onDisappear { request?.cancel() }
+    }
+    private func move(_ index: Int, _ destination: Int) {
+        do { try library.moveSources(from: IndexSet(integer: index), to: destination) }
+        catch { presentation.importError = error.localizedDescription }
     }
     private func resetSearch(resetProvider: Bool = true) {
         request?.cancel(); searchID = UUID(); busy = false; results = []
@@ -111,7 +154,10 @@ struct CodaSourceFileImporter: ViewModifier {
                 guard let url = urls.first else { return }; importing = true
                 Task { @MainActor in
                     defer { importing = false }
-                    do { try await CodaDeviceMediaLibrary.shared.importSource(url) }
+                    do {
+                        try CodaDeviceMediaLibrary.shared.stageSourceFile(url)
+                        ToastCenter.shared.show("已导入，尚未执行；请确认信任后启用。")
+                    }
                     catch { ToastCenter.shared.show(error.localizedDescription) }
                 }
             case .failure(let error): ToastCenter.shared.show(error.localizedDescription)

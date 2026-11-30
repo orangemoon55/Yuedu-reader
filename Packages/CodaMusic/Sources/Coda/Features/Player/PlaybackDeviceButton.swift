@@ -22,8 +22,7 @@ struct CurrentPlaybackDeviceButton: View {
             Image(systemName: deviceSymbol)
                 .frame(width: 24)
                 .font(.system(size: 19, weight: .medium))
-                // Balance visible gaps beside the wider transport glyphs.
-                .offset(x: showsName ? 0 : 4)
+                // The UIKit route anchor uses this exact centered icon cell.
             if showsName {
                 Text(deviceName)
                     .font(.system(size: 13, weight: .medium))
@@ -53,7 +52,8 @@ struct CurrentPlaybackDeviceButton: View {
                 Text("当前为 iOS 模拟器，声音通过 Mac 输出。请在 Mac 的声音设置中切换输出设备；AirPlay 和蓝牙设备选择需在 iPhone 或 iPad 真机上使用。")
             }
             #else
-            AnchoredAirPlayPicker(accessibilityName: "隔空播放，当前设备：\(deviceName)")
+            AnchoredAirPlayPicker(accessibilityName: "隔空播放，当前设备：\(deviceName)",
+                                  centersIcon: !showsName)
             #endif
         }
         .onAppear(perform: updateDeviceName)
@@ -107,10 +107,12 @@ struct CurrentPlaybackDeviceButton: View {
 /// The iPad Music-style presentation uses a private MediaPlayer entry point.
 /// Keep it isolated and capability-checked; the public picker remains available
 /// when that entry point is absent. This path is not App Store safe.
-private struct AnchoredAirPlayPicker: UIViewRepresentable {
+struct AnchoredAirPlayPicker: UIViewRepresentable {
     let accessibilityName: String
+    var centersIcon = false
 
     final class PickerView: UIView {
+        var centersIcon = false { didSet { setNeedsLayout() } }
         let button = UIButton(type: .custom)
         let anchor = UIView()
         let fallback = AVRoutePickerView()
@@ -135,10 +137,14 @@ private struct AnchoredAirPlayPicker: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            fallback.frame = bounds
+            let side = max(0, min(44, min(bounds.width, bounds.height)))
+            let routeFrame = CGRect(x: centersIcon ? bounds.midX - side / 2 : bounds.minX,
+                                    y: bounds.midY - side / 2, width: side, height: side)
+            // Center the actual AVRoutePickerView (not a visual spacer). The
+            // full-cell button still activates its public route action.
+            fallback.frame = routeFrame
+            anchor.frame = routeFrame
             button.frame = bounds
-            // Point at the icon rather than the centre of the device-name label.
-            anchor.frame = CGRect(x: 0, y: 0, width: min(44, bounds.width), height: bounds.height)
         }
     }
 
@@ -208,6 +214,7 @@ private struct AnchoredAirPlayPicker: UIViewRepresentable {
     }
     func updateUIView(_ view: PickerView, context: Context) {
         view.button.accessibilityLabel = accessibilityName
+        view.centersIcon = centersIcon
     }
     static func dismantleUIView(_ view: PickerView, coordinator: Coordinator) {
         coordinator.dismiss()

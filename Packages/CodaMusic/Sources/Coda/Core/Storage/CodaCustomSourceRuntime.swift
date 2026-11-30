@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 @preconcurrency import WebKit
 
 enum CodaSourceRuntimeError: LocalizedError {
@@ -27,20 +28,36 @@ private final class CodaSourceMessageProxy: NSObject, WKScriptMessageHandler {
 /// User JS runs in a separate, nonpersistent WebKit content process, never on the native UI
 /// thread. CSP blocks script-controlled networking; only the explicit LX HTTP bridge is allowed.
 @MainActor
-final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
+final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let webView: WKWebView
     private let bridge: CodaSourceMessageProxy
     private var script = ""
+    private var bootstrap = ""
     private var pending: [String: CheckedContinuation<String, Error>] = [:]
     private var deadlines: [String: Task<Void, Never>] = [:]
     private var http: [String: Task<Void, Never>] = [:]
     private var closed = false
+    private var trustLease: CodaSourceLease?
+    private var checkTrust: @MainActor () throws -> Void = {}
+    private final class WeakRuntime {
+        weak var value: CodaCustomSourceRuntime?
+        init(_ value: CodaCustomSourceRuntime) { self.value = value }
+    }
+    private static var live: [UUID: WeakRuntime] = [:]
+    private let runtimeID = UUID()
+    static func revokeSource(_ sourceID: String) {
+        let victims = live.values.compactMap(\.value).filter { $0.trustLease?.sourceID == sourceID }
+        for runtime in victims { runtime.close() }
+        live = live.filter { $0.value.value != nil }
+    }
     var isUsable: Bool { !closed }
     var activeHTTPCount: Int { http.count }
     private var scriptEvaluated = false
     private var initializationPayload: String?
     private(set) var initializationJSON = "{}"
     private var permitsHTTP = false
+    private var cryptoCalls = 0
+    private(set) var updateNotice: String?
 
     private override init() {
         let configuration = WKWebViewConfiguration()
@@ -54,12 +71,19 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
         super.init()
         bridge.owner = self
         webView.navigationDelegate = self
+        webView.uiDelegate = self
     }
 
-    static func load(script: String) async throws -> CodaCustomSourceRuntime {
+    static func load(script: String, name: String = "", lease: CodaSourceLease? = nil,
+                     checkTrust: @escaping @MainActor () throws -> Void = {}) async throws -> CodaCustomSourceRuntime {
         try CodaMediaPolicy.validateScript(script)
+        let bootstrap = try CodaSourceBootstrap.source(script: script, fallbackName: name)
         let runtime = CodaCustomSourceRuntime()
+        runtime.trustLease = lease; runtime.checkTrust = checkTrust
+        live[runtime.runtimeID] = WeakRuntime(runtime)
+        try runtime.checkTrust()
         runtime.script = script
+        runtime.bootstrap = bootstrap
         do {
             // WebKit independently blocks every script-originated subresource request,
             // even if imported code mutates its DOM/CSP. Only the native bridge can I/O.
@@ -81,6 +105,8 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
     }
 
     func invoke(action: String, provider: String, infoJSON: String) async throws -> String {
+        try checkTrust()
+        if let trustLease, trustLease.provider != provider { throw CodaSourceRuntimeError.removed }
         guard !closed, let info = try? JSONSerialization.jsonObject(with: Data(infoJSON.utf8)),
               let payload = try? JSONSerialization.data(withJSONObject: ["action": action, "source": provider, "info": info]),
               let text = String(data: payload, encoding: .utf8) else { throw CodaSourceRuntimeError.invalidResponse }
@@ -92,6 +118,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
     }
 
     private func wait(id: String, start: () -> Void) async throws -> String {
+        try checkTrust()
         if Task.isCancelled { close(); throw CancellationError() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -127,7 +154,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard !closed, pending["ready"] != nil else { return }
-        webView.evaluateJavaScript(CodaSourceBootstrap.source) { [weak self] _, error in
+        webView.evaluateJavaScript(bootstrap) { [weak self] _, error in
             guard let self else { return }
             if error != nil { self.finish("ready", .failure(CodaSourceRuntimeError.invalidScript)); return }
             self.webView.evaluateJavaScript(self.script + "\n;void 0;") { [weak self] _, error in
@@ -146,10 +173,34 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
         decisionHandler(!scriptEvaluated && navigationAction.request.url?.scheme == "about" ? .allow : .cancel)
     }
 
+    /// No JSContext/native objects are exposed. Prompt is an internal synchronous
+    /// crypto-only message, never UI, HTTP, storage or arbitrary native execution.
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        guard !closed, prompt == "coda.crypto", cryptoCalls < 64,
+              let text = defaultText, text.utf8.count <= 384 * 1024,
+              let value = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              let action = value["action"] as? String, let args = value["args"] as? [String],
+              args.count <= 4, args.allSatisfy({ $0.utf8.count <= 256 * 1024 }) else { completionHandler(nil); return }
+        cryptoCalls += 1
+        switch action {
+        case "md5" where args.count == 1:
+            completionHandler(Insecure.MD5.hash(data: Data(args[0].utf8)).map { String(format: "%02x", $0) }.joined())
+        case "aes" where args.count == 4:
+            completionHandler(LXNativeCrypto.aesEncrypt(data: args[0], key: args[1], iv: args[2], mode: args[3]))
+        case "rsa" where args.count == 2:
+            guard args[0].utf8.count <= 2048, args[1].utf8.count <= 8192 else { completionHandler(nil); return }
+            completionHandler(LXNativeCrypto.rsaEncrypt(data: args[0], publicKey: args[1]))
+        default: completionHandler(nil)
+        }
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { close() }
 
     func close() {
         guard !closed else { return }; closed = true
+        Self.live[runtimeID] = nil
         for task in http.values { task.cancel() }; http.removeAll()
         for task in deadlines.values { task.cancel() }; deadlines.removeAll()
         let waiting = pending; pending.removeAll()
@@ -157,6 +208,8 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "codaSource")
         webView.stopLoading()
         webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        webView.loadHTMLString("", baseURL: nil)
     }
 
     nonisolated static func literal(_ string: String) -> String {
@@ -165,6 +218,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
     }
 
     fileprivate func receive(_ text: String) {
+        do { try checkTrust() } catch { close(); return }
         guard !closed, text.utf8.count <= 4 * 1024 * 1024,
               let value = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
               let kind = value["kind"] as? String else { return }
@@ -181,6 +235,10 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
                 initializationPayload = json
                 finishInitializationIfReady()
             } else { finish(id, .success(json)) }
+        case "updateAlert":
+            if updateNotice == nil, let notice = value["data"] as? [String: Any], let log = notice["log"] as? String {
+                updateNotice = String(log.prefix(1024)) // deliberately no auto-open/update download
+            }
         case "failure": finish(id, .failure(CodaSourceRuntimeError.sourceFailed))
         case "cancelHTTP": http.removeValue(forKey: id)?.cancel()
         case "http": startHTTP(id, value)
@@ -195,6 +253,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
     }
 
     private func startHTTP(_ id: String, _ value: [String: Any]) {
+        do { try checkTrust() } catch { close(); return }
         guard permitsHTTP, http.count < 8, http[id] == nil,
               let address = value["url"] as? String, let url = URL(string: address),
               CodaSourceNetworkPolicy.allowedURL(url) else {
@@ -202,11 +261,23 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
         }
         let options = value["options"] as? [String: Any] ?? [:]
         let method = (options["method"] as? String ?? "GET").uppercased()
-        let headers = options["headers"] as? [String: String] ?? [:]
+        var headers = options["headers"] as? [String: String] ?? [:]
+        func contentType(_ value: String) {
+            if !headers.keys.contains(where: { $0.lowercased() == "content-type" }) { headers["Content-Type"] = value }
+        }
         let body: Data?
         if let string = options["body"] as? String { body = Data(string.utf8) }
         else if let object = options["body"], JSONSerialization.isValidJSONObject(object) {
-            body = try? JSONSerialization.data(withJSONObject: object)
+            body = try? JSONSerialization.data(withJSONObject: object); contentType("application/json")
+        } else if let form = (options["form"] as? [String: Any]) ?? (options["formData"] as? [String: Any]) {
+            var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
+            let encoded = form.sorted(by: { $0.key < $1.key }).map { key, value in
+                (key.addingPercentEncoding(withAllowedCharacters: allowed) ?? "") + "=" +
+                (String(describing: value).addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
+            }.joined(separator: "&")
+            body = Data(encoded.utf8); contentType("application/x-www-form-urlencoded")
+        } else if let form = options["formData"] as? String {
+            body = Data(form.utf8); contentType("application/x-www-form-urlencoded")
         } else { body = nil }
         guard method == "POST" || body == nil else {
             replyHTTP(id, error: "Request body rejected", response: nil); return
@@ -215,7 +286,12 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate {
             guard let self else { return }
             defer { self.http.removeValue(forKey: id) }
             do {
-                let response = try await CodaPinnedHTTP.perform(url: url, method: method, headers: headers, body: body)
+                try self.checkTrust()
+                var response = try await CodaPinnedHTTP.perform(url: url, method: method, headers: headers, body: body,
+                    binary: options["binary"] as? Bool == true)
+                try self.checkTrust()
+                if let text = response["body"] as? String,
+                   let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { response["body"] = json }
                 try Task.checkCancellation()
                 self.replyHTTP(id, error: nil, response: response)
             } catch {

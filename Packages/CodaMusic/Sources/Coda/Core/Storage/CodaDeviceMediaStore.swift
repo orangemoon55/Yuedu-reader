@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 /// Foundation-only policy/storage layer. No account, browser, credentials, or media network.
 enum CodaDeviceMediaError: LocalizedError {
@@ -26,6 +27,18 @@ struct CodaSourceManifest: Codable, Hashable, Identifiable {
     let id: String
     let name: String
     let providers: [CodaSourceProvider]
+    // Optional additions preserve the existing manifest-v1 and UUID payloads.
+    var enabled: Bool? = nil
+    var approved: Bool? = nil
+    var payloadName: String? = nil
+    var summary: String? = nil
+    var version: String? = nil
+    var author: String? = nil
+    var homepage: String? = nil
+    var sourceURL: String? = nil
+    var importedAt: Date? = nil
+    var isEnabled: Bool { enabled ?? true }
+    var isApproved: Bool { approved ?? true }
 
     static func providers(from json: String) throws -> [CodaSourceProvider] {
         guard json.utf8.count <= 64 * 1024,
@@ -52,8 +65,23 @@ struct CodaSourceManifest: Codable, Hashable, Identifiable {
 
     func validate() throws {
         guard CodaMediaPolicy.uuid(id), CodaMediaPolicy.displayText(name),
-              !providers.isEmpty, providers.count <= 30,
-              Set(providers.map(\.id)).count == providers.count else { throw CodaDeviceMediaError.invalidManifest }
+              providers.count <= 30,
+              Set(providers.map(\.id)).count == providers.count,
+              isApproved || !isEnabled else { throw CodaDeviceMediaError.invalidManifest }
+        if let payloadName {
+            guard payloadName.hasSuffix(".js"), CodaMediaPolicy.uuid(String(payloadName.dropLast(3))) else {
+                throw CodaDeviceMediaError.invalidManifest
+            }
+        }
+        if let sourceURL {
+            guard let url = URL(string: sourceURL), CodaSourceNetworkPolicy.allowedURL(url) else {
+                throw CodaDeviceMediaError.invalidManifest
+            }
+        }
+        if providers.isEmpty {
+            guard !isEnabled, !isApproved else { throw CodaDeviceMediaError.invalidManifest }
+            return
+        }
         let values = Dictionary(uniqueKeysWithValues: providers.map { p in
             (p.id, ["name": p.name, "actions": p.actions, "qualitys": p.qualities, "type": "music"] as [String: Any])
         })
@@ -62,13 +90,76 @@ struct CodaSourceManifest: Codable, Hashable, Identifiable {
     }
 }
 
+/// Volatile authority; never persisted with tracks, URLs or credentials.
+struct CodaSourceLease: Hashable, Sendable {
+    let sourceID: String
+    let provider: String
+    let payloadName: String
+    let trustEpoch: UUID
+}
+
 struct CodaCustomTrackReference: Codable, Hashable {
     let sourceID: String
     let provider: String
     /// Safe resolver metadata only: never an address, header, cookie or token.
     let musicInfoJSON: String
+
+    /// The provider-owned song key is deliberately separate from resolver metadata.
+    /// It is extracted only from fields that the provider uses as a song identifier;
+    /// titles, artists, albums, quality and duration are never fallback identity.
+    var stableSongID: String? {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(musicInfoJSON.utf8)) as? [String: Any] else {
+            return nil
+        }
+        return Self.stableSongID(in: object, provider: provider)
+    }
+
+    private static func scalar(_ value: Any?) -> String? {
+        let text: String
+        if let string = value as? String {
+            text = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if let number = value as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite,
+                  number.doubleValue.rounded() == number.doubleValue {
+            text = number.stringValue
+        } else { return nil }
+        guard CodaMediaPolicy.identifier(text), text != "0" else { return nil }
+        return text
+    }
+    private static func firstScalar(_ keys: [String], in object: [String: Any]) -> String? {
+        for key in keys { if let value = scalar(object[key]) { return value } }
+        return nil
+    }
+    private static func stableSongID(in object: [String: Any], provider: String) -> String? {
+        guard object["source"] == nil || object["source"] as? String == provider else { return nil }
+        switch provider {
+        case "wy":
+            return firstScalar(["id", "songmid"], in: object)
+        case "kw":
+            return firstScalar(["id"], in: object)
+        case "tx":
+            return firstScalar(["songmid", "strMediaMid", "songId"], in: object)
+        case "kg":
+            // nativeLXMetadata emits hash plus songmid = hash OR a real audio ID.
+            // albumAudioId is runtime-only, not a persisted identifier field.
+            guard let hash = firstScalar(["hash"], in: object), hash.utf8.count == 32,
+                  hash.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }) else { return nil }
+            guard let mid = firstScalar(["songmid"], in: object) else { return "hash:" + hash.lowercased() }
+            return mid.caseInsensitiveCompare(hash) == .orderedSame ? "hash:" + hash.lowercased() : "audio:" + mid
+        case "mg":
+            // Canonical copyrightId admission is not evidence of a stable song key.
+            // No current adapter/fixture establishes a Migu identity schema.
+            return nil
+        default: return nil
+        }
+    }
+    /// Stable search key only. Full payload identity still protects async results.
+    var searchDedupIdentity: String? {
+        guard let stableSongID else { return nil }
+        return [sourceID, provider, stableSongID].map { "\($0.utf8.count):\($0)" }.joined()
+    }
     var scopedIdentity: String {
-        // Length-prefixed identity is unambiguous even when song metadata contains separators.
+        // Resolver metadata remains opaque; this helper is only for transient caches.
         [sourceID, provider, musicInfoJSON].map { "\($0.utf8.count):\($0)" }.joined()
     }
     func validate() throws {
@@ -225,6 +316,25 @@ final class CodaDeviceMediaStore {
     private let fm = FileManager.default
     private let manifestWriter: (Data, URL) throws -> Void
     private var manifestURL: URL { directory.appendingPathComponent("manifest-v1.json") }
+    private var trustEpochs: [String: UUID] = [:]
+
+    func lease(sourceID: String, provider: String) throws -> CodaSourceLease {
+        guard let source = manifest.sources.first(where: { $0.id == sourceID }),
+              source.isEnabled, source.isApproved,
+              source.providers.contains(where: { $0.id == provider }) else { throw CodaDeviceMediaError.unavailable }
+        let epoch = trustEpochs[sourceID] ?? UUID()
+        trustEpochs[sourceID] = epoch
+        return CodaSourceLease(sourceID: sourceID, provider: provider,
+            payloadName: source.payloadName ?? source.id + ".js", trustEpoch: epoch)
+    }
+    func checkLease(_ lease: CodaSourceLease) throws {
+        try Task.checkCancellation()
+        guard let source = manifest.sources.first(where: { $0.id == lease.sourceID }),
+              source.isEnabled, source.isApproved,
+              (source.payloadName ?? source.id + ".js") == lease.payloadName,
+              trustEpochs[lease.sourceID] == lease.trustEpoch,
+              source.providers.contains(where: { $0.id == lease.provider }) else { throw CodaDeviceMediaError.unavailable }
+    }
 
     init(directory: URL, manifestWriter: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: [.atomic]) }) throws {
         self.manifestWriter = manifestWriter
@@ -249,7 +359,7 @@ final class CodaDeviceMediaStore {
               Set(next.sources.map(\.id)).count == next.sources.count,
               Set(next.audio.map(\.id)).count == next.audio.count,
               next.selectedSourceID == nil || next.sources.contains(where: { $0.id == next.selectedSourceID }) else { throw CodaDeviceMediaError.invalidManifest }
-        for source in next.sources { try source.validate(); try CodaMediaPolicy.regularFile(payload(source.id + ".js")) }
+        for source in next.sources { try source.validate(); try CodaMediaPolicy.regularFile(payload(source.payloadName ?? source.id + ".js")) }
         for audio in next.audio { try audio.validate(); try CodaMediaPolicy.regularFile(payload(audio.filename)) }
     }
     private func payload(_ filename: String) throws -> URL {
@@ -263,6 +373,11 @@ final class CodaDeviceMediaStore {
         let data = try JSONEncoder().encode(next)
         guard data.count <= 4 * 1024 * 1024 else { throw CodaDeviceMediaError.invalidManifest }
         try manifestWriter(data, manifestURL)
+        // Rotate only after a successful durable mutation. Disable/re-enable is
+        // a new trust grant even when the immutable payload did not change.
+        for old in manifest.sources where next.sources.first(where: { $0.id == old.id }) != old {
+            trustEpochs[old.id] = UUID()
+        }
         manifest = next
     }
     @discardableResult
@@ -271,7 +386,7 @@ final class CodaDeviceMediaStore {
         let source = CodaSourceManifest(id: UUID().uuidString.lowercased(), name: name,
             providers: try CodaSourceManifest.providers(from: initializationJSON))
         try source.validate()
-        let file = try payload(source.id + ".js")
+        let file = try payload(source.payloadName ?? source.id + ".js")
         guard !fm.fileExists(atPath: file.path) else { throw CodaDeviceMediaError.invalidFile }
         do {
             try Data(script.utf8).write(to: file, options: [.atomic])
@@ -281,16 +396,76 @@ final class CodaDeviceMediaStore {
             return source
         } catch { try? fm.removeItem(at: file); throw error }
     }
+    /// Import never evaluates code. A replacement preserves its stable source ID,
+    /// but stages a new immutable payload and requires fresh explicit approval.
+    @discardableResult
+    func stageSource(script: String, fallbackName: String, sourceURL: String? = nil) throws -> CodaSourceManifest {
+        try CodaMediaPolicy.validateScript(script)
+        let header = CustomSourceStore.header(of: script)
+        let title = CodaMediaPolicy.normalizedDisplayText(header["name"] ?? fallbackName)
+        let name = title.isEmpty ? "未命名音源" : String(title.prefix(48))
+        let previous = manifest.sources.first { $0.name == name }
+        var source = CodaSourceManifest(id: previous?.id ?? UUID().uuidString.lowercased(), name: name, providers: [])
+        source.enabled = false; source.approved = false
+        source.payloadName = UUID().uuidString.lowercased() + ".js"
+        source.summary = String((header["description"] ?? "").prefix(200))
+        source.version = String((header["version"] ?? "").prefix(24))
+        source.author = String((header["author"] ?? "").prefix(48))
+        source.homepage = String((header["homepage"] ?? "").prefix(200))
+        source.sourceURL = sourceURL; source.importedAt = Date()
+        let file = try payload(source.payloadName!)
+        do {
+            try Data(script.utf8).write(to: file, options: [.atomic])
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+            var next = manifest
+            if let index = next.sources.firstIndex(where: { $0.id == source.id }) { next.sources[index] = source }
+            else { next.sources.append(source) }
+            if next.selectedSourceID == source.id { next.selectedSourceID = nil }
+            try commit(next)
+        } catch { try? fm.removeItem(at: file); throw error }
+        if let previous { try? fm.removeItem(at: payload(previous.payloadName ?? previous.id + ".js")) }
+        return source
+    }
+    func approveSource(_ id: String, expectedScript: String, initializationJSON: String) throws {
+        guard let index = manifest.sources.firstIndex(where: { $0.id == id }),
+              try script(for: id) == expectedScript else { throw CodaDeviceMediaError.unavailable }
+        let old = manifest.sources[index]
+        var source = CodaSourceManifest(id: old.id, name: old.name,
+            providers: try CodaSourceManifest.providers(from: initializationJSON), enabled: true, approved: true,
+            payloadName: old.payloadName, summary: old.summary, version: old.version, author: old.author,
+            homepage: old.homepage, sourceURL: old.sourceURL, importedAt: old.importedAt)
+        source.enabled = true
+        var next = manifest; next.sources[index] = source; next.selectedSourceID = id; try commit(next)
+    }
+    func setSourceEnabled(_ id: String, _ enabled: Bool) throws {
+        guard let index = manifest.sources.firstIndex(where: { $0.id == id }),
+              !enabled || manifest.sources[index].isApproved else { throw CodaDeviceMediaError.unavailable }
+        var next = manifest; next.sources[index].enabled = enabled
+        if !enabled && next.selectedSourceID == id { next.selectedSourceID = nil }
+        try commit(next)
+    }
+    func moveSources(from offsets: IndexSet, to destination: Int) throws {
+        guard destination >= 0, destination <= manifest.sources.count,
+              offsets.allSatisfy({ manifest.sources.indices.contains($0) }) else { throw CodaDeviceMediaError.invalidManifest }
+        let moving = offsets.sorted().map { manifest.sources[$0] }
+        var next = manifest
+        for index in offsets.sorted(by: >) { next.sources.remove(at: index) }
+        next.sources.insert(contentsOf: moving, at: destination - offsets.filter { $0 < destination }.count)
+        try commit(next)
+    }
     func script(for id: String) throws -> String {
-        guard manifest.sources.contains(where: { $0.id == id }) else { throw CodaDeviceMediaError.unavailable }
-        return try CodaMediaPolicy.readScript(payload(id + ".js"))
+        guard let source = manifest.sources.first(where: { $0.id == id }) else { throw CodaDeviceMediaError.unavailable }
+        return try CodaMediaPolicy.readScript(payload(source.payloadName ?? id + ".js"))
     }
     func selectSource(_ id: String?) throws {
+        if let id {
+            guard manifest.sources.contains(where: { $0.id == id && $0.isEnabled && $0.isApproved }) else { throw CodaDeviceMediaError.unavailable }
+        }
         var next = manifest; next.selectedSourceID = id; try commit(next)
     }
     func removeSource(_ id: String) throws {
-        guard manifest.sources.contains(where: { $0.id == id }) else { throw CodaDeviceMediaError.unavailable }
-        let file = try payload(id + ".js")
+        guard let source = manifest.sources.first(where: { $0.id == id }) else { throw CodaDeviceMediaError.unavailable }
+        let file = try payload(source.payloadName ?? id + ".js")
         var next = manifest; next.sources.removeAll { $0.id == id }
         if next.selectedSourceID == id { next.selectedSourceID = nil }
         try commit(next)

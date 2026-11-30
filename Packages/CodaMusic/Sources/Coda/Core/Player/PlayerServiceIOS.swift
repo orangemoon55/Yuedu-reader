@@ -221,6 +221,24 @@ final class PlayerService: ObservableObject {
 
     var hasCurrentTrack: Bool { currentTrack != nil }
 
+    /// Captured alongside rendered lyric lines. The deck UUID belongs to the
+    /// actual installed stream (including a same-track reload); resolution and
+    /// lyric-request identities also invalidate stale rows without UI tokens.
+    var nowPlayingLyricSeekIdentity: NowPlayingLyricSeekIdentity? {
+        Self.lyricSeekIdentity(track: currentTrack, engine: engine, generation: resolveGeneration,
+            lyricsRequestID: lyricsRequestID, sessionValid: isCurrentPlaybackResolution(resolveGeneration))
+    }
+
+    @MainActor
+    static func lyricSeekIdentity(track: Track?, engine: AudioPlaybackDeck, generation: Int,
+                                  lyricsRequestID: UUID, sessionValid: Bool) -> NowPlayingLyricSeekIdentity? {
+        guard let track, let itemID = engine.itemID,
+              engine.itemIdentifier == track.id, engine.isReady,
+              sessionValid else { return nil }
+        return NowPlayingLyricSeekIdentity(track: AnyHashable(track), playbackItemID: itemID,
+            generation: generation, lyricsRequestID: lyricsRequestID)
+    }
+
     // MARK: - Engine
 
     private let engine = AudioPlaybackDeck()
@@ -232,6 +250,22 @@ final class PlayerService: ObservableObject {
         if let pendingSeek, engine.itemID == pendingSeek.itemID { return pendingSeek.target }
         return engine.currentPlaybackTime ?? progress
     }
+    #if DEBUG
+    /// Read-only native state for the explicit local-WAV UI fixture. Never use
+    /// the optimistic progress/livePlaybackTime or assign readiness/seek state.
+    var nowPlayingUITestNativeSnapshot: String {
+        guard CodaPaths.isNowPlayingUITestFixture else { return "{}" }
+        let nativeTime = engine.currentPlaybackTime ?? -1
+        let value: [String: Any] = ["item": engine.itemID?.uuidString ?? "",
+            "ready": engine.isReady, "time": nativeTime.isFinite ? nativeTime : -1,
+            "pending": pendingSeek != nil, "generation": resolveGeneration,
+            "request": lyricsRequestID.uuidString, "offset": lyricsTimeOffset,
+            "duration": duration.isFinite ? duration : 0]
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else { return "{}" }
+        return String(data: data, encoding: .utf8) ?? "{}"
+    }
+    #endif
+
     private var pendingSeek: (target: TimeInterval, itemID: UUID)?
     private var seekCompletion: (@MainActor () -> Void)?
     private var clockSampling: Task<Void, Never>?
@@ -241,9 +275,37 @@ final class PlayerService: ObservableObject {
     private var engineInstallationID = UUID()
     private var resolveGeneration = 0
     private var customMediaFile: CodaEphemeralAudio?
+    private var customAcquisition: CodaSourceAcquisition?
+    /// Identity of the currently serving custom acquisition, not browse selection.
+    var activeCustomQualityIdentity: ObjectIdentifier? {
+        guard let acquisition = customAcquisition,
+              (currentTrack?.customSource == acquisition.reference || currentUnblockSourceID == .custom),
+              isCurrentPlaybackResolution(resolveGeneration) else { return nil }
+        return ObjectIdentifier(acquisition)
+    }
+
+    func activeCustomQualityOptions() async -> [AudioQualityOption] {
+        guard let acquisition = customAcquisition, let identity = activeCustomQualityIdentity,
+              let track = currentTrack else { return [] }
+        let generation = resolveGeneration
+        do {
+            try acquisition.check()
+            let result = try await CodaDeviceMediaLibrary.shared.qualityOptions(
+                acquisition.reference, durationMS: track.durationMS)
+            try acquisition.check()
+            guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity,
+                  currentTrack?.id == track.id, customAcquisition === acquisition,
+                  activeCustomQualityIdentity == identity else { return [] }
+            return result
+        } catch { return [] }
+    }
+
+    private var sourceTrustObservation: AnyCancellable?
+    @Published private(set) var customArtworkData: Data?
     private var playbackProviderSession: PlaybackProviderSession?
     private func isCurrentPlaybackResolution(_ generation: Int) -> Bool {
         guard generation == resolveGeneration else { return false }
+        if let customAcquisition, (try? customAcquisition.check()) == nil { return false }
         if currentTrack?.isDeviceMedia == true { return true }
         guard let playbackProviderSession else { return false }
         return (try? playbackProviderSession.check()) != nil
@@ -291,10 +353,17 @@ final class PlayerService: ObservableObject {
 
     private enum ResolvedURLLoadResult {
         case loaded
+        case failed
         case superseded
     }
 
     private init() {
+        sourceTrustObservation = NotificationCenter.default.publisher(for: CodaDeviceMediaLibrary.sourceRevokedNotification)
+            .sink { [weak self] notification in
+                guard let self, let sourceID = notification.object as? String,
+                      self.customAcquisition?.lease.sourceID == sourceID || self.currentTrack?.customSource?.sourceID == sourceID else { return }
+                self.revokeCustomPlayback()
+            }
         sleepTimer.onDeadlineReached = { [weak self] in
             self?.pause()
         }
@@ -372,7 +441,12 @@ final class PlayerService: ObservableObject {
         restoreState()
         // Restoring a paused session does not call startPlaying. Its lyrics
         // still need to load before the player is opened for the first time.
-        Task { await loadCurrentLyricsIfNeeded() }
+        Task {
+            #if DEBUG
+            if CodaPaths.isNowPlayingUITestFixture { await prepareNowPlayingUIFixture(); return }
+            #endif
+            await loadCurrentLyricsIfNeeded()
+        }
     }
 
     /// Set while the user drags the seek bar so the time observer doesn't fight the thumb.
@@ -439,6 +513,58 @@ final class PlayerService: ObservableObject {
         releaseCurrentPlaybackResources()
         NowPlayingManager.shared.detach()
     }
+
+    #if DEBUG
+    /// A real imported PCM file and authored LRC, not synthetic readiness/identity/seek.
+    /// Only the explicit UI-test launch flag reaches this isolated library.
+    private func prepareNowPlayingUIFixture() async {
+        guard CodaPaths.isNowPlayingUITestFixture else { return }
+        do {
+            let library = CodaDeviceMediaLibrary.shared
+            let title = "CodaOfflineLyricsFixture"
+            if !library.audio.contains(where: { $0.title == title }) {
+                let file = CodaPaths.applicationSupport.appendingPathComponent(title + ".wav")
+                try FileManager.default.createDirectory(at: CodaPaths.applicationSupport, withIntermediateDirectories: true)
+                defer { try? FileManager.default.removeItem(at: file) }
+                let sampleRate: UInt32 = 16_000, payload: UInt32 = 16_000 * 120 * 2
+                var data = Data()
+                func tag(_ value: String) { data.append(contentsOf: value.utf8) }
+                func u16(_ value: UInt16) {
+                    data.append(UInt8(value & 255)); data.append(UInt8((value >> 8) & 255))
+                }
+                func u32(_ value: UInt32) {
+                    for shift in stride(from: 0, to: 32, by: 8) { data.append(UInt8((value >> shift) & 255)) }
+                }
+                tag("RIFF"); u32(36 + payload); tag("WAVEfmt "); u32(16)
+                u16(1); u16(1); u32(sampleRate); u32(sampleRate * 2); u16(2); u16(16)
+                tag("data"); u32(payload); data.append(Data(repeating: 0, count: Int(payload)))
+                try data.write(to: file, options: [.atomic])
+                try library.importAudio(file)
+            }
+            guard let audio = library.audio.first(where: { $0.title == title }) else { throw CodaDeviceMediaError.invalidFile }
+            let track = audio.makeTrack()
+            play(tracks: [track], source: .none, startAt: track)
+            let generation = resolveGeneration
+            let deadline = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(12)) } catch { return }
+                guard let self, self.resolveGeneration == generation, !self.engine.isReady else { return }
+                self.clearEngine()
+            }
+            defer { deadline.cancel() }
+            if let resolution = trackResolution?.task { await resolution.value }
+            guard !Task.isCancelled, isCurrentPlaybackResolution(generation), engine.isReady,
+                  currentTrack == track else { throw CodaDeviceMediaError.unavailable }
+            pause()
+            let lrc = (0..<40).map { i in
+                let seconds = i * 3
+                return String(format: "[%02d:%02d.00]Offline lyric line %02d", seconds / 60, seconds % 60, i)
+            }.joined(separator: "\n")
+            lyricsRequestID = UUID()
+            displayLyrics(try AlternativeLyricsAPI.response(lrc: lrc))
+            updateLyricsCursor(at: livePlaybackTime)
+        } catch { ToastCenter.shared.show("UI fixture failed: " + error.localizedDescription) }
+    }
+    #endif
 
     // MARK: - Entry points
 
@@ -667,6 +793,12 @@ final class PlayerService: ObservableObject {
         settings.alwaysHighestAudioQuality = alwaysHighest
         if let quality { settings.audioQuality = quality }
         guard let track = currentTrack else { return }
+        if track.customSource != nil || currentUnblockSourceID == .custom {
+            guard let acquisition = customAcquisition, activeCustomQualityIdentity != nil else { return }
+            await switchCustomAudioQuality(track: track, old: acquisition,
+                preferredQuality: settings.preferredPlaybackQuality, alwaysHighest: alwaysHighest)
+            return
+        }
         guard !track.isDeviceMedia else { return }
         guard networkState.connected else {
             ToastCenter.shared.show("音质偏好已保存，联网播放时生效")
@@ -812,6 +944,111 @@ final class PlayerService: ObservableObject {
         catch {
             guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
             ToastCenter.shared.show("音质切换失败，继续原音质播放")
+        }
+    }
+
+    /// Explicit custom tracks and native-track custom fallback share one replacement transaction.
+    /// The old file stays retained until the new deck reports success; published quality stays old
+    /// until commit. Never restart either deck after ownership or lease has been superseded.
+    private func switchCustomAudioQuality(track: Track, old: CodaSourceAcquisition,
+                                          preferredQuality: AudioQuality, alwaysHighest: Bool) async {
+        guard networkState.connected, engine.hasCurrentItem, !isBuffering else {
+            ToastCenter.shared.show("音质偏好已保存，下次载入时生效")
+            return
+        }
+        let generation = resolveGeneration
+        let explicit = track.customSource == old.reference
+        let expectedSourceID = currentUnblockSourceID
+        guard explicit || (track.customSource == nil && expectedSourceID == .custom) else { return }
+        func owns(_ acquisition: CodaSourceAcquisition) -> Bool {
+            let sameSource = explicit
+                ? currentTrack?.customSource == old.reference
+                : currentTrack?.customSource == nil && currentUnblockSourceID == .custom
+            return generation == resolveGeneration && currentTrack?.id == track.id
+                && currentTrack?.musicIdentity == track.musicIdentity && sameSource
+                && customAcquisition === acquisition && isCurrentPlaybackResolution(generation)
+        }
+        guard owns(old) else { return }
+        isSwitchingAudioQuality = true
+        defer { isSwitchingAudioQuality = false; isReplacingQualityStream = false }
+        do {
+            try old.check()
+            let next = try await CodaDeviceMediaLibrary.shared.acquire(old.reference,
+                preferredQuality: preferredQuality, alwaysHighest: alwaysHighest,
+                durationMS: track.durationMS)
+            guard owns(old) else { return }
+            try old.check(); try next.check()
+            guard next.reference == old.reference, next.lease == old.lease else { return }
+
+            let position = livePlaybackTime
+            let oldDuration = duration
+            let oldQuality = servedQuality
+            let oldQishuiOption = servedQishuiQualityOption
+            let oldBitrate = reportingBitrate
+            let oldTrial = isTrial
+            let oldUnblock = unblockSource
+            let oldExternalTitle = externalQualityTitle
+            let oldExternalBitrate = externalBitrate
+            let oldSourceID = currentUnblockSourceID
+            // Install callbacks must know that this transaction owns failure/rollback.
+            isReplacingQualityStream = true
+            customAcquisition = next
+            customMediaFile = next.media
+            let installed = await installResolvedAsset(AVURLAsset(url: next.media.url), for: track,
+                generation: generation, durationMS: track.durationMS, resumeAt: position)
+            guard owns(next) else { return }
+            try next.check(); try old.check()
+            switch installed {
+            case .loaded:
+                servedQuality = next.quality?.rawValue
+                servedQishuiQualityOption = nil
+                if oldSourceID == .custom {
+                    externalQualityTitle = next.title
+                    externalBitrate = next.bitrate
+                    reportingBitrate = next.bitrate.map { $0 / 1000 }
+                }
+                scheduleLyricsResync()
+                persistState()
+            case .superseded:
+                return
+            case .failed:
+                // Transfer ownership back only while the original lease is still valid.
+                try old.check()
+                customAcquisition = old
+                customMediaFile = old.media
+                servedQuality = oldQuality
+                servedQishuiQualityOption = oldQishuiOption
+                reportingBitrate = oldBitrate
+                isTrial = oldTrial
+                unblockSource = oldUnblock
+                currentUnblockSourceID = oldSourceID
+                externalQualityTitle = oldExternalTitle
+                externalBitrate = oldExternalBitrate
+                duration = oldDuration
+                progress = position
+                NowPlayingManager.shared.updateMetadata(for: track, duration: oldDuration)
+                let restored = await installResolvedAsset(AVURLAsset(url: old.media.url), for: track,
+                    generation: generation, durationMS: nil, resumeAt: position)
+                guard owns(old) else { return }
+                try old.check()
+                switch restored {
+                case .loaded:
+                    scheduleLyricsResync()
+                    persistState()
+                    ToastCenter.shared.show("自定义音源切换音质失败，已恢复原音源")
+                case .superseded:
+                    return
+                case .failed:
+                    // Keep the user's play/pause intent and the last known position.
+                    NowPlayingManager.shared.updateElapsed(position, rate: Double(engine.rate))
+                    persistState()
+                    ToastCenter.shared.show("音质切换失败，请重试播放")
+                }
+            }
+        } catch {
+            // A revoked/superseded transaction must not write stale UI or roll back.
+            guard owns(old) else { return }
+            ToastCenter.shared.show("自定义音源暂不支持此音质，继续原音质播放")
         }
     }
 
@@ -1166,6 +1403,8 @@ final class PlayerService: ObservableObject {
         clearEngine()
         releaseCurrentPlaybackResources()
         customMediaFile = nil
+        customAcquisition = nil
+        customArtworkData = nil
         currentTrack = track
         playbackAccountID = track.isDeviceMedia ? nil : AccountStore.shared.profile?.userId
         progress = resumeAt
@@ -1238,11 +1477,15 @@ final class PlayerService: ObservableObject {
         // Always re-resolve. Never pass this URL into persistent provider/cache metadata.
         if let reference = track.customSource {
             do {
-                let url = try await CodaDeviceMediaLibrary.shared.resolve(reference)
+                let acquisition = try await CodaDeviceMediaLibrary.shared.acquire(reference,
+                    preferredQuality: SettingsManager.shared.preferredPlaybackQuality,
+                    alwaysHighest: SettingsManager.shared.alwaysHighestAudioQuality, durationMS: track.durationMS)
+                try acquisition.check()
                 guard isCurrentPlaybackResolution(generation) else { return }
-                let media = try await CodaPinnedMediaDownload.download(url)
-                guard isCurrentPlaybackResolution(generation) else { return }
+                let media = acquisition.media
+                customAcquisition = acquisition
                 customMediaFile = media
+                servedQuality = acquisition.quality?.rawValue
                 _ = await installResolvedAsset(AVURLAsset(url: media.url), for: track, generation: generation,
                     durationMS: track.durationMS, resumeAt: resumeAt)
             } catch {
@@ -1419,6 +1662,14 @@ final class PlayerService: ObservableObject {
         servedQuality = unblocked.quality?.rawValue
         isTrial = false
 
+        if let acquisition = unblocked.customAcquisition {
+            do { try acquisition.check() } catch { return false }
+            customAcquisition = acquisition; customMediaFile = acquisition.media
+            let result = await installResolvedAsset(AVURLAsset(url: acquisition.media.url), for: track,
+                generation: generation, durationMS: track.durationMS, resumeAt: resumeAt)
+            if case .loaded = result { return true }
+            return false
+        }
         let loadResult = await loadResolvedURL(
             track,
             url: unblocked.url,
@@ -1605,7 +1856,7 @@ final class PlayerService: ObservableObject {
             if isPlaying { scrobbleStartIfNeeded() }
             zzTrace("install loaded t=\(String(describing: engine.currentPlaybackTime)) progress=\(progress)")
         }
-        return loaded ? .loaded : .superseded
+        return loaded ? .loaded : .failed
     }
 
     private func handleUnblockItemFailure(
@@ -1755,7 +2006,40 @@ final class PlayerService: ObservableObject {
         await loadLyrics(for: track, generation: resolveGeneration)
     }
 
+    /// A revoked source grant cannot resume from an already downloaded file.
+    private func revokeCustomPlayback() {
+        resolveGeneration += 1
+        trackResolution?.task.cancel(); trackResolution = nil
+        lyricsRequestID = UUID()
+        isPlaying = false; isBuffering = false
+        clearEngine()
+        releaseCurrentPlaybackResources()
+        lyricsLoad?.task.cancel(); lyricsLoad = nil
+        customAcquisition = nil; customMediaFile = nil; customArtworkData = nil
+        lyrics = nil
+        persistState()
+    }
+
     private func loadLyrics(for track: Track, generation: Int, userInitiated: Bool = false) async {
+        if let ref = track.customSource {
+            let customRequestID = UUID()
+            lyricsRequestID = customRequestID
+            lyricsSourceLoading = true
+            defer { if lyricsRequestID == customRequestID { lyricsSourceLoading = false } }
+            do {
+                let supplement = try await CodaDeviceMediaLibrary.shared.supplements(for: ref)
+                try Task.checkCancellation()
+                try CodaDeviceMediaLibrary.shared.checkLease(supplement.lease)
+                guard generation == resolveGeneration, lyricsRequestID == customRequestID,
+                      currentTrack?.customSource == ref, supplement.identity == ref.scopedIdentity else { return }
+                if let text = supplement.lyric {
+                    displayLyrics(try AlternativeLyricsAPI.response(lrc: text))
+                    updateLyricsCursor(at: livePlaybackTime)
+                }
+                customArtworkData = supplement.artworkData
+            } catch { /* Optional same-source metadata never invokes platform guessing. */ }
+            return
+        }
         guard !track.isDeviceMedia else { return }
         guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
         if let pending = lyricsLoad, pending.trackID == track.id, pending.generation == generation {
@@ -2295,6 +2579,13 @@ final class PlayerService: ObservableObject {
     }
 
     private static var stateFileURL: URL {
+        #if DEBUG
+        if CodaPaths.isNowPlayingUITestFixture {
+            let root = CodaPaths.applicationSupport
+            try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            return root.appendingPathComponent("player-state.json")
+        }
+        #endif
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Coda", isDirectory: true)
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)

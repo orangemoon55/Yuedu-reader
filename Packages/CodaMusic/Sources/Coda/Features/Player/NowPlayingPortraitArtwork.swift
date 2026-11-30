@@ -16,8 +16,8 @@ enum NowPlayingPortraitLyricsSwipe {
 
     static func targetVisibility(translation: CGSize, expanded: Bool) -> Bool? {
         guard isHorizontal(translation), abs(translation.width) >= minimumTravel else { return nil }
-        if !expanded && translation.width > 0 { return true }
-        if expanded && translation.width < 0 { return false }
+        if !expanded && translation.width < 0 { return true }
+        if expanded && translation.width > 0 { return false }
         return nil
     }
 }
@@ -72,14 +72,15 @@ struct PortraitLyricsEntranceID: Equatable {
     let prepared: Bool
 }
 
-/// Read-only flowing lyrics. Playback follows the cursor unless the user is
-/// browsing; a vertical drag suspends following, then resumes after an idle
-/// interval. There are no row buttons, tap recognizers or seek operations.
+/// Flowing lyrics follow the playback cursor unless the user is browsing.
+/// The portrait full page exposes a guarded tap-to-seek callback; its caller
+/// owns the rendered/current audio-instance check, never this scroll view.
 struct NowPlayingPortraitLyrics: View {
     let lyrics: ParsedLyrics?
     @ObservedObject var cursor: LyricsCursor
     let expanded: Bool
     let loadFailed: Bool
+    var onSeek: ((LyricLine) -> Void)? = nil
     @ScaledMetric(relativeTo: .title3) private var lineSize: CGFloat = 18
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -131,7 +132,7 @@ struct NowPlayingPortraitLyrics: View {
                         browsing = false
                         if expanded && !voiceOver { focus(lyrics: lyrics, proxy: proxy, animated: true) }
                     }
-                    .accessibilityIdentifier(expanded ? "portraitFullLyricsReadOnly" : "portraitLyricsPreview")
+                    .accessibilityIdentifier(expanded ? "portraitFullLyrics" : "portraitLyricsPreview")
                 }
             } else {
                 VStack(spacing: 12) {
@@ -165,19 +166,30 @@ struct NowPlayingPortraitLyrics: View {
             Text(line.text)
                 .font(.system(size: lineSize + (active ? 2 : 0), weight: .semibold))
                 .foregroundStyle(active ? Color(red: 1, green: 0.83, blue: 0)
-                                 : contrast == .increased ? Color.white.opacity(0.92) : Color.black.opacity(0.90))
+                                 : Color.white.opacity(contrast == .increased ? 1 : 0.92))
             if let translation = line.translation, !translation.isEmpty {
                 Text(translation)
                     .font(.body)
-                    .foregroundStyle(.white.opacity(active ? 0.85 : 0.50))
+                    .foregroundStyle(.white.opacity(contrast == .increased ? 1 : active ? 0.96 : 0.92))
             }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard expanded, !dragging else { return }
+            onSeek?(line)
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(expanded && onSeek != nil ? .isButton : [])
+        .accessibilityAction {
+            guard expanded else { return }
+            onSeek?(line)
+        }
         .accessibilityValue(active ? "当前歌词" : "")
-        .accessibilityIdentifier("portraitReadOnlyLyric-\(index)")
+        .accessibilityHint(expanded && onSeek != nil ? "从这句开始播放" : "")
+        .accessibilityIdentifier("portraitSeekLyric-\(index)")
     }
 }
 
@@ -227,7 +239,7 @@ struct PortraitLyricsSwipeObserver: UIViewRepresentable {
             // Reject vertical intent before recognition, not merely at release.
             guard NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: translation.x, height: translation.y)),
                   NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: velocity.x, height: velocity.y)) else { return false }
-            return expanded ? translation.x < 0 : translation.x > 0
+            return expanded ? translation.x > 0 : translation.x < 0
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

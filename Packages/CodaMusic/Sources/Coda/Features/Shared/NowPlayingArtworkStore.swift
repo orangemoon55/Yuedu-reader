@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import CryptoKit
 
 /// Shares the current track artwork and palette between app surfaces.
 @MainActor
@@ -22,6 +23,7 @@ final class NowPlayingArtworkStore: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var artworkURL: String?
     private var artworkIsNeeded = false
+    private var customData: Data?
 
     init(
         player: PlayerService?,
@@ -32,15 +34,36 @@ final class NowPlayingArtworkStore: ObservableObject {
         self.imageLoader = imageLoader
 
         guard let player else { return }
-        player.$currentTrack
-            .sink { [weak self] track in
-                self?.update(trackID: track?.id, artworkURL: track?.album.picUrl)
+        player.$currentTrack.combineLatest(player.$customArtworkData)
+            .sink { [weak self] track, data in
+                guard let self else { return }
+                if track?.customSource != nil {
+                    self.updateCustomArtwork(trackID: track?.id, data: data)
+                } else {
+                    self.customData = nil
+                    self.update(trackID: track?.id, artworkURL: track?.album.picUrl)
+                }
             }
             .store(in: &cancellables)
     }
 
     convenience init() {
         self.init(player: PlayerService.shared)
+    }
+
+    private func updateCustomArtwork(trackID: Int?, data: Data?) {
+        guard self.trackID != trackID || customData != data else { return }
+        cancelArtworkLoad()
+        self.trackID = trackID; artworkURL = nil; customData = data
+        artwork = nil; colors = .fallback
+        loadCustomArtwork()
+    }
+
+    private func loadCustomArtwork() {
+        guard artworkIsNeeded, let data = customData, let image = PlatformImage(data: data) else { return }
+        artwork = image
+        let key = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        colors = ArtworkPalette.extract(from: image, cacheKey: "custom-memory:" + key)
     }
 
     func update(trackID: Int?, artworkURL: String?) {
@@ -74,6 +97,7 @@ final class NowPlayingArtworkStore: ObservableObject {
 
     private func loadArtworkForCurrentTrack() {
         guard artworkIsNeeded else { return }
+        if customData != nil { loadCustomArtwork(); return }
 
         guard let trackID,
               let artworkURL,

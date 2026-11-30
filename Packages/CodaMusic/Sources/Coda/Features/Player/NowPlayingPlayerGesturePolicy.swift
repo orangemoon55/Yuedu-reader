@@ -18,7 +18,8 @@ enum NowPlayingPlayerGesturePolicy {
         guard velocity.width.isFinite, velocity.height.isFinite else { return false }
         if NowPlayingPortraitLyricsSwipe.isHorizontal(translation),
            NowPlayingPortraitLyricsSwipe.isHorizontal(velocity) {
-            return expanded ? translation.width < 0 : translation.width > 0
+            return (expanded ? translation.width > 0 : translation.width < 0)
+                && translation.width * velocity.width > 0
         }
         return scrollAtTop && isDownward(translation) && isDownward(velocity)
     }
@@ -52,5 +53,29 @@ struct NowPlayingReferenceLyricsLayout {
         playSide = min(82, contentWidth * 0.26)
         transportHeight = max(64, playSide)
         controlsHeight = 52 + 12 + transportHeight + 18 + 44
+    }
+}
+
+/// A rendered lyric must still belong to this exact source resolution and
+/// installed audio item. Track IDs alone do not distinguish same-song reloads.
+struct NowPlayingLyricSeekIdentity: Hashable {
+    let track: AnyHashable
+    let playbackItemID: UUID
+    let generation: Int
+    let lyricsRequestID: UUID
+}
+
+enum NowPlayingLyricSeekPolicy {
+    static func target(lyricTime: TimeInterval, offset: TimeInterval, duration: TimeInterval,
+                       rendered: NowPlayingLyricSeekIdentity?, current: NowPlayingLyricSeekIdentity?,
+                       lyricsUnchanged: Bool, lineStillPresent: Bool) -> TimeInterval? {
+        guard let rendered, let current, rendered == current,
+              lyricsUnchanged, lineStillPresent,
+              lyricTime.isFinite, lyricTime >= 0,
+              offset.isFinite, duration.isFinite, duration > 0,
+              lyricTime <= duration else { return nil }
+        let seconds = lyricTime - offset
+        guard seconds.isFinite, seconds >= 0, seconds <= duration else { return nil }
+        return seconds
     }
 }

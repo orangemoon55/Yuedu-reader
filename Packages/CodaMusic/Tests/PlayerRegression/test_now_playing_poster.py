@@ -67,7 +67,7 @@ class PlayerPosterRegression(unittest.TestCase):
         old, new = functions(self.old), functions(self.view)
         for name in ["volumeControl", "phoneRegularLayout", "iPadRegularLayout", "desktopRegularLayout",
                      "landscapeLyricsColumn", "togglePlaylistPanel", "cancelScrubbing", "scrubber",
-                     "timeLabels", "loadArtwork", "applyArtwork"]:
+                     "timeLabels"]:
             with self.subTest(function=name):
                 self.assertIn(name, old)
                 self.assertEqual(old[name], new[name])
@@ -95,11 +95,11 @@ class PlayerPosterRegression(unittest.TestCase):
             '\n                }\n            }\n            .fixedSize', '\n            }\n            .fixedSize', 1)
         self.assertEqual(old[name], [restored], "All original non-phone branches and controls must remain exact")
 
-    def test_phone_full_lyrics_are_swipe_only_and_read_only(self):
+    def test_phone_full_lyrics_are_gesture_entered_and_instance_seekable(self):
         phone = self.view.split('private func phonePortraitLyricsLayout', 1)[1].split(
             'private var portraitShowsArtwork', 1)[0]
         self.assertIn('== .phone && size.height > size.width', self.view)
-        for forbidden in ['portraitLyricsToggle', 'AppleMusicLyricsColumn', 'onTapGesture', 'portraitControlsAutoHide']:
+        for forbidden in ['portraitLyricsToggle', 'AppleMusicLyricsColumn', 'portraitControlsAutoHide']:
             self.assertNotIn(forbidden, phone)
         for token in ['NowPlayingPlayerGestureObserver(expanded: portraitFullLyricsPresented,',
                       'contextID: AnyHashable(PhonePortraitGestureContext',
@@ -118,8 +118,28 @@ class PlayerPosterRegression(unittest.TestCase):
         self.assertEqual(self.view.count('phonePoster: true'), 2)
         source = read(PLAYER / 'NowPlayingPortraitArtwork.swift')
         readonly = source.split('struct NowPlayingPortraitLyrics:', 1)[1].split('struct PortraitLyricsSwipeObserver:', 1)[0]
-        for forbidden in ['onTapGesture', 'Button(', 'player.seek', 'cursor.seek']:
+        for forbidden in ['Button(', 'player.seek', 'cursor.seek']:
             self.assertNotIn(forbidden, readonly)
+        self.assertIn('.onTapGesture', readonly)
+        self.assertIn('guard expanded, !dragging else { return }', readonly)
+        self.assertIn('onSeek?(line)', readonly)
+        for token in ['let renderedLyrics = player.lyrics', 'let renderedIdentity = player.nowPlayingLyricSeekIdentity',
+                      'rendered: renderedIdentity, current: player.nowPlayingLyricSeekIdentity',
+                      'lyricsUnchanged: renderedLyrics == player.lyrics',
+                      'lineStillPresent: player.lyrics?.lines.contains(line) == true', 'player.seek(to: target)']:
+            self.assertIn(token, phone)
+        policy = read(PLAYER / 'NowPlayingPlayerGesturePolicy.swift')
+        self.assertIn('NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: expanded)', policy)
+        self.assertIn('expanded ? translation.width > 0 : translation.width < 0', policy)
+        self.assertIn('if !expanded && translation.width < 0 { return true }', source)
+        self.assertIn('if expanded && translation.width > 0 { return false }', source)
+        self.assertIn('abs(translation.width) >= minimumTravel', source)
+        ui = read(Path('Tests/iOS-UI/CodaNowPlayingLyricsTouchUITests.swift'))
+        self.assertEqual(ui.count('poster.swipeLeft()'), 3)
+        self.assertNotIn('poster.swipeRight()', ui)
+        self.assertIn('CGVector(dx: -104, dy: 5)', ui)
+        self.assertIn('CGVector(dx: 108, dy: 4)', ui)
+        self.assertNotIn('portraitFullLyricsReadOnly', ui)
         self.assertIn('.task(id: expanded)', readonly)
         self.assertIn('.onChange(of: cursor.activeIndex)', readonly)
         self.assertIn('guard expanded, !browsing, !voiceOver else { return }', readonly)
@@ -137,12 +157,59 @@ class PlayerPosterRegression(unittest.TestCase):
         self.assertNotIn('player.stop', observer)
 
     def test_native_engine_and_shared_integrations_are_not_replaced(self):
-        unchanged = [PLAYER / name for name in ["AppleMusicLyricsColumn.swift",
-            "IOSPlaybackQueueView.swift", "IOSSystemVolumeSlider.swift", "PlaybackDeviceButton.swift",
-            "SongCommentsColumn.swift", "NowPlayingTrackDestinationLinks.swift"]]
+        unchanged = [PLAYER / name for name in [
+            "IOSSystemVolumeSlider.swift", "SongCommentsColumn.swift", "NowPlayingTrackDestinationLinks.swift"]]
         for path in unchanged:
             with self.subTest(path=str(path)):
                 self.assertEqual(read(path), baseline(path))
+
+        # IR01 may add only the iOS instance-identity seek gate; reversing those
+        # exact deltas must recover the frozen aba source byte-for-byte, including macOS.
+        path = PLAYER / "AppleMusicLyricsColumn.swift"
+        current = read(path)
+        original = subprocess.check_output(
+            ["git", "show", f"{PARENT}:{path}"], cwd=ROOT).decode()
+        ir01_changes = [
+            ('''    #if os(iOS)
+    @ObservedObject private var player = PlayerService.shared
+    #else
+    private var player: PlayerService { .shared }
+    #endif''', '''    private var player: PlayerService { .shared }'''),
+            ('''            #if os(iOS)
+            let renderedIdentity = player.nowPlayingLyricSeekIdentity
+            #else
+            let renderedIdentity: NowPlayingLyricSeekIdentity? = nil
+            #endif
+''', ""),
+            ('''                                viewportHeight: viewport.size.height,
+                                playbackIdentity: renderedIdentity''',
+             '''                                viewportHeight: viewport.size.height'''),
+            ('''                                #if os(iOS)
+                                guard isPresented, player.showNowPlaying,
+                                      let target = NowPlayingLyricSeekPolicy.target(
+                                        lyricTime: line.time, offset: player.lyricsTimeOffset,
+                                        duration: player.duration, rendered: renderedIdentity,
+                                        current: player.nowPlayingLyricSeekIdentity,
+                                        lyricsUnchanged: lyrics == player.lyrics,
+                                        lineStillPresent: player.lyrics?.lines.contains(line) == true) else { return }
+                                #endif
+''', ""),
+            ('''                                #if os(iOS)
+                                player.seek(to: target)
+                                #else
+                                player.seek(to: line.time - player.lyricsTimeOffset)
+                                #endif''',
+             '''                                player.seek(to: line.time - player.lyricsTimeOffset)'''),
+            ('''    let playbackIdentity: NowPlayingLyricSeekIdentity?
+''', ""),
+            ('''            && lhs.playbackIdentity == rhs.playbackIdentity
+''', ""),
+        ]
+        for added, removed in ir01_changes:
+            with self.subTest(ir01_delta=added[:48]):
+                self.assertEqual(current.count(added), 1)
+                current = current.replace(added, removed, 1)
+        self.assertEqual(current, original, "IR01 is the only AppleMusicLyricsColumn delta; preserve every other byte")
 
         bar_path = PLAYER / "PlayerBar.swift"
         bar, old_bar = read(bar_path), parent_source(bar_path)
@@ -178,6 +245,41 @@ class PlayerPosterRegression(unittest.TestCase):
                       "MusicPlaybackRouting.preferredURL(for: track", "LyricsSource.saved(for: track)"]:
             self.assertIn(token, service)
 
+
+    def test_queue_and_route_changes_are_exact_requested_expansions(self):
+        frozen = "aba039a30629eaea78aba29579f2639c4e87335a"
+        def check(name, replacements):
+            path = PLAYER / name
+            current = read(path)
+            original = subprocess.check_output(["git", "show", f"{frozen}:{path}"], cwd=ROOT).decode()
+            for added, previous in replacements:
+                self.assertEqual(current.count(added), 1, (name, added))
+                current = current.replace(added, previous, 1)
+            self.assertEqual(current, original, name)
+        check("IOSPlaybackQueueView.swift", [
+            ("    #if os(iOS)\n    @State private var queueEditMode: EditMode = .inactive\n    #endif\n", ""),
+            ("                #if os(iOS)\n                EditButton()\n                    .environment(\\.editMode, $queueEditMode)\n                    .accessibilityIdentifier(\"inlineQueueEditButton\")\n                #endif\n", ""),
+            (".environment(\\.editMode, $queueEditMode)", ".environment(\\.editMode, .constant(.active))"),
+        ])
+        path = PLAYER / "PlaybackDeviceButton.swift"
+        old = functions(subprocess.check_output(["git", "show", f"{frozen}:{path}"], cwd=ROOT).decode())
+        new = functions(read(path))
+        self.assertEqual(set(old), set(new))
+        for name in old:
+            if name not in {"layoutSubviews", "updateUIView"}:
+                self.assertEqual(old[name], new[name], name)
+        route = new["layoutSubviews"][0]
+        for token in ["let side = max(0, min(44, min(bounds.width, bounds.height)))",
+                      "bounds.midX - side / 2", "bounds.midY - side / 2", "fallback.frame = routeFrame",
+                      "anchor.frame = routeFrame", "button.frame = bounds"]:
+            self.assertIn(token, route)
+        self.assertIn("view.centersIcon = centersIcon", new["updateUIView"][0])
+        source = read(path)
+        ios_source = source.split('#if os(macOS)', 1)[0]
+        original = subprocess.check_output(['git', 'show', f'{frozen}:{path}'], cwd=ROOT).decode()
+        self.assertEqual(source.split('#if os(macOS)', 1)[1], original.split('#if os(macOS)', 1)[1])
+        self.assertNotIn('.offset(x: showsName ? 0 : 4)', ios_source)
+        self.assertIn('centersIcon: !showsName', ios_source)
 
     def test_device_media_delta_in_newly_allowed_functions_is_exact(self):
         path = Path("Packages/CodaMusic/Sources/Coda/Core/Player/PlayerService.swift")

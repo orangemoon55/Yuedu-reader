@@ -53,7 +53,15 @@ struct NowPlayingView: View {
     @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = false
     @Environment(\.dynamicTypeSize) private var posterDynamicTypeSize
     @State private var loadedArtwork = CachedImageState()
+    @State private var loadedCustomArtwork: PlatformImage?
     @State private var loadedArtworkColors: ArtworkColors = .fallback
+    @State private var artworkLoadGeneration = UUID()
+    @State private var loadedArtworkIdentity: PortraitArtworkIdentity?
+    private struct PortraitArtworkIdentity: Hashable {
+        let track: Track?
+        let url: URL?
+        let customArtworkData: Data?
+    }
     @State private var portraitLyricsEntrancePresented = true
     @State private var portraitLyricsEntranceStartedAt: ContinuousClock.Instant?
     @State private var portraitLyricsExitStartedAt: ContinuousClock.Instant?
@@ -62,8 +70,8 @@ struct NowPlayingView: View {
     @State private var portraitControlsHeight: CGFloat = 320
     @State private var portraitControlsActivityGeneration = 0
     @State private var portraitControlsInteractionActive = false
-    // iPhone portrait uses a local, swipe-only read-only lyric page. Do not
-    // inherit the legacy single-column button's persisted choice.
+    // iPhone portrait uses a local lyric page with instance-guarded line seeks.
+    // Do not inherit the legacy single-column button's persisted choice.
     @State private var portraitFullLyricsPresented = false
     @Environment(\.accessibilityVoiceOverEnabled) private var playerVoiceOverEnabled
     #endif
@@ -84,10 +92,11 @@ struct NowPlayingView: View {
                 if usesPortraitLayout(size: geo.size), UIDevice.current.userInterfaceIdiom == .phone,
                    geo.size.height > geo.size.width {
                     if portraitFullLyricsPresented && iPadPanel == .lyrics && playlistTrack == nil {
-                        NowPlayingReferenceLyricsBackground(artwork: artworkImage)
+                        NowPlayingReferenceLyricsBackground(artwork: artworkImage,
+                            artworkKey: artworkThemeKey, colors: colors)
                     } else {
                         NowPlayingSoftMistBackground(artwork: artworkImage,
-                            artworkKey: player.currentTrack?.album.picUrl, colors: colors)
+                            artworkKey: artworkThemeKey, colors: colors)
                     }
                 } else if !backgroundIsExternal || (usesPortraitLayout(size: geo.size) && portraitShowsArtwork) {
                     backdrop
@@ -114,6 +123,20 @@ struct NowPlayingView: View {
             // stretch the ZStack and push the corner overlays off-screen.
             .frame(width: geo.size.width)
             .environment(\.playlistPanelSelected, playlistTrack != nil)
+            #if DEBUG && os(iOS)
+            .overlay(alignment: .topLeading) {
+                if CodaPaths.isNowPlayingUITestFixture {
+                    TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                        Text("Native playback observation")
+                            .font(.system(size: 1)).frame(width: 1, height: 1)
+                            .accessibilityLabel("Native playback observation")
+                            .accessibilityValue(player.nowPlayingUITestNativeSnapshot)
+                            .accessibilityIdentifier("codaUITest.nativePlayback")
+                            .allowsHitTesting(false)
+                    }
+                }
+            }
+            #endif
             #if os(macOS)
             .overlay(alignment: .top) {
                 DesktopPlayerHandle(close: close)
@@ -136,7 +159,7 @@ struct NowPlayingView: View {
         .modifier(MeteredDownloadAlert(enabled: player.showNowPlaying))
         #endif
         #if os(iOS)
-        .task(id: currentArtworkURL) {
+        .task(id: portraitArtworkIdentity) {
             await loadArtwork()
         }
         .task(id: player.currentTrack) {
@@ -202,7 +225,9 @@ struct NowPlayingView: View {
         #if os(macOS)
         artworkStore.artwork
         #else
-        loadedArtwork.image(for: currentArtworkURL)
+        loadedArtworkIdentity == portraitArtworkIdentity
+            ? (portraitArtworkIdentity.customArtworkData != nil ? loadedCustomArtwork : loadedArtwork.image(for: currentArtworkURL))
+            : nil
         #endif
     }
 
@@ -214,8 +239,16 @@ struct NowPlayingView: View {
         #endif
     }
 
+    private var backdropArtworkKey: String? {
+        #if os(iOS)
+        artworkThemeKey
+        #else
+        player.currentTrack?.album.picUrl
+        #endif
+    }
+
     private var backdrop: some View {
-        NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
+        NowPlayingFluidBackground(artwork: artworkImage, artworkKey: backdropArtworkKey,
                                   colors: colors, playing: player.isPlaying)
             .environment(\.colorScheme, backgroundColorScheme)
     }
@@ -225,24 +258,61 @@ struct NowPlayingView: View {
         player.currentTrack?.album.picUrl?.resizedImageURL(1536)
     }
 
+    private var portraitArtworkIdentity: PortraitArtworkIdentity {
+        .init(track: player.currentTrack, url: currentArtworkURL,
+              customArtworkData: player.currentTrack?.customSource == nil ? nil : player.customArtworkData)
+    }
+
+    private var artworkThemeKey: String {
+        "\(player.currentTrack?.id ?? 0)|\(currentArtworkURL?.absoluteString ?? "none")|\(artworkLoadGeneration)"
+    }
+
     private func loadArtwork() async {
+        let identity = portraitArtworkIdentity
+        let generation = UUID()
+        guard !Task.isCancelled else { return }
+        artworkLoadGeneration = generation
+        loadedArtworkIdentity = identity
         loadedArtworkColors = .fallback
-        guard let urlString = player.currentTrack?.album.picUrl,
-              let url = currentArtworkURL else {
+        loadedCustomArtwork = nil
+        if let data = identity.customArtworkData {
+            // Validated same-source bytes remain in memory; never synthesize a fetch URL.
+            loadedArtwork = CachedImageState()
+            guard let image = PlatformImage(data: data) else { return }
+            let paletteKey = "custom-memory:\(generation):\(ObjectIdentifier(image))"
+            let palette = ArtworkPalette.extract(from: image, cacheKey: paletteKey)
+            guard !Task.isCancelled, portraitArtworkIdentity == identity,
+                  loadedArtworkIdentity == identity, artworkLoadGeneration == generation else { return }
+            loadedCustomArtwork = image
+            loadedArtworkColors = palette
+            return
+        }
+        guard let urlString = identity.track?.album.picUrl,
+              let url = identity.url else {
             loadedArtwork = CachedImageState()
             return
         }
         loadedArtwork = CachedImageState(url: url)
         let image = await ImageCache.shared.image(for: url) { preview in
-            applyArtwork(preview, for: url, cacheKey: urlString)
+            applyArtwork(preview, for: url, cacheKey: urlString, identity: identity, generation: generation)
         }
-        if let image { applyArtwork(image, for: url, cacheKey: urlString) }
+        if let image { applyArtwork(image, for: url, cacheKey: urlString, identity: identity, generation: generation) }
     }
 
-    private func applyArtwork(_ image: PlatformImage, for url: URL, cacheKey: String) {
-        guard !Task.isCancelled, currentArtworkURL == url else { return }
-        loadedArtwork.finish(image, for: url)
-        loadedArtworkColors = ArtworkPalette.extract(from: image, cacheKey: cacheKey)
+    private func applyArtwork(_ image: PlatformImage, for url: URL, cacheKey: String,
+                              identity: PortraitArtworkIdentity, generation: UUID) {
+        guard !Task.isCancelled, portraitArtworkIdentity == identity,
+              loadedArtworkIdentity == identity, artworkLoadGeneration == generation else { return }
+        // Preview and final pixels can differ even for the same URL. Include
+        // this load and image identity so the preview cannot pin a stale palette.
+        let paletteKey = "\(cacheKey)|\(generation)|\(ObjectIdentifier(image))"
+        let palette = ArtworkPalette.extract(from: image, cacheKey: paletteKey)
+        guard !Task.isCancelled, portraitArtworkIdentity == identity,
+              artworkLoadGeneration == generation else { return }
+        withAnimation(reducePlayerMotion ? nil : .easeInOut(duration: 0.45)) {
+            loadedArtwork.finish(image, for: url)
+            loadedArtworkColors = palette
+        }
     }
     #endif
 
@@ -377,12 +447,25 @@ struct NowPlayingView: View {
     private func phonePortraitLyricsLayout(size: CGSize) -> some View {
         let width = max(0, min(size.width - 48, 440))
         let showsLyrics = iPadPanel == .lyrics && playlistTrack == nil
+        // Captured when these exact lines are rendered, not reconstructed at tap time.
+        let renderedLyrics = player.lyrics
+        let renderedIdentity = player.nowPlayingLyricSeekIdentity
         return VStack(spacing: 12) {
             Group {
                 if showsLyrics && portraitFullLyricsPresented {
-                    NowPlayingPortraitLyrics(lyrics: player.lyrics, cursor: player.lyricsCursor,
-                        expanded: true, loadFailed: player.lyricsLoadFailed)
-                        .id(player.currentTrack)
+                    NowPlayingPortraitLyrics(lyrics: renderedLyrics, cursor: player.lyricsCursor,
+                        expanded: true, loadFailed: player.lyricsLoadFailed, onSeek: { line in
+                            guard portraitFullLyricsPresented, player.showNowPlaying,
+                                  iPadPanel == .lyrics, playlistTrack == nil,
+                                  let target = NowPlayingLyricSeekPolicy.target(
+                                    lyricTime: line.time, offset: player.lyricsTimeOffset, duration: player.duration,
+                                    rendered: renderedIdentity, current: player.nowPlayingLyricSeekIdentity,
+                                    lyricsUnchanged: renderedLyrics == player.lyrics,
+                                    lineStillPresent: player.lyrics?.lines.contains(line) == true) else { return }
+                            // No Task/await between live identity check and engine seek.
+                            player.seek(to: target)
+                        })
+                        .id(renderedIdentity)
                         .padding(.horizontal, 24)
                         .transition(.opacity)
                         .accessibilityAction(named: Text("收回完整歌词")) {
@@ -409,7 +492,8 @@ struct NowPlayingView: View {
                 if showsLyrics {
                     NowPlayingPlayerGestureObserver(expanded: portraitFullLyricsPresented,
                         contextID: AnyHashable(PhonePortraitGestureContext(track: player.currentTrack,
-                            queue: player.queue, shown: player.showNowPlaying)),
+                            queue: player.queue, shown: player.showNowPlaying,
+                            playback: renderedIdentity)),
                         onLyrics: setPhonePortraitLyricsPresented, onDismiss: close)
                 }
             }
@@ -424,7 +508,10 @@ struct NowPlayingView: View {
                             Image(systemName: "list.bullet").frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain).foregroundStyle(.white)
+                        .contentShape(Rectangle())
+                        .background(NowPlayingPlayerGestureExclusion())
                         .accessibilityLabel("待播清单")
+                        .accessibilityIdentifier("portraitPlaybackQueueButton")
                     }
                     .frame(width: portraitControlsWidth(availableWidth: width, phonePoster: true))
                 }
@@ -451,20 +538,23 @@ struct NowPlayingView: View {
         let track: Track?
         let queue: [Track]
         let shown: Bool
+        let playback: NowPlayingLyricSeekIdentity?
     }
 
     private func showPhonePortraitQueue() {
         playlistTrack = nil
         iPadPanel = .queue
+        portraitFullLyricsPresented = false
         registerPortraitControlsActivity()
     }
 
     private func referenceLyricsControls(width: CGFloat) -> some View {
-        VStack(spacing: 0) {
+        let theme = NowPlayingReferenceLyricsTheme(colors: colors)
+        return VStack(spacing: 0) {
             NowPlayingScrubber(showsRemainingTime: true, rowHeight: 52, trackHeight: 4,
-                               tint: Color(red: 0.88, green: 0.39, blue: 0.33))
+                               tint: theme.accent)
             Color.clear.frame(height: 12)
-            NowPlayingReferenceLyricsTransport(width: width, onQueue: showPhonePortraitQueue)
+            NowPlayingReferenceLyricsTransport(width: width, theme: theme, onQueue: showPhonePortraitQueue)
             Color.clear.frame(height: 18)
             portraitPosterUtilityBar.frame(height: 44)
         }
@@ -489,7 +579,7 @@ struct NowPlayingView: View {
                         .padding(.bottom, 24)
                     portraitPosterMetadata.frame(width: layout.contentWidth)
                         .background(NowPlayingPlayerGestureExclusion())
-                    Text("向右滑动查看完整歌词")
+                    Text("向左滑动查看完整歌词")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(0.64))
                         .padding(.top, 24)

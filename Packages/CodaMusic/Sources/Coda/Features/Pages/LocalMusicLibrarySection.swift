@@ -37,7 +37,7 @@ struct LocalMusicLibrarySection: View {
                     }
                 }
             }
-            Text("音频复制到 Coda 应用目录，与平台收藏和歌单分开保存。")
+            Text("音频复制到 Coda 应用目录，可加入本机收藏和歌单，不写入平台账号。")
                 .font(.caption).foregroundStyle(.secondary)
             if library.favorites.isEmpty {
                 Text("还没有本机收藏").foregroundStyle(.secondary)
@@ -88,7 +88,7 @@ struct LocalMusicLibrarySection: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.providerSong.name).lineLimit(1)
-                Text("\(item.identity.provider.name) · \(item.providerSong.artists)")
+                Text("\(item.sourceName) · \(item.providerSong.artists)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
@@ -102,12 +102,12 @@ struct LocalMusicLibrarySection: View {
             Menu {
                 if library.containsFavorite(item.identity) {
                     Button("从本机收藏移除", role: .destructive) {
-                        do { _ = try library.toggleFavorite(item.makeTrack()) }
+                        do { _ = try library.removeFavorite(item) }
                         catch { ToastCenter.shared.show(error.localizedDescription) }
                     }
                 } else {
                     Button("加入本机收藏") {
-                        do { _ = try library.toggleFavorite(item.makeTrack()) }
+                        do { _ = try library.toggleFavorite(item) }
                         catch { ToastCenter.shared.show(error.localizedDescription) }
                     }
                 }
@@ -119,7 +119,7 @@ struct LocalMusicLibrarySection: View {
                 }
                 ForEach(library.playlists.filter { $0.id != playlistID }) { playlist in
                     Button("加入 \(playlist.name)") {
-                        do { _ = try library.add(item.makeTrack(), to: playlist.id) }
+                        do { _ = try library.add(item, to: playlist.id) }
                         catch { ToastCenter.shared.show(error.localizedDescription) }
                     }
                 }

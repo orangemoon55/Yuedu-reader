@@ -1,6 +1,6 @@
 """Offline source/linkage + real LX bootstrap JS execution. Not a Swift typecheck."""
 from pathlib import Path
-import json, re, subprocess, unittest
+import hashlib, json, re, subprocess, unittest
 from tree_sitter import Language, Parser
 import tree_sitter_swift
 R=Path(__file__).resolve().parents[1]
@@ -114,33 +114,76 @@ class OfflineDeviceMediaChecks(unittest.TestCase):
 
     def test_real_lx_bootstrap_search_resolve_and_http_cancellation(self):
         text=self.text('Core/Storage/CodaSourceBootstrap.swift')
-        bootstrap=re.search(r'#"""\n(.*?)\n"""#',text,re.S).group(1)
+        preload_text=self.text('Core/Player/Unblock/CustomSource/LXHostPreload.swift')
+        self.assertEqual(hashlib.sha256(preload_text.encode()).hexdigest(),
+                         '4d6a9ac7a4123c19246313035292f29670dc2834b4259ed9a0aa7abb80cadc76')
+        host=re.search(r'#"""\n(.*?)\n"""#',text,re.S).group(1)
+        preload=re.search(r'#"""\n(.*?)\n"""#',preload_text,re.S).group(1)
+        production=text[text.index('return host +'):text.index('private static let host')]
+        changes=re.findall(r'\.replacingOccurrences\(of: "([^"]*)", with: "([^"]*)"\)',production)
+        self.assertEqual(len(changes),4)
+        for old,new in changes:
+            self.assertEqual(preload.count(old),1)
+            preload=preload.replace(old,new)
+        fixture=r'''/**
+ * @name Fixture "quoted" \\ source
+ * @description Offline </script> metadata; no transport
+ * @version 1.2.3
+ * @author Local Author
+ * @homepage https://example.test/source
+ */
+lx.on(lx.EVENT_NAMES.request, async ({action,source,info}) => {
+ if(action === 'search') return [{id:'42',name:info.keyword,provider:source}];
+ if(action === 'musicUrl') return 'https://example.test/audio.mp3?q='+info.type;
+ throw Error('unsupported');
+});
+lx.send(lx.EVENT_NAMES.inited,{sources:{kw:{name:'Offline',type:'music',actions:['search','musicUrl'],qualitys:['128k']}}});
+'''
+        # Mirror JSONSerialization's data semantics, not executable script interpolation.
+        header={}
+        for line in fixture.split('*/',1)[0].splitlines()[1:]:
+            fields=line.strip('* \t!').split(maxsplit=1)
+            if fields and fields[0].startswith('@'):
+                header.setdefault(fields[0][1:],fields[1].strip() if len(fields)>1 else '')
+        info={k:header.get(k,'') for k in ['name','description','version','author','homepage']}
+        info['rawScript']=fixture
+        self.assertIn('JSONSerialization.data(withJSONObject: info',text)
+        self.assertIn('data.count <= maximumInfoJSONSize',text)
+        self.assertIn('try CodaMediaPolicy.validateScript(script)',text)
+        self.assertNotIn("{name:'Imported source', rawScript:''}",text)
+        template=re.search(r'\+ "(\\n__coda_setup__[^\n]+)"',production).group(1)
+        self.assertIn(r'\(json)',template)
+        bootstrap=host+'\n'+preload+template.replace(r'\n','\n').replace(r'\(json)',json.dumps(info))
         js=r'''
 const vm=require('node:vm'), assert=require('node:assert/strict');
 const messages=[];
-const context=vm.createContext({window:{webkit:{messageHandlers:{codaSource:{postMessage: text=>messages.push(JSON.parse(text))}}}}});
+const context=vm.createContext({setTimeout,clearTimeout,Uint8Array,ArrayBuffer,
+ window:{webkit:{messageHandlers:{codaSource:{postMessage: text=>messages.push(JSON.parse(text))}}}}});
 vm.runInContext(BOOTSTRAP,context,{timeout:1000});
+const actual=JSON.parse(vm.runInContext('JSON.stringify(lx.currentScriptInfo)',context));
+assert.deepEqual(actual,INFO);
+assert.equal(messages.length,0,'rawScript must remain data until explicit evaluation');
+assert.equal(vm.runInContext('Object.isFrozen(lx.currentScriptInfo)',context),true);
+assert.equal(vm.runInContext('typeof fetch',context),'undefined');
+assert.equal(vm.runInContext('typeof require',context),'undefined');
+assert.equal(vm.runInContext('typeof process',context),'undefined');
+vm.runInContext(FIXTURE,context,{timeout:1000});
 vm.runInContext(`
-lx.on(lx.EVENT_NAMES.request, async ({action,source,info}) => {
- if(action === 'search') return [{id:'42',name:info.keyword,provider:source}];
- if(action === 'musicUrl') return 'https://example.test/audio.mp3?signature=fixture';
- throw Error('unsupported');
-});
-lx.send(lx.EVENT_NAMES.inited,{sources:{kw:{actions:['search','musicUrl'],qualitys:['128k']}}});
 __codaSourceInvoke('search',{action:'search',source:'kw',info:{keyword:'fixture'}});
 __codaSourceInvoke('resolve',{action:'musicUrl',source:'kw',info:{musicInfo:{id:'42'},type:'128k'}});
-const cancel = lx.request('https://example.test/api',{},()=>{}); cancel();
+const cancel = lx.request('https://example.test/api',{method:'POST',form:{fixture:'offline'}},()=>{}); cancel();
 `,context,{timeout:1000});
 setImmediate(()=>{
  assert.ok(messages.find(x=>x.kind==='inited').data.sources.kw);
  assert.equal(messages.find(x=>x.id==='search').data[0].provider,'kw');
  assert.equal(messages.find(x=>x.id==='search').data[0].name,'fixture');
- assert.equal(messages.find(x=>x.id==='resolve').data,'https://example.test/audio.mp3?signature=fixture');
+ assert.equal(messages.find(x=>x.id==='resolve').data,'https://example.test/audio.mp3?q=128k');
  const request=messages.find(x=>x.kind==='http');
- assert.ok(request);assert.ok(messages.find(x=>x.kind==='cancelHTTP'&&x.id===request.id));
- process.stdout.write('PASS actual LX bootstrap: local init/search/resolve/cancel; no HTTP performed\n');
+ assert.ok(request);assert.equal(request.options.method,'POST');assert.equal(request.options.form.fixture,'offline');
+ assert.ok(messages.find(x=>x.kind==='cancelHTTP'&&x.id===request.id));
+ process.stdout.write('PASS composed official LX preload + production transformations + truthful JSON metadata + native envelopes: init/search/musicUrl/cancel; zero HTTP; source-only, not Swift execution\n');
 });
-'''.replace('BOOTSTRAP',json.dumps(bootstrap))
+'''.replace('BOOTSTRAP',json.dumps(bootstrap)).replace('INFO',json.dumps(info)).replace('FIXTURE',json.dumps(fixture))
         p=subprocess.run(['node'],input=js,text=True,capture_output=True,timeout=15)
         print(p.stdout,end=''); self.assertEqual(p.returncode,0,p.stderr)
 

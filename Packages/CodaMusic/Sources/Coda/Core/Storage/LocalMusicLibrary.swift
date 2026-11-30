@@ -26,6 +26,21 @@ final class LocalMusicLibrary: ObservableObject {
         var version: Int = currentVersion
         var favorites: [LocalLibrarySong] = []
         var playlists: [Playlist] = []
+        struct PreservedMigrationRow: Codable, Hashable {
+            let scope: String
+            let row: LocalLibrarySong
+        }
+        // Optional v1 extension; archive is not a visible/Identifiable collection.
+        var preservedMigrationRows: [PreservedMigrationRow] = []
+        private enum CodingKeys: String, CodingKey { case version, favorites, playlists, preservedMigrationRows }
+        init() {}
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            version = try c.decode(Int.self, forKey: .version)
+            favorites = try c.decode([LocalLibrarySong].self, forKey: .favorites)
+            playlists = try c.decode([Playlist].self, forKey: .playlists)
+            preservedMigrationRows = try c.decodeIfPresent([PreservedMigrationRow].self, forKey: .preservedMigrationRows) ?? []
+        }
     }
 
     enum FavoriteIntent: Equatable {
@@ -42,6 +57,9 @@ final class LocalMusicLibrary: ObservableObject {
         case unsupportedVersion(Int)
         case invalidName
         case invalidTrack
+        case sourceUnavailable
+        case missingAudio
+        case invalidPayload
         case playlistNotFound
         case writeFailed(String)
 
@@ -51,6 +69,9 @@ final class LocalMusicLibrary: ObservableObject {
             case .unsupportedVersion(let version): return "本机音乐库版本 \(version) 暂不支持，原文件已保留"
             case .invalidName: return "请输入歌单名称"
             case .invalidTrack: return "歌曲缺少有效的平台来源或稳定编号"
+            case .sourceUnavailable: return "自定义音源已删除、停用或提供方不可用"
+            case .missingAudio: return "导入的音频已删除或文件不可用"
+            case .invalidPayload: return "歌曲引用或音源数据无效，原有收藏仍保留"
             case .playlistNotFound: return "本机歌单不存在"
             case .writeFailed(let detail): return "本机音乐库保存失败：\(detail)"
             }
@@ -119,11 +140,28 @@ final class LocalMusicLibrary: ObservableObject {
         return true
     }
 
+    /// Removal never resolves a missing file or executes a removed source.
+    @discardableResult
+    func removeFavorite(_ item: LocalLibrarySong) throws -> Bool {
+        guard snapshot.favorites.contains(where: { $0.identity == item.identity }) else { return false }
+        var next = snapshot
+        next.favorites.removeAll { $0.identity == item.identity }
+        try commit(next)
+        return true
+    }
+
     @discardableResult
     func toggleFavorite(_ track: Track) throws -> Bool {
         let item: LocalLibrarySong
         do { item = try LocalLibrarySong(track: track) }
         catch { throw StoreError.invalidTrack }
+        return try toggleFavorite(item)
+    }
+
+    /// Durable local references can be moved between local collections even when
+    /// their file/source has since disappeared. Playback performs the live check.
+    @discardableResult
+    func toggleFavorite(_ item: LocalLibrarySong) throws -> Bool {
         var next = snapshot
         if let index = next.favorites.firstIndex(where: { $0.identity == item.identity }) {
             next.favorites.remove(at: index)
@@ -150,6 +188,12 @@ final class LocalMusicLibrary: ObservableObject {
         let item: LocalLibrarySong
         do { item = try LocalLibrarySong(track: track) }
         catch { throw StoreError.invalidTrack }
+        return try add(item, to: playlistID)
+    }
+
+    /// Preserve a library row in another local collection without resolving it.
+    @discardableResult
+    func add(_ item: LocalLibrarySong, to playlistID: UUID) throws -> Bool {
         var next = snapshot
         guard let index = next.playlists.firstIndex(where: { $0.id == playlistID }) else {
             throw StoreError.playlistNotFound
@@ -197,12 +241,27 @@ final class LocalMusicLibrary: ObservableObject {
 
     private static func validated(_ value: Snapshot) -> Snapshot {
         var result = value
-        var seenFavorites = Set<MusicTrackIdentity>()
-        result.favorites = result.favorites.filter { seenFavorites.insert($0.identity).inserted }
+        var archived = Set<Snapshot.PreservedMigrationRow>()
+        result.preservedMigrationRows = result.preservedMigrationRows.filter { archived.insert($0).inserted }
+        func visible(_ rows: [LocalLibrarySong], scope: String) -> [LocalLibrarySong] {
+            var firstByID: [MusicTrackIdentity: LocalLibrarySong] = [:]
+            var kept: [LocalLibrarySong] = []
+            for row in rows {
+                if let first = firstByID[row.identity] {
+                    // Keep first-wins visible semantics, but preserve conflicting custom
+                    // resolver AND title/artist/album/duration/appTrackID metadata.
+                    if case .custom? = row.deviceReference, first != row {
+                        let conflict = Snapshot.PreservedMigrationRow(scope: scope, row: row)
+                        if archived.insert(conflict).inserted { result.preservedMigrationRows.append(conflict) }
+                    }
+                } else { firstByID[row.identity] = row; kept.append(row) }
+            }
+            return kept
+        }
+        result.favorites = visible(result.favorites, scope: "favorites")
         result.playlists = result.playlists.map { playlist in
             var copy = playlist
-            var seen = Set<MusicTrackIdentity>()
-            copy.songs = copy.songs.filter { seen.insert($0.identity).inserted }
+            copy.songs = visible(copy.songs, scope: "playlist:" + playlist.id.uuidString.lowercased())
             return copy
         }
         return result
@@ -215,10 +274,132 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
     let identity: MusicTrackIdentity
     let appTrackID: Int
     let providerSong: ProviderSong
+    enum DeviceReference: Codable, Hashable {
+        case importedAudio(String)
+        case custom(CodaCustomTrackReference)
+    }
+    let deviceReference: DeviceReference?
     var id: MusicTrackIdentity { identity }
+    var sourceName: String {
+        switch deviceReference {
+        case .importedAudio: return "本机音频"
+        case .custom(let ref): return "自定义音源 · " + ref.provider
+        case nil: return identity.provider.name
+        }
+    }
+    var queueScope: String {
+        switch deviceReference {
+        case .importedAudio: return "local"
+        case .custom(let ref): return "custom:\(ref.sourceID):\(ref.provider)"
+        case nil: return "provider:" + identity.provider.rawValue
+        }
+    }
+    private enum CodingKeys: String, CodingKey {
+        case identity, appTrackID, providerSong, deviceReference, title, artist, album, duration
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let storedIdentity = try c.decode(MusicTrackIdentity.self, forKey: .identity)
+        appTrackID = try c.decode(Int.self, forKey: .appTrackID)
+        deviceReference = try c.decodeIfPresent(DeviceReference.self, forKey: .deviceReference)
+        if let deviceReference {
+            guard !c.contains(.providerSong) else { throw LocalMusicLibrary.StoreError.invalidPayload }
+            providerSong = ProviderSong(id: 0, name: try c.decode(String.self, forKey: .title),
+                artists: try c.decode(String.self, forKey: .artist), album: try c.decode(String.self, forKey: .album),
+                coverURL: nil, duration: try c.decode(Double.self, forKey: .duration), source: .netease)
+            identity = try Self.migratedIdentity(storedIdentity, for: deviceReference)
+            try Self.validate(deviceReference, identity: identity)
+        } else {
+            identity = storedIdentity
+            guard identity.deviceSourceID == nil, identity.customProvider == nil else { throw LocalMusicLibrary.StoreError.invalidPayload }
+            providerSong = try c.decode(ProviderSong.self, forKey: .providerSong)
+        }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(identity, forKey: .identity)
+        try c.encode(appTrackID, forKey: .appTrackID)
+        if let deviceReference {
+            try Self.validate(deviceReference, identity: identity)
+            try c.encode(deviceReference, forKey: .deviceReference)
+            // No provider payload, file path, URL, headers, credentials or script.
+            try c.encode(providerSong.name, forKey: .title)
+            try c.encode(providerSong.artists, forKey: .artist)
+            try c.encode(providerSong.album, forKey: .album)
+            try c.encode(providerSong.duration, forKey: .duration)
+        } else { try c.encode(providerSong, forKey: .providerSong) }
+    }
+    private static func migratedIdentity(_ stored: MusicTrackIdentity, for value: DeviceReference) throws -> MusicTrackIdentity {
+        switch value {
+        case .importedAudio(let id):
+            let expected = MusicTrackIdentity(provider: .netease, songID: id, deviceSourceID: "local")
+            guard stored == expected else { throw LocalMusicLibrary.StoreError.invalidPayload }
+            return expected
+        case .custom(let reference):
+            try reference.validate()
+            let legacy = MusicTrackIdentity(provider: .netease, songID: reference.musicInfoJSON,
+                deviceSourceID: reference.sourceID, customProvider: reference.provider)
+            // Exact safe canonical v1 no-key rows remain readable, not playable.
+            guard let stableSongID = reference.stableSongID else {
+                guard stored == legacy else { throw LocalMusicLibrary.StoreError.invalidPayload }
+                return legacy
+            }
+            let expected = MusicTrackIdentity(provider: .netease, songID: stableSongID,
+                deviceSourceID: reference.sourceID, customProvider: reference.provider)
+            guard stored == expected || stored == legacy else { throw LocalMusicLibrary.StoreError.invalidPayload }
+            return expected
+        }
+    }
+
+    private static func validate(_ value: DeviceReference, identity: MusicTrackIdentity) throws {
+        switch value {
+        case .importedAudio(let id):
+            guard CodaMediaPolicy.uuid(id), identity == MusicTrackIdentity(provider: .netease, songID: id, deviceSourceID: "local") else {
+                throw LocalMusicLibrary.StoreError.invalidPayload
+            }
+        case .custom(let reference):
+            try reference.validate()
+            let expected = reference.stableSongID.map {
+                MusicTrackIdentity(provider: .netease, songID: $0, deviceSourceID: reference.sourceID, customProvider: reference.provider)
+            }
+            let legacy = MusicTrackIdentity(provider: .netease, songID: reference.musicInfoJSON,
+                deviceSourceID: reference.sourceID, customProvider: reference.provider)
+            guard let object = try JSONSerialization.jsonObject(with: Data(reference.musicInfoJSON.utf8)) as? [String: Any],
+                  object["source"] == nil || object["source"] as? String == reference.provider,
+                  expected == identity || (expected == nil && identity == legacy),
+                  try CodaMediaPolicy.canonicalMetadata(object) == reference.musicInfoJSON else {
+                throw LocalMusicLibrary.StoreError.invalidPayload
+            }
+        }
+    }
 
     init(track: Track) throws {
-        guard !track.isDeviceMedia else { throw LocalMusicLibrary.StoreError.invalidTrack }
+        if track.isDeviceMedia {
+            guard track.platformSong == nil, (track.localAudioID == nil) != (track.customSource == nil) else {
+                throw LocalMusicLibrary.StoreError.invalidPayload
+            }
+            let reference: DeviceReference
+            if let id = track.localAudioID { reference = .importedAudio(id) }
+            else if let ref = track.customSource {
+                guard ref.stableSongID != nil else { throw LocalMusicLibrary.StoreError.invalidTrack }
+                reference = .custom(ref)
+            }
+            else { throw LocalMusicLibrary.StoreError.invalidPayload }
+            try Self.validate(reference, identity: track.musicIdentity)
+            identity = track.musicIdentity
+            appTrackID = track.id
+            deviceReference = reference
+            // Display-only metadata is normalized and never used for resolution.
+            func display(_ text: String) -> String {
+                let clean = CodaMediaPolicy.normalizedDisplayText(text)
+                let decoded = clean.removingPercentEncoding ?? clean
+                return decoded.contains("://") || decoded.hasPrefix("//") ? "" : clean
+            }
+            providerSong = ProviderSong(id: 0, name: display(track.name), artists: display(track.artistNames),
+                album: display(track.album.name), coverURL: nil, duration: track.duration, source: .netease)
+            return
+        }
+        deviceReference = nil
         guard let source = track.platformSong ?? Self.netEaseSong(from: track),
               MusicProvider(rawValue: source.source.rawValue) != nil else {
             throw LocalMusicLibrary.StoreError.invalidTrack
@@ -256,6 +437,29 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
 
     @MainActor
     func makeTrack() throws -> Track {
+        if let deviceReference {
+            try Self.validate(deviceReference, identity: identity)
+            switch deviceReference {
+            case .importedAudio(let id):
+                guard let audio = CodaDeviceMediaLibrary.shared.audio.first(where: { $0.id == id }) else {
+                    throw LocalMusicLibrary.StoreError.missingAudio
+                }
+                do { _ = try CodaDeviceMediaLibrary.shared.audioURL(id) }
+                catch { throw LocalMusicLibrary.StoreError.missingAudio }
+                return audio.makeTrack()
+            case .custom(let ref):
+                guard ref.stableSongID != nil else { throw LocalMusicLibrary.StoreError.invalidTrack }
+                guard let source = CodaDeviceMediaLibrary.shared.sources.first(where: { $0.id == ref.sourceID }),
+                      source.isEnabled, source.isApproved,
+                      source.providers.contains(where: { $0.id == ref.provider && $0.actions.contains("musicUrl") }) else {
+                    throw LocalMusicLibrary.StoreError.sourceUnavailable
+                }
+                // This creates a reference only. PlayerService's existing resolver,
+                // generation and per-source guards still own URL acquisition.
+                return Track(deviceName: providerSong.name, artist: providerSong.artists,
+                    album: providerSong.album, duration: providerSong.duration, localID: nil, custom: ref)
+            }
+        }
         guard MusicProvider(rawValue: providerSong.source.rawValue) == identity.provider else {
             throw LocalMusicLibrary.StoreError.invalidTrack
         }

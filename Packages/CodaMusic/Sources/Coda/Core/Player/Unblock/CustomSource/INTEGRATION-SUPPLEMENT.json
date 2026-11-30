@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "repository": "Wow-CaiCai/Coda",
+  "commit": "22bc58e621210a85eb7b9e6c1f006ad6c3784d1c",
+  "publication": "BLOCKED",
+  "supersedes_only_resolved_findings_in": "UPSTREAM-PROVENANCE.json",
+  "originals_manifest": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/MANIFEST.json",
+  "new_resolutions": [
+    "All seven exact original files including license and original tests are retained in a noncompiled ThirdPartyNotices subtree.",
+    "currentScriptInfo now contains the actual parsed name/description/version/author/homepage and exact rawScript, serialized with JSONSerialization, line-separator escaped and bounded before WebKit executes the source; no HTTP is added.",
+    "Native musicInfo projection now supplies actual same-provider duration/interval/album identifiers, QQ songId/mediaMid and KuGou uppercase hash/songmid from its own albumAudioID; no cross-provider lookup or ID substitution.",
+    "Runtime-only empty img/_types/typeUrl and derived same-provider albumAudioId compatibility fields do not enter persisted metadata or weaken its whitelist.",
+    "resolve accepts typed preferredQuality and maps within the declared source/provider tiers; explicit quality remains exact. Player callsite integration is proposed externally, not applied by this helper."
+  ],
+  "still_blocking": [
+    "PlayerService callsite still needs main-owned preference propagation; alwaysHighestAudioQuality/custom qualityOptions semantics are not completed.",
+    "Official ordered multi-source fallback, cross-platform matching, stream probing/preview rejection and served-quality detection are not implemented.",
+    "Native Swift build/XCTest, WebKit isolation execution, UI and real playback remain unverified.",
+    "Offline initialization, nonempty allowlisted declaration requirements and restricted HTTPS/network limits remain intentionally strict; full official compatibility is not certified."
+  ]
+}

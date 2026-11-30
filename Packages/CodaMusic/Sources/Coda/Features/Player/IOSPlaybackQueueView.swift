@@ -6,6 +6,9 @@ struct IOSInlinePlaybackQueueView: View {
     @EnvironmentObject private var player: PlayerService
     @Environment(\.nowPlayingFlushPanelEdges) private var flushPanelEdges
     @State private var rows: [InlineQueueItem] = []
+    #if os(iOS)
+    @State private var queueEditMode: EditMode = .inactive
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.component) {
@@ -18,6 +21,11 @@ struct IOSInlinePlaybackQueueView: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer(minLength: 8)
+                #if os(iOS)
+                EditButton()
+                    .environment(\.editMode, $queueEditMode)
+                    .accessibilityIdentifier("inlineQueueEditButton")
+                #endif
             }
             .padding(.horizontal, flushPanelEdges ? 0 : Theme.Spacing.small)
 
@@ -50,7 +58,7 @@ struct IOSInlinePlaybackQueueView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             #if os(iOS)
-            .environment(\.editMode, .constant(.active))
+            .environment(\.editMode, $queueEditMode)
             #endif
             .mask {
                 LinearGradient(stops: [

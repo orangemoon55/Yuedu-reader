@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "repository": "Wow-CaiCai/Coda",
+  "commit": "22bc58e621210a85eb7b9e6c1f006ad6c3784d1c",
+  "license": "AGPL-3.0-or-later",
+  "compilation": "Reference originals only. All seven paths are outside Package.swift target Sources/Coda and testTarget Tests/CodaCoreTests; no duplicate compiled types.",
+  "files": [
+    {
+      "path": "LICENSE",
+      "git_blob": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "bytes": 34523,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/LICENSE",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/LICENSE"
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+      "git_blob": "b91cbdc5cede7d5ae975811018857cd8d4deacf5",
+      "sha256": "7cd11f15870951fe932d34f07e4199590b2f064dd924822a9e38b94856a8936c",
+      "bytes": 13303,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift"
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift",
+      "git_blob": "33ce6da0dd04951db15504303d7baef4ce2adadd",
+      "sha256": "7497c448609fff365e1288ef22758dc6b5a14be43bcf20db41e043531267012d",
+      "bytes": 9607,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift"
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift",
+      "git_blob": "de43ab188d4fca77b05ab5378bc4d5fd86b88c20",
+      "sha256": "4d6a9ac7a4123c19246313035292f29670dc2834b4259ed9a0aa7abb80cadc76",
+      "bytes": 11851,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift"
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/LXScriptRuntime.swift",
+      "git_blob": "18062669c95bd02d2f2438e9ad2bc48f422c3b98",
+      "sha256": "81912d19896f26a79d1bb6938b28bda17e33aab42984e20e69d470945f9a8b0d",
+      "bytes": 19208,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/LXScriptRuntime.swift",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/Sources/Coda/Core/Player/Unblock/CustomSource/LXScriptRuntime.swift"
+    },
+    {
+      "path": "Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+      "git_blob": "1b1cae5bc79d60f8f31ed0dc138452ae4475c72d",
+      "sha256": "c841262092336d3126085e5a6b04d58597a9030d8ce7609ced129de178d6af53",
+      "bytes": 17321,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/Sources/Coda/Features/Pages/CustomSourcesSection.swift"
+    },
+    {
+      "path": "Tests/CodaCoreTests/CustomSourceTests.swift",
+      "git_blob": "a8b35645f25430ef6328b239c4fa420ed270bcce",
+      "sha256": "4946d59aa32c1de5eadbe1a7a8bbeb05111c8c4d3ff0a335da5c4d462fe0b6d9",
+      "bytes": 7082,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Tests/CodaCoreTests/CustomSourceTests.swift",
+      "candidate_path": "Packages/CodaMusic/ThirdPartyNotices/CodaCustomSource-22bc58e6/originals/Tests/CodaCoreTests/CustomSourceTests.swift"
+    }
+  ]
+}

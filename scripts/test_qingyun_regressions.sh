@@ -145,6 +145,10 @@ if [[ "${QINGYUN_REGRESSION_SCOPE:-all}" == media51 ]]; then
     -only-testing:'yuedu appTests/ReadccCodaHTTPResponseFramingTests'
     -only-testing:'yuedu appTests/ReadccCodaBoundedDNSResolverTests'
     -only-testing:'yuedu appTests/ReadccCodaNetworkPolicyBoundaryTests'
+    -only-testing:'yuedu appTests/ReadccCodaLocalCollectionNavigationTests'
+    -only-testing:'yuedu appTests/ReadccCodaOfficialCustomSourceNativeTests'
+    -only-testing:'yuedu appTests/ReadccRequestedPlayerPolicyTests'
+    -only-testing:'yuedu appTests/ReadccRequestedPlayerNativeTests'
     -only-testing:'yuedu appUITests/CodaIPadNavigationUITests'
     -only-testing:'yuedu appUITests/CodaBottomBarUITests'
     -only-testing:'yuedu appUITests/CodaProviderSearchUITests'
@@ -414,6 +418,10 @@ if [[ "${QINGYUN_REGRESSION_SCOPE:-all}" == media51 ]]; then
       -resultBundlePath "$PRIVATE/phone-crash.xcresult" -parallel-testing-enabled NO \
       -collect-test-diagnostics never -testLanguage zh-Hans -testRegion CN \
       CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+      -only-testing:'yuedu appTests/ReadccCodaLocalCollectionNavigationTests' \
+      -only-testing:'yuedu appTests/ReadccCodaOfficialCustomSourceNativeTests' \
+      -only-testing:'yuedu appTests/ReadccRequestedPlayerPolicyTests' \
+      -only-testing:'yuedu appTests/ReadccRequestedPlayerNativeTests' \
       -only-testing:'yuedu appUITests/CodaBottomBarUITests' \
       -only-testing:'yuedu appUITests/CodaProviderSearchUITests' \
       -only-testing:'yuedu appUITests/CodaNowPlayingLyricsTouchUITests'

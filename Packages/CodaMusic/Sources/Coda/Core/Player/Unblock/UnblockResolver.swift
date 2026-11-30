@@ -26,7 +26,7 @@ enum UnblockResolver {
 
     private static let log = Logger(subsystem: "wow.caicai.coda", category: "audio-source")
     private static let parallelSources: [any UnblockSource] = [
-        MirrorUnblockSource(), ParserUnblockSource(), NeteaseUnblockSource(), QQUnblockSource(), KugouUnblockSource(),
+        CustomUnblockSource(), MirrorUnblockSource(), ParserUnblockSource(), NeteaseUnblockSource(), QQUnblockSource(), KugouUnblockSource(),
     ]
     private static let lastSource: any UnblockSource = QishuiUnblockSource()
 
@@ -38,7 +38,7 @@ enum UnblockResolver {
     ) async -> Resolution {
         let query = UnblockQuery(track: track)
         let origin = AudioSourceID(platform: query.origin)
-        let usable = parallelSources.filter { $0.id != origin && !excluded.contains($0.id) }
+        let usable = parallelSources.filter { $0.id != origin && !excluded.contains($0.id) && !(purpose == .prefetch && $0.id == .custom) }
         let ordered = await order(usable)
 
         var attempted = Set<AudioSourceID>()
@@ -112,7 +112,7 @@ enum UnblockResolver {
                     if case .found(let stream) = state {
                         return (ResolvedAudioSource(id: sources[position].id, url: stream.url,
                                                     quality: stream.quality, bitrate: stream.bitrate,
-                                                    title: stream.title), failed)
+                                                    title: stream.title, customAcquisition: stream.customAcquisition), failed)
                     }
                     if case .pending = state { break }
                 }
@@ -129,10 +129,10 @@ enum UnblockResolver {
         quality: AudioQuality,
         timeout: TimeInterval
     ) async -> UnblockStream? {
-        if await UnblockFailureMemory.shared.remembersMiss(source.id, query) { return nil }
+        if source.id != .custom, await UnblockFailureMemory.shared.remembersMiss(source.id, query) { return nil }
         do {
             let stream = try await withTimeout(timeout) { try await source.resolve(query, quality: quality) }
-            if stream == nil, !Task.isCancelled {
+            if stream == nil, source.id != .custom, !Task.isCancelled {
                 await UnblockFailureMemory.shared.rememberMiss(source.id, query)
             }
             return stream

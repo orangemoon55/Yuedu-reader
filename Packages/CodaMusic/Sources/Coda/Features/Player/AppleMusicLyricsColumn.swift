@@ -49,7 +49,11 @@ struct AppleMusicLyricsColumn: View {
 
     /// Only tap-to-seek needs the player. Observing it would re-run this body
     /// (and diff every row) on unrelated updates such as volume or buffering.
+    #if os(iOS)
+    @ObservedObject private var player = PlayerService.shared
+    #else
     private var player: PlayerService { .shared }
+    #endif
     @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nowPlayingLyricsPresented) private var isPresented
@@ -77,6 +81,11 @@ struct AppleMusicLyricsColumn: View {
     var body: some View {
         GeometryReader { viewport in
             let fontSize = primaryFontSize(width: viewport.size.width)
+            #if os(iOS)
+            let renderedIdentity = player.nowPlayingLyricSeekIdentity
+            #else
+            let renderedIdentity: NowPlayingLyricSeekIdentity? = nil
+            #endif
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
                     LazyVStack(alignment: .leading, spacing: 25 * fontSize / 36) {
@@ -89,12 +98,26 @@ struct AppleMusicLyricsColumn: View {
                                 isBrowsing: isUserScrolling,
                                 isSeekTarget: seekFeedback?.index == index,
                                 fontSize: fontSize,
-                                viewportHeight: viewport.size.height
+                                viewportHeight: viewport.size.height,
+                                playbackIdentity: renderedIdentity
                             ) {
+                                #if os(iOS)
+                                guard isPresented, player.showNowPlaying,
+                                      let target = NowPlayingLyricSeekPolicy.target(
+                                        lyricTime: line.time, offset: player.lyricsTimeOffset,
+                                        duration: player.duration, rendered: renderedIdentity,
+                                        current: player.nowPlayingLyricSeekIdentity,
+                                        lyricsUnchanged: lyrics == player.lyrics,
+                                        lineStillPresent: player.lyrics?.lines.contains(line) == true) else { return }
+                                #endif
                                 seekFeedback = LyricSeekFeedback(
                                     index: index, revision: cursor.seekRevision &+ 1
                                 )
+                                #if os(iOS)
+                                player.seek(to: target)
+                                #else
                                 player.seek(to: line.time - player.lyricsTimeOffset)
+                                #endif
                                 isUserScrolling = false
                                 follow(index, proxy: proxy, height: viewport.size.height, animated: true, isManualSeek: true)
                             }
@@ -690,6 +713,7 @@ private struct AppleMusicLyricRow: View, Equatable {
     let isSeekTarget: Bool
     let fontSize: CGFloat
     let viewportHeight: CGFloat
+    let playbackIdentity: NowPlayingLyricSeekIdentity?
     let seek: () -> Void
 
     @EnvironmentObject private var settings: SettingsManager
@@ -701,6 +725,7 @@ private struct AppleMusicLyricRow: View, Equatable {
             && lhs.visualDistance == rhs.visualDistance && lhs.isBrowsing == rhs.isBrowsing
             && lhs.isSeekTarget == rhs.isSeekTarget && lhs.fontSize == rhs.fontSize
             && lhs.viewportHeight == rhs.viewportHeight
+            && lhs.playbackIdentity == rhs.playbackIdentity
     }
 
     // Both blur and opacity have reached their limits by six rows away.

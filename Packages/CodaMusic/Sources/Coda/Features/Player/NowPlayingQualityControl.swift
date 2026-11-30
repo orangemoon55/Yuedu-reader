@@ -9,6 +9,7 @@ struct NowPlayingQualityControl: View {
     @State private var externalQualities: [AudioQualityOption] = []
     @State private var loading = false
     @State private var failed = false
+    @State private var qualityRequestID = UUID()
 
     private var currentQuality: AudioQuality? {
         player.servedQuality.flatMap(AudioQuality.init(rawValue:))
@@ -31,6 +32,14 @@ struct NowPlayingQualityControl: View {
     }
 
     private var currentProvider: MusicProvider { player.currentTrack?.musicProvider ?? account.provider }
+
+    private var activeCustomQualityIdentity: String? {
+        #if os(iOS)
+        return player.activeCustomQualityIdentity.map(String.init(describing:))
+        #else
+        return nil
+        #endif
+    }
 
     private func qualityTitle(_ quality: AudioQuality) -> String {
         currentProvider == .qishui ? quality.displayName : AudioQualityOption.unifiedTitle(quality: quality)
@@ -87,7 +96,7 @@ struct NowPlayingQualityControl: View {
             // Keep the trigger separate from the scrubber gesture.
             if !title.isEmpty { qualityMenu }
         }
-        .task(id: "\(player.currentTrack?.musicProvider.rawValue ?? ""):\(player.currentTrack?.musicIdentity.songID ?? ""):\(account.sessionRevision):\(account.authenticationEpoch):\(player.currentUnblockSourceID?.rawValue ?? "")") {
+        .task(id: "\(player.currentTrack?.musicProvider.rawValue ?? ""):\(player.currentTrack?.musicIdentity.songID ?? ""):\(account.sessionRevision):\(account.authenticationEpoch):\(player.currentUnblockSourceID?.rawValue ?? ""):\(String(describing: activeCustomQualityIdentity))") {
             await loadQualities()
         }
     }
@@ -155,30 +164,55 @@ struct NowPlayingQualityControl: View {
 
     @MainActor
     private func loadQualities() async {
-        guard let track = player.currentTrack else { qualities = []; externalQualities = []; return }
+        guard let track = player.currentTrack else {
+            qualities = []; externalQualities = []; loading = false; failed = false
+            return
+        }
         let id = track.id
+        let requestID = UUID()
+        qualityRequestID = requestID
+        #if os(iOS)
+        if let identity = player.activeCustomQualityIdentity {
+            qualities = []; externalQualities = []; loading = true; failed = false
+            let result = await player.activeCustomQualityOptions()
+            guard !Task.isCancelled, qualityRequestID == requestID,
+                  player.currentTrack?.id == id,
+                  player.currentTrack?.musicIdentity == track.musicIdentity,
+                  player.activeCustomQualityIdentity == identity else { return }
+            if player.currentUnblockSourceID == .custom { externalQualities = result }
+            else { qualities = result }
+            loading = false
+            return
+        }
+        // Do not fall back to a browsing selection or resolve every source again.
+        if track.customSource != nil || player.currentUnblockSourceID == .custom {
+            qualities = []; externalQualities = []; loading = false; failed = false
+            return
+        }
+        #endif
         if let source = player.currentUnblockSourceID {
-            externalQualities = []
-            loading = true
-            failed = false
+            externalQualities = []; loading = true; failed = false
             let result = await UnblockResolver.qualityOptions(for: track, source: source)
-            guard !Task.isCancelled, player.currentTrack?.id == id,
+            guard !Task.isCancelled, qualityRequestID == requestID, player.currentTrack?.id == id,
+                  player.currentTrack?.musicIdentity == track.musicIdentity,
                   player.currentUnblockSourceID == source else { return }
             externalQualities = result
             loading = false
             return
         }
         let scope = account.offlineScope
-        qualities = []
-        loading = true
-        failed = false
+        qualities = []; loading = true; failed = false
         do {
             let result = try await MusicPlaybackRouting.qualityOptions(for: track)
-            guard !Task.isCancelled, player.currentTrack?.id == id, account.offlineScope == scope else { return }
+            guard !Task.isCancelled, qualityRequestID == requestID, player.currentTrack?.id == id,
+                  player.currentTrack?.musicIdentity == track.musicIdentity,
+                  account.offlineScope == scope else { return }
             qualities = result
             loading = false
         } catch {
-            guard !Task.isCancelled, player.currentTrack?.id == id, account.offlineScope == scope else { return }
+            guard !Task.isCancelled, qualityRequestID == requestID, player.currentTrack?.id == id,
+                  player.currentTrack?.musicIdentity == track.musicIdentity,
+                  account.offlineScope == scope else { return }
             loading = false
             failed = true
         }

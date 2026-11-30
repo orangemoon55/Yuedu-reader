@@ -47,8 +47,9 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
                   NowPlayingPlayerGesturePolicy.contains(point, in: bounds) else { return false }
             var ancestor = hitView
             while let view = ancestor {
-                if view is UIControl || view.accessibilityTraits.contains(.button)
-                    || view is NowPlayingPlayerGestureExclusion.Marker { return false }
+                // SwiftUI can aggregate .button onto the whole hosting view.
+                // Only real controls / precise markers prove control ownership.
+                if view is UIControl || view is NowPlayingPlayerGestureExclusion.Marker { return false }
                 ancestor = view.superview
             }
             // SwiftUI buttons are not always UIControls. Explicit marker regions
@@ -79,7 +80,8 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
             return true
         }
         override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard startContext == contextID, startExpanded == expanded else { return false }
+            guard gestureRecognizer === pan, startContext == contextID, startExpanded == expanded,
+                  !isHidden, alpha > 0.01, window != nil else { return false }
             let travel = pan.translation(in: self), velocity = pan.velocity(in: self)
             return NowPlayingPlayerGesturePolicy.canBegin(
                 translation: CGSize(width: travel.x, height: travel.y),
@@ -89,6 +91,10 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
         @objc private func panned(_ recognizer: UIPanGestureRecognizer) {
+            if recognizer.state == .cancelled || recognizer.state == .failed {
+                startContext = nil; startScroll = nil
+                return
+            }
             guard recognizer.state == .ended else { return }
             defer { startContext = nil; startScroll = nil }
             let travel = recognizer.translation(in: self)

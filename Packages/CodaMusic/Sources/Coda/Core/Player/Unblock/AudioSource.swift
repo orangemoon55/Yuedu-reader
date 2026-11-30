@@ -6,6 +6,7 @@ import Foundation
 enum AudioSourceID: String, CaseIterable, Hashable, Sendable {
     case mirror
     case parser
+    case custom
     case netease
     case qq
     case kugou
@@ -22,7 +23,7 @@ enum AudioSourceID: String, CaseIterable, Hashable, Sendable {
 
     var platform: MusicProvider? {
         switch self {
-        case .mirror, .parser: return nil
+        case .mirror, .parser, .custom: return nil
         case .netease: return .netease
         case .qq: return .qq
         case .kugou: return .kugou
@@ -32,6 +33,7 @@ enum AudioSourceID: String, CaseIterable, Hashable, Sendable {
 
     var displayName: String {
         switch self {
+        case .custom: return "自定义音源"
         case .mirror, .parser: return "备用音源"
         default: return platform?.name ?? rawValue
         }
@@ -49,6 +51,7 @@ struct UnblockStream: Sendable, Equatable {
     var bitrate: Int? = nil
     /// The unified quality title, with the reported or estimated bitrate.
     var title: String? = nil
+    var customAcquisition: CodaSourceAcquisition? = nil
 }
 
 struct ResolvedAudioSource: Sendable {
@@ -59,6 +62,7 @@ struct ResolvedAudioSource: Sendable {
     let bitrate: Int?
     /// The unified quality title, with the reported or estimated bitrate.
     let title: String?
+    var customAcquisition: CodaSourceAcquisition? = nil
 
     var displayName: String { id.displayName }
 }
@@ -72,8 +76,10 @@ struct UnblockQuery: Sendable, Hashable {
     let durationMS: Int
     /// The NetEase song ID when the track itself comes from NetEase.
     let neteaseID: Int?
+    let nativeTrack: Track?
 
     init(track: Track) {
+        nativeTrack = track
         let platform = track.platformSong.map { MusicProvider(rawValue: $0.source.rawValue) ?? .netease } ?? .netease
         origin = platform
         title = track.name
@@ -84,6 +90,7 @@ struct UnblockQuery: Sendable, Hashable {
     }
 
     init(origin: MusicProvider, title: String, artists: [String], album: String, durationMS: Int, neteaseID: Int? = nil) {
+        self.nativeTrack = nil
         self.origin = origin
         self.title = title
         self.artists = artists

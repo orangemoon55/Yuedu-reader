@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/Wow-CaiCai/Coda",
+  "commit": "22bc58e621210a85eb7b9e6c1f006ad6c3784d1c",
+  "license": "AGPL-3.0-or-later",
+  "license_basis": "Pinned upstream README license declaration and LICENSE text; no new legal-compliance certification.",
+  "verification": "Local byte counts, SHA-256 and Git blob SHA-1 rechecked against preserved pristine upstream; no network requests performed.",
+  "scope": "Seven pinned receipt files, not a claim that every upstream source is copied or every behavior is supported.",
+  "files": [
+    {
+      "path": "LICENSE",
+      "git_blob": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "bytes": 34523,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/LICENSE",
+      "integration": "exact-original",
+      "candidate_paths": [
+        "Packages/CodaMusic/LICENSE",
+        "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/LICENSE"
+      ]
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+      "git_blob": "b91cbdc5cede7d5ae975811018857cd8d4deacf5",
+      "sha256": "7cd11f15870951fe932d34f07e4199590b2f064dd924822a9e38b94856a8936c",
+      "bytes": 13303,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+      "integration": "adapted-subset; manifest/approval storage replaces the upstream observable store",
+      "candidate_paths": [
+        "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaLibrary.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaStore.swift"
+      ]
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift",
+      "git_blob": "33ce6da0dd04951db15504303d7baef4ce2adadd",
+      "sha256": "7497c448609fff365e1288ef22758dc6b5a14be43bcf20db41e043531267012d",
+      "bytes": 9607,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift",
+      "integration": "adapted-tier-selection-only; not the upstream UnblockSource chain, cross-provider search, probes or qualityOptions",
+      "candidate_paths": [
+        "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaLibrary.swift"
+      ]
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift",
+      "git_blob": "de43ab188d4fca77b05ab5378bc4d5fd86b88c20",
+      "sha256": "4d6a9ac7a4123c19246313035292f29670dc2834b4259ed9a0aa7abb80cadc76",
+      "bytes": 11851,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift",
+      "integration": "exact-original-active; CodaSourceBootstrap applies four documented string substitutions before evaluation",
+      "candidate_paths": [
+        "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceBootstrap.swift"
+      ]
+    },
+    {
+      "path": "Sources/Coda/Core/Player/Unblock/CustomSource/LXScriptRuntime.swift",
+      "git_blob": "18062669c95bd02d2f2438e9ad2bc48f422c3b98",
+      "sha256": "81912d19896f26a79d1bb6938b28bda17e33aab42984e20e69d470945f9a8b0d",
+      "bytes": 19208,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Core/Player/Unblock/CustomSource/LXScriptRuntime.swift",
+      "integration": "native-contract-adaptation; WebKit process isolation replaces JSContext and URLSession",
+      "candidate_paths": [
+        "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/LXScriptRuntime.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/LXNativeCrypto.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaCustomSourceRuntime.swift",
+        "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift"
+      ]
+    },
+    {
+      "path": "Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+      "git_blob": "1b1cae5bc79d60f8f31ed0dc138452ae4475c72d",
+      "sha256": "c841262092336d3126085e5a6b04d58597a9030d8ce7609ced129de178d6af53",
+      "bytes": 17321,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+      "integration": "adapted-settings-UI/presentation-host; not an exact upstream UI copy",
+      "candidate_paths": [
+        "Packages/CodaMusic/Sources/Coda/Features/Pages/CodaCustomSourceSection.swift",
+        "Packages/CodaMusic/Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+        "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift"
+      ]
+    },
+    {
+      "path": "Tests/CodaCoreTests/CustomSourceTests.swift",
+      "git_blob": "a8b35645f25430ef6328b239c4fa420ed270bcce",
+      "sha256": "4946d59aa32c1de5eadbe1a7a8bbeb05111c8c4d3ff0a335da5c4d462fe0b6d9",
+      "bytes": 7082,
+      "url": "https://raw.githubusercontent.com/Wow-CaiCai/Coda/22bc58e621210a85eb7b9e6c1f006ad6c3784d1c/Tests/CodaCoreTests/CustomSourceTests.swift",
+      "integration": "adapted-local-XCTest-fixtures; not the entire original Testing suite or proof of native execution",
+      "candidate_paths": [
+        "Packages/CodaMusic/Tests/CodaCoreTests/CodaOfficialCustomSourceNativeTests.swift",
+        "Tests/iOS/yuedu appTests/ReadccCodaOfficialCustomSourceNativeTests.swift"
+      ]
+    }
+  ],
+  "known_capability_deltas": [
+    "Explicit source/provider-bound playback replaces upstream automatic ordered enabled-source unblock fallback and cross-platform matching.",
+    "Upstream stream probing, preview minimum bitrate, inferred quality and qualityOptions are not implemented by the adapted CustomUnblockSource.",
+    "Provider declarations require nonempty allowlisted qualities/actions; upstream accepts empty qualities and ignores unsupported provider types/actions. Some upstream-compatible scripts will be rejected.",
+    "Native track metadata uses a restricted safe subset, not the upstream full LX musicInfo shape; QQ/KuGou songmid/songId/albumAudioId and generic interval/types fields are not all supplied.",
+    "Import is inert and requires explicit approval; links/HTTP are public HTTPS only with pinned transport, rather than upstream permissive HTTP/HTTPS.",
+    "Script input is UTF-8 and limited to 512 KiB, rather than upstream UTF-8/UTF-16 up to 5 MiB.",
+    "Exported enabled state is informational: clipboard import resets approval/enabled state rather than restoring execution authority.",
+    "currentScriptInfo currently uses host placeholders instead of the actual imported source metadata/rawScript.",
+    "Update notices expose text only; upstream update URL opening is deliberately unavailable.",
+    "Bootstrap accepts search/lyric/pic replies but only search and musicUrl have active library/UI consumers; no claim of custom lyric/cover playback support.",
+    "Original non-preload donor sources remain in the external immutable audit archive; this candidate carries exact reproducible receipts, attribution, bundled license and exact active preload, not dormant duplicate runtime types."
+  ]
+}

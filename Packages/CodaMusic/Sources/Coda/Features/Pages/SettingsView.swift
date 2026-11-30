@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var pendingStorageDeletion: StorageItem?
     @State private var automaticCacheLimitMB: Int?
     @State private var showsDisclaimer = false
+    @StateObject private var customSourcesPresentation = CustomSourcesPresentation()
     @State private var importingCustomSource = false
     #if DEBUG
     @State private var showsOnboardingPreview = false
@@ -37,7 +38,7 @@ struct SettingsView: View {
         Form {
             Group {
                 MusicAccountsSection(presentation: accountsPresentation)
-                CodaCustomSourceSection(importing: $importingCustomSource)
+                CodaCustomSourceSection(importing: $importingCustomSource, presentation: customSourcesPresentation)
                 Section("推荐") {
                     Toggle("显示需登录的推荐", isOn: $settings.showLoginRequiredRecommendations)
                         .accessibilityIdentifier("settings.showLoginRequiredRecommendations")
@@ -99,6 +100,7 @@ struct SettingsView: View {
         // Host presentations on the Form, never on a Section: iOS dismisses them when the List re-renders.
         .modifier(MusicAccountsPresenter(presentation: accountsPresentation))
         .modifier(CodaSourceFileImporter(presenting: $importingCustomSource))
+        .modifier(CustomSourcesPresenter(presentation: customSourcesPresentation))
         .storageSpaceHost(model: storageModel, pendingDeletion: $pendingStorageDeletion,
                           automaticLimitMB: $automaticCacheLimitMB)
         .sheet(isPresented: $showsDisclaimer) { DisclaimerView() }

@@ -10,6 +10,10 @@ struct LibraryView: View {
     @State private var importingLocalAudio = false
     @State private var showNewPlaylist = false
     @State private var newPlaylistName = ""
+    @ObservedObject private var localLibrary = LocalMusicLibrary.shared
+    @ObservedObject private var localFiles = CodaDeviceMediaLibrary.shared
+    @State private var localPresentation: CodaLibraryPresentation?
+    @State private var sortCollectionsByName = false
     @StateObject private var profileDetail = PanelResource<NeteaseAPI.UserDetailResponse?>(nil)
 
     var phoneLayout = PhonePageLayout()
@@ -75,6 +79,14 @@ struct LibraryView: View {
                 openDestination(destination)
             })
         }
+        .sheet(item: $localPresentation) { presentation in
+            switch presentation {
+            case .createLocal:
+                CodaLocalCreatePlaylistSheet(library: localLibrary)
+            case .codes(let collection):
+                CodaLocalCollectionCodes(collection: collection, library: localLibrary)
+            }
+        }
         .alert("新建歌单", isPresented: $showNewPlaylist) {
             TextField("歌单名称", text: $newPlaylistName)
             Button("创建") {
@@ -96,95 +108,172 @@ struct LibraryView: View {
     }
 
     private var phonePage: some View {
-        ProfileDetailPage() {
-            if account.provider.supports(.accountSync) { SyncedLoginButtons() }
-            if let profile = account.profile {
-                PlaylistDetailHero(
-                    artworkURL: profile.avatarUrl,
-                    title: profile.nickname,
-                    subtitle: profileSubtitle,
-                    avatarURL: nil,
-                    metadataText: profileMetadata,
-                    circularArtwork: true, showsAvatar: false
-                ) {
-                    profileActions
-                }
-            } else {
-                PlaylistDetailHero(artworkURL: nil, title: String(localized: "我的"),
-                                        subtitle: String(localized: "登录\(account.provider.name)"), avatarURL: nil,
-                                        metadataText: String(localized: "同步我喜欢的音乐、歌单与收藏"),
-                                        circularArtwork: true, showsAvatar: false) {
-                    VStack(spacing: 16) {
-                        Button("登录\(account.provider.name)") { showLogin = true }
-                        profileActions
-                    }
-                }
-            }
-            if account.hasAuthCookie {
-                HStack {
-                    SectionHeader(title: LocalizedStringKey(account.provider.playlistSectionTitle), action: {
-                        openDestination(.librarySection(.createdPlaylists))
-                    })
-                    Spacer()
-                    Button { showNewPlaylist = true } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 13, weight: .semibold))
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("新建歌单")
-                    .disabled(!account.provider.supports(.playlistCreation))
-                }
-                .padding(.horizontal, 16)
-                playlistShelf(phoneCreatedPlaylists)
-                if account.provider.supports(.playlistSubscriptions) || !account.subscribedPlaylists.isEmpty {
-                    SectionHeader(title: "收藏的歌单", action: {
-                        openDestination(.librarySection(.subscribedPlaylists))
-                    }).padding(.horizontal, 16)
+        ScenePreservingScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                collectionPageHeader
+                Text("收藏的歌单").font(.headline).foregroundStyle(.secondary)
+                if account.hasAuthCookie {
                     if account.subscribedPlaylists.isEmpty {
-                        emptyNote("暂无收藏歌单").padding(.horizontal, 16)
+                        emptyNote("暂无收藏歌单")
                     } else {
-                        playlistShelf(account.subscribedPlaylists)
-                    }
-                }
-                if account.provider.supports(.collectionAlbums) || !account.likedAlbums.isEmpty {
-                    SectionHeader(title: "收藏的专辑", action: {
-                        openDestination(.librarySection(.albums))
-                    }).padding(.horizontal, 16)
-                    if account.likedAlbums.isEmpty {
-                        emptyNote(collectionEmptyMessage("还没有收藏专辑")).padding(.horizontal, 16)
-                    } else {
-                    ProfileDetailCoverShelf(itemCount: account.likedAlbums.count, resetKey: account.likedAlbums.first?.id) { visibleCount in
-                        ForEach(account.likedAlbums.prefix(visibleCount)) { album in
-                            NavigationLink(value: Destination.album(album.id)) {
-                                CoverCardBody(coverURL: album.picUrl?.resizedImageURL(384),
-                                              title: album.name, subtitle: album.artistName)
-                            }
-                            .buttonStyle(.interactiveCard)
+                        ForEach(sortedPlaylists(account.subscribedPlaylists)) { playlist in
+                            remoteCollectionCard(playlist, subtitle: "\(account.provider.name) · \(playlist.creator?.nickname ?? "未知创作者")")
                         }
                     }
-                    }
+                } else {
+                    Button { showLogin = true } label: {
+                        CodaCollectionCard(title: "登录后同步平台收藏", subtitle: "本机收藏无需登录", symbol: "person.crop.circle")
+                    }.buttonStyle(.plain)
                 }
-                if account.provider.supports(.collectionArtists) || !account.likedArtists.isEmpty {
-                    SectionHeader(title: "收藏的歌手", action: {
-                        openDestination(.librarySection(.artists))
-                    }).padding(.horizontal, 16)
-                    if account.likedArtists.isEmpty {
-                        emptyNote(collectionEmptyMessage("还没有收藏歌手")).padding(.horizontal, 16)
-                    } else {
-                    ProfileDetailCoverShelf(itemCount: account.likedArtists.count, resetKey: account.likedArtists.first?.id) { visibleCount in
-                        ForEach(account.likedArtists.prefix(visibleCount)) { artist in
-                            NavigationLink(value: Destination.artist(artist.id)) {
-                                ProfileDetailArtistCardBody(artist: artist)
-                            }
-                            .buttonStyle(.interactiveCard)
+                localCollectionRows
+                importedAudioRows
+                DisclosureGroup("\(account.provider.name)账号音乐") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if account.provider.supports(.accountSync) { SyncedLoginButtons() }
+                        if let profile = account.profile {
+                            Text(profile.nickname).font(.headline)
+                            Text(profileMetadata).font(.caption).foregroundStyle(.secondary)
+                            profileActions
+                        } else {
+                            Button("登录\(account.provider.name)") { showLogin = true }
                         }
-                    }
+                        if account.hasAuthCookie {
+                            Text("平台歌单（与本机歌单分开）").font(.subheadline).foregroundStyle(.secondary)
+                            ForEach(sortedPlaylists(phoneCreatedPlaylists)) { playlist in
+                                remoteCollectionCard(playlist, subtitle: "\(account.provider.name) · \(playlist.trackCount) 首歌曲")
+                            }
+                            if account.provider.supports(.playlistCreation) {
+                                Button("新建平台歌单") { showNewPlaylist = true }
+                                    .accessibilityIdentifier("codaLibrary.createRemotePlaylist")
+                            }
+                            if account.provider.supports(.collectionAlbums) {
+                                Button("收藏的专辑") { openDestination(.librarySection(.albums)) }
+                            }
+                            if account.provider.supports(.collectionArtists) {
+                                Button("收藏的歌手") { openDestination(.librarySection(.artists)) }
+                            }
+                        }
+                    }.padding(.top, 12)
+                }
+                .foregroundStyle(.primary)
+                PlayerClearanceSpacer()
+            }
+            .padding(.horizontal, 16).padding(.top, 14)
+        }
+        .background(Color.primary.opacity(0.025))
+    }
+
+    private var collectionPageHeader: some View {
+        HStack(spacing: 8) {
+            Text("收藏").font(.largeTitle.bold())
+            Spacer(minLength: 0)
+            Menu {
+                Button("添加顺序") { sortCollectionsByName = false }
+                Button("歌单名称") { sortCollectionsByName = true }
+            } label: { collectionControl("arrow.up.arrow.down") }
+                .accessibilityLabel("歌单排序")
+            Button { localPresentation = .codes(.favorites) } label: { collectionControl("qrcode.viewfinder") }
+                .accessibilityLabel("本机歌曲编号二维码")
+            Button { importingLocalAudio = true } label: { collectionControl("square.and.arrow.down") }
+                .accessibilityLabel("导入本地音频文件")
+                .accessibilityIdentifier("coda.localAudio.import")
+            Button { localPresentation = .createLocal } label: { collectionControl("plus") }
+                .accessibilityLabel("新建本机歌单")
+                .accessibilityIdentifier("coda.localPlaylist.new")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func collectionControl(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+            .frame(width: 40, height: 44)
+            .background(.background, in: RoundedRectangle(cornerRadius: 13))
+            .contentShape(Rectangle())
+    }
+
+    private func sortedPlaylists(_ items: [PlaylistSummary]) -> [PlaylistSummary] {
+        sortCollectionsByName ? items.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : items
+    }
+
+    private func remoteCollectionCard(_ playlist: PlaylistSummary, subtitle: String) -> some View {
+        NavigationLink(value: Destination.playlist(playlist.id)) {
+            CodaCollectionCard(title: playlist.name, subtitle: subtitle,
+                               artwork: playlist.coverURL.flatMap(URL.init(string:)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var orderedLocalPlaylists: [LocalMusicLibrary.Playlist] {
+        let items = localLibrary.playlists
+        return sortCollectionsByName ? items.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : items
+    }
+
+    private var localCollectionRows: some View {
+        Group {
+            HStack {
+                Text("我的歌单").font(.headline).foregroundStyle(.secondary)
+                Spacer()
+                if !isPhone {
+                    Button { localPresentation = .createLocal } label: {
+                        Image(systemName: "plus").frame(width: 44, height: 44)
+                    }.buttonStyle(.plain).accessibilityLabel("新建本机歌单")
+                }
+            }
+            NavigationLink {
+                CodaLocalPlaylistDetailView(collection: .favorites, library: localLibrary)
+            } label: {
+                CodaCollectionCard(title: "我喜欢", subtitle: "\(localLibrary.favorites.count) 首歌曲 · 本机",
+                    artwork: localLibrary.favorites.first?.providerSong.coverURL, symbol: "heart.fill")
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("coda.localLibrary.favorites")
+            ForEach(orderedLocalPlaylists) { playlist in
+                NavigationLink {
+                    CodaLocalPlaylistDetailView(collection: .playlist(playlist.id), library: localLibrary)
+                } label: {
+                    CodaCollectionCard(title: playlist.name, subtitle: "\(playlist.songs.count) 首歌曲 · 本机",
+                        artwork: playlist.songs.first?.providerSong.coverURL)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("coda.localLibrary.playlist.\(playlist.id.uuidString)")
+                .contextMenu {
+                    Button("删除本机歌单", role: .destructive) {
+                        do { try localLibrary.deletePlaylist(playlist.id) }
+                        catch { ToastCenter.shared.show(error.localizedDescription) }
                     }
                 }
             }
-            LocalMusicLibrarySection(importingAudio: $importingLocalAudio)
-            PlayerClearanceSpacer()
+            if let error = localLibrary.loadError { Text(error).font(.caption).foregroundStyle(.red) }
+        }
+    }
+
+    private var importedAudioRows: some View {
+        Group {
+            if let error = localFiles.errorMessage { Text(error).font(.caption).foregroundStyle(.red) }
+            if !localFiles.audio.isEmpty {
+                Text("本机音频文件").font(.headline).foregroundStyle(.secondary)
+                ForEach(localFiles.audio) { audio in
+                    HStack {
+                        Button {
+                            let track = audio.makeTrack()
+                            PlayerService.shared.play(tracks: localFiles.audio.map { $0.makeTrack() }, source: .none, startAt: track)
+                        } label: {
+                            HStack {
+                                Image(systemName: "play.circle").font(.title2)
+                                VStack(alignment: .leading) {
+                                    Text(audio.title).font(.headline).lineLimit(1)
+                                    Text(audio.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                            }.frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Button(role: .destructive) {
+                            do { try localFiles.removeAudio(audio.id) }
+                            catch { ToastCenter.shared.show(error.localizedDescription) }
+                        } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
+                        .buttonStyle(.plain).accessibilityLabel("删除本机文件 \(audio.title)")
+                    }
+                }
+            }
         }
     }
 
@@ -364,7 +453,12 @@ struct LibraryView: View {
                 }
             }
 
-            LocalMusicLibrarySection(importingAudio: $importingLocalAudio)
+            Section {
+                localCollectionRows
+                Button("导入本地音频文件") { importingLocalAudio = true }
+                    .accessibilityIdentifier("coda.localAudio.import")
+                importedAudioRows
+            } header: { Text("本机收藏与歌单") }
             Section {
                 PlayerClearanceSpacer()
                     .listRowBackground(Color.clear)
