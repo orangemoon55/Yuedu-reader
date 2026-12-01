@@ -12,7 +12,7 @@ final class CodaProviderSearchUITests: XCTestCase {
     ]
 
     @MainActor
-    func testFixedNativeHeaderAndCompactPlatformMenu() throws {
+    func testFixedNativeHeaderWithHiddenAggregateControls() throws {
         let app = try launchMusicSearch()
         defer { app.terminate() }
         let field = app.textFields["codaSearch.keyword"].firstMatch
@@ -25,16 +25,16 @@ final class CodaProviderSearchUITests: XCTestCase {
         XCTAssertFalse(app.buttons["codaSearch.book"].exists,
                        "Embedded search has no book entry")
         XCTAssertTrue(element("codaSearch.category", in: app).exists)
-        XCTAssertTrue(app.buttons["codaSearch.scopeMenu"].exists)
-        for platform in platforms {
-            app.buttons["codaSearch.scopeMenu"].tap()
-            let option = app.buttons["codaSearch.scope.\(platform.id)"].firstMatch
-            XCTAssertTrue(option.waitForExistence(timeout: 5), app.debugDescription)
-            XCTAssertTrue(option.label.contains(platform.title))
-            option.tap()
+        XCTAssertFalse(app.buttons["codaSearch.scopeMenu"].exists)
+        XCTAssertFalse(element("codaSearch.scopeExplanation", in: app).exists)
+        XCTAssertFalse(app.staticTexts["全源聚合"].exists)
+        let category = element("codaSearch.category", in: app)
+        for title in ["单曲", "歌手", "歌单"] {
+            XCTAssertTrue(category.buttons[title].exists)
+            XCTAssertTrue(category.buttons[title].isEnabled)
         }
-        selectScope("all", in: app)
-        XCTAssertTrue(element("codaSearch.scopeExplanation", in: app).label.contains("仅搜索单曲"))
+        XCTAssertEqual(category.buttons.count, 3)
+        XCTAssertFalse(category.buttons["专辑"].exists)
         XCTAssertFalse(results.descendants(matching: .any)["codaSearch.keyword"].exists,
                        "Keyword field must be outside the scrolling result body")
 
@@ -60,16 +60,17 @@ final class CodaProviderSearchUITests: XCTestCase {
     }
 
     @MainActor
-    func testEachScopeShowsOnlyItsLabeledNativeSongPanel() throws {
+    func testAggregateKeepsAllFourLabeledNativeSongPanels() throws {
         let app = try launchMusicSearch()
         defer { app.terminate() }
         let field = app.textFields["codaSearch.keyword"].firstMatch
         field.tap()
         field.typeText("Coda local UI fixture\n")
         XCTAssertTrue(element("codaSearch.localFixture", in: app).waitForExistence(timeout: 10))
+        let results = element("codaSearch.resultsScroll", in: app)
         for platform in platforms {
-            selectScope(platform.id, in: app)
             let label = app.staticTexts["codaSearch.providerLabel.\(platform.id)"].firstMatch
+            for _ in 0..<12 where !label.isHittable { results.swipeUp() }
             XCTAssertTrue(label.waitForExistence(timeout: 10), app.debugDescription)
             XCTAssertEqual(label.label, platform.title)
             let panel = element("codaSearch.results.\(platform.id)", in: app)
@@ -83,10 +84,6 @@ final class CodaProviderSearchUITests: XCTestCase {
             for index in 0..<badges.count {
                 XCTAssertEqual(badges.element(boundBy: index).label, platform.title)
             }
-            for other in platforms where other.id != platform.id {
-                XCTAssertFalse(element("codaSearch.results.\(other.id)", in: app).exists,
-                               "Another provider's results leaked into \(platform.id)")
-            }
             XCTAssertFalse(element("codaSearch.failure", in: app).exists)
             XCTAssertFalse(app.buttons["codaSearch.loadMore"].exists,
                            "Local layout fixtures must not claim real pagination")
@@ -94,7 +91,7 @@ final class CodaProviderSearchUITests: XCTestCase {
     }
 
     @MainActor
-    func testEntityMenuIsLimitedToCurrentSingleProvider() throws {
+    func testThreeCategoriesRemainSelectableWithoutAggregateMenu() throws {
         let app = try launchMusicSearch()
         defer { app.terminate() }
         let field = app.textFields["codaSearch.keyword"].firstMatch
@@ -102,34 +99,21 @@ final class CodaProviderSearchUITests: XCTestCase {
         field.typeText("Coda local UI fixture\n")
         XCTAssertTrue(element("codaSearch.localFixture", in: app).waitForExistence(timeout: 10))
         let category = element("codaSearch.category", in: app)
-        category.tap()
-        for title in ["歌手", "专辑", "歌单"] {
-            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch.exists,
-                           "Aggregate mode must not offer cross-provider entity IDs")
-        }
-        app.buttons.matching(NSPredicate(format: "label == %@", "单曲")).firstMatch.tap()
-
-        selectScope("netease", in: app)
-        XCTAssertTrue(app.staticTexts["codaSearch.providerLabel.netease"].waitForExistence(timeout: 10))
-        category.tap()
-        for title in ["歌手", "专辑", "歌单"] {
-            let option = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
-            XCTAssertTrue(option.exists, "Current provider must retain native \(title) search")
+        XCTAssertEqual(category.buttons.count, 3)
+        for title in ["歌手", "歌单"] {
+            let option = category.buttons[title]
+            XCTAssertTrue(option.exists)
             XCTAssertTrue(option.isEnabled)
+            option.tap()
+            XCTAssertTrue(option.isSelected)
+            // This explicit local fixture does not invoke entity network endpoints.
+            XCTAssertTrue(element("codaSearch.empty", in: app).waitForExistence(timeout: 10))
+            XCTAssertFalse(element("codaSearch.failure", in: app).exists)
+            XCTAssertFalse(element("codaSearch.scopeMenu", in: app).exists)
         }
-        // Keep the selection on songs: this is a UI-only fixture, not a live
-        // non-song endpoint test.
-        app.buttons.matching(NSPredicate(format: "label == %@", "单曲")).firstMatch.tap()
-
-        selectScope("qq", in: app)
-        XCTAssertTrue(app.staticTexts["codaSearch.providerLabel.qq"].waitForExistence(timeout: 10))
-        XCTAssertTrue(element("codaSearch.scopeExplanation", in: app).label.contains("当前平台为网易云音乐"),
-                      "Scope changes must not mutate the active provider")
-        category.tap()
-        for title in ["歌手", "专辑", "歌单"] {
-            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch.exists)
-        }
-        app.buttons.matching(NSPredicate(format: "label == %@", "单曲")).firstMatch.tap()
+        category.buttons["单曲"].tap()
+        XCTAssertTrue(element("codaSearch.localFixture", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(category.buttons["专辑"].exists)
     }
 
     @MainActor
@@ -199,13 +183,4 @@ final class CodaProviderSearchUITests: XCTestCase {
         app.descendants(matching: .any)[id].firstMatch
     }
 
-    @MainActor
-    private func selectScope(_ id: String, in app: XCUIApplication) {
-        let menu = app.buttons["codaSearch.scopeMenu"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), app.debugDescription)
-        menu.tap()
-        let option = app.buttons["codaSearch.scope.\(id)"].firstMatch
-        XCTAssertTrue(option.waitForExistence(timeout: 5), app.debugDescription)
-        option.tap()
-    }
 }

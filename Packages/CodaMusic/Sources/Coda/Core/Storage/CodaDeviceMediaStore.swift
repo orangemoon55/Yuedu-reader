@@ -7,7 +7,7 @@ enum CodaDeviceMediaError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidFile: return "请选择支持的本地音频文件。"
-        case .invalidScript: return "请选择不超过 512 KiB 的 UTF-8 LX .js 音源（不含凭据）。"
+        case .invalidScript: return "请选择非空的 UTF-8 LX .js 音源（不含凭据）。"
         case .invalidManifest: return "本机清单无效；原文件已保留，未覆盖。"
         case .unsafeMetadata: return "音源返回了不安全的元数据或网络请求。"
         case .unavailable: return "本机文件或自定义音源已被移除。"
@@ -191,7 +191,8 @@ struct CodaAudioMetadata {
 }
 
 enum CodaMediaPolicy {
-    static let scriptLimit = 512 * 1024
+    // Applies only to explicit network downloads, never local files or runtime validation.
+    static let remoteScriptDownloadLimit = 512 * 1024
     static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "flac", "wav", "caf", "aiff", "aif"]
     static func uuid(_ value: String) -> Bool { UUID(uuidString: value)?.uuidString.lowercased() == value }
     static func identifier(_ value: String) -> Bool {
@@ -233,8 +234,9 @@ enum CodaMediaPolicy {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var data = Data()
-        while data.count <= scriptLimit {
-            let chunk = try handle.read(upToCount: min(65536, scriptLimit + 1 - data.count)) ?? Data()
+        // Fixed-size reads are chunks, not a total file-size ceiling. Read through EOF.
+        while true {
+            let chunk = try handle.read(upToCount: 65536) ?? Data()
             if chunk.isEmpty { break }
             data.append(chunk)
         }
@@ -243,7 +245,7 @@ enum CodaMediaPolicy {
         return text
     }
     static func validateScript(_ text: String) throws {
-        guard !text.isEmpty, text.utf8.count <= scriptLimit, !text.contains("\0"),
+        guard !text.isEmpty, !text.contains("\0"),
               text.contains("lx"), text.contains("inited"), text.contains("request") else { throw CodaDeviceMediaError.invalidScript }
         // Scripts are code, not credential storage. Conservative admission; not a JS sandbox.
         let patterns = [

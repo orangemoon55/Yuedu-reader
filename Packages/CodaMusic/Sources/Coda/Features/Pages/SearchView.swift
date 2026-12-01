@@ -318,11 +318,12 @@ struct SearchView: View {
         "\(account.sessionRevision):\(account.authenticationEpoch):\(account.provider.rawValue):\(scope.rawValue):\(model.tab.rawValue):\(searchText)"
     }
     private var categoryTabs: [SearchViewModel.Tab] {
-        [.songs, .artists, .albums, .playlists].filter { supportsCategory($0) }
+        [.songs, .artists, .playlists]
     }
 
     private func supportsCategory(_ tab: SearchViewModel.Tab) -> Bool {
-        tab == .songs || (isCurrentProviderScope && SearchViewModel.supports(tab, provider: account.provider))
+        tab == .songs || ((scope == .all || isCurrentProviderScope)
+            && SearchViewModel.supports(tab, provider: account.provider))
     }
 
     var body: some View {
@@ -417,8 +418,8 @@ struct SearchView: View {
             guard !Task.isCancelled, request == resultKey else { return }
             loadedSongRequest = request
         } else {
-            guard isCurrentProviderScope, supportsCategory(tab) else { return }
-            await model.load(tab: tab)
+            guard (scope == .all || isCurrentProviderScope), supportsCategory(tab) else { return }
+            if !isUIFixture { await model.load(tab: tab) }
             guard !Task.isCancelled, request == resultKey else { return }
             loadedCardRequest = request
         }
@@ -444,7 +445,14 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal, phoneLayout.contentInset)
-            providerMenu
+            Picker("搜索类型", selection: $model.tab) {
+                ForEach(categoryTabs) { tab in
+                    Text(LocalizedStringKey(tab.rawValue)).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, phoneLayout.contentInset)
+            .accessibilityIdentifier("codaSearch.category")
         }
         .pageHeaderTopPadding(8)
         .padding(.bottom, Theme.Spacing.control)
@@ -509,7 +517,7 @@ struct SearchView: View {
         HStack(spacing: Theme.Spacing.small) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("搜索歌曲、歌手、专辑、歌单", text: $searchText)
+            TextField("搜索单曲、歌手、歌单", text: $searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 #if os(iOS)
@@ -518,19 +526,8 @@ struct SearchView: View {
                 #endif
                 .autocorrectionDisabled()
                 .onSubmit { searchFocused = false }
-                .accessibilityLabel("搜索歌曲、歌手、专辑、歌单")
+                .accessibilityLabel("搜索单曲、歌手、歌单")
                 .accessibilityIdentifier("codaSearch.keyword")
-            Picker("搜索类型", selection: $model.tab) {
-                ForEach(categoryTabs) { tab in
-                    Text(LocalizedStringKey(tab.rawValue))
-                        .tag(tab)
-                        .disabled(!supportsCategory(tab))
-                }
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .accessibilityIdentifier("codaSearch.category")
-            .accessibilityValue(model.tab.rawValue)
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
@@ -584,7 +581,7 @@ struct SearchView: View {
                     }
                 } else if model.tab == .songs {
                     providerSongResults
-                } else if isCurrentProviderScope && supportsCategory(model.tab) {
+                } else if (scope == .all || isCurrentProviderScope) && supportsCategory(model.tab) {
                     singleProviderResults
                 } else {
                     EmptyStateView(icon: "magnifyingglass", title: "此来源仅支持单曲搜索")
@@ -868,7 +865,7 @@ struct SearchView: View {
             ErrorStateView(message: error) {
                 Task {
                     let request = resultKey
-                    guard isCurrentProviderScope else { return }
+                    guard (scope == .all || isCurrentProviderScope) else { return }
                     await model.load(tab: model.tab)
                     guard !Task.isCancelled, request == resultKey else { return }
                     loadedCardRequest = request
@@ -919,7 +916,7 @@ struct SearchView: View {
                 }
                 Button(page.error == nil ? "加载更多" : "加载更多失败，点击重试") {
                     Task {
-                        guard isCurrentProviderScope else { return }
+                        guard (scope == .all || isCurrentProviderScope) else { return }
                         await model.loadMoreCards(model.tab)
                     }
                 }
