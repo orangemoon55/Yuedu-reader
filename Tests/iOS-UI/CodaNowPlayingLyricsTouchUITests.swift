@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import CoreGraphics
 
 /// Readcc-host mirror of the Coda portrait-lyrics swipe UI regressions.
 @MainActor
@@ -223,6 +224,47 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
             .waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    func testLocalPlaylistToolsStayPinnedAndAcceptCornerTaps() throws {
+        let app = XCUIApplication()
+        _ = try launchPlayer(app)
+        let dismiss = app.descendants(matching: .any)["nowPlayingDismissIndicator"].firstMatch
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 10))
+        dismiss.tap()
+        XCTAssertTrue(waitUntilAbsent(playerSurface(app)))
+        let library = isPad
+            ? app.buttons.matching(NSPredicate(format: "label == %@", "我的")).firstMatch
+            : app.buttons["codaTab.library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        library.tap()
+        let favorites = app.buttons["coda.localLibrary.favorites"].firstMatch
+        XCTAssertTrue(favorites.waitForExistence(timeout: 10))
+        favorites.tap()
+        let identifiers = ["coda.localDetail.back", "coda.localDetail.sort",
+                           "coda.localDetail.select", "coda.localDetail.codes"]
+        let controls = identifiers.map { app.buttons[$0].firstMatch }
+        for control in controls {
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            XCTAssertTrue(control.isHittable)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        let positions = controls.map { $0.frame.minY }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.50))
+        start.press(forDuration: 0.08, thenDragTo: end)
+        for (control, y) in zip(controls, positions) {
+            XCTAssertEqual(control.frame.minY, y, accuracy: 1, "List swipes must not move the pinned tools.")
+            XCTAssertTrue(control.isHittable)
+        }
+        let select = controls[2]
+        select.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.08)).tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "完成"), object: select)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        XCTAssertTrue(app.textFields["coda.localDetail.search"].firstMatch.isHittable)
+        controls[0].coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.08)).tap()
+        XCTAssertTrue(favorites.waitForExistence(timeout: 10))
+    }
+
     private func visibleLyricRows(_ app: XCUIApplication) -> XCUIElementQuery {
         let prefix = isPad ? "syncedLyricLine-" : "portraitSeekLyric-"
         return app.descendants(matching: .any).matching(
@@ -237,6 +279,18 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
     }
 
     func testActualLyricLineTapSeeksTheRenderedTrack() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.5, dy: 0.5))
+    }
+
+    func testLyricUpperLeftGutterSeeksTheRenderedTrack() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.02, dy: 0.10))
+    }
+
+    func testLyricLowerRightGutterSeeksTheRenderedTrack() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.98, dy: 0.90))
+    }
+
+    private func verifyLyricTap(normalizedPoint: CGVector) throws {
         let app = XCUIApplication()
         let poster = try launchPlayer(app)
         if isPad {
@@ -283,7 +337,10 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         let identifier = target.identifier
         let lineIndex = try XCTUnwrap(identifier.split(separator: "-").last.flatMap { Int($0) })
         let expectedTime = Double(lineIndex * 3) - offset
-        target.tap()
+        XCTAssertGreaterThanOrEqual(target.frame.height, 56)
+        XCTAssertGreaterThanOrEqual(target.frame.width, lyricsSurface(app).frame.width - 4,
+                                    "Both side gutters must be part of the native lyric button.")
+        target.coordinate(withNormalizedOffset: normalizedPoint).tap()
 
         let soughtRow = app.descendants(matching: .any)[identifier].firstMatch
         let active = XCTNSPredicateExpectation(
