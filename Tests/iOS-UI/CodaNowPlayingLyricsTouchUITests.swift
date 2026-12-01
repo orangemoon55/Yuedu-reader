@@ -64,6 +64,7 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
     }
 
     private func launchPlayer(_ app: XCUIApplication) throws -> XCUIElement {
+        continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         // Keep localization only; the AppStorage preference is read and normalized
         // through the real iPad control below, never overridden by launch arguments.
@@ -77,25 +78,50 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         app.launch()
         let origin = app.buttons["rootTab.explore"].firstMatch
         XCTAssertTrue(origin.waitForExistence(timeout: 30), app.debugDescription)
+        // A home marker alone does not prove that the host entered Coda.
+        // Follow the same real media-menu route as CodaBottomBarUITests.
+        XCTAssertTrue(origin.isHittable, app.debugDescription)
+        origin.tap()
+        let menu = app.buttons["rootTabMediaMenu.explore"].firstMatch
+        if isPad && menu.waitForExistence(timeout: 5) && menu.isHittable { menu.tap() }
+        else { origin.press(forDuration: 1) }
+        let music = app.buttons["rootTabMedia.explore.music"].firstMatch
+        XCTAssertTrue(music.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(music.isHittable, app.debugDescription)
+        music.tap()
         let home = app.buttons["codaTab.home"].firstMatch
-        if !home.exists {
-            origin.tap()
-            let menu = app.buttons["rootTabMediaMenu.explore"].firstMatch
-            if isPad && menu.exists && menu.isHittable { menu.tap() }
-            else { origin.press(forDuration: 1) }
-            let music = app.buttons["rootTabMedia.explore.music"].firstMatch
-            XCTAssertTrue(music.waitForExistence(timeout: 8), app.debugDescription)
-            music.tap()
-        }
         XCTAssertTrue(home.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(home.isHittable, app.debugDescription)
+        home.tap()
+        XCTAssertFalse(origin.isHittable, "The host reading chrome must yield to Coda.")
         let openerID = isPad ? "iPadOpenNowPlaying" : "iPhoneOpenNowPlaying"
-        let open = app.buttons[openerID].firstMatch
+        var open = app.buttons[openerID].firstMatch
+        if isPad && !open.waitForExistence(timeout: 5) {
+            // MainWindow.compactBottomChrome uses IOSMiniPlayerBar on narrow iPad too.
+            open = app.buttons["iPhoneOpenNowPlaying"].firstMatch
+        }
         XCTAssertTrue(open.waitForExistence(timeout: 20), app.debugDescription)
+        let seededTrack = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "exists == true AND hittable == true AND label CONTAINS %@",
+            "CodaOfflineLyricsFixture"), object: open)
+        XCTAssertEqual(XCTWaiter.wait(for: [seededTrack], timeout: 20), .completed,
+                       "Wait for the real DEBUG WAV import/queue, not an empty or stale player.\n\(app.debugDescription)")
         XCTAssertFalse(open.label.localizedCaseInsensitiveContains("未在播放"),
                        "A real restored Coda track is required; this is not a green skip.")
         XCTAssertTrue(open.isHittable)
         open.tap()
         XCTAssertTrue(playerSurface(app).waitForExistence(timeout: 15), app.debugDescription)
+        let native = app.staticTexts["codaUITest.nativePlayback"].firstMatch
+        let nativeReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let state = self.nativePlayback(native),
+                  let item = state["item"] as? String,
+                  let duration = state["duration"] as? Double else { return false }
+            return !item.isEmpty && duration > 0
+                && state["ready"] as? Bool == true
+                && state["pending"] as? Bool == false
+        }, object: native)
+        XCTAssertEqual(XCTWaiter.wait(for: [nativeReady], timeout: 20), .completed,
+                       "The imported seed must reach the real native deck.\n\(app.debugDescription)")
         XCTAssertGreaterThan(app.frame.height, app.frame.width, "This suite exercises portrait layouts.")
         if isPad { normalizeIPadArtworkPreference(app) }
         let poster = app.scrollViews["softMistArtworkPoster"].firstMatch
