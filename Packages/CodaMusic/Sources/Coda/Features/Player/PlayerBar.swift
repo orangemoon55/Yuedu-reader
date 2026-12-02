@@ -265,9 +265,9 @@ private struct PlayerFavoriteButtonBody: View {
     var body: some View {
         let activeTrack = player.currentTrack.flatMap { $0.id == trackID ? $0 : nil }
         // ID-only call sites may still recover a catalog track, but local
-        // ownership is always checked with its provider-scoped identity.
+        // ownership is content-keyed without changing provider-scoped playback identity.
         let resolvedTrack = activeTrack ?? trackID.flatMap { PlatformMusicAPI.shared.track(id: $0) }
-        let localLiked = resolvedTrack.map { localLibrary.containsFavorite($0.musicIdentity) } ?? false
+        let localLiked = resolvedTrack.map { localLibrary.containsFavorite($0) } ?? false
         let liked = localLiked
             || (resolvedTrack.map { account.isLiked($0) } ?? trackID.map { account.isLiked($0) } ?? false)
         Button {

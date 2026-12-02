@@ -6,13 +6,27 @@ import XCTest
 
 @MainActor
 final class FloatingRootTabBarTests: XCTestCase {
+    func testSharedHostAndMusicMetricsAddExactlySixPoints() {
+        XCTAssertEqual(ReadccTabBarMetrics.additionalHeight, 6)
+        for labels in [true, false] {
+            for accessibility in [true, false] {
+                let metrics = ReadccTabBarMetrics(iconSize: 24, labelLineHeight: 15,
+                    showsLabels: labels, accessibilityText: accessibility)
+                let oldText: CGFloat = labels ? 15 * (accessibility ? 2 : 1) + 2 : 0
+                XCTAssertEqual(metrics.height, max(52, 24 + oldText + 4) + 8 + 6)
+                XCTAssertEqual(FloatingRootTabBarLayout.visibleHeight(iconSize: 24,
+                    lineHeight: 15, hidesLabels: !labels, accessibilityText: accessibility), metrics.height)
+            }
+        }
+    }
+
     func testDefaultTwentyFourPointGlyphKeepsExpandedHitTargets() {
         XCTAssertEqual(FloatingRootTabBarLayout.defaultIconSize, 24)
         XCTAssertEqual(RootTabIconRenderer.sanitizedIconSize(FloatingRootTabBarLayout.defaultIconSize), 24)
         let layout = FloatingRootTabBarLayout(availableWidth: 390, mainTabCount: 3, hasSearch: true, height: 64)
         XCTAssertGreaterThanOrEqual(layout.itemWidth, 48)
         XCTAssertGreaterThanOrEqual(layout.touchHeight, 44)
-        XCTAssertEqual(layout.searchHitWidth, 64)
+        XCTAssertEqual(layout.searchHitWidth, 70)
         XCTAssertEqual(RootTabIconRenderer.sanitizedIconSize(28), 28)
     }
 
@@ -31,7 +45,7 @@ final class FloatingRootTabBarTests: XCTestCase {
             }
         }
         XCTAssertEqual(FloatingRootTabBarLayout.visibleHeight(iconSize: 24, lineHeight: 15,
-            hidesLabels: false, accessibilityText: false), 60)
+            hidesLabels: false, accessibilityText: false), 66)
     }
 
     func testWidthsKeepHitTargetsForOneThroughFiveTabs() {
@@ -55,7 +69,7 @@ final class FloatingRootTabBarTests: XCTestCase {
         XCTAssertEqual(three.itemWidth, 82)
         XCTAssertEqual(three.capsuleWidth, 254)
         XCTAssertEqual(three.capsuleWidth / 390, 254 / 390, accuracy: 0.001)
-        XCTAssertEqual(three.searchDiameter, 52)
+        XCTAssertEqual(three.searchDiameter, 58)
         XCTAssertGreaterThanOrEqual(three.itemWidth, 48)
         let five = FloatingRootTabBarLayout(availableWidth: 744, mainTabCount: 5, hasSearch: true, height: 64)
         XCTAssertEqual(five.itemWidth, FloatingRootTabBarLayout.maximumItemWidth)
@@ -65,13 +79,13 @@ final class FloatingRootTabBarTests: XCTestCase {
         XCTAssertGreaterThan(narrow.rows, 1, "Narrow layouts wrap instead of scrolling")
         let searchOnly = FloatingRootTabBarLayout(availableWidth: 320, mainTabCount: 0, hasSearch: true, height: 64)
         XCTAssertEqual(searchOnly.capsuleWidth, 0)
-        XCTAssertEqual(searchOnly.searchDiameter, 52)
-        XCTAssertEqual(searchOnly.searchHitWidth, 64)
+        XCTAssertEqual(searchOnly.searchDiameter, 58)
+        XCTAssertEqual(searchOnly.searchHitWidth, 70)
         let compact = FloatingRootTabBarLayout(availableWidth: 390, mainTabCount: 2, hasSearch: true, height: 56)
-        XCTAssertEqual(compact.height, 56)
+        XCTAssertEqual(compact.height, 58)
         XCTAssertEqual(compact.itemWidth, 80)
-        XCTAssertEqual(compact.contentWidth, 240)
-        XCTAssertEqual(compact.touchHeight, 68)
+        XCTAssertEqual(compact.contentWidth, 246)
+        XCTAssertEqual(compact.touchHeight, 70)
         XCTAssertEqual(compact.rows, 1)
         XCTAssertGreaterThanOrEqual(compact.height - FloatingRootTabBarLayout.surfacePadding * 2, 44)
     }
@@ -409,4 +423,6 @@ private struct FloatingBarPushedFormHarness: View {
                 .background { BottomInsetProbe(isButton: false) }
         })
     }
+
+
 }
