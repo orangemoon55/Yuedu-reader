@@ -196,26 +196,34 @@ struct ArtistDetailView: View {
     }
 
     private func detailActions(_ artist: ArtistSummary, horizontalPadding: CGFloat? = nil) -> some View {
-        PlaylistPrimaryActions(
-            isSaved: isFollowed,
-            canSave: account.provider.supports(.collectionArtists) && account.isLoggedIn && !isLoadingFollow,
-            canPlay: !hotSongs.isEmpty,
-            isSaving: isUpdatingFollow,
-            onToggleSaved: toggleFollow,
-            onPlayAll: {
-                player.play(tracks: hotSongs, source: .artist(artistID),
-                            context: .artist(id: artistID, name: artist.name))
-            },
-            saveAccessibilityLabel: isFollowed ? String(localized: "取消关注歌手") : String(localized: "关注歌手"),
-            saveAccessibilityIdentifier: "artistFollow",
-            horizontalPadding: horizontalPadding
-        ) {
-            Menu {
-                DownloadCollectionButton(tracks: hotSongs, owner: "artist:\(artistID)",
-                                         name: "\(artist.name) · 热门单曲", menuPresentation: true)
-            } label: { PlaylistMoreLabel() }
-            .accessibilityLabel("更多操作")
-            .accessibilityIdentifier("artistMoreActions")
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            PlaylistPrimaryActions(
+                isSaved: isFollowed,
+                canSave: account.provider.supports(.collectionArtists) && account.isLoggedIn && !isLoadingFollow,
+                canPlay: !hotSongs.isEmpty,
+                isSaving: isUpdatingFollow,
+                onToggleSaved: toggleFollow,
+                onPlayAll: {
+                    player.play(tracks: hotSongs, source: .artist(artistID),
+                                context: .artist(id: artistID, name: artist.name))
+                },
+                saveAccessibilityLabel: isFollowed ? String(localized: "取消关注歌手") : String(localized: "关注歌手"),
+                saveAccessibilityIdentifier: "artistFollow",
+                horizontalPadding: horizontalPadding
+            ) {
+                Menu {
+                    DownloadCollectionButton(tracks: hotSongs, owner: "artist:\(artistID)",
+                                             name: "\(artist.name) · 热门单曲", menuPresentation: true)
+                } label: { PlaylistMoreLabel() }
+                .accessibilityLabel("更多操作")
+                .accessibilityIdentifier("artistMoreActions")
+            }
+            HStack(spacing: Theme.Spacing.small) {
+                Image(systemName: "iphone").foregroundStyle(.secondary)
+                Text("本机收藏歌手").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                LocalEntityFavoriteButton(entity: .artist(LocalMusicEntityReference.artist(from: artist)))
+            }
+            .padding(.horizontal, horizontalPadding ?? (usesPhoneHeader ? phoneLayout.contentInset : 0))
         }
     }
     private func albumCard(_ album: AlbumSummary) -> some View {

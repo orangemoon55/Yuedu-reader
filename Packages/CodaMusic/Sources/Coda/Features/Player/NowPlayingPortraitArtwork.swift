@@ -16,9 +16,8 @@ enum NowPlayingPortraitLyricsSwipe {
 
     static func targetVisibility(translation: CGSize, expanded: Bool) -> Bool? {
         guard isHorizontal(translation), abs(translation.width) >= minimumTravel else { return nil }
-        if !expanded && translation.width < 0 { return true }
-        if expanded && translation.width > 0 { return false }
-        return nil
+        // Either horizontal direction toggles the current page exactly once.
+        return !expanded
     }
 }
 
@@ -94,7 +93,7 @@ struct NowPlayingPortraitLyrics: View {
             if let lyrics, !lyrics.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 24) {
+                        VStack(spacing: 0) {
                             ForEach(Array(NowPlayingPortraitLyricWindow.indices(
                                 count: lyrics.lines.count, focus: cursor.activeIndex, expanded: expanded)), id: \.self) { index in
                                 lyricText(lyrics.lines[index], index: index)
@@ -102,7 +101,6 @@ struct NowPlayingPortraitLyrics: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 8)
                         .padding(.vertical, expanded ? max(24, viewport.size.height * 0.62) : 24)
                         .frame(minHeight: max(0, viewport.size.height))
                     }
@@ -162,7 +160,31 @@ struct NowPlayingPortraitLyrics: View {
 
     private func lyricText(_ line: LyricLine, index: Int) -> some View {
         let active = cursor.activeIndices.contains(index)
-        return VStack(spacing: 8) {
+        return Group {
+            if expanded, onSeek != nil {
+                // A primitive tap-only style cancels movement before trigger;
+                // a long-touch drag must not use Button's release activation.
+                Button {
+                    guard expanded, !dragging else { return }
+                    // A deliberate tap ends browsing; scrolling alone never seeks.
+                    browsing = false
+                    browseGeneration &+= 1
+                    onSeek?(line)
+                } label: {
+                    lyricLabel(line, active: active)
+                }
+                .buttonStyle(LyricSingleTapButtonStyle())
+            } else {
+                lyricLabel(line, active: active)
+            }
+        }
+        .accessibilityValue(active ? "当前歌词" : "")
+        .accessibilityHint(expanded && onSeek != nil ? "从这句开始播放" : "")
+        .accessibilityIdentifier("portraitSeekLyric-\(index)")
+    }
+
+    private func lyricLabel(_ line: LyricLine, active: Bool) -> some View {
+        VStack(spacing: 8) {
             Text(line.text)
                 .font(.system(size: lineSize + (active ? 2 : 0), weight: .semibold))
                 .foregroundStyle(active ? Color(red: 1, green: 0.83, blue: 0)
@@ -176,20 +198,11 @@ struct NowPlayingPortraitLyrics: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard expanded, !dragging else { return }
-            onSeek?(line)
-        }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(expanded && onSeek != nil ? .isButton : [])
-        .accessibilityAction {
-            guard expanded else { return }
-            onSeek?(line)
-        }
-        .accessibilityValue(active ? "当前歌词" : "")
-        .accessibilityHint(expanded && onSeek != nil ? "从这句开始播放" : "")
-        .accessibilityIdentifier("portraitSeekLyric-\(index)")
     }
 }
 
@@ -239,7 +252,7 @@ struct PortraitLyricsSwipeObserver: UIViewRepresentable {
             // Reject vertical intent before recognition, not merely at release.
             guard NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: translation.x, height: translation.y)),
                   NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: velocity.x, height: velocity.y)) else { return false }
-            return expanded ? translation.x > 0 : translation.x < 0
+            return translation.x * velocity.x > 0
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
