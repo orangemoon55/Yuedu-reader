@@ -828,6 +828,7 @@ public struct IOSMainWindow: View {
     private let onReturnToReading: (() -> Void)?
     private let onReturnToBookshelf: (() -> Void)?
     private let embeddedTabBarMetrics: ReadccTabBarMetrics?
+    private let embeddedTabBarStyle: ReadccTabBarStyle?
 
     /// Default construction remains the upstream home window. Only initial state is set:
     /// player destinations, independent tab paths and deferred dismiss navigation stay intact.
@@ -835,12 +836,14 @@ public struct IOSMainWindow: View {
                 onDeclineDisclaimer: (() -> Void)? = nil,
                 onReturnToReading: (() -> Void)? = nil,
                 onReturnToBookshelf: (() -> Void)? = nil,
-                embeddedTabBarMetrics: ReadccTabBarMetrics? = nil) {
+                embeddedTabBarMetrics: ReadccTabBarMetrics? = nil,
+                embeddedTabBarStyle: ReadccTabBarStyle? = nil) {
         self.initialDestination = initialDestination
         self.onDeclineDisclaimer = onDeclineDisclaimer
         self.onReturnToReading = onReturnToReading
         self.onReturnToBookshelf = onReturnToBookshelf
         self.embeddedTabBarMetrics = embeddedTabBarMetrics
+        self.embeddedTabBarStyle = embeddedTabBarStyle
         _selectedTab = State(initialValue: initialDestination == .library ? .library : .home)
     }
 
@@ -867,6 +870,7 @@ public struct IOSMainWindow: View {
             .environment(\.returnToReadcc, ReadccHostBridge.isEmbedded ? onReturnToReading : nil)
             .environment(\.returnToBookshelf, ReadccHostBridge.isEmbedded ? onReturnToBookshelf : nil)
             .environment(\.readccTabBarMetrics, ReadccHostBridge.isEmbedded ? embeddedTabBarMetrics : nil)
+            .environment(\.readccTabBarStyle, ReadccHostBridge.isEmbedded ? embeddedTabBarStyle : nil)
             .modifier(PlaybackLifecycle())
             .task {
                 // Prepare independently of authentication/download setup and page transitions.

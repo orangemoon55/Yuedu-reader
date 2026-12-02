@@ -27,7 +27,7 @@ struct CodaCustomSourceSection: View {
             Button { presentation.importFromClipboard() } label: {
                 Label("从剪贴板导入音源", systemImage: "square.and.arrow.down")
             }.accessibilityIdentifier("coda.customSource.importClipboard")
-            Text("仅接受可信的 UTF-8 LX 脚本（512 KiB 以内）。导入不会执行，须另行确认信任并启用；只支持受限的公共 HTTPS 桥，初始化离线执行。")
+            Text("仅接受可信的非空 UTF-8 LX .js 脚本（本地导入不设文件大小上限）。导入不会执行，须另行确认信任并启用；只支持受限的公共 HTTPS 桥，初始化离线执行。")
                 .font(.caption).foregroundStyle(.secondary)
             if presentation.isImporting {
                 ProgressView("正在处理音源…")

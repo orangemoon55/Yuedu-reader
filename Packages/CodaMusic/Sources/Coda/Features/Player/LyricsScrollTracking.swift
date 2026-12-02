@@ -1,5 +1,31 @@
 import SwiftUI
 
+/// Physical activation belongs to TapGesture, not Button's press/release gesture.
+/// TapGesture fails after travel in either axis, including a long-touch drag that
+/// ends back on the row. No zero-distance DragGesture competes with ScrollView.
+/// The browsing hold below is deliberately NOT a tap gate: a fresh tap while
+/// browsing must still work, and clearing dragging on lift must not cause a seek.
+struct LyricSingleTapButtonStyle: PrimitiveButtonStyle {
+    var isSeekTarget = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nowPlayingFlushPanelEdges) private var flushPanelEdges
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(isSeekTarget ? 0.12 : 0))
+                    .padding(.horizontal, flushPanelEdges ? 0 : -8)
+                    .padding(.vertical, -8)
+                    .allowsHitTesting(false)
+            }
+            .gesture(TapGesture(count: 1).onEnded { configuration.trigger() })
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { configuration.trigger() }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: isSeekTarget)
+    }
+}
+
 /// Keeps `isUserScrolling` true while the person scrolls a lyrics list by hand
 /// and for a few seconds after it comes to rest, so follow-the-song auto
 /// scrolling does not yank the list back mid-read.

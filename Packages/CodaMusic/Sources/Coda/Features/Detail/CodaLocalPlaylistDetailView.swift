@@ -81,27 +81,6 @@ struct CodaLocalPlaylistDetailView: View {
     var body: some View {
         ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header
-                HStack {
-                    Button { play() } label: {
-                        Label("播放全部", systemImage: "play.fill")
-                            .font(.headline).padding(.horizontal, 18).frame(minHeight: 46)
-                            .foregroundStyle(.white).background(Color.red, in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    .buttonStyle(.plain).disabled(visibleSongs.isEmpty)
-                    .accessibilityIdentifier("coda.localDetail.playAll")
-                    Spacer()
-                    if selecting {
-                        Button("移除已选 (\(selected.count))", role: .destructive) { removeSelected() }
-                            .disabled(selected.isEmpty)
-                    }
-                }
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("在歌单中搜索歌曲/歌手", text: $query).textFieldStyle(.plain)
-                        .accessibilityIdentifier("coda.localDetail.search")
-                }
-                .padding(14).background(.background, in: RoundedRectangle(cornerRadius: 15))
                 if let error = library.loadError { Text(error).font(.caption).foregroundStyle(.red) }
                 if songs.isEmpty {
                     Text("歌单暂无歌曲，可从歌曲菜单加入本机歌单。")
@@ -121,33 +100,84 @@ struct CodaLocalPlaylistDetailView: View {
             }
             .padding(.horizontal, 16).padding(.top, 12)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            fixedControls
+        }
         .background(Color.primary.opacity(0.025))
         .navigationTitle("")
         .navigationBarBackButtonHidden(true)
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
         .playerContentInset()
+        #if !os(iOS)
         .appNavigationBarBackground()
+        #endif
         .sheet(isPresented: $showingCodes) { CodaLocalCollectionCodes(collection: collection, library: library) }
         .accessibilityIdentifier("coda.localDetail")
+    }
+
+    /// Keep tools outside the song scroll view: visible controls must keep the
+    /// same hit region while the list scrolls or decelerates underneath them.
+    private var fixedControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            HStack {
+                Button { play() } label: {
+                    Label("播放全部", systemImage: "play.fill")
+                        .font(.headline).padding(.horizontal, 18).frame(minHeight: 46)
+                        .foregroundStyle(.white).background(Color.red, in: RoundedRectangle(cornerRadius: 16))
+                        .codaTouchTarget()
+                }
+                .buttonStyle(.plain).disabled(visibleSongs.isEmpty)
+                .accessibilityIdentifier("coda.localDetail.playAll")
+                Spacer()
+                if selecting {
+                    Button(role: .destructive) { removeSelected() } label: {
+                        Text("移除已选 (\(selected.count))").codaTouchTarget()
+                    }
+                    .disabled(selected.isEmpty)
+                }
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("在歌单中搜索歌曲/歌手", text: $query).textFieldStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("coda.localDetail.search")
+            }
+            .padding(.horizontal, 14).padding(.vertical, 4)
+            .background(.background, in: RoundedRectangle(cornerRadius: 15))
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(.background)
+        .accessibilityIdentifier("coda.localDetail.fixedControls")
     }
 
     private var header: some View {
         HStack(spacing: 10) {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.left").font(.title3.bold()).frame(width: 40, height: 44)
+                Image(systemName: "chevron.left").font(.title3.bold()).codaTouchTarget()
             }.buttonStyle(.plain).accessibilityLabel("返回收藏")
+                .accessibilityIdentifier("coda.localDetail.back")
             VStack(alignment: .leading, spacing: 3) {
-                Text(collection.title(in: library)).font(.title2.bold()).lineLimit(1)
+                Text(collection.title(in: library)).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.75)
                 Text("\(songs.count) 首歌曲").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Menu {
                 Button("添加顺序") { alphabetical = false }
                 Button("歌曲名称") { alphabetical = true }
-            } label: { Text("排序").font(.subheadline.bold()).frame(minWidth: 40, minHeight: 44) }
-            Button(selecting ? "完成" : "选择") { selecting.toggle(); selected.removeAll() }
-                .font(.subheadline.bold()).frame(minWidth: 40, minHeight: 44)
-            Button { showingCodes = true } label: { Image(systemName: "qrcode").frame(width: 40, height: 44) }
+            } label: { Text("排序").font(.subheadline.bold()).codaTouchTarget() }
+            .accessibilityIdentifier("coda.localDetail.sort")
+            Button { selecting.toggle(); selected.removeAll() } label: {
+                Text(selecting ? "完成" : "选择").font(.subheadline.bold()).codaTouchTarget()
+            }
+            .accessibilityIdentifier("coda.localDetail.select")
+            Button { showingCodes = true } label: { Image(systemName: "qrcode").codaTouchTarget() }
                 .accessibilityLabel("歌曲编号二维码")
+                .accessibilityIdentifier("coda.localDetail.codes")
         }
         .buttonStyle(.plain)
     }
@@ -176,7 +206,8 @@ struct CodaLocalPlaylistDetailView: View {
             .buttonStyle(.plain).accessibilityLabel("\(item.providerSong.name)，\(item.providerSong.artists)")
             .accessibilityIdentifier("coda.localDetail.song.\(item.identity.provider.rawValue).\(item.identity.songID)")
             Button(role: .destructive) { remove(item) } label: {
-                Image(systemName: "minus.circle").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 54)
+                Image(systemName: "minus.circle").font(.title3).foregroundStyle(.secondary)
+                    .frame(width: 44, height: 54).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("移除 \(item.providerSong.name)")
             .contextMenu {
                 ForEach(library.playlists) { playlist in

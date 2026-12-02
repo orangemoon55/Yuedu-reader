@@ -12,7 +12,7 @@ struct ReadccNowPlayingLyricsTouchPolicyTests {
             #expect(NowPlayingPlayerGesturePolicy.contains(CGPoint(x: x, y: 120), in: bounds))
         }
         for point in [CGPoint(x: -1, y: 10), CGPoint(x: 394, y: 10),
-                      CGPoint(x: 20, y: 521), CGPoint(x: .nan, y: 1)] {
+                      CGPoint(x: 20, y: 521), CGPoint(x: CGFloat.nan, y: 1)] {
             #expect(!NowPlayingPlayerGesturePolicy.contains(point, in: bounds))
         }
     }
@@ -24,7 +24,7 @@ struct ReadccNowPlayingLyricsTouchPolicyTests {
         for expanded in [false, true] {
             for translation in [CGSize(width: 55, height: 0), CGSize(width: 72, height: 40),
                                 CGSize(width: 0, height: 109), CGSize(width: 0, height: -180),
-                                CGSize(width: .infinity, height: 0), CGSize(width: 0, height: .nan)] {
+                                CGSize(width: CGFloat.infinity, height: 0), CGSize(width: 0, height: CGFloat.nan)] {
                 #expect(NowPlayingPlayerGesturePolicy.finish(translation: translation, expanded: expanded,
                     scrollAtTop: true, contextUnchanged: true) == nil)
             }
