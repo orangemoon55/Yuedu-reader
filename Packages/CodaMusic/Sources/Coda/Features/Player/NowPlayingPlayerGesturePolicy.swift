@@ -13,15 +13,24 @@ enum NowPlayingPlayerGesturePolicy {
             && bounds.width > 0 && bounds.height > 0 && bounds.contains(point)
     }
 
+    enum Axis: Equatable { case horizontal, downward }
+    static let minimumHorizontalStart: CGFloat = 8
+
+    static func beginAxis(translation: CGSize, velocity: CGSize, expanded: Bool,
+                          scrollAtTop: Bool) -> Axis? {
+        guard velocity.width.isFinite, velocity.height.isFinite else { return nil }
+        if abs(translation.width) >= minimumHorizontalStart,
+           NowPlayingPortraitLyricsSwipe.isHorizontal(translation),
+           NowPlayingPortraitLyricsSwipe.isHorizontal(velocity),
+           translation.width * velocity.width > 0 { return .horizontal }
+        if scrollAtTop && isDownward(translation) && isDownward(velocity) { return .downward }
+        return nil
+    }
+
     static func canBegin(translation: CGSize, velocity: CGSize, expanded: Bool,
                          scrollAtTop: Bool) -> Bool {
-        guard velocity.width.isFinite, velocity.height.isFinite else { return false }
-        if NowPlayingPortraitLyricsSwipe.isHorizontal(translation),
-           NowPlayingPortraitLyricsSwipe.isHorizontal(velocity) {
-            return (expanded ? translation.width > 0 : translation.width < 0)
-                && translation.width * velocity.width > 0
-        }
-        return scrollAtTop && isDownward(translation) && isDownward(velocity)
+        beginAxis(translation: translation, velocity: velocity, expanded: expanded,
+                  scrollAtTop: scrollAtTop) != nil
     }
 
     static func isDownward(_ value: CGSize) -> Bool {
@@ -30,12 +39,15 @@ enum NowPlayingPlayerGesturePolicy {
     }
 
     static func finish(translation: CGSize, expanded: Bool, scrollAtTop: Bool,
-                       contextUnchanged: Bool) -> Intent? {
+                       contextUnchanged: Bool, beganOn axis: Axis? = nil) -> Intent? {
         guard contextUnchanged else { return nil }
-        if let target = NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: expanded) {
+        // A downward scroll cannot turn into a page swipe (or vice versa) on lift.
+        if axis != .downward,
+           let target = NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: expanded) {
             return .lyrics(target)
         }
-        if scrollAtTop && isDownward(translation) && translation.height >= downwardTravel { return .dismiss }
+        if axis != .horizontal, scrollAtTop, isDownward(translation),
+           translation.height >= downwardTravel { return .dismiss }
         return nil
     }
 }

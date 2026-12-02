@@ -18,8 +18,13 @@ enum CodaSourceBootstrap {
 
     static func source(script: String, fallbackName: String = "") throws -> String {
         let info = try scriptInfo(script: script, fallbackName: fallbackName)
+        // rawScript is the complete user file, not bounded display metadata.
+        // Keep the metadata limit without introducing another local script ceiling.
+        var metadata = info
+        metadata.removeValue(forKey: "rawScript")
+        let metadataData = try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
+        guard metadataData.count <= maximumInfoJSONSize else { throw CodaSourceRuntimeError.invalidScript }
         let data = try JSONSerialization.data(withJSONObject: info, options: [.sortedKeys])
-        guard data.count <= maximumInfoJSONSize else { throw CodaSourceRuntimeError.invalidScript }
         let json = String(decoding: data, as: UTF8.self)
             .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
             .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
