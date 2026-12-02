@@ -100,7 +100,7 @@ struct LocalMusicLibrarySection: View {
             } label: { Image(systemName: "play.fill") }
             .buttonStyle(.plain)
             Menu {
-                if library.containsFavorite(item.identity) {
+                if library.containsFavorite(item) {
                     Button("从本机收藏移除", role: .destructive) {
                         do { _ = try library.removeFavorite(item) }
                         catch { ToastCenter.shared.show(error.localizedDescription) }

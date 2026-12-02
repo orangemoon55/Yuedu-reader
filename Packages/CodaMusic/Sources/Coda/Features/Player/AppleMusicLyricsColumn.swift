@@ -88,7 +88,7 @@ struct AppleMusicLyricsColumn: View {
             #endif
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(alignment: .leading, spacing: 25 * fontSize / 36) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: viewport.size.height * anchor.y)
                         ForEach(Array(lyrics.lines.enumerated()), id: \.element.id) { index, line in
                             AppleMusicLyricRow(
@@ -149,7 +149,6 @@ struct AppleMusicLyricsColumn: View {
                         }
                         Color.clear.frame(height: viewport.size.height * (1 - anchor.y))
                     }
-                    .padding(.horizontal, flushPanelEdges ? 0 : 28)
                     .coordinateSpace(name: "appleMusicLyricContent")
                     .background {
                         GeometryReader { content in
@@ -719,6 +718,7 @@ private struct AppleMusicLyricRow: View, Equatable {
     @EnvironmentObject private var settings: SettingsManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.nowPlayingFlushPanelEdges) private var flushPanelEdges
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.line == rhs.line && lhs.isActive == rhs.isActive
@@ -796,9 +796,17 @@ private struct AppleMusicLyricRow: View, Equatable {
                        value: opacity)
             .blur(radius: blur)
             .animation(reduceMotion ? nil : .timingCurve(0.33, 0, 0.2, 0.1, duration: 0.12), value: blur)
+            // Keep the glyphs unchanged; row gaps and side gutters now seek too.
+            .padding(.vertical, 12.5 * fontSize / 36)
+            .padding(.horizontal, flushPanelEdges ? 0 : 28)
+            .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
+        #if os(iOS)
+        .buttonStyle(LyricSingleTapButtonStyle(isSeekTarget: isSeekTarget))
+        #else
         .buttonStyle(LyricPressButtonStyle(isSeekTarget: isSeekTarget))
+        #endif
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .accessibilityHint("跳转到这句歌词")
         .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: isBrowsing)
