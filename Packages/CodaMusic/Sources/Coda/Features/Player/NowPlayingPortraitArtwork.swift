@@ -16,9 +16,8 @@ enum NowPlayingPortraitLyricsSwipe {
 
     static func targetVisibility(translation: CGSize, expanded: Bool) -> Bool? {
         guard isHorizontal(translation), abs(translation.width) >= minimumTravel else { return nil }
-        if !expanded && translation.width < 0 { return true }
-        if expanded && translation.width > 0 { return false }
-        return nil
+        // Either horizontal direction toggles the current page exactly once.
+        return !expanded
     }
 }
 
@@ -81,12 +80,16 @@ struct NowPlayingPortraitLyrics: View {
     let expanded: Bool
     let loadFailed: Bool
     var onSeek: ((LyricLine) -> Void)? = nil
+    // Confirmed reference boundary: a trimmed String, not an inferred poster action.
+    var onLyricLongPress: ((String) -> Void)? = nil
     @ScaledMetric(relativeTo: .title3) private var lineSize: CGFloat = 18
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var browsing = false
-    @State private var dragging = false
+    // SwiftUI resets GestureState on BOTH completion and cancellation. A plain
+    // State can stay true when UIScrollView wins and no onEnded is delivered.
+    @GestureState private var dragging = false
     @State private var browseGeneration = 0
 
     var body: some View {
@@ -94,7 +97,7 @@ struct NowPlayingPortraitLyrics: View {
             if let lyrics, !lyrics.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 24) {
+                        VStack(spacing: 0) {
                             ForEach(Array(NowPlayingPortraitLyricWindow.indices(
                                 count: lyrics.lines.count, focus: cursor.activeIndex, expanded: expanded)), id: \.self) { index in
                                 lyricText(lyrics.lines[index], index: index)
@@ -102,21 +105,22 @@ struct NowPlayingPortraitLyrics: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, expanded ? max(24, viewport.size.height * 0.62) : 24)
+                        .padding(.vertical, expanded ? max(24, viewport.size.height * 0.5) : 24)
                         .frame(minHeight: max(0, viewport.size.height))
                     }
                     .simultaneousGesture(DragGesture(minimumDistance: 12)
+                        .updating($dragging) { value, active, _ in
+                            active = abs(value.translation.height) > abs(value.translation.width)
+                        }
                         .onChanged { value in
                             guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                            if !dragging { browseGeneration &+= 1 }
-                            dragging = true
                             browsing = true
-                        }
-                        .onEnded { _ in
-                            dragging = false
                             browseGeneration &+= 1
                         })
+                    .onChange(of: dragging) { active in
+                        // Includes a native scroll cancelling the SwiftUI drag.
+                        if !active { browseGeneration &+= 1 }
+                    }
                     .task(id: expanded) {
                         guard expanded, !lyrics.lines.isEmpty else { return }
                         focus(lyrics: lyrics, proxy: proxy, animated: false)
@@ -131,6 +135,16 @@ struct NowPlayingPortraitLyrics: View {
                         guard !Task.isCancelled, !dragging else { return }
                         browsing = false
                         if expanded && !voiceOver { focus(lyrics: lyrics, proxy: proxy, animated: true) }
+                    }
+                    // The white/clear gradient primitive is observed. These 6%
+                    // edge stops are Readcc defaults, not recovered layout values.
+                    .mask {
+                        LinearGradient(stops: [
+                            .init(color: Color.clear, location: 0),
+                            .init(color: Color.white, location: 0.06),
+                            .init(color: Color.white, location: 0.94),
+                            .init(color: Color.clear, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
                     }
                     .accessibilityIdentifier(expanded ? "portraitFullLyrics" : "portraitLyricsPreview")
                 }
@@ -156,13 +170,42 @@ struct NowPlayingPortraitLyrics: View {
         guard !lyrics.lines.isEmpty else { return }
         let index = min(lyrics.lines.count - 1, max(0, cursor.activeIndex ?? 0))
         withAnimation(animated && !reduceMotion ? .easeInOut(duration: 0.45) : nil) {
-            proxy.scrollTo(lyrics.lines[index].id, anchor: UnitPoint(x: 0.5, y: 0.62))
+            proxy.scrollTo(lyrics.lines[index].id, anchor: .center)
         }
+    }
+
+    private func longPress(_ line: LyricLine) {
+        guard expanded, !dragging else { return }
+        NowPlayingLyricLongPressPolicy.perform(content: line.text, onLyricLongPress: onLyricLongPress)
     }
 
     private func lyricText(_ line: LyricLine, index: Int) -> some View {
         let active = cursor.activeIndices.contains(index)
-        return VStack(spacing: 8) {
+        return Group {
+            if expanded, onSeek != nil || onLyricLongPress != nil {
+                // Tap and long press are mutually exclusive. Moving/cancelling
+                // the gesture never commits a delayed Button release seek.
+                Button {
+                    guard expanded, !dragging, let onSeek else { return }
+                    browsing = false
+                    browseGeneration &+= 1
+                    onSeek(line)
+                } label: {
+                    lyricLabel(line, active: active)
+                }
+                .buttonStyle(NowPlayingReferenceLyricTapStyle(onLongPress:
+                    onLyricLongPress == nil ? nil : { longPress(line) }))
+            } else {
+                lyricLabel(line, active: active)
+            }
+        }
+        .accessibilityValue(active ? "当前歌词" : "")
+        .accessibilityHint(expanded && onSeek != nil ? "轻点从这句播放，长按打开歌词操作" : "")
+        .accessibilityIdentifier("portraitSeekLyric-\(index)")
+    }
+
+    private func lyricLabel(_ line: LyricLine, active: Bool) -> some View {
+        VStack(spacing: 8) {
             Text(line.text)
                 .font(.system(size: lineSize + (active ? 2 : 0), weight: .semibold))
                 .foregroundStyle(active ? Color(red: 1, green: 0.83, blue: 0)
@@ -176,20 +219,85 @@ struct NowPlayingPortraitLyrics: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard expanded, !dragging else { return }
-            onSeek?(line)
-        }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(expanded && onSeek != nil ? .isButton : [])
-        .accessibilityAction {
-            guard expanded else { return }
-            onSeek?(line)
+    }
+}
+
+/// Independent interaction composition: the observed 0.5s/10pt long press
+/// sends text through the optional host boundary; only a single tap seeks.
+private struct NowPlayingReferenceLyricTapStyle: PrimitiveButtonStyle {
+    let onLongPress: (() -> Void)?
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .gesture(
+                LongPressGesture(minimumDuration: 0.5, maximumDistance: 10)
+                    .exclusively(before: TapGesture(count: 1))
+                    .onEnded { value in
+                        switch value {
+                        case .first(true): onLongPress?()
+                        case .second: configuration.trigger()
+                        default: break
+                        }
+                    }
+            )
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { configuration.trigger() }
+            .accessibilityActions {
+                if let onLongPress { Button("歌词操作", action: onLongPress) }
+            }
+    }
+}
+
+/// Readcc-owned adapter for the recovered String callback. The reference's
+/// actual host closure is unresolved; this is NOT a recovered poster sheet.
+struct NowPlayingLyricActionsSheet: View {
+    let text: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.title3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
+                    .accessibilityIdentifier("portraitSelectedLyricText")
+            }
+            .navigationTitle("歌词")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 24) {
+                    Button {
+                        UIPasteboard.general.string = text
+                        copied = true
+                    } label: {
+                        Label(copied ? "已复制" : "复制歌词", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .accessibilityIdentifier("portraitCopyLyric")
+                    ShareLink(item: text) { Label("分享歌词", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("portraitShareLyric")
+                }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(.bar)
+            }
         }
-        .accessibilityValue(active ? "当前歌词" : "")
-        .accessibilityHint(expanded && onSeek != nil ? "从这句开始播放" : "")
-        .accessibilityIdentifier("portraitSeekLyric-\(index)")
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("portraitLyricActions")
     }
 }
 
@@ -239,7 +347,7 @@ struct PortraitLyricsSwipeObserver: UIViewRepresentable {
             // Reject vertical intent before recognition, not merely at release.
             guard NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: translation.x, height: translation.y)),
                   NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: velocity.x, height: velocity.y)) else { return false }
-            return expanded ? translation.x > 0 : translation.x < 0
+            return translation.x * velocity.x > 0
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

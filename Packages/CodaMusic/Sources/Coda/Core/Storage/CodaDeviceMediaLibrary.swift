@@ -170,7 +170,7 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         let response = try await CodaPinnedHTTP.perform(url: url, method: "GET", headers: ["Accept": "text/javascript,text/plain"], body: nil)
         try Task.checkCancellation()
         guard let status = response["statusCode"] as? Int, (200..<300).contains(status),
-              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.scriptLimit else {
+              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.remoteScriptDownloadLimit else {
             throw CustomSourceStore.ImportError.download
         }
         _ = try importScript(script, name: url.deletingPathExtension().lastPathComponent, sourceURL: url.absoluteString)
