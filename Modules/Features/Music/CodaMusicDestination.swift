@@ -10,15 +10,29 @@ struct CodaMusicDestination: View {
     let tabBarHidesLabels: Bool
     @ScaledMetric(relativeTo: .caption) private var labelLineHeight: CGFloat = 15
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.appThemes) private var appThemes
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
+        let tintColor = appThemes.theme(for: colorScheme)?.accentColor ?? .accentColor
+        let metrics = ReadccTabBarMetrics(iconSize: tabBarIconSize,
+            labelLineHeight: labelLineHeight, showsLabels: !tabBarHidesLabels,
+            accessibilityText: dynamicTypeSize.isAccessibilitySize)
         IOSMainWindow(initialDestination: isLibrary ? .library : .home,
                       onDeclineDisclaimer: onClose,
                       onReturnToReading: onClose,
                       onReturnToBookshelf: onReturnToBookshelf,
-                      embeddedTabBarMetrics: ReadccTabBarMetrics(iconSize: tabBarIconSize,
-                          labelLineHeight: labelLineHeight, showsLabels: !tabBarHidesLabels,
-                          accessibilityText: dynamicTypeSize.isAccessibilitySize))
+                      embeddedTabBarMetrics: metrics,
+                      embeddedTabBarStyle: ReadccTabBarStyle(background: {
+                          AnyView(NavigationGlassCapsule(tint: tintColor,
+                              reduceTransparencyOverride: reduceTransparency))
+                      }, selection: {
+                          AnyView(ReadccGlassSelection(shape: RoundedRectangle(
+                              cornerRadius: min(24, metrics.contentHeight / 2), style: .continuous), tint: tintColor,
+                              reduceTransparencyOverride: reduceTransparency,
+                              samplesBackdrop: false))
+                      }))
     }
 }
 

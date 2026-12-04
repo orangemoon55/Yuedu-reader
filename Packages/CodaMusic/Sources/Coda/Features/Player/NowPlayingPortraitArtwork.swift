@@ -16,9 +16,8 @@ enum NowPlayingPortraitLyricsSwipe {
 
     static func targetVisibility(translation: CGSize, expanded: Bool) -> Bool? {
         guard isHorizontal(translation), abs(translation.width) >= minimumTravel else { return nil }
-        if !expanded && translation.width < 0 { return true }
-        if expanded && translation.width > 0 { return false }
-        return nil
+        // Either horizontal direction toggles the current page exactly once.
+        return !expanded
     }
 }
 
@@ -35,14 +34,32 @@ enum NowPlayingPortraitLyricWindow {
 #if os(iOS)
 import UIKit
 /// Independently implemented, steady circular artwork for the mist poster.
-/// The compact lyric header keeps its rounded-square shape. No fabricated
-/// rotation or playback-driven bounce is used; pausing never hides the cover.
+/// The compact lyric header keeps its rounded-square shape. The opt-in
+/// reference replica rotates only the circular artwork, never its shadow.
 struct NowPlayingPortraitArtwork: View {
     let image: PlatformImage?
     let isArtworkPage: Bool
     let isPlaying: Bool
+    var referenceReplica: Bool = false
 
     var body: some View {
+        Group {
+            if referenceReplica && isArtworkPage {
+                ReferenceReplicaRotatingArtwork(isPlaying: isPlaying, content: artworkContent)
+            } else {
+                artworkContent
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: isArtworkPage ? 1000 : 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: isArtworkPage ? 1000 : 12, style: .continuous)
+                .strokeBorder(.white.opacity(isArtworkPage ? 0.14 : 0), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(isArtworkPage ? 0.24 : 0),
+                radius: isArtworkPage ? 24 : 0, y: isArtworkPage ? 12 : 0)
+    }
+
+    private var artworkContent: some View {
         ZStack {
             Color(white: 0.15)
             if let image {
@@ -56,14 +73,67 @@ struct NowPlayingPortraitArtwork: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: isArtworkPage ? 1000 : 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: isArtworkPage ? 1000 : 12, style: .continuous)
-                .strokeBorder(.white.opacity(isArtworkPage ? 0.14 : 0), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(isArtworkPage ? 0.24 : 0),
-                radius: isArtworkPage ? 24 : 0, y: isArtworkPage ? 12 : 0)
     }
+}
+
+/// Monotonic elapsed playback time, not a restarted repeatForever animation.
+/// Pausing, disappearing or enabling Reduce Motion stores the current phase;
+/// resuming continues from it. The caller retains ownership of view identity.
+private struct ReferenceReplicaRotatingArtwork<Content: View>: View {
+    let isPlaying: Bool
+    let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var accumulatedTime: TimeInterval = 0
+    @State private var startedAt: TimeInterval? = nil
+    private let period: TimeInterval = 20
+
+    private var isRotating: Bool { isPlaying && !reduceMotion }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isRotating)) { _ in
+            content.rotationEffect(.degrees(phase(at: ProcessInfo.processInfo.systemUptime)))
+        }
+        .transaction { $0.animation = nil }
+        .onAppear { updateRotation() }
+        .onChange(of: isRotating) { _ in updateRotation() }
+        .onDisappear { freeze(at: ProcessInfo.processInfo.systemUptime) }
+    }
+
+    private func phase(at time: TimeInterval) -> Double {
+        let elapsed = accumulatedTime + (startedAt.map { max(0, time - $0) } ?? 0)
+        return elapsed.truncatingRemainder(dividingBy: period) / period * 360
+    }
+
+    private func updateRotation() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if isRotating {
+            if startedAt == nil { startedAt = now }
+        } else {
+            freeze(at: now)
+        }
+    }
+
+    private func freeze(at time: TimeInterval) {
+        guard let start = startedAt else { return }
+        accumulatedTime = (accumulatedTime + max(0, time - start))
+            .truncatingRemainder(dividingBy: period)
+        startedAt = nil
+    }
+}
+
+/// Reference-only styling. Defaults are measured approximations in points;
+/// Dynamic Type scales both fonts and row heights. Legacy rendering ignores it.
+struct NowPlayingPortraitReferenceLyricsStyle {
+    var inactiveColor: Color = .black
+    var activeColor: Color = Color(red: 1, green: 0.83, blue: 0)
+    var previewInactiveColor: Color = .white.opacity(0.30)
+    var previewActiveColor: Color = .white
+    var inactiveFontSize: CGFloat = 21
+    var activeFontSize: CGFloat = 23
+    var translationFontSize: CGFloat = 15
+    var fontWeight: Font.Weight = .medium
+    var expandedRowHeight: CGFloat = 46
+    var previewRowHeight: CGFloat = 32
 }
 
 struct PortraitLyricsEntranceID: Equatable {
@@ -81,20 +151,27 @@ struct NowPlayingPortraitLyrics: View {
     let expanded: Bool
     let loadFailed: Bool
     var onSeek: ((LyricLine) -> Void)? = nil
+    // Confirmed reference boundary: a trimmed String, not an inferred poster action.
+    var onLyricLongPress: ((String) -> Void)? = nil
+    // Keep these opt-in parameters after the existing callback arguments.
+    var referenceReplica: Bool = false
+    var referenceStyle: NowPlayingPortraitReferenceLyricsStyle = .init()
+    @ScaledMetric(relativeTo: .title3) private var referenceScale: CGFloat = 1
     @ScaledMetric(relativeTo: .title3) private var lineSize: CGFloat = 18
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var browsing = false
-    @State private var dragging = false
-    @State private var browseGeneration = 0
 
     var body: some View {
         GeometryReader { viewport in
             if let lyrics, !lyrics.isEmpty {
+                if referenceReplica && !expanded {
+                    referencePreview(lyrics: lyrics)
+                } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 24) {
+                        VStack(spacing: 0) {
                             ForEach(Array(NowPlayingPortraitLyricWindow.indices(
                                 count: lyrics.lines.count, focus: cursor.activeIndex, expanded: expanded)), id: \.self) { index in
                                 lyricText(lyrics.lines[index], index: index)
@@ -102,21 +179,19 @@ struct NowPlayingPortraitLyrics: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, expanded ? max(24, viewport.size.height * 0.62) : 24)
+                        .padding(.vertical, expanded ? max(24, viewport.size.height * 0.5) : 24)
                         .frame(minHeight: max(0, viewport.size.height))
-                    }
-                    .simultaneousGesture(DragGesture(minimumDistance: 12)
-                        .onChanged { value in
-                            guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                            if !dragging { browseGeneration &+= 1 }
-                            dragging = true
-                            browsing = true
+                        .background {
+                            GeometryReader { content in
+                                Color.clear.preference(key: LyricsScrollOffset.self,
+                                    value: content.frame(in: .named("portraitLyricsScroll")).minY)
+                            }
                         }
-                        .onEnded { _ in
-                            dragging = false
-                            browseGeneration &+= 1
-                        })
+                    }
+                    .coordinateSpace(name: "portraitLyricsScroll")
+                    .lyricsScrollTracking(isUserScrolling: $browsing) {
+                        if expanded && !voiceOver { focus(lyrics: lyrics, proxy: proxy, animated: true) }
+                    }
                     .task(id: expanded) {
                         guard expanded, !lyrics.lines.isEmpty else { return }
                         focus(lyrics: lyrics, proxy: proxy, animated: false)
@@ -125,14 +200,18 @@ struct NowPlayingPortraitLyrics: View {
                         guard expanded, !browsing, !voiceOver else { return }
                         focus(lyrics: lyrics, proxy: proxy, animated: true)
                     }
-                    .task(id: browseGeneration) {
-                        guard browsing, !dragging else { return }
-                        do { try await Task.sleep(for: .seconds(4)) } catch { return }
-                        guard !Task.isCancelled, !dragging else { return }
-                        browsing = false
-                        if expanded && !voiceOver { focus(lyrics: lyrics, proxy: proxy, animated: true) }
+                    // The white/clear gradient primitive is observed. These 6%
+                    // edge stops are Readcc defaults, not recovered layout values.
+                    .mask {
+                        LinearGradient(stops: [
+                            .init(color: Color.clear, location: 0),
+                            .init(color: Color.white, location: 0.06),
+                            .init(color: Color.white, location: 0.94),
+                            .init(color: Color.clear, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
                     }
                     .accessibilityIdentifier(expanded ? "portraitFullLyrics" : "portraitLyricsPreview")
+                }
                 }
             } else {
                 VStack(spacing: 12) {
@@ -152,17 +231,104 @@ struct NowPlayingPortraitLyrics: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Exactly three fixed slots, with empty boundary slots instead of shifting
+    /// the active row. No nested scrolling or delayed cursor state is involved.
+    private func referencePreview(lyrics: ParsedLyrics) -> some View {
+        let focus = min(lyrics.lines.count - 1, max(0, cursor.activeIndex ?? 0))
+        let rowHeight = referenceStyle.previewRowHeight * referenceScale
+        return VStack(spacing: 0) {
+            ForEach(-1...1, id: \.self) { offset in
+                let index = focus + offset
+                if lyrics.lines.indices.contains(index) {
+                    lyricText(lyrics.lines[index], index: index, referencePreviewActive: offset == 0)
+                        .frame(height: rowHeight)
+                } else {
+                    Color.clear
+                        .frame(height: rowHeight)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .frame(height: rowHeight * 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .accessibilityIdentifier("portraitLyricsPreview")
+    }
+
     private func focus(lyrics: ParsedLyrics, proxy: ScrollViewProxy, animated: Bool) {
         guard !lyrics.lines.isEmpty else { return }
         let index = min(lyrics.lines.count - 1, max(0, cursor.activeIndex ?? 0))
         withAnimation(animated && !reduceMotion ? .easeInOut(duration: 0.45) : nil) {
-            proxy.scrollTo(lyrics.lines[index].id, anchor: UnitPoint(x: 0.5, y: 0.62))
+            proxy.scrollTo(lyrics.lines[index].id, anchor: .center)
         }
     }
 
-    private func lyricText(_ line: LyricLine, index: Int) -> some View {
-        let active = cursor.activeIndices.contains(index)
-        return VStack(spacing: 8) {
+    private func longPress(_ line: LyricLine) {
+        guard expanded else { return }
+        NowPlayingLyricLongPressPolicy.perform(content: line.text, onLyricLongPress: onLyricLongPress)
+    }
+
+    private func lyricText(_ line: LyricLine, index: Int, referencePreviewActive: Bool? = nil) -> some View {
+        let active = referencePreviewActive ?? cursor.activeIndices.contains(index)
+        return Group {
+            if expanded, onSeek != nil || onLyricLongPress != nil {
+                // Tap and long press are mutually exclusive. Moving/cancelling
+                // the gesture never commits a delayed Button release seek.
+                Button {
+                    guard expanded, let onSeek else { return }
+                    browsing = false
+                    onSeek(line)
+                } label: {
+                    lyricLabel(line, active: active)
+                }
+                .buttonStyle(NowPlayingReferenceLyricTapStyle(onLongPress:
+                    onLyricLongPress == nil ? nil : { longPress(line) }))
+            } else {
+                lyricLabel(line, active: active)
+            }
+        }
+        .accessibilityValue(active ? "当前歌词" : "")
+        .accessibilityHint(expanded && onSeek != nil ? "轻点从这句播放，长按打开歌词操作" : "")
+        .accessibilityIdentifier("portraitSeekLyric-\(index)")
+    }
+
+    @ViewBuilder
+    private func lyricLabel(_ line: LyricLine, active: Bool) -> some View {
+        if referenceReplica {
+            referenceLyricLabel(line, active: active)
+        } else {
+            legacyLyricLabel(line, active: active)
+        }
+    }
+
+    private func referenceLyricLabel(_ line: LyricLine, active: Bool) -> some View {
+        let color = expanded
+            ? (active ? referenceStyle.activeColor : referenceStyle.inactiveColor)
+            : (active ? referenceStyle.previewActiveColor : referenceStyle.previewInactiveColor)
+        let fontSize = active ? referenceStyle.activeFontSize : referenceStyle.inactiveFontSize
+        return VStack(spacing: 4) {
+            Text(line.text)
+                .font(.system(size: fontSize * referenceScale, weight: referenceStyle.fontWeight))
+                .foregroundStyle(color)
+                .lineLimit(expanded ? nil : 1)
+            // The compact replica has three lyric rows, not translation rows.
+            if expanded, let translation = line.translation, !translation.isEmpty {
+                Text(translation)
+                    .font(.system(size: referenceStyle.translationFontSize * referenceScale))
+                    .foregroundStyle(color)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 24)
+        .padding(.vertical, expanded ? 8 : 0)
+        .frame(minHeight: (expanded ? referenceStyle.expandedRowHeight : referenceStyle.previewRowHeight) * referenceScale)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func legacyLyricLabel(_ line: LyricLine, active: Bool) -> some View {
+        VStack(spacing: 8) {
             Text(line.text)
                 .font(.system(size: lineSize + (active ? 2 : 0), weight: .semibold))
                 .foregroundStyle(active ? Color(red: 1, green: 0.83, blue: 0)
@@ -176,20 +342,87 @@ struct NowPlayingPortraitLyrics: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard expanded, !dragging else { return }
-            onSeek?(line)
-        }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(expanded && onSeek != nil ? .isButton : [])
-        .accessibilityAction {
-            guard expanded else { return }
-            onSeek?(line)
+    }
+}
+
+/// Independent interaction composition: the observed 0.5s/10pt long press
+/// sends text through the optional host boundary; only a single tap seeks.
+private struct NowPlayingReferenceLyricTapStyle: PrimitiveButtonStyle {
+    let onLongPress: (() -> Void)?
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            // Let the native ScrollView pan recognize alongside the row. The
+            // inner exclusive pair separates long press from tap, not from pan.
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.5, maximumDistance: 10)
+                    .exclusively(before: TapGesture(count: 1))
+                    .onEnded { value in
+                        switch value {
+                        case .first(true): onLongPress?()
+                        case .second: configuration.trigger()
+                        default: break
+                        }
+                    }
+            )
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { configuration.trigger() }
+            .accessibilityActions {
+                if let onLongPress { Button("歌词操作", action: onLongPress) }
+            }
+    }
+}
+
+/// Readcc-owned adapter for the recovered String callback. The reference's
+/// actual host closure is unresolved; this is NOT a recovered poster sheet.
+struct NowPlayingLyricActionsSheet: View {
+    let text: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.title3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
+                    .accessibilityIdentifier("portraitSelectedLyricText")
+            }
+            .navigationTitle("歌词")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 24) {
+                    Button {
+                        UIPasteboard.general.string = text
+                        copied = true
+                    } label: {
+                        Label(copied ? "已复制" : "复制歌词", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .accessibilityIdentifier("portraitCopyLyric")
+                    ShareLink(item: text) { Label("分享歌词", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("portraitShareLyric")
+                }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(.bar)
+            }
         }
-        .accessibilityValue(active ? "当前歌词" : "")
-        .accessibilityHint(expanded && onSeek != nil ? "从这句开始播放" : "")
-        .accessibilityIdentifier("portraitSeekLyric-\(index)")
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("portraitLyricActions")
     }
 }
 
@@ -239,7 +472,7 @@ struct PortraitLyricsSwipeObserver: UIViewRepresentable {
             // Reject vertical intent before recognition, not merely at release.
             guard NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: translation.x, height: translation.y)),
                   NowPlayingPortraitLyricsSwipe.isHorizontal(CGSize(width: velocity.x, height: velocity.y)) else { return false }
-            return expanded ? translation.x > 0 : translation.x < 0
+            return translation.x * velocity.x > 0
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

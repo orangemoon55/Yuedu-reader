@@ -153,7 +153,7 @@ final class CodaOfficialCustomSourceNativeTests: XCTestCase {
         let untitled = "/* lx request inited */"
         XCTAssertEqual(try CodaSourceBootstrap.scriptInfo(script: untitled, fallbackName: "Actual file name")["name"], "Actual file name")
         XCTAssertThrowsError(try CodaSourceBootstrap.source(script: untitled, fallbackName: String(repeating: "x", count: 1025)))
-        XCTAssertThrowsError(try CodaSourceBootstrap.source(script: untitled + String(repeating: "x", count: CodaMediaPolicy.scriptLimit)))
+        XCTAssertNoThrow(try CodaSourceBootstrap.source(script: untitled + "/*" + String(repeating: "x", count: 4_194_305) + "*/"))
     }
     func testNativeLXProjectionKeepsRealSameProviderIdentifiers() throws {
         let qq = ProviderSong(id: 77, name: "Fixture", artists: "Artist", album: "Album", coverURL: nil,

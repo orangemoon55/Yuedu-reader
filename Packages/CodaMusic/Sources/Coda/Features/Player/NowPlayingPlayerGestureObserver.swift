@@ -17,6 +17,13 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
         var onDismiss: (() -> Void)?
         private var startContext: AnyHashable?
         private var startExpanded = false
+        private var startAxis: NowPlayingPlayerGesturePolicy.Axis?
+
+        func cancelPendingGesture() {
+            startContext = nil
+            startScroll = nil
+            startAxis = nil
+        }
         private var startAtTop = true
         private weak var startScroll: UIScrollView?
         private weak var observedWindow: UIWindow?
@@ -38,8 +45,7 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
         func detach() {
             observedWindow?.removeGestureRecognizer(pan)
             observedWindow = nil
-            startContext = nil
-            startScroll = nil
+            cancelPendingGesture()
         }
         /// Testable native boundary, also used verbatim by shouldReceive.
         func acceptsStart(at point: CGPoint, hitView: UIView?) -> Bool {
@@ -64,6 +70,7 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
             return view.subviews.contains { containsExcludedRegion(in: $0, at: point) }
         }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            cancelPendingGesture()
             guard acceptsStart(at: touch.location(in: self), hitView: touch.view) else { return false }
             var ancestor = touch.view
             startScroll = nil
@@ -83,24 +90,27 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
             guard gestureRecognizer === pan, startContext == contextID, startExpanded == expanded,
                   !isHidden, alpha > 0.01, window != nil else { return false }
             let travel = pan.translation(in: self), velocity = pan.velocity(in: self)
-            return NowPlayingPlayerGesturePolicy.canBegin(
+            startAxis = NowPlayingPlayerGesturePolicy.beginAxis(
                 translation: CGSize(width: travel.x, height: travel.y),
                 velocity: CGSize(width: velocity.x, height: velocity.y), expanded: startExpanded,
                 scrollAtTop: startAtTop)
+            return startAxis != nil
         }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
         @objc private func panned(_ recognizer: UIPanGestureRecognizer) {
             if recognizer.state == .cancelled || recognizer.state == .failed {
-                startContext = nil; startScroll = nil
+                cancelPendingGesture()
                 return
             }
             guard recognizer.state == .ended else { return }
-            defer { startContext = nil; startScroll = nil }
+            defer { cancelPendingGesture() }
+            guard let startAxis, !isHidden, alpha > 0.01, window != nil else { return }
             let travel = recognizer.translation(in: self)
             switch NowPlayingPlayerGesturePolicy.finish(
                 translation: CGSize(width: travel.x, height: travel.y), expanded: startExpanded,
-                scrollAtTop: startAtTop, contextUnchanged: startContext == contextID && startExpanded == expanded) {
+                scrollAtTop: startAtTop, contextUnchanged: startContext == contextID && startExpanded == expanded,
+                beganOn: startAxis) {
             case .lyrics(let shown): onLyrics?(shown)
             case .dismiss: onDismiss?()
             case nil: break
@@ -116,6 +126,10 @@ struct NowPlayingPlayerGestureObserver: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: Surface, context: Context) {
+        if view.expanded != expanded || view.contextID != contextID {
+            // Invalidate on every transition, even if the old context later returns.
+            view.cancelPendingGesture()
+        }
         view.expanded = expanded; view.contextID = contextID
         view.onLyrics = onLyrics; view.onDismiss = onDismiss
     }
