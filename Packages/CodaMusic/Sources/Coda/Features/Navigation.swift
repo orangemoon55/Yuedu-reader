@@ -25,11 +25,29 @@ private struct ReturnToReadccKey: EnvironmentKey {
 private struct ReturnToBookshelfKey: EnvironmentKey {
     static let defaultValue: (() -> Void)? = nil
 }
+/// Host-rendered chrome only. Labels, Buttons and selection behavior stay in Coda.
+public struct ReadccTabBarStyle {
+    let background: @MainActor () -> AnyView
+    let selection: @MainActor () -> AnyView
+    public init(background: @escaping @MainActor () -> AnyView,
+                selection: @escaping @MainActor () -> AnyView) {
+        self.background = background
+        self.selection = selection
+    }
+}
+private struct ReadccTabBarStyleKey: EnvironmentKey {
+    static let defaultValue: ReadccTabBarStyle? = nil
+}
+
 private struct ReadccTabBarMetricsKey: EnvironmentKey {
     static let defaultValue: ReadccTabBarMetrics? = nil
 }
 
 extension EnvironmentValues {
+    var readccTabBarStyle: ReadccTabBarStyle? {
+        get { self[ReadccTabBarStyleKey.self] }
+        set { self[ReadccTabBarStyleKey.self] = newValue }
+    }
     var returnToBookshelf: (() -> Void)? {
         get { self[ReturnToBookshelfKey.self] }
         set { self[ReturnToBookshelfKey.self] = newValue }
@@ -135,6 +153,8 @@ enum Destination: Hashable {
     case radarPlaylist(Int)
     case album(Int)
     case artist(Int)
+    case savedArtist(ProviderArtist)
+    case savedPlaylist(ProviderPlaylist)
     case artistSection(Int, ArtistSection)
     case daily
     case toplists
@@ -247,6 +267,10 @@ struct DestinationsModifier: ViewModifier {
             AlbumDetailView(albumID: id)
         case .artist(let id):
             ArtistDetailView(artistID: id)
+        case .savedArtist(let reference):
+            ProviderSavedArtistView(reference: reference)
+        case .savedPlaylist(let reference):
+            ProviderSavedPlaylistView(reference: reference)
         case .artistSection(let id, let section):
             ArtistSectionView(artistID: id, section: section)
         case .daily:

@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import CoreGraphics
 
 /// Readcc-host mirror of the Coda portrait-lyrics swipe UI regressions.
 @MainActor
@@ -11,11 +12,15 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
     }
 
     private func lyricsSurface(_ app: XCUIApplication) -> XCUIElement {
-        app.scrollViews[isPad ? "syncedLyricsScroll" : "portraitFullLyrics"].firstMatch
+        app.scrollViews["portraitFullLyrics"].firstMatch
     }
 
     private func playPauseButton(_ app: XCUIApplication) -> XCUIElement {
-        playerSurface(app).buttons[isPad ? "iPadPlayPauseButton" : "referenceLyricsPlayPause"].firstMatch
+        if isPad { return playerSurface(app).buttons["iPadPlayPauseButton"].firstMatch }
+        // The main PlayerPlayPauseButton retains its existing playback-data ID
+        // and dynamic 播放/暂停 label; lyrics must not own a replacement subtree.
+        return playerSurface(app).descendants(matching: .any)["posterTransportControls"]
+            .buttons["iPadPlayPauseButton"].firstMatch
     }
 
     private func lyricsQueueButton(_ app: XCUIApplication) -> XCUIElement {
@@ -25,7 +30,7 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
             return playerSurface(app).buttons.matching(
                 NSPredicate(format: "label == %@", "待播清单")).firstMatch
         }
-        return app.buttons["referenceLyricsQueue"].firstMatch
+        return playerSurface(app).buttons["portraitPlaybackQueueButton"].firstMatch
     }
 
     private func showIPadLyrics(_ app: XCUIApplication) {
@@ -36,33 +41,20 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
     }
 
     private func normalizeIPadArtworkPreference(_ app: XCUIApplication) {
-        let toggle = playerSurface(app).buttons["portraitLyricsToggle"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(toggle.isHittable)
-
-        let persistedValue = toggle.value as? String
-        XCTAssertTrue(persistedValue == "已显示" || persistedValue == "已收起",
-                      "Read the real persisted AppStorage state; unexpected value: \(String(describing: persistedValue))")
-        func assertValue(_ expected: String, message: String) {
-            let predicate = NSPredicate(format: "value == %@", expected)
-            let expectation = XCTNSPredicateExpectation(predicate: predicate, object: toggle)
-            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, message)
-        }
-
-        // Exercise the actual toggle rather than overriding @AppStorage at launch.
-        // End with the persisted artwork-mode preference explicitly false.
-        if persistedValue == "已显示" {
-            toggle.tap()
-        } else {
-            toggle.tap()
-            assertValue("已显示", message: "The real iPad lyric toggle must persist its enabled state.")
-            XCTAssertTrue(toggle.isHittable)
-            toggle.tap()
-        }
-        assertValue("已收起", message: "Normalize the real persisted iPad preference to artwork mode.")
+        // The replacement has explicit, transient page tabs on every device;
+        // the removed legacy AppStorage preference is not part of this surface.
+        let cover = playerSurface(app).buttons["changyishouCoverToggle"].firstMatch
+        let lyrics = playerSurface(app).buttons["portraitLyricsToggle"].firstMatch
+        XCTAssertTrue(cover.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(cover.isHittable)
+        cover.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "已显示"), object: cover)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        XCTAssertEqual(lyrics.value as? String, "已收起")
     }
 
     private func launchPlayer(_ app: XCUIApplication) throws -> XCUIElement {
+        continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         // Keep localization only; the AppStorage preference is read and normalized
         // through the real iPad control below, never overridden by launch arguments.
@@ -76,29 +68,55 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         app.launch()
         let origin = app.buttons["rootTab.explore"].firstMatch
         XCTAssertTrue(origin.waitForExistence(timeout: 30), app.debugDescription)
+        // A home marker alone does not prove that the host entered Coda.
+        // Follow the same real media-menu route as CodaBottomBarUITests.
+        XCTAssertTrue(origin.isHittable, app.debugDescription)
+        origin.tap()
+        let menu = app.buttons["rootTabMediaMenu.explore"].firstMatch
+        if isPad && menu.waitForExistence(timeout: 5) && menu.isHittable { menu.tap() }
+        else { origin.press(forDuration: 1) }
+        let music = app.buttons["rootTabMedia.explore.music"].firstMatch
+        XCTAssertTrue(music.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(music.isHittable, app.debugDescription)
+        music.tap()
         let home = app.buttons["codaTab.home"].firstMatch
-        if !home.exists {
-            origin.tap()
-            let menu = app.buttons["rootTabMediaMenu.explore"].firstMatch
-            if isPad && menu.exists && menu.isHittable { menu.tap() }
-            else { origin.press(forDuration: 1) }
-            let music = app.buttons["rootTabMedia.explore.music"].firstMatch
-            XCTAssertTrue(music.waitForExistence(timeout: 8), app.debugDescription)
-            music.tap()
-        }
         XCTAssertTrue(home.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(home.isHittable, app.debugDescription)
+        home.tap()
+        XCTAssertFalse(origin.isHittable, "The host reading chrome must yield to Coda.")
         let openerID = isPad ? "iPadOpenNowPlaying" : "iPhoneOpenNowPlaying"
-        let open = app.buttons[openerID].firstMatch
+        var open = app.buttons[openerID].firstMatch
+        if isPad && !open.waitForExistence(timeout: 5) {
+            // MainWindow.compactBottomChrome uses IOSMiniPlayerBar on narrow iPad too.
+            open = app.buttons["iPhoneOpenNowPlaying"].firstMatch
+        }
         XCTAssertTrue(open.waitForExistence(timeout: 20), app.debugDescription)
+        let seededTrack = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "exists == true AND hittable == true AND label CONTAINS %@",
+            "CodaOfflineLyricsFixture"), object: open)
+        XCTAssertEqual(XCTWaiter.wait(for: [seededTrack], timeout: 20), .completed,
+                       "Wait for the real DEBUG WAV import/queue, not an empty or stale player.\n\(app.debugDescription)")
         XCTAssertFalse(open.label.localizedCaseInsensitiveContains("未在播放"),
                        "A real restored Coda track is required; this is not a green skip.")
         XCTAssertTrue(open.isHittable)
         open.tap()
         XCTAssertTrue(playerSurface(app).waitForExistence(timeout: 15), app.debugDescription)
+        let native = app.staticTexts["codaUITest.nativePlayback"].firstMatch
+        let nativeReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let state = self.nativePlayback(native),
+                  let item = state["item"] as? String,
+                  let duration = state["duration"] as? Double else { return false }
+            return !item.isEmpty && duration > 0
+                && state["ready"] as? Bool == true
+                && state["pending"] as? Bool == false
+        }, object: native)
+        XCTAssertEqual(XCTWaiter.wait(for: [nativeReady], timeout: 20), .completed,
+                       "The imported seed must reach the real native deck.\n\(app.debugDescription)")
         XCTAssertGreaterThan(app.frame.height, app.frame.width, "This suite exercises portrait layouts.")
         if isPad { normalizeIPadArtworkPreference(app) }
-        let poster = app.scrollViews["softMistArtworkPoster"].firstMatch
+        let poster = playerSurface(app).descendants(matching: .any)["changyishouCoverPage"].firstMatch
         XCTAssertTrue(poster.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["changyishouExpandedPlayer"].exists)
         if isPad {
             // Pausing through the real transport avoids its documented 3s idle
             // auto-hide while checking iPad footer controls and scroll behavior.
@@ -139,9 +157,9 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         XCTAssertTrue(playerSurface(app).buttons["immersiveMoreMenu"].isHittable)
         add(XCTAttachment(screenshot: app.screenshot()))
         if isPad {
-            let toggle = playerSurface(app).buttons["portraitLyricsToggle"].firstMatch
-            XCTAssertTrue(toggle.isHittable)
-            toggle.tap()
+            let cover = playerSurface(app).buttons["changyishouCoverToggle"].firstMatch
+            XCTAssertTrue(cover.isHittable)
+            cover.tap()
         } else {
             let center = lyrics.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 108, dy: 4)),
@@ -184,23 +202,11 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(more.isHittable)
         more.tap()
-        if isPad {
-            // iPad uses standardMenuContents, which has no phone-only
-            // "播放列表" action. Exercise its real menu, then its lyric footer.
-            let copy = app.buttons.matching(NSPredicate(format: "label == %@", "复制链接")).firstMatch
-            XCTAssertTrue(copy.waitForExistence(timeout: 5), app.debugDescription)
-            XCTAssertTrue(copy.isHittable)
-            copy.tap()
-            let queue = lyricsQueueButton(app)
-            XCTAssertTrue(queue.waitForExistence(timeout: 5), app.debugDescription)
-            XCTAssertTrue(queue.isHittable)
-            queue.tap()
-        } else {
-            let queueAction = app.buttons.matching(
-                NSPredicate(format: "label == %@", "播放列表")).firstMatch
-            XCTAssertTrue(queueAction.waitForExistence(timeout: 5), app.debugDescription)
-            queueAction.tap()
-        }
+        // Both idioms now route this actual menu action through onShowQueue.
+        let queueAction = app.buttons.matching(
+            NSPredicate(format: "label == %@", "播放列表")).firstMatch
+        XCTAssertTrue(queueAction.waitForExistence(timeout: 5), app.debugDescription)
+        queueAction.tap()
         XCTAssertTrue(app.descendants(matching: .any)["inlinePlaybackQueue"]
             .waitForExistence(timeout: 10), app.debugDescription)
     }
@@ -223,8 +229,49 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
             .waitForExistence(timeout: 10), app.debugDescription)
     }
 
+    func testLocalPlaylistToolsStayPinnedAndAcceptCornerTaps() throws {
+        let app = XCUIApplication()
+        _ = try launchPlayer(app)
+        let dismiss = app.buttons["changyishouPlayerClose"].firstMatch
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 10))
+        dismiss.tap()
+        XCTAssertTrue(waitUntilAbsent(playerSurface(app)))
+        let library = isPad
+            ? app.buttons.matching(NSPredicate(format: "label == %@", "我的")).firstMatch
+            : app.buttons["codaTab.library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        library.tap()
+        let favorites = app.buttons["coda.localLibrary.favorites"].firstMatch
+        XCTAssertTrue(favorites.waitForExistence(timeout: 10))
+        favorites.tap()
+        let identifiers = ["coda.localDetail.back", "coda.localDetail.sort",
+                           "coda.localDetail.select", "coda.localDetail.codes"]
+        let controls = identifiers.map { app.buttons[$0].firstMatch }
+        for control in controls {
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            XCTAssertTrue(control.isHittable)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        let positions = controls.map { $0.frame.minY }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.50))
+        start.press(forDuration: 0.08, thenDragTo: end)
+        for (control, y) in zip(controls, positions) {
+            XCTAssertEqual(control.frame.minY, y, accuracy: 1, "List swipes must not move the pinned tools.")
+            XCTAssertTrue(control.isHittable)
+        }
+        let select = controls[2]
+        select.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.08)).tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "完成"), object: select)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        XCTAssertTrue(app.textFields["coda.localDetail.search"].firstMatch.isHittable)
+        controls[0].coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.08)).tap()
+        XCTAssertTrue(favorites.waitForExistence(timeout: 10))
+    }
+
     private func visibleLyricRows(_ app: XCUIApplication) -> XCUIElementQuery {
-        let prefix = isPad ? "syncedLyricLine-" : "portraitSeekLyric-"
+        let prefix = "portraitSeekLyric-"
         return app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", prefix))
     }
@@ -236,7 +283,69 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         return decoded
     }
 
+    private func assertLyricRowsMove(_ app: XCUIApplication, direction: CGFloat) throws {
+        let surface = lyricsSurface(app)
+        let viewport = surface.frame.insetBy(dx: 4, dy: 20)
+        // A row must really be inside the viewport. VStack's off-screen rows
+        // can exist in accessibility even when the ScrollView never moves.
+        let row = try XCTUnwrap(visibleLyricRows(app).allElementsBoundByIndex.first {
+            let frame = $0.frame
+            // Rows own the full width; only their center must be inside the
+            // horizontal safe inset. Keep the whole row visible vertically.
+            return $0.isHittable
+                && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
+                && frame.minY >= viewport.minY
+                && frame.maxY <= viewport.maxY
+                && abs(frame.midY - viewport.midY) < viewport.height * 0.3
+        }, "A real, fully visible lyric row is required for a physical vertical drag.")
+        let originalY = row.frame.midY
+        let distance = min(CGFloat(144), surface.frame.height * 0.24)
+        XCTAssertGreaterThan(distance, 28)
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05,
+                    thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard row.exists else { return false }
+            let delta = row.frame.midY - originalY
+            return delta * direction > 0 && abs(delta) >= min(CGFloat(24), distance * 0.35)
+        }, object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 1.5), .completed,
+                       "The lyric content itself must move in the drag direction; page existence alone is insufficient.")
+        XCTAssertTrue(surface.exists, "A vertical scroll must not change the lyric page.")
+    }
+
+    func testVerticalLyricDragsMoveRowsWithoutSeeking() throws {
+        let app = XCUIApplication()
+        _ = try launchPlayer(app)
+        let before = try pauseNativePlayer(app)
+        let toggle = playerSurface(app).buttons["portraitLyricsToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertTrue(lyricsSurface(app).waitForExistence(timeout: 10))
+        try assertLyricRowsMove(app, direction: -1)
+        try assertNativeUnchanged(app, from: before)
+        try assertLyricRowsMove(app, direction: 1)
+        try assertNativeUnchanged(app, from: before)
+    }
+
+    func testBrowseThenSingleTapSeeksTheRenderedNativeItem() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.5, dy: 0.5), browseFirst: true)
+    }
+
     func testActualLyricLineTapSeeksTheRenderedTrack() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.5, dy: 0.5))
+    }
+
+    func testLyricUpperLeftGutterSeeksTheRenderedTrack() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.02, dy: 0.10))
+    }
+
+    func testLyricLowerRightGutterSeeksTheRenderedTrack() throws {
+        try verifyLyricTap(normalizedPoint: CGVector(dx: 0.98, dy: 0.90))
+    }
+
+    private func verifyLyricTap(normalizedPoint: CGVector, browseFirst: Bool = false) throws {
         let app = XCUIApplication()
         let poster = try launchPlayer(app)
         if isPad {
@@ -268,13 +377,26 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         XCTAssertFalse(oldItem.isEmpty)
         XCTAssertEqual(before["ready"] as? Bool, true)
         XCTAssertEqual(before["pending"] as? Bool, false)
+        if browseFirst {
+            try assertLyricRowsMove(app, direction: -1)
+            // Check immediately, then issue a fresh single tap during the browse
+            // hold. Scrolling alone must not move native audio time or identity.
+            let afterScroll = try XCTUnwrap(nativePlayback(native))
+            XCTAssertEqual(afterScroll["item"] as? String, oldItem)
+            XCTAssertEqual(afterScroll["request"] as? String, oldRequest)
+            XCTAssertEqual(afterScroll["generation"] as? Int, oldGeneration)
+            XCTAssertEqual(afterScroll["ready"] as? Bool, true)
+            XCTAssertEqual(afterScroll["pending"] as? Bool, false)
+            XCTAssertEqual(try XCTUnwrap(afterScroll["time"] as? Double), oldTime, accuracy: 0.35)
+        }
         let target = rows.allElementsBoundByIndex.first { row in
             guard row.isHittable,
+                  lyricsSurface(app).frame.insetBy(dx: 0, dy: 8).contains(row.frame),
                   let index = row.identifier.split(separator: "-").last.flatMap({ Int($0) }) else { return false }
             let expected = Double(index * 3) - offset // authored fixture LRC, not a UI-selected time
             guard expected.isFinite, expected >= 0, expected < duration,
                   abs(expected - oldTime) > 1 else { return false }
-            return isPad ? !row.isSelected : (row.value as? String) != "当前歌词"
+            return (row.value as? String) != "当前歌词"
         }
         guard let target else {
             XCTFail("The real lyric fixture must expose a hittable, non-current line to seek.\n\(app.debugDescription)")
@@ -283,12 +405,14 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         let identifier = target.identifier
         let lineIndex = try XCTUnwrap(identifier.split(separator: "-").last.flatMap { Int($0) })
         let expectedTime = Double(lineIndex * 3) - offset
-        target.tap()
+        XCTAssertGreaterThanOrEqual(target.frame.height, 56)
+        XCTAssertGreaterThanOrEqual(target.frame.width, lyricsSurface(app).frame.width - 4,
+                                    "Both side gutters must be part of the native lyric button.")
+        target.coordinate(withNormalizedOffset: normalizedPoint).tap()
 
         let soughtRow = app.descendants(matching: .any)[identifier].firstMatch
         let active = XCTNSPredicateExpectation(
-            predicate: isPad ? NSPredicate(format: "selected == true")
-                             : NSPredicate(format: "value == %@", "当前歌词"),
+            predicate: NSPredicate(format: "value == %@", "当前歌词"),
             object: soughtRow)
         XCTAssertEqual(XCTWaiter.wait(for: [active], timeout: 12), .completed,
                        "A real lyric-row tap must seek playback until the tapped row becomes current.\n\(app.debugDescription)")
@@ -304,6 +428,191 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         }, object: native)
         XCTAssertEqual(XCTWaiter.wait(for: [nativeSeek], timeout: 12), .completed,
                        "Row highlighting alone is insufficient: the same native item must finish seeking to the authored timestamp.")
+    }
+
+    private func pauseNativePlayer(_ app: XCUIApplication) throws -> [String: Any] {
+        let transport = playPauseButton(app)
+        XCTAssertTrue(transport.waitForExistence(timeout: 8), app.debugDescription)
+        if transport.label == "暂停" { transport.tap() }
+        let paused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "播放"), object: transport)
+        XCTAssertEqual(XCTWaiter.wait(for: [paused], timeout: 8), .completed)
+        let state = try XCTUnwrap(nativePlayback(app.staticTexts["codaUITest.nativePlayback"].firstMatch))
+        XCTAssertEqual(state["ready"] as? Bool, true)
+        XCTAssertEqual(state["pending"] as? Bool, false)
+        XCTAssertFalse(try XCTUnwrap(state["item"] as? String).isEmpty)
+        XCTAssertFalse(try XCTUnwrap(state["request"] as? String).isEmpty)
+        _ = try XCTUnwrap(state["generation"] as? Int)
+        XCTAssertTrue(try XCTUnwrap(state["time"] as? Double).isFinite)
+        return state
+    }
+
+    private func assertNativeUnchanged(_ app: XCUIApplication, from before: [String: Any]) throws {
+        let native = app.staticTexts["codaUITest.nativePlayback"].firstMatch
+        let time = try XCTUnwrap(before["time"] as? Double)
+        let unexpected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let after = self.nativePlayback(native), let current = after["time"] as? Double else { return true }
+            return after["item"] as? String != before["item"] as? String
+                || after["request"] as? String != before["request"] as? String
+                || after["generation"] as? Int != before["generation"] as? Int
+                || after["pending"] as? Bool != false || after["ready"] as? Bool != true
+                || abs(current - time) > 0.35
+        }, object: native)
+        XCTAssertEqual(XCTWaiter.wait(for: [unexpected], timeout: 0.8), .timedOut,
+                       "Gestures must not seek or replace the paused real native playback instance.")
+    }
+
+    private func sharedPhoneControlFrames(_ app: XCUIApplication) throws -> [String: CGRect] {
+        let root = playerSurface(app)
+        let shared = root.descendants(matching: .any)["portraitSharedPlaybackControls"].firstMatch
+        XCTAssertTrue(shared.waitForExistence(timeout: 5), app.debugDescription)
+        let transport = shared.descendants(matching: .any)["posterTransportControls"].firstMatch
+        XCTAssertTrue(transport.exists)
+        let queue = transport.buttons["portraitPlaybackQueueButton"].firstMatch
+        let previous = transport.buttons.matching(NSPredicate(format: "label == %@", "上一首")).firstMatch
+        let play = playPauseButton(app)
+        let next = transport.buttons.matching(NSPredicate(format: "label == %@", "下一首")).firstMatch
+        let repeatButton = transport.buttons.matching(NSPredicate(format: "label == %@", "循环模式")).firstMatch
+        let ordered = [repeatButton, previous, play, next, queue]
+        XCTAssertEqual(transport.buttons.count, 5, "Reference-compatible mode/previous/play/next/queue transport has exactly five buttons.")
+        XCTAssertEqual(root.buttons.matching(identifier: "portraitPlaybackQueueButton").count, 1)
+        XCTAssertFalse(root.buttons.matching(NSPredicate(format: "label == %@", "随机播放")).firstMatch.exists)
+        XCTAssertFalse(root.descendants(matching: .any)["referenceLyricsPlayPause"].firstMatch.exists)
+        XCTAssertFalse(root.descendants(matching: .any)["referenceLyricsControls"].firstMatch.exists)
+        for button in ordered {
+            XCTAssertTrue(button.isHittable, button.debugDescription)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        for pair in zip(ordered, ordered.dropFirst()) {
+            XCTAssertLessThan(pair.0.frame.midX, pair.1.frame.midX)
+            XCTAssertEqual(pair.0.frame.midY, pair.1.frame.midY, accuracy: 1)
+        }
+        var result: [String: CGRect] = ["shared": shared.frame, "transport": transport.frame]
+        for (name, element) in zip(["repeat", "previous", "play", "next", "queue"], ordered) { result[name] = element.frame }
+        let retained: [(String, XCUIElement)] = [
+            ("scrubber", shared.descendants(matching: .any)["nowPlayingProgress"].firstMatch),
+            ("volume", shared.sliders.matching(NSPredicate(format: "label == %@", "音量")).firstMatch),
+            ("quality", root.descendants(matching: .any)["nowPlayingAudioQuality"].firstMatch),
+            ("utility", shared.descendants(matching: .any)["changyishouUtilityControls"].firstMatch),
+            ("download", shared.buttons["posterDownloadMenu"].firstMatch),
+            ("favorite", shared.buttons["immersiveFavoriteButton"].firstMatch),
+            ("more", root.buttons["immersiveMoreMenu"].firstMatch)]
+        for (name, element) in retained {
+            XCTAssertTrue(element.exists, "Retain \(name) on both pages.")
+            XCTAssertTrue(element.isHittable, "Retain live \(name) hit target.")
+            result[name] = element.frame
+        }
+        return result
+    }
+
+    func testIPhoneEitherSwipeDirectionFromEitherPageKeepsIdenticalControlsAndNativeTime() throws {
+        // iPad keeps the existing independent footer/toggle coverage above.
+        guard !isPad else { return }
+        let app = XCUIApplication()
+        let poster = try launchPlayer(app)
+        let before = try pauseNativePlayer(app)
+        let baseline = try sharedPhoneControlFrames(app)
+        // Every opening direction paired with every closing direction: all four round trips.
+        for opening: CGFloat in [-108, 108] {
+            for closing: CGFloat in [-108, 108] {
+                for (surface, x, showsLyrics) in [(poster, opening, true), (lyricsSurface(app), closing, false)] {
+                    let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: x, dy: 4)),
+                                withVelocity: .slow, thenHoldForDuration: 0.1)
+                    XCTAssertTrue((showsLyrics ? lyricsSurface(app) : poster).waitForExistence(timeout: 5), app.debugDescription)
+                    let actual = try sharedPhoneControlFrames(app)
+                    XCTAssertEqual(Set(actual.keys), Set(baseline.keys))
+                    for key in baseline.keys {
+                        let lhs = try XCTUnwrap(baseline[key]), rhs = try XCTUnwrap(actual[key])
+                        XCTAssertEqual(lhs.minX, rhs.minX, accuracy: 1, key)
+                        XCTAssertEqual(lhs.minY, rhs.minY, accuracy: 1, key)
+                        XCTAssertEqual(lhs.width, rhs.width, accuracy: 1, key)
+                        XCTAssertEqual(lhs.height, rhs.height, accuracy: 1, key)
+                    }
+                    try assertNativeUnchanged(app, from: before)
+                }
+            }
+        }
+    }
+
+    func testIPhoneSubthresholdDiagonalAndLyricScrollNeverSeekOrChangePage() throws {
+        guard !isPad else { return }
+        let app = XCUIApplication()
+        let poster = try launchPlayer(app)
+        let before = try pauseNativePlayer(app)
+        for expanded in [false, true] {
+            if expanded { poster.swipeLeft() }
+            let surface = expanded ? lyricsSurface(app) : poster
+            XCTAssertTrue(surface.waitForExistence(timeout: 5))
+            for vector in [CGVector(dx: -40, dy: 0), CGVector(dx: 40, dy: 0),
+                           CGVector(dx: 70, dy: 60), CGVector(dx: -70, dy: -60),
+                           CGVector(dx: 0, dy: -100)] {
+                let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.60))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(vector),
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+                XCTAssertTrue(surface.exists, "Non-page drags must preserve the current page.")
+                XCTAssertEqual(lyricsSurface(app).exists, expanded)
+                try assertNativeUnchanged(app, from: before)
+            }
+        }
+    }
+
+    func testDraggingAnActualTimestampedRowNeverSeeks() throws {
+        let app = XCUIApplication()
+        let poster = try launchPlayer(app)
+        if isPad { showIPadLyrics(app) } else { poster.swipeLeft() }
+        XCTAssertTrue(lyricsSurface(app).waitForExistence(timeout: 10))
+        let before = try pauseNativePlayer(app)
+        for vector in [CGVector(dx: 0, dy: -85), CGVector(dx: 40, dy: 0),
+                       CGVector(dx: -40, dy: 0), CGVector(dx: 70, dy: 60)] {
+            let row = try XCTUnwrap(visibleLyricRows(app).allElementsBoundByIndex.first { $0.isHittable })
+            let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(vector),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+            XCTAssertTrue(lyricsSurface(app).exists, "A row drag is not a page toggle or a seek tap.")
+            try assertNativeUnchanged(app, from: before)
+        }
+    }
+
+    func testEveryAuthoredTimestampedLyricRowSingleTapSeeksNativeItem() throws {
+        let app = XCUIApplication()
+        let poster = try launchPlayer(app)
+        if isPad { showIPadLyrics(app) } else { poster.swipeLeft() }
+        XCTAssertTrue(lyricsSurface(app).waitForExistence(timeout: 10))
+        let before = try pauseNativePlayer(app)
+        let item = try XCTUnwrap(before["item"] as? String)
+        let request = try XCTUnwrap(before["request"] as? String)
+        let generation = try XCTUnwrap(before["generation"] as? Int)
+        let offset = try XCTUnwrap(before["offset"] as? Double)
+        let duration = try XCTUnwrap(before["duration"] as? Double)
+        let native = app.staticTexts["codaUITest.nativePlayback"].firstMatch
+        // The production DEBUG fixture authors exactly forty LRC rows at i * 3s.
+        // Visit row 1 before row 0 so even the first authored timestamp must
+        // move native time, rather than passing because playback already starts at zero.
+        for index in [1, 0] + Array(2..<40) {
+            let identifier = "portraitSeekLyric-" + String(index)
+            let row = app.descendants(matching: .any)[identifier].firstMatch
+            for _ in 0..<12 {
+                if row.exists && row.isHittable { break }
+                lyricsSurface(app).swipeUp()
+            }
+            XCTAssertTrue(row.exists && row.isHittable, "Every authored row must be reachable: \(identifier)")
+            let expected = Double(index * 3) - offset
+            XCTAssertGreaterThanOrEqual(expected, 0)
+            XCTAssertLessThanOrEqual(expected, duration)
+            row.tap() // Exactly one native tap; no double-tap or long-press acceptance.
+            let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard let state = self.nativePlayback(native), let time = state["time"] as? Double else { return false }
+                return state["item"] as? String == item && state["request"] as? String == request
+                    && state["generation"] as? Int == generation && state["ready"] as? Bool == true
+                    && state["pending"] as? Bool == false && abs(time - expected) <= 0.35
+            }, object: native)
+            XCTAssertEqual(XCTWaiter.wait(for: [completed], timeout: 12), .completed,
+                           "\(identifier) must seek the actual native audio item to its authored time.")
+            let current = XCTNSPredicateExpectation(predicate:
+                NSPredicate(format: "value == %@", "当前歌词"), object: row)
+            XCTAssertEqual(XCTWaiter.wait(for: [current], timeout: 5), .completed)
+        }
     }
 
     private func openPlaylistEditor(_ app: XCUIApplication) {
@@ -342,7 +651,7 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
 
     private func cleanupCreatedPlaylist(_ app: XCUIApplication, named name: String) {
         closePlaylistEditor(app)
-        let dismiss = app.descendants(matching: .any)["nowPlayingDismissIndicator"].firstMatch
+        let dismiss = app.buttons["changyishouPlayerClose"].firstMatch
         guard dismiss.waitForExistence(timeout: 8), dismiss.isHittable else {
             XCTFail("The created playlist cannot be cleaned up because the real player was not dismissible.")
             return

@@ -17,7 +17,7 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
                            "A real restored Coda track is required; this is not a green skip.")
             open.tap()
         }
-        let poster = app.scrollViews["softMistArtworkPoster"].firstMatch
+        let poster = app.descendants(matching: .any)["changyishouCoverPage"].firstMatch
         XCTAssertTrue(poster.waitForExistence(timeout: 15), app.debugDescription)
         return poster
     }
@@ -28,12 +28,14 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         let edge = poster.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.52))
         edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 104, dy: 5)),
                    withVelocity: .slow, thenHoldForDuration: 0.1)
-        let lyrics = app.scrollViews["portraitFullLyricsReadOnly"].firstMatch
+        let lyrics = app.scrollViews["portraitFullLyrics"].firstMatch
         XCTAssertTrue(lyrics.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(app.otherElements["referenceLyricsControls"].exists
-                      || app.descendants(matching: .any)["referenceLyricsControls"].exists)
-        XCTAssertTrue(app.buttons["referenceLyricsPlayPause"].isHittable)
-        XCTAssertTrue(app.buttons["referenceLyricsQueue"].isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["changyishouExpandedPlayer"].exists)
+        let transport = app.descendants(matching: .any)["posterTransportControls"].firstMatch
+        XCTAssertTrue(transport.exists)
+        XCTAssertEqual(transport.buttons.count, 5)
+        XCTAssertTrue(app.buttons["iPadPlayPauseButton"].isHittable)
+        XCTAssertTrue(app.buttons["portraitPlaybackQueueButton"].isHittable)
         XCTAssertTrue(app.buttons["posterDownloadMenu"].isHittable)
         XCTAssertTrue(app.buttons["immersiveFavoriteButton"].isHittable)
         XCTAssertTrue(app.buttons["immersiveMoreMenu"].isHittable)
@@ -51,14 +53,14 @@ final class CodaNowPlayingLyricsTouchUITests: XCTestCase {
         let app = XCUIApplication()
         let poster = launchPlayer(app)
         poster.swipeRight()
-        let lyrics = app.scrollViews["portraitFullLyricsReadOnly"].firstMatch
+        let lyrics = app.scrollViews["portraitFullLyrics"].firstMatch
         XCTAssertTrue(lyrics.waitForExistence(timeout: 5))
         lyrics.swipeUp()
         let start = lyrics.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.28))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 5, dy: 150)),
                     withVelocity: .slow, thenHoldForDuration: 0.1)
         XCTAssertTrue(lyrics.exists, "A downward drag while lyrics are scrolled is a scroll, not dismissal.")
-        XCTAssertTrue(app.buttons["referenceLyricsPlayPause"].isHittable,
+        XCTAssertTrue(app.buttons["iPadPlayPauseButton"].isHittable,
                       "Lyrics gesture must leave live footer actions accessible.")
     }
 }

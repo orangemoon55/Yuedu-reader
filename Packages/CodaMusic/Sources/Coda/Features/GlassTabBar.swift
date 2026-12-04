@@ -80,6 +80,7 @@ struct GlassTabBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.returnToBookshelf) private var returnToBookshelf
     @Environment(\.readccTabBarMetrics) private var embeddedMetrics
+    @Environment(\.readccTabBarStyle) private var embeddedStyle
 
     private var hostMetrics: ReadccTabBarMetrics? {
         ReadccHostBridge.isEmbedded ? (embeddedMetrics ?? ReadccTabBarMetrics()) : nil
@@ -134,7 +135,7 @@ struct GlassTabBar: View {
         .frame(height: contentHeight)
         .padding(innerInset)
         .blocksTouchPassThrough(in: Capsule())
-        .modifier(LegacyTabSurface())
+        .modifier(EmbeddedTabSurface(style: ReadccHostBridge.isEmbedded ? embeddedStyle : nil))
     }
 
     @ViewBuilder
@@ -208,11 +209,16 @@ struct GlassTabBar: View {
     }
 
     /// The sliding indicator — a bar-height capsule with Telegram's faint tint.
+    @ViewBuilder
     private var selectionPill: some View {
-        Capsule(style: .continuous)
-            .fill(colorScheme == .dark
-                  ? Color.white.opacity(0.10)
-                  : Color.black.opacity(0.075))
+        if ReadccHostBridge.isEmbedded, let embeddedStyle {
+            embeddedStyle.selection()
+        } else {
+            Capsule(style: .continuous)
+                .fill(colorScheme == .dark
+                      ? Color.white.opacity(0.10)
+                      : Color.black.opacity(0.075))
+        }
     }
 
     private func index(for x: CGFloat, cellW: CGFloat, count: Int) -> Int {
@@ -224,6 +230,18 @@ struct GlassTabBar: View {
         else { withAnimation(settle) { selection = tab } }
     }
 
+}
+
+/// Host owns the embedded appearance; standalone Coda keeps its existing surface.
+private struct EmbeddedTabSurface: ViewModifier {
+    let style: ReadccTabBarStyle?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let style {
+            content.background { style.background() }
+        } else {
+            content.modifier(LegacyTabSurface())
+        }
+    }
 }
 
 /// Shared floating glass material for the tab capsule.

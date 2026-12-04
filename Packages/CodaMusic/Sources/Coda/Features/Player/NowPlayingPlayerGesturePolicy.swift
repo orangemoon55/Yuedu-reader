@@ -4,8 +4,11 @@ import Foundation
 /// Recognition never seeks, changes a queue, or starts/stops a playback instance.
 enum NowPlayingPlayerGesturePolicy {
     enum Intent: Equatable { case lyrics(Bool), dismiss }
-    static let downwardTravel: CGFloat = 110
-    static let downwardDominance: CGFloat = 1.8
+    // Reference gate 0x2C49A8: PortraitDisplayMode.cover=0 / lyric=1,
+    // y > 120 and abs(x) * 1.25 < y. Readcc's expanded=true maps to lyric.
+    // Only this upper-surface downward gesture is gated; explicit close stays.
+    static let downwardTravel: CGFloat = 120
+    static let downwardDominance: CGFloat = 1.25
     static let scrollTopTolerance: CGFloat = 1
 
     static func contains(_ point: CGPoint, in bounds: CGRect) -> Bool {
@@ -13,15 +16,24 @@ enum NowPlayingPlayerGesturePolicy {
             && bounds.width > 0 && bounds.height > 0 && bounds.contains(point)
     }
 
+    enum Axis: Equatable { case horizontal, downward }
+
+    static func beginAxis(translation: CGSize, velocity: CGSize, expanded: Bool,
+                          scrollAtTop: Bool) -> Axis? {
+        guard velocity.width.isFinite, velocity.height.isFinite else { return nil }
+        // UIKit asks shouldBegin only once, sometimes before an 8pt trip.
+        // Lock direction here; the existing 56pt finish gate commits the page.
+        if (NowPlayingPortraitLyricsSwipe.isHorizontal(translation) || translation == .zero),
+           NowPlayingPortraitLyricsSwipe.isHorizontal(velocity),
+           (translation.width == 0 || translation.width * velocity.width > 0) { return .horizontal }
+        if !expanded, scrollAtTop && isDownward(translation) && isDownward(velocity) { return .downward }
+        return nil
+    }
+
     static func canBegin(translation: CGSize, velocity: CGSize, expanded: Bool,
                          scrollAtTop: Bool) -> Bool {
-        guard velocity.width.isFinite, velocity.height.isFinite else { return false }
-        if NowPlayingPortraitLyricsSwipe.isHorizontal(translation),
-           NowPlayingPortraitLyricsSwipe.isHorizontal(velocity) {
-            return (expanded ? translation.width > 0 : translation.width < 0)
-                && translation.width * velocity.width > 0
-        }
-        return scrollAtTop && isDownward(translation) && isDownward(velocity)
+        beginAxis(translation: translation, velocity: velocity, expanded: expanded,
+                  scrollAtTop: scrollAtTop) != nil
     }
 
     static func isDownward(_ value: CGSize) -> Bool {
@@ -30,13 +42,26 @@ enum NowPlayingPlayerGesturePolicy {
     }
 
     static func finish(translation: CGSize, expanded: Bool, scrollAtTop: Bool,
-                       contextUnchanged: Bool) -> Intent? {
+                       contextUnchanged: Bool, beganOn axis: Axis? = nil) -> Intent? {
         guard contextUnchanged else { return nil }
-        if let target = NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: expanded) {
+        // A downward scroll cannot turn into a page swipe (or vice versa) on lift.
+        if axis != .downward,
+           let target = NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: expanded) {
             return .lyrics(target)
         }
-        if scrollAtTop && isDownward(translation) && translation.height >= downwardTravel { return .dismiss }
+        if !expanded, axis != .horizontal, scrollAtTop, isDownward(translation),
+           translation.height > downwardTravel { return .dismiss }
         return nil
+    }
+}
+
+/// Independent boundary recovered from LyricView's long-press handler.
+/// The host action is optional and receives only non-empty, edge-trimmed text.
+enum NowPlayingLyricLongPressPolicy {
+    static func perform(content: String, onLyricLongPress: ((String) -> Void)?) {
+        let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let onLyricLongPress else { return }
+        onLyricLongPress(text)
     }
 }
 
