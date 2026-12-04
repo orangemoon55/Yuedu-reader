@@ -105,7 +105,7 @@ struct AddToPlaylistContent: View {
                         .disabled(isSaving)
                     Divider().overlay(separator)
                     if track.isDeviceMedia {
-                        Button(localLibrary.containsFavorite(track.musicIdentity) ? "从本机收藏移除" : "加入本机收藏") {
+                        Button(localLibrary.containsFavorite(track) ? "从本机收藏移除" : "加入本机收藏") {
                             do { _ = try localLibrary.toggleFavorite(track) }
                             catch { ToastCenter.shared.show(error.localizedDescription) }
                         }

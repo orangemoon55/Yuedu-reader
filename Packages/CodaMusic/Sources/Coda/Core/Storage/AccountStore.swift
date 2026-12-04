@@ -251,7 +251,7 @@ final class AccountStore: ObservableObject {
     }
 
     func isLiked(_ track: Track) -> Bool {
-        LocalMusicLibrary.shared.containsFavorite(track.musicIdentity)
+        LocalMusicLibrary.shared.containsFavorite(track)
             || (track.musicProvider == provider && likedTrackIDs.contains(track.id))
     }
 

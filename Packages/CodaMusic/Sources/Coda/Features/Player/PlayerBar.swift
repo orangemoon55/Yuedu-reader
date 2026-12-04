@@ -265,9 +265,9 @@ private struct PlayerFavoriteButtonBody: View {
     var body: some View {
         let activeTrack = player.currentTrack.flatMap { $0.id == trackID ? $0 : nil }
         // ID-only call sites may still recover a catalog track, but local
-        // ownership is always checked with its provider-scoped identity.
+        // ownership is content-keyed without changing provider-scoped playback identity.
         let resolvedTrack = activeTrack ?? trackID.flatMap { PlatformMusicAPI.shared.track(id: $0) }
-        let localLiked = resolvedTrack.map { localLibrary.containsFavorite($0.musicIdentity) } ?? false
+        let localLiked = resolvedTrack.map { localLibrary.containsFavorite($0) } ?? false
         let liked = localLiked
             || (resolvedTrack.map { account.isLiked($0) } ?? trackID.map { account.isLiked($0) } ?? false)
         Button {
@@ -529,6 +529,8 @@ struct PlayerTransportButton: View {
     var tint: Color = PlayerControlAppearance.tint
     var height: CGFloat = 64
     var active = false
+    // Preserve active/accessibility state without forcing a selected backing.
+    var showsActiveBackground = true
     var disabled = false
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -542,7 +544,7 @@ struct PlayerTransportButton: View {
                 .frame(width: width, height: height)
                 .background {
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(tint.opacity(active ? 0.14 : 0))
+                        .fill(tint.opacity(active && showsActiveBackground ? 0.14 : 0))
                         .frame(width: min(width, size + 16), height: min(height, size + 12))
                 }
                 .contentShape(Rectangle())
