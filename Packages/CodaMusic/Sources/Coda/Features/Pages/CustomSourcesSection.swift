@@ -10,7 +10,37 @@ final class CustomSourcesPresentation: ObservableObject {
     @Published var importError: String?
     @Published var pendingApproval: String?
     @Published var pendingDeletion: String?
+    @Published var bindingSourceID: String?
     private var operation: Task<Void, Never>?
+
+    func beginLinkImport() {
+        bindingSourceID = nil; link = ""; showsLinkPrompt = true
+    }
+    func beginBinding(_ source: CodaSourceManifest) {
+        bindingSourceID = source.id; link = source.sourceURL ?? ""; showsLinkPrompt = true
+    }
+    func saveLink() {
+        guard let id = bindingSourceID else { importLink(); return }
+        do {
+            try CodaDeviceMediaLibrary.shared.bindSourceURL(id, address: link)
+            bindingSourceID = nil
+            ToastCenter.shared.show("已保存更新链接；没有下载或执行脚本。")
+        } catch { importError = error.localizedDescription }
+    }
+    func unbindLink() {
+        guard let id = bindingSourceID else { return }
+        do {
+            try CodaDeviceMediaLibrary.shared.bindSourceURL(id, address: nil)
+            bindingSourceID = nil
+            ToastCenter.shared.show("已解除更新链接，保留本机脚本。")
+        } catch { importError = error.localizedDescription }
+    }
+    func refresh(_ id: String) {
+        run {
+            let changed = try await CodaDeviceMediaLibrary.shared.refreshSource(id)
+            ToastCenter.shared.show(changed ? "已更新，需重新审核并信任启用。" : "已是相同脚本，未改变信任状态。")
+        }
+    }
 
     func run(_ body: @escaping @MainActor () async throws -> Void) {
         guard !isImporting else { return }
@@ -67,11 +97,14 @@ struct CustomSourcesPresenter: ViewModifier {
     }
     func body(content: Content) -> some View {
         content
-            .alert("从链接导入", isPresented: $presentation.showsLinkPrompt) {
-                TextField("公共 HTTPS 音源链接", text: $presentation.link)
-                Button("取消", role: .cancel) { }
-                Button("下载但不执行") { presentation.importLink() }
-            } message: { Text("仅下载你指定的链接，不执行脚本、不访问脚本内网址。最多 512 KiB；不接受重定向或凭据。") }
+            .alert(presentation.bindingSourceID == nil ? "从链接导入" : "绑定／编辑更新链接", isPresented: $presentation.showsLinkPrompt) {
+                TextField("公共 HTTPS .js 链接（支持 GitHub）", text: $presentation.link)
+                Button("取消", role: .cancel) { presentation.bindingSourceID = nil }
+                Button(presentation.bindingSourceID == nil ? "下载但不执行" : "仅保存链接") { presentation.saveLink() }
+                if presentation.bindingSourceID != nil {
+                    Button("解除绑定", role: .destructive) { presentation.unbindLink() }
+                }
+            } message: { Text("GitHub blob 自动转 raw。仅接受无凭据、无查询参数的公共 HTTPS .js 地址；下载最多 512 KiB，不跟随重定向。绑定不下载，更新后的不同脚本必须重新确认信任。") }
             .alert("信任并启用此音源？", isPresented: hasApproval, presenting: presentation.pendingApproval) { id in
                 Button("取消", role: .cancel) { presentation.pendingApproval = nil }
                 Button("信任并启用") { presentation.approve(id) }
