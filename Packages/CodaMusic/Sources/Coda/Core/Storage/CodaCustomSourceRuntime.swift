@@ -157,7 +157,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegat
         webView.evaluateJavaScript(bootstrap) { [weak self] _, error in
             guard let self else { return }
             if error != nil { self.finish("ready", .failure(CodaSourceRuntimeError.invalidScript)); return }
-            self.webView.evaluateJavaScript(self.script + "\n;void 0;") { [weak self] _, error in
+            self.webView.evaluateJavaScript(self.script + "\n;__codaSourceDidEvaluate();void 0;") { [weak self] _, error in
                 guard let self, !self.closed else { return }
                 if error != nil {
                     self.finish("ready", .failure(CodaSourceRuntimeError.invalidScript)); self.close(); return

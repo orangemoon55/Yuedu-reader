@@ -12,7 +12,7 @@ checks=[
  ('git-diff-check',['git','diff','--check']),
  ('foundation-swift',['sh','-c', '''if ! command -v swiftc >/dev/null 2>&1; then echo 'UNAVAILABLE: swiftc is absent in Linux/iSH; Foundation Swift helpers not executed (exit 69).' >&2; exit 69; fi
 work=$(mktemp -d .coda-foundation-check.XXXXXX) || exit 1
-swiftc Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaStore.swift Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceNetworkPolicy.swift scripts/CodaDeviceMediaFoundationChecks.swift -o "$work/check" && "$work/check"
+swiftc Packages/CodaMusic/Sources/Coda/Core/Storage/CodaLXImportValidation.swift Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaStore.swift Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceNetworkPolicy.swift scripts/CodaDeviceMediaFoundationChecks.swift -o "$work/check" && "$work/check"
 status=$?; rm -rf "$work"; exit "$status"''']),
  ('native-xcode',['sh','-c', '''if ! command -v xcodebuild >/dev/null 2>&1; then echo 'UNAVAILABLE: xcodebuild and Apple SDK/simulator are absent in Linux/iSH; native build, WebKit/AVFoundation and XCTest/UI tests NOT RUN (exit 69).' >&2; exit 69; fi
 xcodebuild -project Yuedu-Reader.xcodeproj -scheme Yuedu-Reader -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:'yuedu appTests/ReadccCodaDeviceMediaOfflineTests' -only-testing:'yuedu appTests/ReadccCodaDeviceMediaNativeTests' CODE_SIGNING_ALLOWED=NO test''']),

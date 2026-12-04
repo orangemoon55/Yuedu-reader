@@ -13,9 +13,11 @@ public struct ReadccTabBarMetrics: Equatable, Sendable {
         self.showsLabels = showsLabels
         self.accessibilityText = accessibilityText
     }
+    /// One increment shared by Readcc and its embedded Coda rail.
+    public static let additionalHeight: CGFloat = 6
     public var contentHeight: CGFloat {
         let text = showsLabels ? labelLineHeight * (accessibilityText ? 2 : 1) + 2 : 0
-        return max(52, iconSize + text + 4)
+        return max(52, iconSize + text + 4) + Self.additionalHeight
     }
     public var height: CGFloat { contentHeight + 8 }
 }

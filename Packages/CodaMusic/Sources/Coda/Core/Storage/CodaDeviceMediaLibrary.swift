@@ -13,6 +13,16 @@ final class CodaDeviceMediaLibrary: ObservableObject {
     @Published private(set) var selectedProviderID: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var sourceUpdateNotices: [String: String] = [:]
+    static let automaticSourceFallbackKey = "coda.deviceMedia.automaticSourceFallback"
+    @Published var automaticSourceFallback = UserDefaults.standard.object(forKey: CodaDeviceMediaLibrary.automaticSourceFallbackKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(automaticSourceFallback, forKey: Self.automaticSourceFallbackKey) }
+    }
+    /// Selected source first; stored ordering determines subsequent safe attempts.
+    var fallbackSources: [CodaSourceManifest] {
+        let enabled = sources.filter { $0.isEnabled && $0.isApproved }
+        let ordered = enabled.filter { $0.id == selectedSourceID } + enabled.filter { $0.id != selectedSourceID }
+        return automaticSourceFallback ? ordered : Array(ordered.prefix(1))
+    }
     private var store: CodaDeviceMediaStore?
     private var downloads: [UUID: (sourceID: String, task: Task<CodaEphemeralAudio, Error>)] = [:]
     private static let providerSelectionPrefix = "coda.deviceMedia.selectedLXProvider."
@@ -164,16 +174,37 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         refresh(); return source
     }
     /// Explicit user download only. It neither runs code nor visits embedded endpoints.
-    func importOnline(_ address: String) async throws {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
-              CodaSourceNetworkPolicy.allowedURL(url) else { throw CustomSourceStore.ImportError.invalidURL }
+    private func downloadSourceScript(_ url: URL) async throws -> String {
         let response = try await CodaPinnedHTTP.perform(url: url, method: "GET", headers: ["Accept": "text/javascript,text/plain"], body: nil)
         try Task.checkCancellation()
         guard let status = response["statusCode"] as? Int, (200..<300).contains(status),
-              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.scriptLimit else {
+              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.remoteScriptDownloadLimit else {
             throw CustomSourceStore.ImportError.download
         }
+        try CodaMediaPolicy.validateScript(script)
+        return script
+    }
+    func importOnline(_ address: String) async throws {
+        let url = try CustomSourceStore.scriptURL(address)
+        let script = try await downloadSourceScript(url)
         _ = try importScript(script, name: url.deletingPathExtension().lastPathComponent, sourceURL: url.absoluteString)
+    }
+    func bindSourceURL(_ id: String, address: String?) throws {
+        try requireStore().bindSourceURL(id, address: address); refresh()
+    }
+    /// Returns false for identical bytes. Changed content retains identity but is
+    /// disabled/unapproved; no download path can silently re-grant script trust.
+    @discardableResult
+    func refreshSource(_ id: String) async throws -> Bool {
+        let store = try requireStore()
+        guard let expected = store.manifest.sources.first(where: { $0.id == id }),
+              let address = expected.sourceURL else { throw CodaDeviceMediaError.unavailable }
+        let script = try await downloadSourceScript(CustomSourceStore.scriptURL(address))
+        try Task.checkCancellation()
+        let changed = try store.refreshSource(expected, script: script)
+        refresh()
+        if changed { sourceUpdateNotices[id] = nil }
+        return changed
     }
     func exportSources() throws -> String {
         let store = try requireStore()

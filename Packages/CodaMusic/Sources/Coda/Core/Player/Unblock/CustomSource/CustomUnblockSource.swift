@@ -36,7 +36,7 @@ struct CustomUnblockSource: UnblockSource {
         guard let own, (try? CodaDeviceMediaLibrary.nativeLXMetadata(for: track, targetProvider: own)) != nil else { return nil }
         let session = PlaybackProviderSession(track.musicProvider)
         let library = CodaDeviceMediaLibrary.shared
-        let sources = library.sources.filter { $0.isEnabled && $0.isApproved }
+        let sources = library.fallbackSources
         var lastError: Error?
         for source in sources {
             for provider in platforms(for: query.origin, declared: source.providers.map(\.id)) {

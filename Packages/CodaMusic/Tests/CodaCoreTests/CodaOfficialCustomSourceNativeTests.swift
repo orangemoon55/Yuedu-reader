@@ -33,20 +33,20 @@ final class CodaOfficialCustomSourceNativeTests: XCTestCase {
         XCTAssertEqual(CustomUnblockSource.token(for: .standard, declared: ["flac"]), "flac")
         XCTAssertEqual(CustomUnblockSource.token(for: .exhigh, declared: ["128k", "320k"]), "320k")
     }
-    func testClipboardRoundTripDoesNotExecuteAndSameNameRetainsID() async throws {
+    func testClipboardRoundTripDoesNotExecuteAndSameNameHasSeparateID() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let a = CodaDeviceMediaLibrary(directory: root.appendingPathComponent("a"))
         let one = try a.importScript(script)
         XCTAssertFalse(one.isApproved); XCTAssertFalse(one.isEnabled); XCTAssertNil(a.selectedSourceID)
         let two = try a.importScript(script)
-        XCTAssertEqual(one.id, two.id); XCTAssertEqual(a.sources.count, 1)
+        XCTAssertNotEqual(one.id, two.id); XCTAssertEqual(a.sources.count, 2)
         let exported = try a.exportSources()
         let export = try JSONDecoder().decode(CustomSourceStore.Export.self, from: Data(exported.utf8))
         XCTAssertEqual(export.format, "coda.custom-sources"); XCTAssertEqual(export.sources[0].script, script)
         let b = CodaDeviceMediaLibrary(directory: root.appendingPathComponent("b"))
         let count = try await b.importClipboard(exported)
-        XCTAssertEqual(count, 1); XCTAssertEqual(b.sources[0].name, "Fixture Source")
+        XCTAssertEqual(count, 2); XCTAssertEqual(b.sources[0].name, "Fixture Source")
         XCTAssertFalse(b.sources[0].isEnabled); XCTAssertFalse(b.sources[0].isApproved)
         XCTAssertEqual(CodaDeviceMediaLibrary(directory: root.appendingPathComponent("b")).sources.map(\.id), b.sources.map(\.id))
         XCTAssertThrowsError(try b.selectSource(b.sources[0].id))
@@ -153,7 +153,7 @@ final class CodaOfficialCustomSourceNativeTests: XCTestCase {
         let untitled = "/* lx request inited */"
         XCTAssertEqual(try CodaSourceBootstrap.scriptInfo(script: untitled, fallbackName: "Actual file name")["name"], "Actual file name")
         XCTAssertThrowsError(try CodaSourceBootstrap.source(script: untitled, fallbackName: String(repeating: "x", count: 1025)))
-        XCTAssertThrowsError(try CodaSourceBootstrap.source(script: untitled + String(repeating: "x", count: CodaMediaPolicy.scriptLimit)))
+        XCTAssertNoThrow(try CodaSourceBootstrap.source(script: untitled + "/*" + String(repeating: "x", count: 4_194_305) + "*/"))
     }
     func testNativeLXProjectionKeepsRealSameProviderIdentifiers() throws {
         let qq = ProviderSong(id: 77, name: "Fixture", artists: "Artist", album: "Album", coverURL: nil,
@@ -217,7 +217,7 @@ final class CodaOfficialCustomSourceNativeTests: XCTestCase {
         try store.setSourceEnabled(source.id, true)
         XCTAssertThrowsError(try store.checkLease(first))
         let current = try store.lease(sourceID: source.id, provider: "wy")
-        _ = try store.stageSource(script: script + "\n// replacement", fallbackName: source.name)
+        _ = try store.stageSource(script: script + "\n// replacement", fallbackName: source.name, replacingSourceID: source.id)
         XCTAssertThrowsError(try store.checkLease(current))
         XCTAssertThrowsError(try store.lease(sourceID: source.id, provider: "wy"))
     }

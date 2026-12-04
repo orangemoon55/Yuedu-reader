@@ -26,19 +26,27 @@ final class LocalMusicLibrary: ObservableObject {
         var version: Int = currentVersion
         var favorites: [LocalLibrarySong] = []
         var playlists: [Playlist] = []
+        /// Device-owned collection references. They retain provider-native IDs and
+        /// are deliberately separate from the active account's remote library.
+        var favoriteArtists: [LocalLibraryArtist] = []
+        var favoritePlaylists: [LocalLibraryPlaylist] = []
         struct PreservedMigrationRow: Codable, Hashable {
             let scope: String
             let row: LocalLibrarySong
         }
-        // Optional v1 extension; archive is not a visible/Identifiable collection.
+        // Optional v1 extensions; decodeIfPresent below keeps old snapshots readable.
         var preservedMigrationRows: [PreservedMigrationRow] = []
-        private enum CodingKeys: String, CodingKey { case version, favorites, playlists, preservedMigrationRows }
+        private enum CodingKeys: String, CodingKey {
+            case version, favorites, playlists, favoriteArtists, favoritePlaylists, preservedMigrationRows
+        }
         init() {}
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             version = try c.decode(Int.self, forKey: .version)
             favorites = try c.decode([LocalLibrarySong].self, forKey: .favorites)
             playlists = try c.decode([Playlist].self, forKey: .playlists)
+            favoriteArtists = try c.decodeIfPresent([LocalLibraryArtist].self, forKey: .favoriteArtists) ?? []
+            favoritePlaylists = try c.decodeIfPresent([LocalLibraryPlaylist].self, forKey: .favoritePlaylists) ?? []
             preservedMigrationRows = try c.decodeIfPresent([PreservedMigrationRow].self, forKey: .preservedMigrationRows) ?? []
         }
     }
@@ -109,33 +117,66 @@ final class LocalMusicLibrary: ObservableObject {
 
     var favorites: [LocalLibrarySong] { snapshot.favorites }
     var playlists: [Playlist] { snapshot.playlists }
+    var favoriteArtists: [LocalLibraryArtist] { snapshot.favoriteArtists }
+    var favoritePlaylists: [LocalLibraryPlaylist] { snapshot.favoritePlaylists }
+
+    /// A display/content key intentionally ignores provider IDs. It is used only
+    /// for local favorite ownership; playback and queue identity remain provider-scoped.
+    nonisolated static func normalizedSongKey(name: String, artists: String) -> String {
+        func normalize(_ value: String) -> String {
+            value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                .lowercased(with: Locale(identifier: "en_US_POSIX"))
+                .unicodeScalars
+                .filter { CharacterSet.alphanumerics.contains($0) }
+                .map(String.init)
+                .joined()
+        }
+        let title = normalize(name)
+        let artist = normalize(artists)
+        return title.isEmpty || artist.isEmpty ? "" : title + "|" + artist
+    }
 
     func containsFavorite(_ identity: MusicTrackIdentity) -> Bool {
         snapshot.favorites.contains { $0.identity == identity }
+    }
+
+    func containsFavorite(_ track: Track) -> Bool {
+        guard let item = try? LocalLibrarySong(track: track) else { return false }
+        return containsFavorite(item)
+    }
+
+    func containsFavorite(_ item: LocalLibrarySong) -> Bool {
+        snapshot.favorites.contains { $0.contentKey == item.contentKey }
     }
 
     func containsFavorite(trackID: Int) -> Bool {
         snapshot.favorites.contains { $0.appTrackID == trackID }
     }
 
-    /// Local ownership is decided by the complete provider identity, never by
-    /// the currently selected account or by a bare numeric app track ID.
-    func favoriteIntent(for track: Track) -> FavoriteIntent {
-        containsFavorite(track.musicIdentity) ? .removeLocal : .delegateToAccount
+    func containsFavoriteArtist(_ artist: ProviderArtist) -> Bool {
+        snapshot.favoriteArtists.contains { $0.providerArtist.localCollectionKey == artist.localCollectionKey }
     }
 
-    /// Removes exactly this provider-scoped local favorite, if present.
-    /// Returning `false` is an idempotent no-op and does not touch the store.
+    func containsFavoritePlaylist(_ playlist: ProviderPlaylist) -> Bool {
+        snapshot.favoritePlaylists.contains { $0.providerPlaylist.localCollectionKey == playlist.localCollectionKey }
+    }
+
+    func favoriteIntent(for track: Track) -> FavoriteIntent {
+        containsFavorite(track) ? .removeLocal : .delegateToAccount
+    }
+
+    /// Removes every provider row representing the same normalized song content.
+    /// The retained queue identity is not rewritten; only local favorite ownership
+    /// is content-keyed across providers.
     @discardableResult
     func removeFavorite(_ track: Track) throws -> Bool {
         let item: LocalLibrarySong
         do { item = try LocalLibrarySong(track: track) }
         catch { throw StoreError.invalidTrack }
-        guard let index = snapshot.favorites.firstIndex(where: { $0.identity == item.identity }) else {
-            return false
-        }
+        let key = item.contentKey
+        guard snapshot.favorites.contains(where: { $0.contentKey == key }) else { return false }
         var next = snapshot
-        next.favorites.remove(at: index)
+        next.favorites.removeAll { $0.contentKey == key }
         try commit(next)
         return true
     }
@@ -143,9 +184,9 @@ final class LocalMusicLibrary: ObservableObject {
     /// Removal never resolves a missing file or executes a removed source.
     @discardableResult
     func removeFavorite(_ item: LocalLibrarySong) throws -> Bool {
-        guard snapshot.favorites.contains(where: { $0.identity == item.identity }) else { return false }
+        guard snapshot.favorites.contains(where: { $0.contentKey == item.contentKey }) else { return false }
         var next = snapshot
-        next.favorites.removeAll { $0.identity == item.identity }
+        next.favorites.removeAll { $0.contentKey == item.contentKey }
         try commit(next)
         return true
     }
@@ -163,14 +204,46 @@ final class LocalMusicLibrary: ObservableObject {
     @discardableResult
     func toggleFavorite(_ item: LocalLibrarySong) throws -> Bool {
         var next = snapshot
-        if let index = next.favorites.firstIndex(where: { $0.identity == item.identity }) {
-            next.favorites.remove(at: index)
+        if next.favorites.contains(where: { $0.contentKey == item.contentKey }) {
+            next.favorites.removeAll { $0.contentKey == item.contentKey }
             try commit(next)
             return false
         }
         next.favorites.insert(item, at: 0)
         try commit(next)
         return true
+    }
+
+    @discardableResult
+    func toggleFavoriteArtist(_ artist: ProviderArtist) throws -> Bool {
+        var next = snapshot
+        if next.favoriteArtists.contains(where: { $0.providerArtist.localCollectionKey == artist.localCollectionKey }) {
+            next.favoriteArtists.removeAll { $0.providerArtist.localCollectionKey == artist.localCollectionKey }
+            try commit(next)
+            return false
+        }
+        next.favoriteArtists.insert(LocalLibraryArtist(providerArtist: artist), at: 0)
+        try commit(next)
+        return true
+    }
+
+    @discardableResult
+    func toggleFavoritePlaylist(_ playlist: ProviderPlaylist) throws -> Bool {
+        var next = snapshot
+        if next.favoritePlaylists.contains(where: { $0.providerPlaylist.localCollectionKey == playlist.localCollectionKey }) {
+            next.favoritePlaylists.removeAll { $0.providerPlaylist.localCollectionKey == playlist.localCollectionKey }
+            try commit(next)
+            return false
+        }
+        next.favoritePlaylists.insert(LocalLibraryPlaylist(providerPlaylist: playlist), at: 0)
+        try commit(next)
+        return true
+    }
+
+    /// Rehydrates provider-native entity metadata before any local card is opened.
+    func restoreFavoriteEntityCatalog() {
+        for item in snapshot.favoriteArtists { _ = PlatformMusicAPI.shared.restore(item.providerArtist) }
+        for item in snapshot.favoritePlaylists { _ = PlatformMusicAPI.shared.restore(item.providerPlaylist) }
     }
 
     func createPlaylist(named rawName: String) throws -> Playlist {
@@ -258,12 +331,32 @@ final class LocalMusicLibrary: ObservableObject {
             }
             return kept
         }
-        result.favorites = visible(result.favorites, scope: "favorites")
+        func visibleByContent(_ rows: [LocalLibrarySong], scope: String) -> [LocalLibrarySong] {
+            var firstByKey: [String: LocalLibrarySong] = [:]
+            var kept: [LocalLibrarySong] = []
+            for row in rows {
+                if let first = firstByKey[row.contentKey] {
+                    if first != row {
+                        let conflict = Snapshot.PreservedMigrationRow(scope: scope, row: row)
+                        if archived.insert(conflict).inserted { result.preservedMigrationRows.append(conflict) }
+                    }
+                } else {
+                    firstByKey[row.contentKey] = row
+                    kept.append(row)
+                }
+            }
+            return kept
+        }
+        result.favorites = visibleByContent(visible(result.favorites, scope: "favorites"), scope: "favorites")
         result.playlists = result.playlists.map { playlist in
             var copy = playlist
             copy.songs = visible(copy.songs, scope: "playlist:" + playlist.id.uuidString.lowercased())
             return copy
         }
+        var artistKeys = Set<String>()
+        result.favoriteArtists = result.favoriteArtists.filter { artistKeys.insert($0.id).inserted }
+        var playlistKeys = Set<String>()
+        result.favoritePlaylists = result.favoritePlaylists.filter { playlistKeys.insert($0.id).inserted }
         return result
     }
 }
@@ -274,12 +367,24 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
     let identity: MusicTrackIdentity
     let appTrackID: Int
     let providerSong: ProviderSong
+    /// Optional for pre-existing favorites; IDs are native NetEase catalog IDs.
+    let neteaseArtists: [ArtistRef]?
     enum DeviceReference: Codable, Hashable {
         case importedAudio(String)
         case custom(CodaCustomTrackReference)
     }
     let deviceReference: DeviceReference?
     var id: MusicTrackIdentity { identity }
+    /// Cross-provider content identity for local favorites. Provider identity
+    /// remains available for playback and queue validation.
+    var contentKey: String {
+        let key = LocalMusicLibrary.normalizedSongKey(name: providerSong.name, artists: providerSong.artists)
+        if !key.isEmpty { return "content:" + key }
+        // Missing catalog labels must not merge unrelated provider references.
+        return ["identity", identity.provider.rawValue, identity.songID,
+                identity.deviceSourceID ?? "", identity.customProvider ?? ""]
+            .map { "\($0.utf8.count):\($0)" }.joined()
+    }
     var sourceName: String {
         switch deviceReference {
         case .importedAudio: return "本机音频"
@@ -295,7 +400,7 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
         }
     }
     private enum CodingKeys: String, CodingKey {
-        case identity, appTrackID, providerSong, deviceReference, title, artist, album, duration
+        case identity, appTrackID, providerSong, deviceReference, title, artist, album, duration, neteaseArtists
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -309,10 +414,14 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
                 coverURL: nil, duration: try c.decode(Double.self, forKey: .duration), source: .netease)
             identity = try Self.migratedIdentity(storedIdentity, for: deviceReference)
             try Self.validate(deviceReference, identity: identity)
+            neteaseArtists = nil
         } else {
             identity = storedIdentity
             guard identity.deviceSourceID == nil, identity.customProvider == nil else { throw LocalMusicLibrary.StoreError.invalidPayload }
             providerSong = try c.decode(ProviderSong.self, forKey: .providerSong)
+            neteaseArtists = storedIdentity.provider == .netease
+                ? try c.decodeIfPresent([ArtistRef].self, forKey: .neteaseArtists)?.filter { $0.id > 0 && !$0.name.isEmpty }
+                : nil
         }
     }
     func encode(to encoder: Encoder) throws {
@@ -327,7 +436,10 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
             try c.encode(providerSong.artists, forKey: .artist)
             try c.encode(providerSong.album, forKey: .album)
             try c.encode(providerSong.duration, forKey: .duration)
-        } else { try c.encode(providerSong, forKey: .providerSong) }
+        } else {
+            try c.encode(providerSong, forKey: .providerSong)
+            try c.encodeIfPresent(neteaseArtists, forKey: .neteaseArtists)
+        }
     }
     private static func migratedIdentity(_ stored: MusicTrackIdentity, for value: DeviceReference) throws -> MusicTrackIdentity {
         switch value {
@@ -374,6 +486,8 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
     }
 
     init(track: Track) throws {
+        neteaseArtists = !track.isDeviceMedia && track.musicProvider == .netease
+            ? track.artists.filter { $0.id > 0 && !$0.name.isEmpty } : nil
         if track.isDeviceMedia {
             guard track.platformSong == nil, (track.localAudioID == nil) != (track.customSource == nil) else {
                 throw LocalMusicLibrary.StoreError.invalidPayload
@@ -464,7 +578,8 @@ struct LocalLibrarySong: Codable, Hashable, Identifiable {
             throw LocalMusicLibrary.StoreError.invalidTrack
         }
         if identity.provider == .netease {
-            let artists = providerSong.artists.split(separator: "/").map { ArtistRef(id: 0, name: String($0).trimmingCharacters(in: .whitespaces)) }
+            let artists = neteaseArtists.flatMap { $0.isEmpty ? nil : $0 }
+                ?? providerSong.artists.split(separator: "/").map { ArtistRef(id: 0, name: String($0).trimmingCharacters(in: .whitespaces)) }
             let album = AlbumRef(id: 0, name: providerSong.album, picUrl: providerSong.coverURL?.absoluteString)
             return Track(id: providerSong.id, song: providerSong, artists: artists, album: album)
         }

@@ -1,13 +1,21 @@
 import Foundation
 import CoreFoundation
+import CryptoKit
 
 /// Foundation-only policy/storage layer. No account, browser, credentials, or media network.
 enum CodaDeviceMediaError: LocalizedError {
     case invalidFile, invalidScript, invalidManifest, unsafeMetadata, unavailable
+    case scriptExtension, scriptEncoding, emptyScript, unsupportedLXScript, scriptCredentials, unsupportedScriptAPI
     var errorDescription: String? {
         switch self {
         case .invalidFile: return "请选择支持的本地音频文件。"
-        case .invalidScript: return "请选择不超过 512 KiB 的 UTF-8 LX .js 音源（不含凭据）。"
+        case .invalidScript: return "音源脚本无效；请检查 LX 格式。"
+        case .scriptExtension: return "请选择 .js 音源文件；不支持 .txt、压缩包或网页。"
+        case .scriptEncoding: return "音源不是有效的 UTF-8 文本或含 NUL 字节；请另存为 UTF-8（可带 BOM）。"
+        case .emptyScript: return "音源文件为空或只有空白；请选择包含代码的 LX .js 文件。"
+        case .unsupportedLXScript: return "未识别到 LX 事件接口或 CommonJS sources/musicUrl 入口；仅有说明文字或其他格式不能作为音源。"
+        case .scriptCredentials: return "音源包含硬编码认证值或带凭据的链接；请移除凭据后重新导入。"
+        case .unsupportedScriptAPI: return "音源调用了不支持的浏览器存储或直连 API；请使用 lx.request，不能读取账户或 Cookie。"
         case .invalidManifest: return "本机清单无效；原文件已保留，未覆盖。"
         case .unsafeMetadata: return "音源返回了不安全的元数据或网络请求。"
         case .unavailable: return "本机文件或自定义音源已被移除。"
@@ -37,6 +45,8 @@ struct CodaSourceManifest: Codable, Hashable, Identifiable {
     var homepage: String? = nil
     var sourceURL: String? = nil
     var importedAt: Date? = nil
+    /// Digest of the exact installed UTF-8 bytes. Nil is legacy-only.
+    var scriptSHA256: String? = nil
     var isEnabled: Bool { enabled ?? true }
     var isApproved: Bool { approved ?? true }
 
@@ -68,6 +78,11 @@ struct CodaSourceManifest: Codable, Hashable, Identifiable {
               providers.count <= 30,
               Set(providers.map(\.id)).count == providers.count,
               isApproved || !isEnabled else { throw CodaDeviceMediaError.invalidManifest }
+        if let digest = scriptSHA256 {
+            guard digest.utf8.count == 64, digest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+                throw CodaDeviceMediaError.invalidManifest
+            }
+        }
         if let payloadName {
             guard payloadName.hasSuffix(".js"), CodaMediaPolicy.uuid(String(payloadName.dropLast(3))) else {
                 throw CodaDeviceMediaError.invalidManifest
@@ -191,7 +206,8 @@ struct CodaAudioMetadata {
 }
 
 enum CodaMediaPolicy {
-    static let scriptLimit = 512 * 1024
+    // Applies only to explicit network downloads, never local files or runtime validation.
+    static let remoteScriptDownloadLimit = 512 * 1024
     static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "flac", "wav", "caf", "aiff", "aif"]
     static func uuid(_ value: String) -> Bool { UUID(uuidString: value)?.uuidString.lowercased() == value }
     static func identifier(_ value: String) -> Bool {
@@ -229,29 +245,22 @@ enum CodaMediaPolicy {
     }
     static func readScript(_ file: URL) throws -> String {
         try regularFile(file)
-        guard file.pathExtension.lowercased() == "js" else { throw CodaDeviceMediaError.invalidScript }
+        guard file.pathExtension.lowercased() == "js" else { throw CodaDeviceMediaError.scriptExtension }
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var data = Data()
-        while data.count <= scriptLimit {
-            let chunk = try handle.read(upToCount: min(65536, scriptLimit + 1 - data.count)) ?? Data()
+        // Fixed-size reads are chunks, not a total file-size ceiling. Read through EOF.
+        while true {
+            let chunk = try handle.read(upToCount: 65536) ?? Data()
             if chunk.isEmpty { break }
             data.append(chunk)
         }
-        guard let text = String(data: data, encoding: .utf8) else { throw CodaDeviceMediaError.invalidScript }
+        guard let text = String(data: data, encoding: .utf8) else { throw CodaDeviceMediaError.scriptEncoding }
         try validateScript(text)
         return text
     }
     static func validateScript(_ text: String) throws {
-        guard !text.isEmpty, text.utf8.count <= scriptLimit, !text.contains("\0"),
-              text.contains("lx"), text.contains("inited"), text.contains("request") else { throw CodaDeviceMediaError.invalidScript }
-        // Scripts are code, not credential storage. Conservative admission; not a JS sandbox.
-        let patterns = [
-            #"(?i)(?:authorization|cookie|password|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|sign|signature|credential)\s*['\"]?\s*[:=]\s*['\"][^'\"]+['\"]"#,
-            #"(?i)https?://[^\s'\"<>]*(?:@|[?&](?:token|sign|signature|key|auth|hdnts|hdnea|wssecret|expires)=)"#,
-            #"(?i)\b(?:document\.cookie|localStorage|sessionStorage|indexedDB|XMLHttpRequest|WebSocket|importScripts)\b"#
-        ]
-        guard !patterns.contains(where: { text.range(of: $0, options: .regularExpression) != nil }) else { throw CodaDeviceMediaError.invalidScript }
+        try CodaLXImportValidation.validate(text)
     }
     static func canonicalMetadata(_ object: [String: Any]) throws -> String {
         let keys: Set<String> = ["id", "name", "title", "singer", "artist", "album", "albumName", "albumId", "albumid", "albumMid", "interval", "duration", "source", "meta", "musicInfo", "hash", "hash128", "hash320", "hashflac", "hash24bit", "hashhires", "types", "type", "songmid", "songId", "songid", "songIdStr", "strMediaMid", "copyrightId", "mid", "size", "bitrate", "fileSize", "quality", "qualitys"]
@@ -384,7 +393,7 @@ final class CodaDeviceMediaStore {
     func install(script: String, name: String, initializationJSON: String) throws -> CodaSourceManifest {
         try CodaMediaPolicy.validateScript(script)
         let source = CodaSourceManifest(id: UUID().uuidString.lowercased(), name: name,
-            providers: try CodaSourceManifest.providers(from: initializationJSON))
+            providers: try CodaSourceManifest.providers(from: initializationJSON), scriptSHA256: Self.digest(script))
         try source.validate()
         let file = try payload(source.payloadName ?? source.id + ".js")
         guard !fm.fileExists(atPath: file.path) else { throw CodaDeviceMediaError.invalidFile }
@@ -399,12 +408,17 @@ final class CodaDeviceMediaStore {
     /// Import never evaluates code. A replacement preserves its stable source ID,
     /// but stages a new immutable payload and requires fresh explicit approval.
     @discardableResult
-    func stageSource(script: String, fallbackName: String, sourceURL: String? = nil) throws -> CodaSourceManifest {
+    func stageSource(script: String, fallbackName: String, sourceURL: String? = nil,
+                     replacingSourceID: String? = nil) throws -> CodaSourceManifest {
         try CodaMediaPolicy.validateScript(script)
+        let address = try sourceURL.map { try CustomSourceStore.scriptURL($0).absoluteString }
         let header = CustomSourceStore.header(of: script)
         let title = CodaMediaPolicy.normalizedDisplayText(header["name"] ?? fallbackName)
         let name = title.isEmpty ? "未命名音源" : String(title.prefix(48))
-        let previous = manifest.sources.first { $0.name == name }
+        // A display-name collision is NEVER update authority. Only an explicit ID
+        // may replace an installed source; ordinary imports get a fresh identity.
+        let previous = manifest.sources.first { $0.id == replacingSourceID }
+        guard replacingSourceID == nil || previous != nil else { throw CodaDeviceMediaError.unavailable }
         var source = CodaSourceManifest(id: previous?.id ?? UUID().uuidString.lowercased(), name: name, providers: [])
         source.enabled = false; source.approved = false
         source.payloadName = UUID().uuidString.lowercased() + ".js"
@@ -412,8 +426,10 @@ final class CodaDeviceMediaStore {
         source.version = String((header["version"] ?? "").prefix(24))
         source.author = String((header["author"] ?? "").prefix(48))
         source.homepage = String((header["homepage"] ?? "").prefix(200))
-        source.sourceURL = sourceURL; source.importedAt = Date()
+        source.sourceURL = address; source.importedAt = Date()
+        source.scriptSHA256 = Self.digest(script)
         let file = try payload(source.payloadName!)
+        guard !fm.fileExists(atPath: file.path) else { throw CodaDeviceMediaError.invalidFile }
         do {
             try Data(script.utf8).write(to: file, options: [.atomic])
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
@@ -433,7 +449,8 @@ final class CodaDeviceMediaStore {
         var source = CodaSourceManifest(id: old.id, name: old.name,
             providers: try CodaSourceManifest.providers(from: initializationJSON), enabled: true, approved: true,
             payloadName: old.payloadName, summary: old.summary, version: old.version, author: old.author,
-            homepage: old.homepage, sourceURL: old.sourceURL, importedAt: old.importedAt)
+            homepage: old.homepage, sourceURL: old.sourceURL, importedAt: old.importedAt,
+            scriptSHA256: Self.digest(expectedScript))
         source.enabled = true
         var next = manifest; next.sources[index] = source; next.selectedSourceID = id; try commit(next)
     }
@@ -453,9 +470,32 @@ final class CodaDeviceMediaStore {
         next.sources.insert(contentsOf: moving, at: destination - offsets.filter { $0 < destination }.count)
         try commit(next)
     }
+    static func digest(_ script: String) -> String {
+        SHA256.hash(data: Data(script.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
     func script(for id: String) throws -> String {
         guard let source = manifest.sources.first(where: { $0.id == id }) else { throw CodaDeviceMediaError.unavailable }
-        return try CodaMediaPolicy.readScript(payload(source.payloadName ?? id + ".js"))
+        let text = try CodaMediaPolicy.readScript(payload(source.payloadName ?? id + ".js"))
+        guard source.scriptSHA256 == nil || source.scriptSHA256 == Self.digest(text) else { throw CodaDeviceMediaError.invalidScript }
+        return text
+    }
+    /// Binding only changes update provenance. No download, JS evaluation or trust grant.
+    func bindSourceURL(_ id: String, address: String?) throws {
+        guard let index = manifest.sources.firstIndex(where: { $0.id == id }) else { throw CodaDeviceMediaError.unavailable }
+        let url = try address.map { try CustomSourceStore.scriptURL($0).absoluteString }
+        var next = manifest; next.sources[index].sourceURL = url
+        try commit(next)
+    }
+    /// Compare-and-swap prevents stale refreshes resurrecting deletion, overriding a
+    /// newer script, or rebinding after the user changed the address while awaiting I/O.
+    @discardableResult
+    func refreshSource(_ expected: CodaSourceManifest, script: String) throws -> Bool {
+        guard manifest.sources.first(where: { $0.id == expected.id }) == expected,
+              let address = expected.sourceURL else { throw CodaDeviceMediaError.unavailable }
+        try CodaMediaPolicy.validateScript(script)
+        if try self.script(for: expected.id) == script { return false }
+        _ = try stageSource(script: script, fallbackName: expected.name, sourceURL: address, replacingSourceID: expected.id)
+        return true
     }
     func selectSource(_ id: String?) throws {
         if let id {
