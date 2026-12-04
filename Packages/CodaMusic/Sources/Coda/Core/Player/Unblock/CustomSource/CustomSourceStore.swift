@@ -32,7 +32,7 @@ enum CustomSourceStore {
     /// Only the leading comment is metadata; never evaluates a script.
     nonisolated static func header(of script: String) -> [String: String] {
         guard let start = script.range(of: "/*"), let end = script.range(of: "*/", range: start.upperBound..<script.endIndex),
-              script[script.startIndex..<start.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              script[script.startIndex..<start.lowerBound].trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))).isEmpty
         else { return [:] }
         var fields: [String: String] = [:]
         for line in script[start.upperBound..<end.lowerBound].split(whereSeparator: \.isNewline) {

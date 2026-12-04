@@ -258,7 +258,7 @@ final class ReadccCodaDeviceMediaNativeTests: XCTestCase {
         })
     }
 
-    func testLIB04FiniteNativeLXAndWhitelistValues() throws {
+    @MainActor func testLIB04FiniteNativeLXAndWhitelistValues() throws {
         let source = UUID().uuidString.lowercased()
         func ref(_ provider: String, _ json: String) -> CodaCustomTrackReference {
             CodaCustomTrackReference(sourceID: source, provider: provider, musicInfoJSON: json)

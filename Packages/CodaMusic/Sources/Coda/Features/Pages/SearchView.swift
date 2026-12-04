@@ -34,13 +34,51 @@ final class SearchViewModel: ObservableObject {
     // Card destinations still use the active platform's IDs. Never obtain
     // cards by temporarily changing the shared provider for a scope chip.
     private(set) var provider = MusicProviderContext.shared.current
+    private let explicitPlaylistSearch: Bool
+    private let explicitArtistSearch: Bool
+    @Published private(set) var artistReferences: [Int: ProviderArtist] = [:]
+
+    private func retainArtistReferences() {
+        for item in artists {
+            if let reference = PlatformMusicAPI.shared.providerArtist(id: item.id),
+               reference.source.rawValue == provider.rawValue {
+                artistReferences[item.id] = reference
+            } else if provider == .netease {
+                artistReferences[item.id] = ProviderArtist(id: String(item.id), name: item.name,
+                    coverURL: item.picUrl.flatMap(URL.init(string:)), source: .netease)
+            }
+        }
+    }
+    @Published private(set) var playlistReferences: [Int: ProviderPlaylist] = [:]
+
+    private func retainPlaylistReferences() {
+        for item in playlists {
+            if let reference = PlatformMusicAPI.shared.providerPlaylist(id: item.id),
+               reference.source.rawValue == provider.rawValue {
+                playlistReferences[item.id] = reference
+            } else if provider == .netease {
+                playlistReferences[item.id] = ProviderPlaylist(id: item.id, name: item.name,
+                    coverURL: nil, source: .netease)
+            }
+        }
+    }
 
     private func searchCurrentProvider(_ keyword: String, _ type: NeteaseAPI.SearchType,
                                        _ limit: Int, _ offset: Int) async throws -> NeteaseAPI.SearchResult {
         let expectedProvider = provider
         let ticket = MusicProviderContext.shared.ticket
-        guard MusicProviderContext.shared.current == expectedProvider else { throw CancellationError() }
-        let result = try await search(keyword, type, limit, offset)
+        if !explicitPlaylistSearch && !explicitArtistSearch {
+            guard MusicProviderContext.shared.current == expectedProvider else { throw CancellationError() }
+        }
+        guard (!explicitPlaylistSearch || type == .playlists),
+              (!explicitArtistSearch || type == .artists) else { throw MusicProviderError.unsupported }
+        let result: NeteaseAPI.SearchResult
+        if explicitPlaylistSearch || explicitArtistSearch {
+            result = try await PlatformMusicAPI.shared.search(keyword, type: type,
+                limit: limit, offset: offset, provider: expectedProvider)
+        } else {
+            result = try await search(keyword, type, limit, offset)
+        }
         try MusicProviderContext.shared.check(ticket)
         guard provider == expectedProvider else { throw CancellationError() }
         return result
@@ -88,9 +126,13 @@ final class SearchViewModel: ObservableObject {
     @Published private var cardErrors: [Tab: String] = [:]
     private let search: Loader
 
-    init(query: String, search: @escaping Loader = { try await NeteaseAPI.search($0, type: $1, limit: $2, offset: $3) }) {
+    init(query: String, playlistProvider: MusicProvider? = nil, artistProvider: MusicProvider? = nil,
+         search: @escaping Loader = { try await NeteaseAPI.search($0, type: $1, limit: $2, offset: $3) }) {
         self.query = query
         self.search = search
+        self.explicitPlaylistSearch = playlistProvider != nil
+        self.explicitArtistSearch = artistProvider != nil
+        self.provider = artistProvider ?? playlistProvider ?? MusicProviderContext.shared.current
     }
 
     func setQuery(_ newQuery: String, force: Bool = false) {
@@ -112,7 +154,11 @@ final class SearchViewModel: ObservableObject {
         artists = []
         albums = []
         playlists = []
+        playlistReferences = [:]
+        artistReferences = [:]
     }
+
+    func cancelInFlight() { setQuery(query, force: true) }
 
     func load(tab: Tab) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -157,7 +203,7 @@ final class SearchViewModel: ObservableObject {
                 case .albums: type = .albums
                 default: type = .playlists
                 }
-                let result = try await searchCurrentProvider(trimmed, type, tab == .songs ? 100 : 50, 0)
+                let result = try await searchCurrentProvider(trimmed, type, tab == .songs ? 100 : (explicitPlaylistSearch && provider == .kugou ? 30 : 50), 0)
                 guard !Task.isCancelled, generation == request else { return }
                 switch tab {
                 case .songs:
@@ -171,9 +217,11 @@ final class SearchViewModel: ObservableObject {
                     updateCardPage(tab, count: albums.count, total: result.albumCount, limit: 50)
                 default:
                     playlists = result.playlists ?? []
-                    updateCardPage(tab, count: playlists.count, total: result.playlistCount, limit: 50)
+                    updateCardPage(tab, count: playlists.count, total: result.playlistCount, limit: explicitPlaylistSearch && provider == .kugou ? 30 : 50)
                 }
             }
+            if tab == .playlists { retainPlaylistReferences() }
+            if tab == .artists { retainArtistReferences() }
             snapshots[tab] = Snapshot(songs: songs, artists: artists, albums: albums, playlists: playlists, songOffset: songOffset, hasMoreSongs: hasMoreSongs, cardPages: cardPages)
             loadedTabs.insert(tab)
         } catch {
@@ -235,7 +283,7 @@ final class SearchViewModel: ObservableObject {
               loadedTabs.contains(activeTab), !isLoading, !loadingCards.contains(kind),
               let page = cardPages[kind], page.hasMore else { return }
         let request = generation
-        let limit = activeTab == .all ? 10 : 50
+        let limit = activeTab == .all ? 10 : (explicitPlaylistSearch && provider == .kugou ? 30 : 50)
         let type: NeteaseAPI.SearchType = kind == .artists ? .artists : kind == .albums ? .albums : .playlists
         loadingCards.insert(kind)
         cardErrors[kind] = nil
@@ -257,6 +305,8 @@ final class SearchViewModel: ObservableObject {
                 count = result.playlists?.count ?? 0; total = result.playlistCount
                 added = Self.appendUnique(result.playlists ?? [], to: &playlists)
             }
+            if kind == .playlists { retainPlaylistReferences() }
+            if kind == .artists { retainArtistReferences() }
             let offset = page.offset + count
             cardPages[kind] = CardPage(offset: offset,
                 hasMore: added > 0 && count == limit && (total.map { offset < $0 } ?? true))
@@ -280,13 +330,18 @@ final class SearchViewModel: ObservableObject {
 struct SearchView: View {
     private var phoneLayout = PhonePageLayout()
     @StateObject private var model: SearchViewModel
+    // Separate model: changing this source cannot reset song/artist results.
+    @StateObject private var playlistModel: SearchViewModel
+    @StateObject private var artistModel: SearchViewModel
+    @StateObject private var recommendations = CodaSearchRecommendationsModel()
+    @State private var recommendationRetry = 0
     @StateObject private var songModel = CodaProviderSongSearchModel()
     @State private var scope: CodaSongSearchScope = .all
     @State private var searchText: String = ""
     @State private var searchKeywords: [String] = []
     @State private var loadedSongRequest: String?
     @State private var loadedCardRequest: String?
-    @State private var cardSession: UUID?
+    @State private var cardSession: String?
     @State private var showSettings = false
     @ObservedObject private var musicAccounts = MusicAccountManager.shared
     @State private var providerSwitchTask: Task<Void, Never>?
@@ -307,6 +362,15 @@ struct SearchView: View {
         let cards = SearchViewModel(query: query)
         cards.tab = .songs
         _model = StateObject(wrappedValue: cards)
+        let initial = MusicProviderContext.shared.current
+        let playlists = SearchViewModel(query: query,
+            playlistProvider: initial.supports(.searchPlaylists) ? initial : .netease)
+        playlists.tab = .playlists
+        _playlistModel = StateObject(wrappedValue: playlists)
+        let artists = SearchViewModel(query: query,
+            artistProvider: initial.supports(.searchArtists) ? initial : .netease)
+        artists.tab = .artists
+        _artistModel = StateObject(wrappedValue: artists)
         _searchText = State(initialValue: query)
     }
 
@@ -315,14 +379,20 @@ struct SearchView: View {
         scope.providers == [account.provider] && account.provider == MusicProviderContext.shared.current
     }
     private var resultKey: String {
-        "\(account.sessionRevision):\(account.authenticationEpoch):\(account.provider.rawValue):\(scope.rawValue):\(model.tab.rawValue):\(searchText)"
+        // Only the playlist tab observes its independent selected source.
+        let playlistSource = model.tab == .playlists ? playlistModel.provider.rawValue
+            : model.tab == .artists ? artistModel.provider.rawValue : ""
+        return "\(account.sessionRevision):\(account.authenticationEpoch):\(account.provider.rawValue):\(scope.rawValue):\(model.tab.rawValue):\(searchText):\(playlistSource):\(recommendationRetry)"
     }
     private var categoryTabs: [SearchViewModel.Tab] {
-        [.songs, .artists, .albums, .playlists].filter { supportsCategory($0) }
+        [.songs, .artists, .playlists]
     }
 
     private func supportsCategory(_ tab: SearchViewModel.Tab) -> Bool {
-        tab == .songs || (isCurrentProviderScope && SearchViewModel.supports(tab, provider: account.provider))
+        if tab == .playlists { return playlistModel.provider.supports(.searchPlaylists) }
+        if tab == .artists { return artistModel.provider.supports(.searchArtists) }
+        return tab == .songs || ((scope == .all || isCurrentProviderScope)
+            && SearchViewModel.supports(tab, provider: account.provider))
     }
 
     var body: some View {
@@ -334,25 +404,42 @@ struct SearchView: View {
         .onChange(of: searchText) {
             cancelProviderSwitch()
             model.setQuery($0)
+            playlistModel.setQuery($0)
+            artistModel.setQuery($0)
+            recommendations.cancel()
         }
         .onChange(of: scope) { _ in
             cancelProviderSwitch()
             if !supportsCategory(model.tab) { model.tab = .songs }
         }
-        .onChange(of: model.tab) { _ in cancelProviderSwitch() }
+        .onChange(of: model.tab) { _ in
+            cancelProviderSwitch()
+            recommendations.cancel()
+            artistModel.cancelInFlight()
+            playlistModel.cancelInFlight()
+        }
         .onDisappear {
             cancelProviderSwitch()
             songModel.cancelInFlight()
+            artistModel.cancelInFlight()
+            playlistModel.cancelInFlight()
+            recommendations.cancel()
         }
         .onChange(of: isActive) { active in
             if !active {
                 cancelProviderSwitch()
                 songModel.cancelInFlight()
+            artistModel.cancelInFlight()
+            playlistModel.cancelInFlight()
+            recommendations.cancel()
             }
         }
         .onChange(of: account.authenticationEpoch) { _ in
             cancelProviderSwitch()
             songModel.cancelInFlight()
+            artistModel.cancelInFlight()
+            playlistModel.cancelInFlight()
+            recommendations.cancel()
         }
         .onChange(of: musicAccounts.searchActivationGeneration) { _ in cancelProviderSwitch() }
         .onChange(of: musicAccounts.searchSessionIdentity) { session in
@@ -407,18 +494,39 @@ struct SearchView: View {
         loadedSongRequest = nil
         loadedCardRequest = nil
         model.setProvider(account.provider)
-        model.setQuery(searchText, force: cardSession != account.sessionRevision)
-        cardSession = account.sessionRevision
-        guard !query.isEmpty else { return }
+        let session = "\(account.sessionRevision):\(account.authenticationEpoch):\(account.provider.rawValue)"
+        let sessionChanged = cardSession != session
+        model.setQuery(searchText, force: sessionChanged)
+        playlistModel.setQuery(searchText, force: sessionChanged)
+        artistModel.setQuery(searchText, force: sessionChanged)
+        cardSession = session
+        guard !query.isEmpty else {
+            let sources = tab == .artists ? [artistModel.provider]
+                : tab == .playlists ? [playlistModel.provider] : selectedScope.providers
+            await recommendations.load(key: request, tab: tab, providers: sources,
+                current: PlayerService.shared.currentTrack, fixture: isUIFixture)
+            guard !Task.isCancelled, request == resultKey else { return }
+            loadedSongRequest = request
+            return
+        }
+        recommendations.cancel()
         do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
         guard !Task.isCancelled, request == resultKey else { return }
-        if tab == .songs {
+        if tab == .playlists {
+            if !isUIFixture { await playlistModel.load(tab: .playlists) }
+            guard !Task.isCancelled, request == resultKey else { return }
+            loadedCardRequest = request
+        } else if tab == .artists {
+            if !isUIFixture { await artistModel.load(tab: .artists) }
+            guard !Task.isCancelled, request == resultKey else { return }
+            loadedCardRequest = request
+        } else if tab == .songs {
             if !isUIFixture { await songModel.load(query: query, scope: selectedScope) }
             guard !Task.isCancelled, request == resultKey else { return }
             loadedSongRequest = request
         } else {
-            guard isCurrentProviderScope, supportsCategory(tab) else { return }
-            await model.load(tab: tab)
+            guard (scope == .all || isCurrentProviderScope), supportsCategory(tab) else { return }
+            if !isUIFixture { await model.load(tab: tab) }
             guard !Task.isCancelled, request == resultKey else { return }
             loadedCardRequest = request
         }
@@ -444,7 +552,14 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal, phoneLayout.contentInset)
-            providerMenu
+            Picker("搜索类型", selection: $model.tab) {
+                ForEach(categoryTabs) { tab in
+                    Text(LocalizedStringKey(tab.rawValue)).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, phoneLayout.contentInset)
+            .accessibilityIdentifier("codaSearch.category")
         }
         .pageHeaderTopPadding(8)
         .padding(.bottom, Theme.Spacing.control)
@@ -509,7 +624,7 @@ struct SearchView: View {
         HStack(spacing: Theme.Spacing.small) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("搜索歌曲、歌手、专辑、歌单", text: $searchText)
+            TextField("搜索单曲、歌手、歌单", text: $searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 #if os(iOS)
@@ -518,19 +633,8 @@ struct SearchView: View {
                 #endif
                 .autocorrectionDisabled()
                 .onSubmit { searchFocused = false }
-                .accessibilityLabel("搜索歌曲、歌手、专辑、歌单")
+                .accessibilityLabel("搜索单曲、歌手、歌单")
                 .accessibilityIdentifier("codaSearch.keyword")
-            Picker("搜索类型", selection: $model.tab) {
-                ForEach(categoryTabs) { tab in
-                    Text(LocalizedStringKey(tab.rawValue))
-                        .tag(tab)
-                        .disabled(!supportsCategory(tab))
-                }
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .accessibilityIdentifier("codaSearch.category")
-            .accessibilityValue(model.tab.rawValue)
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
@@ -571,24 +675,19 @@ struct SearchView: View {
                         .accessibilityIdentifier("searchKeywordChips")
                         .accessibilityLabel(keyword.isEmpty ? "热搜" : "搜索建议")
                 }
-                if keyword.isEmpty {
-                    if scope == .all || isCurrentProviderScope {
-                        // Browse shelves remain Coda's native, current-platform
-                        // content. They are not presented as aggregate results.
-                        SectionHeader(title: LocalizedStringKey("\(account.provider.name) · 精选"))
-                            .padding(.horizontal, phoneLayout.contentInset)
-                        ExploreShelves()
-                    } else {
-                        EmptyStateView(icon: "magnifyingglass", title: "输入关键词搜索此平台的单曲")
-                            .frame(minHeight: 220)
-                    }
-                } else if model.tab == .songs {
-                    providerSongResults
-                } else if isCurrentProviderScope && supportsCategory(model.tab) {
-                    singleProviderResults
+                if model.tab == .playlists {
+                    playlistProviderResults
+                } else if model.tab == .artists {
+                    artistProviderResults
                 } else {
-                    EmptyStateView(icon: "magnifyingglass", title: "此来源仅支持单曲搜索")
-                        .frame(minHeight: 220)
+                    providerMenu
+                    if keyword.isEmpty {
+                        recommendationResults
+                    } else if model.tab == .songs {
+                        providerSongResults
+                    } else {
+                        singleProviderResults
+                    }
                 }
                 PlayerClearanceSpacer()
             }
@@ -686,13 +785,15 @@ struct SearchView: View {
     }
 
     private func playSearchTrack(_ track: Track, source provider: MusicProvider) {
-        guard isActive, !isUIFixture, loadedSongRequest == resultKey else { return }
+        guard isActive, !isUIFixture, loadedSongRequest == resultKey,
+              !keyword.isEmpty || recommendations.key == resultKey else { return }
         guard !musicAccounts.isSwitching, switchingProvider == nil else {
             switchFailureProvider = provider
             switchFailureMessage = "平台正在切换，请稍后重试。"
             return
         }
-        let registeredTracks = songModel.tracks
+        let registeredTracks = keyword.isEmpty
+            ? recommendations.charts.flatMap(\.tracks) : songModel.tracks
         guard CodaSearchInteractionPolicy.canPlaySearchTrack(
             track, source: provider, registeredTracks: registeredTracks,
             fixture: false, switching: false
@@ -849,6 +950,218 @@ struct SearchView: View {
         }
     }
 
+    private var playlistProviderMenu: some View { sourceMenu(playlistModel, artists: false) }
+    private var artistProviderMenu: some View { sourceMenu(artistModel, artists: true) }
+
+    private func sourceMenu(_ cards: SearchViewModel, artists: Bool) -> some View {
+        let kind = artists ? "artist" : "playlist"
+        return Menu {
+            ForEach(MusicProvider.allCases.filter { $0.supports(artists ? .searchArtists : .searchPlaylists) }, id: \.self) { source in
+                Button {
+                    searchFocused = false
+                    cancelProviderSwitch()
+                    recommendations.cancel()
+                    // Local search source only: never mutate account or song scope.
+                    cards.setProvider(source)
+                } label: {
+                    if cards.provider == source { Label(source.name, systemImage: "checkmark") }
+                    else { Text(source.name) }
+                }
+                .accessibilityIdentifier("codaSearch.\(kind)Provider.\(source.rawValue)")
+            }
+        } label: {
+            // Exact HomeProviderQuickSwitch capsule rhythm and glass surface.
+            HStack(spacing: 6) {
+                Text(cards.provider.name)
+                    .font(Theme.Typography.secondary.weight(.semibold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .bold))
+            }
+            .padding(.horizontal, 13)
+            .frame(minHeight: 38)
+            .modifier(LegacyTabSurface())
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(artists ? "歌手来源平台" : "歌单来源平台")
+        .accessibilityValue(cards.provider.name)
+        .accessibilityIdentifier("codaSearch.\(kind)ProviderMenu")
+    }
+
+    @ViewBuilder
+    private var artistProviderResults: some View {
+        // Same in-scroll header position as the playlist source, not a toolbar.
+        artistProviderMenu.padding(.horizontal, phoneLayout.contentInset)
+        if keyword.isEmpty {
+            recommendationResults
+        } else if loadedCardRequest != resultKey || artistModel.isLoading {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+        } else if let error = artistModel.errorMessage {
+            ErrorStateView(message: error) { recommendationRetry += 1 }
+        } else if artistModel.artists.isEmpty {
+            EmptyStateView(icon: "person", title: "没有找到相关歌手")
+                .frame(minHeight: 220)
+        } else {
+            CardGrid(minWidth: 140, fixedColumnWidth: false) {
+                ForEach(artistModel.artists) { item in
+                    if let reference = artistModel.artistReferences[item.id] {
+                        sourceArtistCard(reference)
+                    }
+                }
+            }
+            .padding(.horizontal, phoneLayout.contentInset)
+            let page = artistModel.horizontalLoading(for: .artists)
+            if page.isLoading {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+            } else if page.hasMore || page.error != nil {
+                Button(page.error == nil ? "加载更多歌手" : "加载失败，点击重试") {
+                    Task {
+                        guard model.tab == .artists, isActive, !isUIFixture else { return }
+                        await artistModel.loadMoreCards(.artists)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("codaSearch.loadMoreArtists")
+            }
+        }
+    }
+
+    private func sourceArtistCard(_ artist: ProviderArtist) -> some View {
+        NavigationLink(value: Destination.savedArtist(artist)) {
+            VStack(spacing: Theme.Spacing.small) {
+                CachedAsyncImage(url: artist.coverURL)
+                    .frame(width: 128, height: 128).clipShape(Circle())
+                Text(artist.name).font(Theme.Typography.body.weight(.medium))
+                    .foregroundStyle(.primary).lineLimit(1)
+            }
+            .frame(width: 140)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var recommendationResults: some View {
+        if recommendations.key != resultKey {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 220)
+        } else {
+            if model.tab == .artists, !recommendations.artists.isEmpty {
+                SectionHeader(title: "最近播放 · 相似歌手")
+                    .padding(.horizontal, phoneLayout.contentInset)
+                CardGrid(minWidth: 140, fixedColumnWidth: false) {
+                    ForEach(recommendations.artists) { sourceArtistCard($0) }
+                }
+                .padding(.horizontal, phoneLayout.contentInset)
+            }
+            if model.tab == .playlists, !recommendations.playlists.isEmpty {
+                SectionHeader(title: "精选歌单")
+                    .padding(.horizontal, phoneLayout.contentInset)
+                CardGrid {
+                    ForEach(recommendations.playlists) { item in
+                        NavigationLink(value: Destination.savedPlaylist(item)) {
+                            CoverCardBody(coverURL: item.coverURL, title: item.name, subtitle: "精选歌单")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, phoneLayout.contentInset)
+            }
+            ForEach(recommendations.charts) { chart in
+                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                    Text("\(chart.provider.name) · \(chart.title)")
+                        .font(Theme.Typography.sectionTitle)
+                        .padding(.horizontal, phoneLayout.contentInset)
+                        .accessibilityAddTraits(.isHeader)
+                    providerPlaybackStatus(chart.provider)
+                    MusicTrackPanel(tracks: chart.tracks,
+                        allowsProviderActions: canUseProviderPanel(chart.provider),
+                        onTrackPlay: { playSearchTrack($0, source: chart.provider) },
+                        sourceBadgeText: chart.provider.name)
+                }
+            }
+            if recommendations.isLoading {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+            }
+            ForEach(Array(recommendations.messages.enumerated()), id: \.offset) { _, message in
+                Text(message).font(Theme.Typography.secondary).foregroundStyle(.secondary)
+                    .padding(.horizontal, phoneLayout.contentInset)
+            }
+            if !recommendations.isLoading, !isUIFixture {
+                Button("刷新推荐") { recommendationRetry += 1 }
+                    .buttonStyle(.bordered)
+                    .padding(.horizontal, phoneLayout.contentInset)
+                    .accessibilityIdentifier("codaSearch.retryRecommendations")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var playlistProviderResults: some View {
+        // Always keep the selector available, including loading/error/empty states.
+        playlistProviderMenu.padding(.horizontal, phoneLayout.contentInset)
+        if keyword.isEmpty {
+            recommendationResults
+        } else if loadedCardRequest != resultKey || playlistModel.isLoading {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+                .accessibilityIdentifier("codaSearch.loading")
+        } else if let error = playlistModel.errorMessage {
+            ErrorStateView(message: error) {
+                Task {
+                    let request = resultKey
+                    guard model.tab == .playlists, isActive else { return }
+                    await playlistModel.load(tab: .playlists)
+                    guard !Task.isCancelled, request == resultKey else { return }
+                    loadedCardRequest = request
+                }
+            }
+            .accessibilityIdentifier("codaSearch.failure")
+        } else if playlistModel.playlists.isEmpty {
+            EmptyStateView(icon: "magnifyingglass", title: "没有找到相关歌单")
+                .frame(minHeight: 260)
+                .accessibilityIdentifier("codaSearch.empty")
+        } else {
+            CardGrid {
+                ForEach(playlistModel.playlists) { playlist in
+                    if let reference = playlistModel.playlistReferences[playlist.id] {
+                        // Keep immutable native source IDs, never reinterpret a
+                        // foreign card using the current browsing platform's IDs.
+                        NavigationLink(value: Destination.savedPlaylist(reference)) {
+                            PlaylistCoverCard(playlist: playlist)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, phoneLayout.contentInset)
+            playlistPageFooter
+        }
+    }
+
+    @ViewBuilder
+    private var playlistPageFooter: some View {
+        let page = playlistModel.horizontalLoading(for: .playlists)
+        if page.isLoading {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+        } else if page.hasMore || page.error != nil {
+            VStack(spacing: Theme.Spacing.small) {
+                if let error = page.error {
+                    Text(error).font(Theme.Typography.secondary).foregroundStyle(.secondary)
+                }
+                Button(page.error == nil ? "加载更多" : "加载更多失败，点击重试") {
+                    Task {
+                        guard model.tab == .playlists, isActive else { return }
+                        await playlistModel.loadMoreCards(.playlists)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("codaSearch.loadMorePlaylists")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, phoneLayout.contentInset)
+        }
+    }
+
     private var currentEmpty: Bool {
         switch model.tab {
         case .all: return model.songs.isEmpty && model.artists.isEmpty
@@ -868,7 +1181,7 @@ struct SearchView: View {
             ErrorStateView(message: error) {
                 Task {
                     let request = resultKey
-                    guard isCurrentProviderScope else { return }
+                    guard (scope == .all || isCurrentProviderScope) else { return }
                     await model.load(tab: model.tab)
                     guard !Task.isCancelled, request == resultKey else { return }
                     loadedCardRequest = request
@@ -919,7 +1232,7 @@ struct SearchView: View {
                 }
                 Button(page.error == nil ? "加载更多" : "加载更多失败，点击重试") {
                     Task {
-                        guard isCurrentProviderScope else { return }
+                        guard (scope == .all || isCurrentProviderScope) else { return }
                         await model.loadMoreCards(model.tab)
                     }
                 }

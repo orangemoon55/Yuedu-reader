@@ -4,10 +4,17 @@ import CoreFoundation
 /// Foundation-only policy/storage layer. No account, browser, credentials, or media network.
 enum CodaDeviceMediaError: LocalizedError {
     case invalidFile, invalidScript, invalidManifest, unsafeMetadata, unavailable
+    case scriptExtension, scriptEncoding, emptyScript, unsupportedLXScript, scriptCredentials, unsupportedScriptAPI
     var errorDescription: String? {
         switch self {
         case .invalidFile: return "请选择支持的本地音频文件。"
-        case .invalidScript: return "请选择不超过 512 KiB 的 UTF-8 LX .js 音源（不含凭据）。"
+        case .invalidScript: return "音源脚本无效；请检查 LX 格式。"
+        case .scriptExtension: return "请选择 .js 音源文件；不支持 .txt、压缩包或网页。"
+        case .scriptEncoding: return "音源不是有效的 UTF-8 文本或含 NUL 字节；请另存为 UTF-8（可带 BOM）。"
+        case .emptyScript: return "音源文件为空或只有空白；请选择包含代码的 LX .js 文件。"
+        case .unsupportedLXScript: return "未识别到 LX 事件接口或 CommonJS sources/musicUrl 入口；仅有说明文字或其他格式不能作为音源。"
+        case .scriptCredentials: return "音源包含硬编码认证值或带凭据的链接；请移除凭据后重新导入。"
+        case .unsupportedScriptAPI: return "音源调用了不支持的浏览器存储或直连 API；请使用 lx.request，不能读取账户或 Cookie。"
         case .invalidManifest: return "本机清单无效；原文件已保留，未覆盖。"
         case .unsafeMetadata: return "音源返回了不安全的元数据或网络请求。"
         case .unavailable: return "本机文件或自定义音源已被移除。"
@@ -191,7 +198,8 @@ struct CodaAudioMetadata {
 }
 
 enum CodaMediaPolicy {
-    static let scriptLimit = 512 * 1024
+    // Applies only to explicit network downloads, never local files or runtime validation.
+    static let remoteScriptDownloadLimit = 512 * 1024
     static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "flac", "wav", "caf", "aiff", "aif"]
     static func uuid(_ value: String) -> Bool { UUID(uuidString: value)?.uuidString.lowercased() == value }
     static func identifier(_ value: String) -> Bool {
@@ -229,29 +237,22 @@ enum CodaMediaPolicy {
     }
     static func readScript(_ file: URL) throws -> String {
         try regularFile(file)
-        guard file.pathExtension.lowercased() == "js" else { throw CodaDeviceMediaError.invalidScript }
+        guard file.pathExtension.lowercased() == "js" else { throw CodaDeviceMediaError.scriptExtension }
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var data = Data()
-        while data.count <= scriptLimit {
-            let chunk = try handle.read(upToCount: min(65536, scriptLimit + 1 - data.count)) ?? Data()
+        // Fixed-size reads are chunks, not a total file-size ceiling. Read through EOF.
+        while true {
+            let chunk = try handle.read(upToCount: 65536) ?? Data()
             if chunk.isEmpty { break }
             data.append(chunk)
         }
-        guard let text = String(data: data, encoding: .utf8) else { throw CodaDeviceMediaError.invalidScript }
+        guard let text = String(data: data, encoding: .utf8) else { throw CodaDeviceMediaError.scriptEncoding }
         try validateScript(text)
         return text
     }
     static func validateScript(_ text: String) throws {
-        guard !text.isEmpty, text.utf8.count <= scriptLimit, !text.contains("\0"),
-              text.contains("lx"), text.contains("inited"), text.contains("request") else { throw CodaDeviceMediaError.invalidScript }
-        // Scripts are code, not credential storage. Conservative admission; not a JS sandbox.
-        let patterns = [
-            #"(?i)(?:authorization|cookie|password|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|sign|signature|credential)\s*['\"]?\s*[:=]\s*['\"][^'\"]+['\"]"#,
-            #"(?i)https?://[^\s'\"<>]*(?:@|[?&](?:token|sign|signature|key|auth|hdnts|hdnea|wssecret|expires)=)"#,
-            #"(?i)\b(?:document\.cookie|localStorage|sessionStorage|indexedDB|XMLHttpRequest|WebSocket|importScripts)\b"#
-        ]
-        guard !patterns.contains(where: { text.range(of: $0, options: .regularExpression) != nil }) else { throw CodaDeviceMediaError.invalidScript }
+        try CodaLXImportValidation.validate(text)
     }
     static func canonicalMetadata(_ object: [String: Any]) throws -> String {
         let keys: Set<String> = ["id", "name", "title", "singer", "artist", "album", "albumName", "albumId", "albumid", "albumMid", "interval", "duration", "source", "meta", "musicInfo", "hash", "hash128", "hash320", "hashflac", "hash24bit", "hashhires", "types", "type", "songmid", "songId", "songid", "songIdStr", "strMediaMid", "copyrightId", "mid", "size", "bitrate", "fileSize", "quality", "qualitys"]
