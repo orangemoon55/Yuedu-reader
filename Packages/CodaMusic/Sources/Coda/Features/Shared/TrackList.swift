@@ -506,7 +506,7 @@ struct TrackRow: View {
             Button("歌曲相关内容") { openDestination(.qqBrowse(.songRelated(track.id))) }
         }
         let localLibrary = LocalMusicLibrary.shared
-        let localLiked = localLibrary.containsFavorite(track.musicIdentity)
+        let localLiked = localLibrary.containsFavorite(track)
         Button(localLiked ? "从本机收藏移除" : "添加到本机收藏") {
             do {
                 _ = try localLibrary.toggleFavorite(track)

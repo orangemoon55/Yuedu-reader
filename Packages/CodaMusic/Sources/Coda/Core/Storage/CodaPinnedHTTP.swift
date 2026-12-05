@@ -9,11 +9,13 @@ import Dispatch
 /// avoids URLSession's second DNS lookup (and private-address DNS rebinding).
 /// IPv6, proxies, redirects, cookies, credentials and compression are unsupported.
 enum CodaPinnedHTTP {
-    static func perform(url: URL, method: String, headers: [String: String], body: Data?, binary: Bool = false) async throws -> [String: Any] {
-        guard CodaSourceNetworkPolicy.allowedURL(url), ["GET", "HEAD", "POST"].contains(method),
+    static func perform(url: URL, method: String, headers: [String: String], body: Data?, binary: Bool = false,
+                        timeout: TimeInterval = 20) async throws -> [String: Any] {
+        guard timeout.isFinite, timeout > 0, timeout <= 30,
+              CodaSourceNetworkPolicy.allowedURL(url), ["GET", "HEAD", "POST"].contains(method),
               (body?.count ?? 0) <= 256 * 1024, let host = url.host else { throw CodaDeviceMediaError.unsafeMetadata }
         try CodaSourceNetworkPolicy.validateHeaders(headers)
-        let deadline = DispatchTime.now() + 20
+        let deadline = DispatchTime.now() + timeout
         let connection = try await connection(for: url, deadline: deadline)
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         var path = components?.percentEncodedPath ?? "/"; if path.isEmpty { path = "/" }
