@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+@preconcurrency import CodaCore
 
 /// Geometry shared by the real controls and the layout tests. The bar never owns a
 /// horizontal scroll view: on narrow widths it wraps into a second row instead of moving
@@ -11,12 +12,13 @@ struct FloatingRootTabBarLayout: Equatable {
     static let topSpacing = DSSpacing.xs
     static let bottomSpacing: CGFloat = 0
     static let defaultIconSize: CGFloat = 24
-    static let compactHeight = DSLayout.minimumTapTarget + surfacePadding * 2
+    static let compactHeight = DSLayout.minimumTapTarget + surfacePadding * 2 + ReadccTabBarMetrics.additionalHeight
     static func visibleHeight(iconSize: CGFloat, lineHeight: CGFloat,
                               hidesLabels: Bool, accessibilityText: Bool) -> CGFloat {
         let icon = RootTabIconRenderer.sanitizedIconSize(iconSize)
         let text = hidesLabels ? 0 : lineHeight * (accessibilityText ? 2 : 1) + DSSpacing.xxs
         return max(minimumContentHeight, icon + text + DSSpacing.xs) + surfacePadding * 2
+            + ReadccTabBarMetrics.additionalHeight
     }
     static let maximumItemWidth: CGFloat = 80
     static let threeTabItemWidth: CGFloat = 82

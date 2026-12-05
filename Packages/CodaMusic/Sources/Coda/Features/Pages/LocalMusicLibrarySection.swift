@@ -94,13 +94,18 @@ struct LocalMusicLibrarySection: View {
             Spacer()
             Button {
                 do {
-                    let track = try item.makeTrack()
-                    PlayerService.shared.play(tracks: [track], source: .none, startAt: track)
+                    let collectionSongs = playlistID.flatMap { library.playlist($0)?.songs } ?? library.favorites
+                    let plan = try CodaLocalPlaybackPlan.make(songs: collectionSongs, startAt: item.identity,
+                        allowsMixedPublicProviders: playlistID == nil)
+                    if plan.omittedCount > 0 {
+                        ToastCenter.shared.show("已加入 \(plan.tracks.count) 首可播放歌曲；另有 \(plan.omittedCount) 首不可用或来源不兼容")
+                    }
+                    PlayerService.shared.play(tracks: plan.tracks, source: .none, startAt: plan.start)
                 } catch { ToastCenter.shared.show(error.localizedDescription) }
             } label: { Image(systemName: "play.fill") }
             .buttonStyle(.plain)
             Menu {
-                if library.containsFavorite(item.identity) {
+                if library.containsFavorite(item) {
                     Button("从本机收藏移除", role: .destructive) {
                         do { _ = try library.removeFavorite(item) }
                         catch { ToastCenter.shared.show(error.localizedDescription) }

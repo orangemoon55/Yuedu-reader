@@ -5,11 +5,11 @@ import Testing
 
 @Suite("Coda requested player directions and exact-instance lyric seeking")
 struct CodaRequestedPlayerPolicyTests {
-    @Test func leftEntersRightReturnsAndVelocityMustAgree() {
+    @Test func eitherDirectionTogglesAndVelocityMustAgree() {
         for expanded in [false, true] {
             let x: CGFloat = expanded ? 80 : -80
             #expect(NowPlayingPlayerGesturePolicy.canBegin(translation: CGSize(width: x, height: 3), velocity: CGSize(width: x * 10, height: 10), expanded: expanded, scrollAtTop: false))
-            #expect(!NowPlayingPlayerGesturePolicy.canBegin(translation: CGSize(width: -x, height: 3), velocity: CGSize(width: -x * 10, height: 10), expanded: expanded, scrollAtTop: false))
+            #expect(NowPlayingPlayerGesturePolicy.canBegin(translation: CGSize(width: -x, height: 3), velocity: CGSize(width: -x * 10, height: 10), expanded: expanded, scrollAtTop: false))
             #expect(!NowPlayingPlayerGesturePolicy.canBegin(translation: CGSize(width: x, height: 3), velocity: CGSize(width: -x * 10, height: 10), expanded: expanded, scrollAtTop: false))
             #expect(NowPlayingPlayerGesturePolicy.finish(translation: CGSize(width: x, height: 3), expanded: expanded, scrollAtTop: false, contextUnchanged: true) == .lyrics(!expanded))
             #expect(NowPlayingPlayerGesturePolicy.finish(translation: CGSize(width: x, height: 3), expanded: expanded, scrollAtTop: false, contextUnchanged: false) == nil)
