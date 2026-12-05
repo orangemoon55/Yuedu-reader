@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import AVFoundation
 
 /// Volatile acquisition; retains the downloaded file, immutable source/provider
 /// binding and authority all the way through asynchronous deck installation.
@@ -23,7 +24,21 @@ final class CodaSourceAcquisition: @unchecked Sendable, Equatable {
         let header = try file.read(upToCount: 42) ?? Data()
         let size = try media.url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         guard size > 0, size <= 256 * 1024 * 1024 else { throw CodaDeviceMediaError.unsafeMetadata }
-        let rate = AudioQualityOption.estimatedBitrate(byteCount: Double(size), durationSeconds: Double(durationMS) / 1000)
+        // A plausible URL, extension or FLAC header alone is not playable media.
+        // Decode a bounded first block and reject encrypted/DRM, empty, HTML and
+        // preview-length payloads before any candidate can win automatic routing.
+        let audio = try AVAudioFile(forReading: media.url)
+        guard audio.length > 0, audio.processingFormat.sampleRate.isFinite,
+              audio.processingFormat.sampleRate > 0, audio.processingFormat.channelCount > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat,
+                  frameCapacity: AVAudioFrameCount(min(audio.length, 4096))) else { throw CodaDeviceMediaError.invalidFile }
+        try audio.read(into: buffer)
+        guard buffer.frameLength > 0 else { throw CodaDeviceMediaError.invalidFile }
+        let seconds = Double(audio.length) / audio.processingFormat.sampleRate
+        if durationMS > 0, abs(seconds * 1000 - Double(durationMS)) > Double(AudioSourceTrackMatcher.maximumDurationDifferenceMS) {
+            throw CodaDeviceMediaError.unavailable
+        }
+        let rate = AudioQualityOption.estimatedBitrate(byteCount: Double(size), durationSeconds: seconds)
         if let rate, rate < Self.minimumBitrate { throw CodaDeviceMediaError.unavailable }
         // Classify the actual local encoding: WAV/AIFF PCM and ALAC are lossless.
         // Unknown or unreadable non-FLAC data is not evidence of lossy encoding.

@@ -72,8 +72,25 @@ final class CodaLocalCollectionNavigationTests: XCTestCase {
         XCTAssertEqual(plan.omittedCount, 1)
         XCTAssertEqual(context.current, .netease)
         XCTAssertEqual(try MusicPlaybackRouting.validateQueue(plan.tracks, startAt: plan.start), .qq)
-        // The global queue safety rule remains strict, even though the library is mixed.
-        XCTAssertThrowsError(try MusicPlaybackRouting.validateQueue([netease.makeTrack(), qq.makeTrack()]))
+        // Public providers resolve from each track; the currently browsed provider is unchanged.
+        XCTAssertNoThrow(try MusicPlaybackRouting.validateQueue([netease.makeTrack(), qq.makeTrack()]))
+    }
+
+    @MainActor func testFavoritesQueueIncludesEveryPublicProviderInFavoriteOrder() throws {
+        let first = try LocalLibrarySong(track: makeTrack(.netease, id: 470))
+        let qq = try LocalLibrarySong(track: makeTrack(.qq, id: 471, mid: "qq-favorite-471"))
+        let last = try LocalLibrarySong(track: makeTrack(.netease, id: 472))
+        let context = MusicProviderContext.shared
+        let original = context.current
+        defer { context.activate(original) }
+        context.activate(.netease)
+        let plan = try CodaLocalPlaybackPlan.make(songs: [first, qq, last], startAt: qq.identity,
+            allowsMixedPublicProviders: true)
+        XCTAssertEqual(plan.tracks.map(\.musicIdentity), [first.identity, qq.identity, last.identity])
+        XCTAssertEqual(plan.start.musicIdentity, qq.identity)
+        XCTAssertEqual(plan.omittedCount, 0)
+        XCTAssertEqual(try MusicPlaybackRouting.validateQueue(plan.tracks, startAt: plan.start), .netease)
+        XCTAssertEqual(context.current, .netease)
     }
 
     @MainActor func testPlayAllUsesFirstVisibleProviderAndPreservesOrder() throws {
@@ -139,4 +156,45 @@ final class CodaLocalCollectionNavigationTests: XCTestCase {
         let other = makeTrack(.netease, id: 78)
         XCTAssertThrowsError(try CodaLocalPlaybackPlan.make(songs: [requested], startAt: requested.identity) { _ in other })
     }
+
+    @MainActor func testNativeFavoriteArtistCreditsSurviveDurableRoundTrip() throws {
+        let song = ProviderSong(id: 991, name: "saved", artists: "one / two", album: "album", coverURL: nil, duration: 60)
+        let credits = [ArtistRef(id: 31, name: "one"), ArtistRef(id: 32, name: "two")]
+        let track = Track(id: 991, song: song, artists: credits, album: .init(id: 0, name: "album", picUrl: nil))
+        let saved = try LocalLibrarySong(track: track)
+        let decoded = try JSONDecoder().decode(LocalLibrarySong.self, from: JSONEncoder().encode(saved))
+        XCTAssertEqual(decoded.neteaseArtists, credits)
+        XCTAssertEqual(try decoded.makeTrack().artists, credits)
+        XCTAssertEqual(try decoded.makeTrack().musicIdentity, track.musicIdentity)
+    }
+
+    @MainActor func testLegacyFavoriteWithoutArtistCreditsRemainsReadable() throws {
+        let saved = try LocalLibrarySong(track: makeTrack(.netease, id: 992))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        object.removeValue(forKey: "neteaseArtists")
+        let decoded = try JSONDecoder().decode(LocalLibrarySong.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(decoded.neteaseArtists)
+        XCTAssertEqual(try decoded.makeTrack().musicIdentity, saved.identity)
+        XCTAssertTrue(try decoded.makeTrack().artists.allSatisfy { $0.id == 0 })
+    }
+
+    @MainActor func testArtistRecoveryAcceptsOnlyExactNativeSongAndValidCredits() throws {
+        let song = ProviderSong(id: 993, name: "saved", artists: "artist", album: "album", coverURL: nil, duration: 60)
+        let track = Track(id: 993, song: song, artists: [.init(id: 33, name: "artist"), .init(id: 33, name: "artist"), .init(id: 0, name: "unknown")], album: .init(id: 0, name: "album", picUrl: nil))
+        XCTAssertEqual(NowPlayingArtistCredits.resolve(in: [track], for: track.musicIdentity), [.init(id: 33, name: "artist")])
+        XCTAssertTrue(NowPlayingArtistCredits.resolve(in: [track], for: makeTrack(.netease, id: 994).musicIdentity).isEmpty)
+        XCTAssertTrue(NowPlayingArtistCredits.resolve(in: [track], for: makeTrack(.qq, id: 993, mid: "foreign").musicIdentity).isEmpty)
+    }
+
+    func testLocalCollectionBackSwipeRequiresDeliberateLeftwardTravel() {
+        XCTAssertTrue(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: -100, height: 3)))
+        XCTAssertTrue(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: -80, height: 0)))
+        XCTAssertFalse(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: -79, height: 0)))
+        XCTAssertFalse(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: 100, height: 0)))
+        XCTAssertFalse(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: -90, height: 150)))
+        XCTAssertFalse(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: -90, height: -150)))
+        XCTAssertFalse(CodaLocalCollectionBackGesture.shouldDismiss(translation: .init(width: -90, height: 50)))
+        XCTAssertFalse(CodaLocalCollectionBackGesture.shouldDismiss(translation: .zero))
+    }
+
 }

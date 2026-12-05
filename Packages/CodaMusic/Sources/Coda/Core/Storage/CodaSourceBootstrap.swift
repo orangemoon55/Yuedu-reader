@@ -18,19 +18,75 @@ enum CodaSourceBootstrap {
 
     static func source(script: String, fallbackName: String = "") throws -> String {
         let info = try scriptInfo(script: script, fallbackName: fallbackName)
+        // rawScript is the complete user file, not bounded display metadata.
+        // Keep the metadata limit without introducing another local script ceiling.
+        var metadata = info
+        metadata.removeValue(forKey: "rawScript")
+        let metadataData = try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
+        guard metadataData.count <= maximumInfoJSONSize else { throw CodaSourceRuntimeError.invalidScript }
         let data = try JSONSerialization.data(withJSONObject: info, options: [.sortedKeys])
-        guard data.count <= maximumInfoJSONSize else { throw CodaSourceRuntimeError.invalidScript }
         let json = String(decoding: data, as: UTF8.self)
             .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
             .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
         let preload = LXHostPreload.script
         return host + "\n" + preload
-            .replacingOccurrences(of: "for (const platform of PLATFORMS)", with: "for (const platform of Object.keys(declared))")
-            .replacingOccurrences(of: "if (action !== 'musicUrl') throw new Error('Unsupported action')", with: "if (!['musicUrl','search','lyric','pic'].includes(action)) throw new Error('Unsupported action')")
-            .replacingOccurrences(of: "if (typeof result !== 'string' || result.length > 4096 || !/^https?:/i.test(result))", with: "if (action === 'musicUrl' && (typeof result !== 'string' || result.length > 4096 || !/^https:/i.test(result)))")
-            .replacingOccurrences(of: "send('reply', { id, ok: true, url: result })", with: "send('reply', { id, ok: true, data: result })")
-            + "\n__coda_setup__('readcc-isolated', \(json));"
+            + "\n__coda_setup__('readcc-isolated', \(json));" + "\n" + compatibility
     }
+    /// Source-independent compatibility only; every request still uses lx.request.
+    private static let compatibility = #"""
+// Independently implemented from the observed public interface shapes.
+(() => {
+  'use strict';
+  const module = {exports:{}};
+  Object.defineProperty(globalThis, 'module', {value:module});
+  Object.defineProperty(globalThis, 'exports', {value:module.exports});
+  const responseShape = response => {
+    const body = response && response.body;
+    const text = typeof body === 'string' ? body : JSON.stringify(body == null ? null : body);
+    let json;
+    try { json = typeof body === 'string' ? JSON.parse(body) : body; } catch (_) { json = null; }
+    return Object.assign({}, response, {status:response.statusCode, code:response.statusCode,
+      text, json, data:json == null ? body : json});
+  };
+  Object.defineProperty(globalThis, 'cerumusic', {value:Object.freeze({
+    request(url, options) {
+      return new Promise((resolve,reject) => lx.request(url,options || {},(error,response) => {
+        if(error) reject(error); else resolve(responseShape(response));
+      }));
+    },
+    NoticeCenter:Object.freeze({show(){},hide(){}})
+  })});
+  let finalized = false;
+  Object.defineProperty(globalThis, '__codaSourceDidEvaluate', {value() {
+    if(finalized) return;
+    finalized = true;
+    const plugin = module.exports;
+    if(!plugin || typeof plugin.musicUrl !== 'function') return;
+    const declared = plugin.sources;
+    if(!declared || typeof declared !== 'object' || Array.isArray(declared)) throw Error('CommonJS sources object required');
+    const sources = {};
+    for(const id of Object.keys(declared)) {
+      const item = declared[id];
+      if(!item || typeof item !== 'object') continue;
+      const qualitys = item.qualitys || item.qualities;
+      if(!Array.isArray(qualitys)) continue;
+      sources[id] = {name:typeof item.name === 'string' ? item.name : id,
+        type:'music', actions:['musicUrl'], qualitys:qualitys.filter(q => typeof q === 'string')};
+    }
+    if(!Object.keys(sources).length) throw Error('CommonJS source qualities required');
+    lx.on(lx.EVENT_NAMES.request, async ({source,action,info}) => {
+      if(action !== 'musicUrl' || !sources[source]) throw Error('Unsupported CommonJS action or source');
+      const value = await plugin.musicUrl(source,info.musicInfo,info.type);
+      const url = typeof value === 'string' ? value : value && value.url;
+      if(typeof url !== 'string') throw Error('CommonJS musicUrl must return URL string or {url}');
+      return url;
+    });
+    lx.send(lx.EVENT_NAMES.inited,{sources});
+  }});
+})();
+
+"""#
+
     private static let host = #"""
 (() => {
   'use strict';
@@ -59,6 +115,10 @@ enum CodaSourceBootstrap {
       if (nativeTimers.size >= 64) throw Error('Too many timers');
       const token = schedule(() => {nativeTimers.delete(id); globalThis.__coda_native__(key,'timer',JSON.stringify(id));}, Math.min(600000,Math.max(0,delay)));
       nativeTimers.set(id,token);
+    },
+    clearTimeout(key, id) {
+      const token = nativeTimers.get(id);
+      if (token !== undefined) { cancel(token); nativeTimers.delete(id); }
     },
     md5(text) { return crypto('md5', [text]); },
     aesEncrypt(data,key,iv,mode) { return crypto('aes', [data,key,iv,mode]); },

@@ -29,6 +29,12 @@ private final class CodaSourceMessageProxy: NSObject, WKScriptMessageHandler {
 /// thread. CSP blocks script-controlled networking; only the explicit LX HTTP bridge is allowed.
 @MainActor
 final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegate {
+    /// Native-only injection for offline tests; JS cannot select a transport or
+    /// bypass URL/header policy. Production always uses the pinned HTTPS client.
+    typealias HTTPTransport = @MainActor (URL, String, [String: String], Data?, Bool, TimeInterval) async throws -> [String: Any]
+    private var httpTransport: HTTPTransport = { url, method, headers, body, binary, timeout in
+        try await CodaPinnedHTTP.perform(url: url, method: method, headers: headers, body: body, binary: binary, timeout: timeout)
+    }
     private let webView: WKWebView
     private let bridge: CodaSourceMessageProxy
     private var script = ""
@@ -75,13 +81,19 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegat
     }
 
     static func load(script: String, name: String = "", lease: CodaSourceLease? = nil,
-                     checkTrust: @escaping @MainActor () throws -> Void = {}) async throws -> CodaCustomSourceRuntime {
+                     checkTrust: @escaping @MainActor () throws -> Void = {},
+                     httpTransport: HTTPTransport? = nil) async throws -> CodaCustomSourceRuntime {
         try CodaMediaPolicy.validateScript(script)
         let bootstrap = try CodaSourceBootstrap.source(script: script, fallbackName: name)
         let runtime = CodaCustomSourceRuntime()
         runtime.trustLease = lease; runtime.checkTrust = checkTrust
+        if let httpTransport { runtime.httpTransport = httpTransport }
         live[runtime.runtimeID] = WeakRuntime(runtime)
         try runtime.checkTrust()
+        // load is reached only after approval or an existing verified lease.
+        // LX scripts may request configuration before sending EVENT_NAMES.inited;
+        // allow that same pinned, bounded HTTP bridge during initialization.
+        runtime.permitsHTTP = true
         runtime.script = script
         runtime.bootstrap = bootstrap
         do {
@@ -157,7 +169,7 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegat
         webView.evaluateJavaScript(bootstrap) { [weak self] _, error in
             guard let self else { return }
             if error != nil { self.finish("ready", .failure(CodaSourceRuntimeError.invalidScript)); return }
-            self.webView.evaluateJavaScript(self.script + "\n;void 0;") { [weak self] _, error in
+            self.webView.evaluateJavaScript(self.script + "\n;__codaSourceDidEvaluate();void 0;") { [weak self] _, error in
                 guard let self, !self.closed else { return }
                 if error != nil {
                     self.finish("ready", .failure(CodaSourceRuntimeError.invalidScript)); self.close(); return
@@ -266,7 +278,12 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegat
             if !headers.keys.contains(where: { $0.lowercased() == "content-type" }) { headers["Content-Type"] = value }
         }
         let body: Data?
-        if let string = options["body"] as? String { body = Data(string.utf8) }
+        if let encoded = options["bodyBase64"] as? String {
+            guard encoded.utf8.count <= 350 * 1024, let bytes = Data(base64Encoded: encoded) else {
+                replyHTTP(id, error: "Invalid binary body", response: nil); return
+            }
+            body = bytes
+        } else if let string = options["body"] as? String { body = Data(string.utf8) }
         else if let object = options["body"], JSONSerialization.isValidJSONObject(object) {
             body = try? JSONSerialization.data(withJSONObject: object); contentType("application/json")
         } else if let form = (options["form"] as? [String: Any]) ?? (options["formData"] as? [String: Any]) {
@@ -279,18 +296,22 @@ final class CodaCustomSourceRuntime: NSObject, WKNavigationDelegate, WKUIDelegat
         } else if let form = options["formData"] as? String {
             body = Data(form.utf8); contentType("application/x-www-form-urlencoded")
         } else { body = nil }
-        guard method == "POST" || body == nil else {
-            replyHTTP(id, error: "Request body rejected", response: nil); return
+        guard ["GET", "HEAD", "POST"].contains(method), (method == "POST" || body == nil),
+              (body?.count ?? 0) <= 256 * 1024 else {
+            replyHTTP(id, error: "Request method or body rejected", response: nil); return
         }
+        do { try CodaSourceNetworkPolicy.validateHeaders(headers) }
+        catch { replyHTTP(id, error: "Request headers rejected", response: nil); return }
         http[id] = Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.http.removeValue(forKey: id) }
             do {
                 try self.checkTrust()
-                var response = try await CodaPinnedHTTP.perform(url: url, method: method, headers: headers, body: body,
-                    binary: options["binary"] as? Bool == true)
+                let requestedMS = options["timeout"] as? Double ?? 0
+                let timeout = requestedMS.isFinite && requestedMS > 0 ? min(30, max(0.001, requestedMS / 1000)) : 20
+                var response = try await self.httpTransport(url, method, headers, body, options["binary"] as? Bool == true, timeout)
                 try self.checkTrust()
-                if let text = response["body"] as? String,
+                if options["json"] as? Bool != false, let text = response["body"] as? String,
                    let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { response["body"] = json }
                 try Task.checkCancellation()
                 self.replyHTTP(id, error: nil, response: response)
