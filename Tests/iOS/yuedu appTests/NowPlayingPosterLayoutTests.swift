@@ -39,20 +39,40 @@ struct NowPlayingPosterLayoutTests {
         #expect(layout.contentWidth == 0)
     }
 
-    @Test func rightSwipeOpensAndLeftSwipeClosesOnly() {
-        #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
-            translation: CGSize(width: 56, height: 4), expanded: false) == true)
-        #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
-            translation: CGSize(width: -56, height: 4), expanded: true) == false)
-        #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
-            translation: CGSize(width: -100, height: 0), expanded: false) == nil)
-        #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
-            translation: CGSize(width: 100, height: 0), expanded: true) == nil)
+    @Test func eitherHorizontalDirectionTogglesFromEitherPage() {
+        // Four combinations, including the exact inclusive distance boundary.
+        for expanded in [false, true] {
+            for x: CGFloat in [-100, -56, 56, 100] {
+                #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
+                    translation: CGSize(width: x, height: 4), expanded: expanded) == !expanded)
+            }
+        }
+    }
+
+    @Test func distanceAndStrictHorizontalDominanceAreSymmetric() {
+        for expanded in [false, true] {
+            for sign: CGFloat in [-1, 1] {
+                #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
+                    translation: CGSize(width: sign * 55.999, height: 0), expanded: expanded) == nil)
+                for y: CGFloat in [-40, 40] {
+                    #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
+                        translation: CGSize(width: sign * 72, height: y), expanded: expanded) == nil)
+                    #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
+                        translation: CGSize(width: sign * 72.001, height: y), expanded: expanded) == !expanded)
+                }
+            }
+            for invalid in [CGFloat.nan, .infinity, -.infinity] {
+                #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
+                    translation: CGSize(width: invalid, height: 0), expanded: expanded) == nil)
+                #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(
+                    translation: CGSize(width: 100, height: invalid), expanded: expanded) == nil)
+            }
+        }
     }
 
     @Test(arguments: [CGSize(width: 55, height: 0), CGSize(width: 0, height: 120),
                       CGSize(width: 70, height: 60), CGSize(width: 72, height: 40),
-                      CGSize(width: .nan, height: 0), CGSize(width: 100, height: .infinity)])
+                      CGSize(width: CGFloat.nan, height: 0), CGSize(width: 100, height: CGFloat.infinity)])
     func shortVerticalDiagonalAndInvalidDragsDoNotToggle(translation: CGSize) {
         #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: false) == nil)
         #expect(NowPlayingPortraitLyricsSwipe.targetVisibility(translation: translation, expanded: true) == nil)

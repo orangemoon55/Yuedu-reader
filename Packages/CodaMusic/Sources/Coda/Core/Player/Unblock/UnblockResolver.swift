@@ -90,7 +90,8 @@ enum UnblockResolver {
         await withTaskGroup(of: Event.self) { group in
             for (index, source) in sources.enumerated() {
                 group.addTask {
-                    .finished(index, await attempt(source, query: query, quality: quality, timeout: sourceTimeout))
+                    .finished(index, await attempt(source, query: query, quality: quality,
+                        timeout: source.id == .custom ? CodaHighestQualityPolicy.totalBudget + 1 : sourceTimeout))
                 }
             }
             group.addTask {

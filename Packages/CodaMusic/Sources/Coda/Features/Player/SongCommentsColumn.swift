@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SongCommentsColumn: View {
     let track: Track
+    private let referenceReplica: Bool
+    private var ink: Color { referenceReplica ? .black : .white }
     @ObservedObject private var model: SongCommentsStore
     @EnvironmentObject private var account: AccountStore
     @Environment(\.openLogin) private var openLogin
@@ -11,7 +13,8 @@ struct SongCommentsColumn: View {
     @State private var keyboardFrame = CGRect.null
     @State private var keyboardWindow = CGRect.zero
 
-    init(track: Track, model: SongCommentsStore) {
+    init(track: Track, model: SongCommentsStore, referenceReplica: Bool = false) {
+        self.referenceReplica = referenceReplica
         self.track = track
         self.model = model
     }
@@ -58,11 +61,13 @@ struct SongCommentsColumn: View {
     private var column: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.component) {
             HStack(alignment: .center, spacing: Theme.Spacing.component) {
-                Text("歌曲评论")
-                    .font(Theme.Typography.sectionTitle.weight(.bold))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
+                if !referenceReplica {
+                    Text("歌曲评论")
+                        .font(Theme.Typography.sectionTitle.weight(.bold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                }
                 Picker("评论排序", selection: Binding(
                     get: { model.sort },
                     set: { sort in Task { await model.select(sort) } }
@@ -71,7 +76,8 @@ struct SongCommentsColumn: View {
                     Text("最新").tag(SongCommentSort.latest)
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 164)
+                .frame(width: referenceReplica ? nil : 164)
+                .frame(maxWidth: referenceReplica ? .infinity : nil)
                 .disabled(model.isSubmitting)
             }
 
@@ -79,7 +85,7 @@ struct SongCommentsColumn: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if account.provider == .netease { composer }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
         .padding(.horizontal, flushPanelEdges ? 0 : Theme.Layout.contentInset)
         .padding(.top, flushPanelEdges ? 0 : Theme.Spacing.component)
         .padding(.bottom, flushPanelEdges ? 0 : Theme.Spacing.small)
@@ -110,11 +116,11 @@ struct SongCommentsColumn: View {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 if model.comments.isEmpty {
                     if model.isLoading {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(ink)
                             .frame(maxWidth: .infinity, minHeight: 140)
                     } else if let error = model.errorMessage {
                         VStack(spacing: Theme.Spacing.component) {
-                            Text(error).foregroundStyle(.white.opacity(0.65))
+                            Text(error).foregroundStyle(ink.opacity(0.65))
                             Button("重新加载") { Task { await model.reload() } }
                                 .buttonStyle(.bordered)
                             if account.authenticatedAccountID == nil {
@@ -126,13 +132,13 @@ struct SongCommentsColumn: View {
                     } else {
                         Text("还没有评论，来说说你的感受吧")
                             .font(Theme.Typography.body)
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(ink.opacity(0.6))
                             .frame(maxWidth: .infinity, minHeight: 140)
                     }
                 }
                 if let error = model.refreshError {
                     VStack(spacing: Theme.Spacing.small) {
-                        Text(error).font(Theme.Typography.caption).foregroundStyle(.white.opacity(0.6))
+                        Text(error).font(Theme.Typography.caption).foregroundStyle(ink.opacity(0.6))
                         Button("重新刷新") { Task { await model.reload() } }
                     }
                     .frame(maxWidth: .infinity)
@@ -143,12 +149,12 @@ struct SongCommentsColumn: View {
                 if model.hasMore {
                     VStack(spacing: Theme.Spacing.small) {
                         if let error = model.loadMoreError {
-                            Text(error).font(Theme.Typography.caption).foregroundStyle(.white.opacity(0.6))
+                            Text(error).font(Theme.Typography.caption).foregroundStyle(ink.opacity(0.6))
                         }
                         Button {
                             Task { await model.loadMore() }
                         } label: {
-                            if model.isLoadingMore { ProgressView().tint(.white) }
+                            if model.isLoadingMore { ProgressView().tint(ink) }
                             else { Text(model.loadMoreError == nil ? "加载更多" : "重试") }
                         }
                         .disabled(model.isLoading || model.isLoadingMore)
@@ -174,10 +180,10 @@ struct SongCommentsColumn: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                         Text(comment.user.nickname)
                             .font(Theme.Typography.secondary.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(ink.opacity(0.7))
                         Text(comment.date, style: .date)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(.white.opacity(0.4))
+                            .foregroundStyle(ink.opacity(0.4))
                     }
                     Spacer(minLength: 4)
                     Button {
@@ -189,7 +195,7 @@ struct SongCommentsColumn: View {
                             Image(systemName: comment.liked ? "hand.thumbsup.fill" : "hand.thumbsup")
                                 .font(.system(size: 14))
                         }
-                        .foregroundStyle(.white.opacity(comment.liked ? 1 : 0.5))
+                        .foregroundStyle(ink.opacity(comment.liked ? 1 : 0.5))
                         .frame(minWidth: 44, minHeight: 34)
                         .contentShape(Rectangle())
                     }
@@ -200,17 +206,17 @@ struct SongCommentsColumn: View {
                 }
                 Text(comment.content)
                     .font(Theme.Typography.body)
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(ink.opacity(0.9))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(Array(comment.beReplied.enumerated()), id: \.offset) { _, reply in
                     Text((reply.user.map { "@\($0.nickname)：" } ?? "")
                          + (reply.content ?? String(localized: "原评论已删除")))
                         .font(Theme.Typography.secondary)
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(ink.opacity(0.55))
                         .padding(Theme.Spacing.control)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .background(ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 }
                 Button("回复") {
                     if requiresLogin() { return }
@@ -219,7 +225,7 @@ struct SongCommentsColumn: View {
                 }
                 .disabled(account.provider != .netease)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(ink.opacity(0.5))
                 .buttonStyle(.plain)
             }
         }
@@ -243,7 +249,7 @@ struct SongCommentsColumn: View {
                 Text("登录后参与评论")
                     .font(Theme.Typography.body.weight(.medium))
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                    .background(ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
         } else {
@@ -252,12 +258,12 @@ struct SongCommentsColumn: View {
                     HStack {
                         Text("回复 @\(reply.user.nickname)")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(ink.opacity(0.65))
                             .lineLimit(1)
                         Spacer()
                         Button { model.replyingTo = nil } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.white.opacity(0.6))
+                                .foregroundStyle(ink.opacity(0.6))
                                 .frame(width: 32, height: 32)
                         }
                         .accessibilityLabel("取消回复")
@@ -270,7 +276,7 @@ struct SongCommentsColumn: View {
                         .focused($isComposing)
                         .disabled(model.isSubmitting)
                         .padding(Theme.Spacing.control)
-                        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                        .background(ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
                     Button {
                         Task {
                             if await model.send() {
@@ -280,11 +286,11 @@ struct SongCommentsColumn: View {
                         }
                     } label: {
                         Group {
-                            if model.isSubmitting { ProgressView().tint(.white) }
+                            if model.isSubmitting { ProgressView().tint(ink) }
                             else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)) }
                         }
                         .frame(width: 42, height: 42)
-                        .background(.white.opacity(0.15), in: Circle())
+                        .background(ink.opacity(0.15), in: Circle())
                     }
                     .buttonStyle(.plain)
                     .disabled(model.isSubmitting || model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
