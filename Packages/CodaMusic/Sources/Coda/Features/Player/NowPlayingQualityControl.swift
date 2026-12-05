@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Show the last resolved stream quality until the next stream resolves.
 struct NowPlayingQualityControl: View {
+    var referenceReplica = false
     @EnvironmentObject private var player: PlayerService
     @EnvironmentObject private var account: AccountStore
     @ObservedObject private var settings = SettingsManager.shared
@@ -116,16 +117,20 @@ struct NowPlayingQualityControl: View {
                 }
                 Text(title)
                     .lineLimit(1)
+                if referenceReplica {
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
+                }
             }
-            .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(.white.opacity(0.70))
-            .padding(.horizontal, 7)
-            .frame(height: 21)
+            .font(.system(size: referenceReplica ? 13 : 10.5, weight: referenceReplica ? .bold : .medium))
+            .foregroundStyle(.white.opacity(referenceReplica ? 1 : 0.70))
+            .padding(.horizontal, referenceReplica ? 12 : 7)
+            .frame(height: referenceReplica ? 26 : 21)
+            .background(Capsule().fill(referenceReplica ? Color(white: 0.56) : Color.clear))
             .overlay {
                 Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
             }
             .fixedSize(horizontal: true, vertical: false)
-            .frame(maxWidth: .infinity, minHeight: 24)
+            .frame(maxWidth: referenceReplica ? nil : .infinity, minHeight: referenceReplica ? 32 : 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

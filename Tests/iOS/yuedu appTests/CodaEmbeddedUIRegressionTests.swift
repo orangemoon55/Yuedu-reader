@@ -38,13 +38,13 @@ struct CodaEmbeddedUIRegressionTests {
             }
         }
     }
-    @Test func defaultHostMetricsImplementActualFourPointIncrease() {
+    @Test func defaultHostMetricsAddSixPointsToPreviousHostHeight() {
         let metrics = ReadccTabBarMetrics()
         #expect(metrics.iconSize == 24)
-        #expect(metrics.contentHeight == 52)
-        #expect(metrics.height == 60)
-        #expect(metrics.height - 56 == 4)
-        #expect(ReadccTabBarMetrics(showsLabels: false).height == 60)
+        #expect(metrics.contentHeight == 58)
+        #expect(metrics.height == 66)
+        #expect(metrics.height - 56 == 10)
+        #expect(ReadccTabBarMetrics(showsLabels: false).height == 66)
     }
     @Test func metricsPreserveCustomIconsAndScaledTwoLineText() {
         for icon: CGFloat in [20, 24, 28, 36] {
@@ -53,11 +53,11 @@ struct CodaEmbeddedUIRegressionTests {
                     let metrics = ReadccTabBarMetrics(iconSize: icon, labelLineHeight: line,
                                                      accessibilityText: accessibility)
                     #expect(metrics.iconSize == icon)
-                    #expect(metrics.height == max(52, icon + line * (accessibility ? 2 : 1) + 6) + 8)
+                    #expect(metrics.height == max(52, icon + line * (accessibility ? 2 : 1) + 6) + 8 + 6)
                 }
             }
         }
-        #expect(ReadccTabBarMetrics(iconSize: .nan, labelLineHeight: .infinity).height == 60)
+        #expect(ReadccTabBarMetrics(iconSize: .nan, labelLineHeight: .infinity).height == 66)
     }
     @Test func stationaryHoldReturnsOnceAndNeverBecomesTapOrDrag() {
         var touch = CodaTabBarInteraction()

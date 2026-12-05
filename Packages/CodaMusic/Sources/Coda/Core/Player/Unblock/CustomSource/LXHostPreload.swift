@@ -106,7 +106,10 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
     host.setTimeout(key, id, interval)
     return id
   }
-  const clearTimer = (id) => { timers.delete(id) }
+  const clearTimer = (id) => {
+    timers.delete(id)
+    if (typeof host.clearTimeout === 'function') host.clearTimeout(key, id)
+  }
   const fireTimer = (id) => {
     const timer = timers.get(id)
     if (!timer) return
@@ -120,7 +123,10 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
   let requestSeq = 1
   const request = (url, options, callback) => {
     if (typeof options === 'function') { callback = options; options = {} }
-    const { method = 'get', timeout, headers, body, form, formData, binary } = options || {}
+    const { method = 'get', timeout, headers, form, formData, binary, json } = options || {}
+    const body = options && options.body !== undefined ? options.body : (json && typeof json === 'object' ? json : undefined)
+    if (typeof callback !== 'function' || pendingRequests.size >= 64) throw new Error('Invalid or excessive HTTP requests')
+    const bodyBytes = body instanceof ArrayBuffer || ArrayBuffer.isView(body)
     const id = String(requestSeq++)
     pendingRequests.set(id, callback)
     send('request', {
@@ -129,7 +135,9 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
       method: String(method).toUpperCase(),
       timeout: typeof timeout === 'number' && timeout > 0 ? timeout : 0,
       headers: headers || {},
-      body: body === undefined ? null : body,
+      body: bodyBytes || body === undefined ? null : body,
+      bodyBase64: bodyBytes ? b64Encode(toBytes(body)) : null,
+      json: json !== false,
       form: form || null,
       formData: formData || null,
       binary: binary === true,
@@ -151,34 +159,43 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
 
   // Events.
   const EVENT_NAMES = { request: 'request', inited: 'inited', updateAlert: 'updateAlert' }
-  const PLATFORMS = ['kw', 'kg', 'tx', 'wy', 'mg']
+  let declaredSources = Object.create(null)
   let requestHandler = null
   let isInited = false
   let isAlerted = false
 
   const handleInited = (info) => {
-    const sources = {}
-    const declared = (info && info.sources) || {}
-    for (const platform of PLATFORMS) {
+    const sources = Object.create(null)
+    const declared = info && info.sources
+    if (!declared || typeof declared !== 'object' || Array.isArray(declared) || Object.keys(declared).length > 30) throw new Error('Invalid source declarations')
+    for (const platform of Object.keys(declared)) {
       const source = declared[platform]
-      if (!source || source.type !== 'music') continue
+      if (!source || (source.type || 'music') !== 'music') continue
+      const qualitys = source.qualitys || source.qualities
       sources[platform] = {
-        name: typeof source.name === 'string' ? source.name : '',
+        name: typeof source.name === 'string' ? source.name : platform,
         actions: Array.isArray(source.actions) ? source.actions.filter(a => typeof a === 'string') : [],
-        qualitys: Array.isArray(source.qualitys) ? source.qualitys.filter(q => typeof q === 'string') : [],
+        qualitys: Array.isArray(qualitys) ? qualitys.filter(q => typeof q === 'string') : [],
       }
     }
+    declaredSources = sources
     send('inited', { sources })
   }
 
   const handleCall = ({ id, source, action, info }) => {
     const fail = (err) => send('reply', { id, ok: false, error: String((err && err.message) || err || 'failed').slice(0, 300) })
     if (!requestHandler) return fail('The script did not register a request handler')
+    if (!declaredSources[source] || !declaredSources[source].actions.includes(action)) return fail('Undeclared source or action')
     try {
       Promise.resolve(requestHandler.call(globalThis.lx, { source, action, info })).then(result => {
-        if (action !== 'musicUrl') throw new Error('Unsupported action')
-        if (typeof result !== 'string' || result.length > 4096 || !/^https?:/i.test(result)) throw new Error('Invalid music URL')
-        send('reply', { id, ok: true, url: result })
+        if (!['musicUrl','search','lyric','pic'].includes(action)) throw new Error('Unsupported action')
+        if (action === 'musicUrl') {
+          const url = typeof result === 'string' ? result : result && result.url
+          if (typeof url !== 'string' || url.length > 4096 || !/^https:\/\//i.test(url) ||
+              (result && typeof result === 'object' && (result.headers != null || result.header != null))) throw new Error('Invalid music URL')
+          result = url
+        }
+        send('reply', { id, ok: true, data: result })
       }).catch(fail)
     } catch (err) {
       fail(err)

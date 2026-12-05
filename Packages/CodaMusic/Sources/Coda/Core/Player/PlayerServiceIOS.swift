@@ -213,10 +213,18 @@ final class PlayerService: ObservableObject {
     /// The list the player is walking through (shuffled or ordered).
     var activeQueue: [Track] { shuffleEnabled ? shuffledQueue : queue }
 
+    /// Earlier occurrences remain visible in the complete playback list.
+    var queueHistoryTracks: [Track] {
+        guard !isFMMode, currentIndex >= 0, activeQueue.indices.contains(currentIndex) else { return [] }
+        let playingQueueRow = activeQueue[currentIndex].musicIdentity == currentTrack?.musicIdentity
+            && activeQueue[currentIndex].id == currentTrack?.id
+        return Array(activeQueue.prefix(currentIndex + (playingQueueRow ? 0 : 1)))
+    }
+
     var upcomingTracks: [Track] {
         guard !activeQueue.isEmpty, currentIndex >= 0 else { return playNextList }
         let rest = activeQueue.suffix(from: min(currentIndex + 1, activeQueue.count))
-        return playNextList + Array(rest.prefix(200))
+        return playNextList + Array(rest)
     }
 
     var hasCurrentTrack: Bool { currentTrack != nil }

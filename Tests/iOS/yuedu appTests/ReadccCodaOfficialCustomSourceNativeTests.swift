@@ -33,20 +33,20 @@ final class ReadccCodaOfficialCustomSourceNativeTests: XCTestCase {
         XCTAssertEqual(CustomUnblockSource.token(for: .standard, declared: ["flac"]), "flac")
         XCTAssertEqual(CustomUnblockSource.token(for: .exhigh, declared: ["128k", "320k"]), "320k")
     }
-    func testClipboardRoundTripDoesNotExecuteAndSameNameRetainsID() async throws {
+    func testClipboardRoundTripDoesNotExecuteAndSameNameHasSeparateID() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let a = CodaDeviceMediaLibrary(directory: root.appendingPathComponent("a"))
         let one = try a.importScript(script)
         XCTAssertFalse(one.isApproved); XCTAssertFalse(one.isEnabled); XCTAssertNil(a.selectedSourceID)
         let two = try a.importScript(script)
-        XCTAssertEqual(one.id, two.id); XCTAssertEqual(a.sources.count, 1)
+        XCTAssertNotEqual(one.id, two.id); XCTAssertEqual(a.sources.count, 2)
         let exported = try a.exportSources()
         let export = try JSONDecoder().decode(CustomSourceStore.Export.self, from: Data(exported.utf8))
         XCTAssertEqual(export.format, "coda.custom-sources"); XCTAssertEqual(export.sources[0].script, script)
         let b = CodaDeviceMediaLibrary(directory: root.appendingPathComponent("b"))
         let count = try await b.importClipboard(exported)
-        XCTAssertEqual(count, 1); XCTAssertEqual(b.sources[0].name, "Fixture Source")
+        XCTAssertEqual(count, 2); XCTAssertEqual(b.sources[0].name, "Fixture Source")
         XCTAssertFalse(b.sources[0].isEnabled); XCTAssertFalse(b.sources[0].isApproved)
         XCTAssertEqual(CodaDeviceMediaLibrary(directory: root.appendingPathComponent("b")).sources.map(\.id), b.sources.map(\.id))
         XCTAssertThrowsError(try b.selectSource(b.sources[0].id))
@@ -79,7 +79,7 @@ final class ReadccCodaOfficialCustomSourceNativeTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let file = root.appendingPathComponent("inert.js")
-        try Data("/* lx request inited */ while(true) {}".utf8).write(to: file)
+        try Data("void lx.EVENT_NAMES; while(true) {}".utf8).write(to: file)
         let library = CodaDeviceMediaLibrary(directory: root.appendingPathComponent("owned"))
         let id = try library.stageSourceFile(file) // Must not evaluate this fixture.
         XCTAssertEqual(library.sources.first?.id, id); XCTAssertFalse(library.sources[0].isApproved)
@@ -150,10 +150,10 @@ final class ReadccCodaOfficialCustomSourceNativeTests: XCTestCase {
         for (key, value) in expected { XCTAssertEqual(actual[key] as? String, value, key) }
         XCTAssertEqual(actual["frozen"] as? Bool, true)
         XCTAssertEqual(runtime.activeHTTPCount, 0)
-        let untitled = "/* lx request inited */"
+        let untitled = "void lx.EVENT_NAMES;"
         XCTAssertEqual(try CodaSourceBootstrap.scriptInfo(script: untitled, fallbackName: "Actual file name")["name"], "Actual file name")
         XCTAssertThrowsError(try CodaSourceBootstrap.source(script: untitled, fallbackName: String(repeating: "x", count: 1025)))
-        XCTAssertThrowsError(try CodaSourceBootstrap.source(script: untitled + String(repeating: "x", count: CodaMediaPolicy.scriptLimit)))
+        XCTAssertNoThrow(try CodaSourceBootstrap.source(script: untitled + "/*" + String(repeating: "x", count: 4_194_305) + "*/"))
     }
     func testNativeLXProjectionKeepsRealSameProviderIdentifiers() throws {
         let qq = ProviderSong(id: 77, name: "Fixture", artists: "Artist", album: "Album", coverURL: nil,
@@ -217,7 +217,7 @@ final class ReadccCodaOfficialCustomSourceNativeTests: XCTestCase {
         try store.setSourceEnabled(source.id, true)
         XCTAssertThrowsError(try store.checkLease(first))
         let current = try store.lease(sourceID: source.id, provider: "wy")
-        _ = try store.stageSource(script: script + "\n// replacement", fallbackName: source.name)
+        _ = try store.stageSource(script: script + "\n// replacement", fallbackName: source.name, replacingSourceID: source.id)
         XCTAssertThrowsError(try store.checkLease(current))
         XCTAssertThrowsError(try store.lease(sourceID: source.id, provider: "wy"))
     }
@@ -238,6 +238,78 @@ final class ReadccCodaOfficialCustomSourceNativeTests: XCTestCase {
         let ref = CodaCustomTrackReference(sourceID: source.id, provider: "wy", musicInfoJSON: #"{"songmid":"42"}"#)
         let options = try await library.qualityOptions(ref, durationMS: 180_000)
         XCTAssertEqual(options.map(\.quality), [.standard, .exhigh, .lossless])
+    }
+
+    func testLXObfuscatedEventAdmissionStaysInertAndRejectsCommentOnlyHints() throws {
+        let fixture = #"const event = globalThis['\x6c\x78'].EVENT_NAMES; lx.on(event['re'+'quest'], () => 'https://example.test/audio'); lx.send(event['ini'+'ted'], {sources:{wy:{type:'music',actions:['musicUrl'],qualitys:['128k']}}});"#
+        XCTAssertNoThrow(try CodaMediaPolicy.validateScript(fixture))
+        XCTAssertThrowsError(try CodaMediaPolicy.validateScript("/* lx request inited */"))
+        XCTAssertThrowsError(try CodaMediaPolicy.validateScript("const note = 'lx request inited';"))
+    }
+
+    func testLXExtendedPlatformsAndQualityTokensRemainBoundedData() throws {
+        let json = #"{"sources":{"qs":{"name":"Fixture","actions":["musicUrl"],"qualities":["128k","spatial"]},"joox":{"name":"Fixture","actions":["musicUrl"],"qualitys":["master","atmos","atmos_plus"]}}}"#
+        let providers = try CodaSourceManifest.providers(from: json)
+        XCTAssertEqual(providers.map(\.id), ["joox", "qs"])
+        XCTAssertEqual(providers[0].qualities, ["master", "atmos", "atmos_plus"])
+        XCTAssertThrowsError(try CodaSourceManifest.providers(from: json.replacingOccurrences(of: "spatial", with: "https://example.test/invalid")))
+        XCTAssertEqual(CustomUnblockSource.token(for: .jymaster, declared: ["128k", "master"]), "master")
+        XCTAssertEqual(CustomUnblockSource.token(for: .sky, declared: ["128k", "spatial"]), "spatial")
+        XCTAssertEqual(CustomUnblockSource.token(for: .jyeffect, declared: ["128k", "atmos"]), "atmos")
+    }
+
+    func testLXInitializationHTTPUsesSameOfflineTransportAndExactBinaryBody() async throws {
+        let fixture = #"""
+        const E = lx.EVENT_NAMES;
+        lx.on(E.request, ({action}) => action === 'musicUrl' ? ({url:'https://example.test/audio'}) : []);
+        lx.request('https://example.test/config', {method:'POST',timeout:1500,json:false,body:new Uint8Array([0,127,255])}, (error,response,body) => {
+          if(error || typeof body !== 'string' || body !== '{"ok":true}') throw Error('Offline response mismatch');
+          lx.send(E.inited,{sources:{qs:{type:'music',actions:['musicUrl','search'],qualities:['128k','spatial']}}});
+        });
+        """#
+        var requests = 0
+        let runtime = try await LXScriptRuntime.load(script: fixture, httpTransport: { url, method, headers, body, binary, timeout in
+            requests += 1
+            XCTAssertEqual(url.absoluteString, "https://example.test/config")
+            XCTAssertEqual(method, "POST"); XCTAssertEqual(body, Data([0,127,255]))
+            XCTAssertFalse(binary); XCTAssertEqual(timeout, 1.5, accuracy: 0.001)
+            return ["statusCode": 200, "headers": [:] as [String: String], "body": "{\"ok\":true}"]
+        })
+        defer { runtime.close() }
+        XCTAssertEqual(requests, 1)
+        XCTAssertEqual(try CodaSourceManifest.providers(from: runtime.initializationJSON).first?.id, "qs")
+        let result = try await runtime.invoke(action: "musicUrl", provider: "qs", infoJSON: "{}")
+        XCTAssertEqual(result, #""https://example.test/audio""#)
+        do { _ = try await runtime.invoke(action: "lyric", provider: "qs", infoJSON: "{}"); XCTFail("undeclared action accepted") } catch { }
+    }
+
+    func testLXCancelledTimersReleaseCapacityAndAllDeclaredActionsReply() async throws {
+        let fixture = #"""
+        for(let i=0;i<100;i++) clearTimeout(setTimeout(()=>{},600000));
+        lx.on(lx.EVENT_NAMES.request, ({action}) => action === 'musicUrl' ? {url:'https://example.test/audio'} : action === 'lyric' ? {lyric:'[00:00.00]Offline'} : action === 'pic' ? 'https://example.test/cover' : [{id:'42',name:'Offline'}]);
+        lx.send(lx.EVENT_NAMES.inited,{sources:{wy:{type:'music',actions:['musicUrl','search','lyric','pic'],qualitys:['128k']}}});
+        """#
+        let runtime = try await LXScriptRuntime.load(script: fixture)
+        defer { runtime.close() }
+        for action in ["musicUrl", "search", "lyric", "pic"] {
+            let raw = try await runtime.invoke(action: action, provider: "wy", infoJSON: "{}")
+            XCTAssertFalse(raw.isEmpty)
+        }
+        XCTAssertEqual(runtime.activeHTTPCount, 0)
+    }
+
+    func testLXQishuiIDsStayExactAndNeverCrossBind() throws {
+        let song = ProviderSong(id: 1, name: "Offline", artists: "Fixture", album: "Fixture", coverURL: nil,
+            duration: 180, source: .qishui, qishui: QishuiTrackReference(trackID: "9007199254740993123"))
+        let track = Track(id: 1, song: song, artists: [], album: AlbumRef(id: 0, name: "Fixture", picUrl: nil))
+        for provider in ["qs", "sd"] {
+            let raw = try CodaDeviceMediaLibrary.nativeLXMetadata(for: track, targetProvider: provider)
+            let info = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+            XCTAssertEqual(info["id"] as? String, "9007199254740993123")
+            XCTAssertEqual(info["source"] as? String, provider)
+        }
+        XCTAssertThrowsError(try CodaDeviceMediaLibrary.nativeLXMetadata(for: track, targetProvider: "wy"))
+        XCTAssertEqual(CustomUnblockSource.platforms(for: .qishui, declared: ["sd","qs"]), ["qs","sd"])
     }
 
 }

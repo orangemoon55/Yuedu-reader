@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// Native Form content only; no old Readcc music host, remote script URL or login.
 struct CodaCustomSourceSection: View {
     @ObservedObject private var library = CodaDeviceMediaLibrary.shared
+    @ObservedObject private var player = PlayerService.shared
     @Binding var importing: Bool
     @ObservedObject var presentation: CustomSourcesPresentation
     @State private var provider = ""
@@ -16,9 +17,20 @@ struct CodaCustomSourceSection: View {
     private var selectedProvider: CodaSourceProvider? { source?.providers.first { $0.id == provider } ?? source?.providers.first }
     var body: some View {
         Section {
-            Button { importing = true } label: { Label("从文件导入", systemImage: "doc.badge.plus") }
+            if let id = player.currentTrack?.customSource?.sourceID, player.isPlaying,
+               let playing = library.sources.first(where: { $0.id == id }) {
+                Label("当前播放：\(playing.name)", systemImage: "waveform")
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityIdentifier("coda.customSource.currentPlaying")
+            }
+            Text("已导入源 · \(library.sources.count)").font(.caption).foregroundStyle(.secondary)
+            Toggle("自动切换音源", isOn: $library.automaticSourceFallback)
+                .accessibilityIdentifier("coda.customSource.automaticFallback")
+            Text("原生歌曲解析失败时按顺序尝试其他已信任并启用的音源；关闭后只尝试当前或首个可用源。显式绑定的 LX 队列保持音源身份，不自动替换。")
+                .font(.caption).foregroundStyle(.secondary)
+            Button { importing = true } label: { Label("从本地 .js 文件导入（可多选）", systemImage: "doc.badge.plus") }
                 .accessibilityIdentifier("coda.customSource.import")
-            Button { presentation.link = ""; presentation.showsLinkPrompt = true } label: {
+            Button { presentation.beginLinkImport() } label: {
                 Label("从链接导入", systemImage: "link.badge.plus")
             }.accessibilityIdentifier("coda.customSource.importLink")
             Button { presentation.exportToClipboard() } label: {
@@ -27,7 +39,7 @@ struct CodaCustomSourceSection: View {
             Button { presentation.importFromClipboard() } label: {
                 Label("从剪贴板导入音源", systemImage: "square.and.arrow.down")
             }.accessibilityIdentifier("coda.customSource.importClipboard")
-            Text("仅接受可信的 UTF-8 LX 脚本（512 KiB 以内）。导入不会执行，须另行确认信任并启用；只支持受限的公共 HTTPS 桥，初始化离线执行。")
+            Text("仅接受可信的非空 UTF-8 LX .js 脚本（本地导入不设文件大小上限）。导入不会执行，须另行确认信任并启用；只支持受限的公共 HTTPS 桥，初始化离线执行。")
                 .font(.caption).foregroundStyle(.secondary)
             if presentation.isImporting {
                 ProgressView("正在处理音源…")
@@ -57,13 +69,26 @@ struct CodaCustomSourceSection: View {
                     if let notice = library.sourceUpdateNotices[item.id] {
                         Text(notice).font(.caption).foregroundStyle(.orange).lineLimit(3)
                     }
+                    HStack(spacing: 8) {
+                        Circle().fill(item.isEnabled ? Color.green : Color.gray).frame(width: 8, height: 8)
+                        Text(item.isEnabled ? "已启用" : (item.isApproved ? "已停用" : "待信任"))
+                        if item.sourceURL != nil { Label("URL", systemImage: "link") }
+                        if player.isPlaying && player.currentTrack?.customSource?.sourceID == item.id {
+                            Label("当前播放", systemImage: "waveform").foregroundStyle(Color.accentColor)
+                        } else if item.id == library.selectedSourceID { Text("已选中") }
+                    }.font(.caption)
                     if let detail = item.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
                     Text(item.capabilitySummary ?? "未初始化；确认信任并启用后读取平台与音质")
                         .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Button(item.isApproved ? "重新加载" : "信任并启用") { presentation.pendingApproval = item.id }
-                        if let address = item.sourceURL {
-                            Button("重新下载") { presentation.link = address; presentation.showsLinkPrompt = true }
+                        Button { presentation.beginBinding(item) } label: {
+                            Label(item.sourceURL == nil ? "绑定 URL" : "编辑 URL", systemImage: item.sourceURL == nil ? "link.badge.plus" : "pencil")
+                        }.accessibilityIdentifier("coda.customSource.bindURL.\(item.id)")
+                        if item.sourceURL != nil {
+                            Button { presentation.refresh(item.id) } label: { Label("刷新", systemImage: "arrow.clockwise") }
+                                .disabled(presentation.isImporting)
+                                .accessibilityIdentifier("coda.customSource.refresh.\(item.id)")
                         }
                         if let index = library.sources.firstIndex(where: { $0.id == item.id }) {
                             Button("上移") { move(index, index - 1) }.disabled(index == 0)
@@ -108,7 +133,7 @@ struct CodaCustomSourceSection: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-        } header: { Text("自定义音源") } footer: {
+        } header: { Text("自定义源管理") } footer: {
             Text("Coda 不提供、也不推荐任何音源，导入的脚本及其访问的服务由你自行选择并承担责任，请遵守所在地法律法规。")
         }
         .onAppear { provider = library.selectedProviderID ?? source?.providers.first?.id ?? "" }
@@ -147,18 +172,22 @@ struct CodaSourceFileImporter: ViewModifier {
     @State private var importing = false
     func body(content: Content) -> some View {
         content.fileImporter(isPresented: $presenting,
-            allowedContentTypes: [UTType(filenameExtension: "js") ?? .plainText], allowsMultipleSelection: false) { result in
+            allowedContentTypes: [UTType(filenameExtension: "js") ?? .plainText], allowsMultipleSelection: true) { result in
             guard !importing else { return }
             switch result {
             case .success(let urls):
-                guard let url = urls.first else { return }; importing = true
+                guard !urls.isEmpty else { return }; importing = true
                 Task { @MainActor in
                     defer { importing = false }
-                    do {
-                        try CodaDeviceMediaLibrary.shared.stageSourceFile(url)
-                        ToastCenter.shared.show("已导入，尚未执行；请确认信任后启用。")
+                    var imported = 0
+                    var failed = 0
+                    for url in urls {
+                        do { try CodaDeviceMediaLibrary.shared.stageSourceFile(url); imported += 1 }
+                        catch { failed += 1 }
                     }
-                    catch { ToastCenter.shared.show(error.localizedDescription) }
+                    // Per-file isolation: a bad file cannot suppress valid siblings;
+                    // never echo filenames, script content or addresses in errors.
+                    ToastCenter.shared.show("已导入 \(imported) 个，失败 \(failed) 个；尚未执行，请审核并信任后启用。")
                 }
             case .failure(let error): ToastCenter.shared.show(error.localizedDescription)
             }

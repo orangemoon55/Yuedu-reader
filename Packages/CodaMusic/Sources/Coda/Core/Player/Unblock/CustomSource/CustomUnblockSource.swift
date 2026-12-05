@@ -6,17 +6,20 @@ struct CustomUnblockSource: UnblockSource {
     let id = AudioSourceID.custom
     static let tokenOrder = ["128k", "192k", "320k", "ape", "wav", "flac", "flac24bit", "hires"]
     static func token(for quality: AudioQuality, declared: [String]) -> String {
-        let wanted: String
+        let lossless = ["flac", "wav", "ape", "320k", "192k", "128k"]
+        let hires = ["hires", "flac24bit"] + lossless
+        let preferred: [String]
         switch quality {
-        case .standard: wanted = "128k"
-        case .higher: wanted = "192k"
-        case .exhigh: wanted = "320k"
-        case .lossless: wanted = "flac"
-        case .hires, .jyeffect, .sky, .jymaster: wanted = "hires"
+        case .standard: preferred = ["128k"]
+        case .higher: preferred = ["192k", "128k"]
+        case .exhigh: preferred = ["320k", "192k", "128k"]
+        case .lossless: preferred = lossless
+        case .hires: preferred = hires
+        case .jyeffect: preferred = ["jyeffect", "atmos_plus", "atmos"] + hires
+        case .sky: preferred = ["sky", "spatial"] + hires
+        case .jymaster: preferred = ["jymaster", "master"] + hires
         }
-        let known = tokenOrder.filter(declared.contains)
-        guard !known.isEmpty, let limit = tokenOrder.firstIndex(of: wanted) else { return declared.first ?? wanted }
-        return known.last { tokenOrder.firstIndex(of: $0)! <= limit } ?? known[0]
+        return preferred.first(where: declared.contains) ?? tokenOrder.first(where: declared.contains) ?? declared.first ?? "128k"
     }
     func isAvailable() async -> Bool {
         await MainActor.run { CodaDeviceMediaLibrary.shared.sources.contains { $0.isEnabled && $0.isApproved } }
@@ -36,7 +39,7 @@ struct CustomUnblockSource: UnblockSource {
         guard let own, (try? CodaDeviceMediaLibrary.nativeLXMetadata(for: track, targetProvider: own)) != nil else { return nil }
         let session = PlaybackProviderSession(track.musicProvider)
         let library = CodaDeviceMediaLibrary.shared
-        let sources = library.sources.filter { $0.isEnabled && $0.isApproved }
+        let sources = library.fallbackSources
         var lastError: Error?
         for source in sources {
             for provider in platforms(for: query.origin, declared: source.providers.map(\.id)) {
@@ -44,7 +47,7 @@ struct CustomUnblockSource: UnblockSource {
                 do {
                     let lease = try library.lease(for: CodaCustomTrackReference(sourceID: source.id, provider: provider, musicInfoJSON: "{}"))
                     let matched: Track?
-                    if provider == own { matched = track }
+                    if provider == own || (query.origin == .qishui && provider == "sd") { matched = track }
                     else { matched = try await match(provider, query: query) }
                     try session.check(); try library.checkLease(lease)
                     guard let matched else { continue }
@@ -62,11 +65,12 @@ struct CustomUnblockSource: UnblockSource {
         return nil
     }
     static func platform(_ origin: MusicProvider) -> String? {
-        switch origin { case .netease: return "wy"; case .qq: return "tx"; case .kugou: return "kg"; case .qishui: return nil }
+        switch origin { case .netease: return "wy"; case .qq: return "tx"; case .kugou: return "kg"; case .qishui: return "qs" }
     }
     static func platforms(for origin: MusicProvider, declared: [String]) -> [String] {
         let own = platform(origin)
-        return ((own.map { [$0] } ?? []) + ["wy", "tx", "kg"].filter { $0 != own }).filter(declared.contains)
+        let aliases = origin == .qishui ? ["qs", "sd"] : (own.map { [$0] } ?? [])
+        return (aliases + ["wy", "tx", "kg"].filter { !aliases.contains($0) }).filter(declared.contains)
     }
     @MainActor private static func match(_ provider: String, query: UnblockQuery) async throws -> Track? {
         let tracks: [Track]

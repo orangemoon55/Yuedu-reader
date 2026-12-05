@@ -22,9 +22,9 @@ final class CodaDeviceMediaOfflineTests: XCTestCase {
             XCTAssertThrowsError(try CodaSourceManifest.providers(from: invalid))
         }
     }
-    func testUnsafeAndOversizedScriptAndInvalidUTF8Rejected() throws {
+    func testLargeScriptAcceptedUnsafeAndInvalidUTF8Rejected() throws {
         XCTAssertNoThrow(try CodaMediaPolicy.validateScript(script))
-        for invalid in ["", script + String(repeating: "x", count: CodaMediaPolicy.scriptLimit),
+        for invalid in ["",
                         script + ";const token = 'fixture-secret';",
                         script + ";const url='https://example.test/a?signature=fixture';",
                         script + ";document.cookie='fixture';"] {
@@ -33,7 +33,18 @@ final class CodaDeviceMediaOfflineTests: XCTestCase {
         let root = try directory(), file = root.appendingPathComponent("invalid.js")
         try Data([0xff, 0xfe]).write(to: file)
         XCTAssertThrowsError(try CodaMediaPolicy.readScript(file))
-        try Data((script + String(repeating: "x", count: CodaMediaPolicy.scriptLimit)).utf8).write(to: file)
+        let large = script + "/*" + String(repeating: "字", count: 400_000) + "*/"
+        XCTAssertNoThrow(try CodaMediaPolicy.validateScript(large))
+        try Data(large.utf8).write(to: file)
+        XCTAssertEqual(try CodaMediaPolicy.readScript(file), large)
+        let store = try CodaDeviceMediaStore(directory: root.appendingPathComponent("owned"))
+        let source = try store.stageSource(script: large, fallbackName: "Large local")
+        XCTAssertEqual(try store.script(for: source.id), large)
+        XCTAssertFalse(source.isEnabled)
+        XCTAssertFalse(source.isApproved)
+        try Data(large.utf8).write(to: root.appendingPathComponent("wrong.txt"))
+        XCTAssertThrowsError(try CodaMediaPolicy.readScript(root.appendingPathComponent("wrong.txt")))
+        try (Data(large.utf8) + Data([0xff])).write(to: file)
         XCTAssertThrowsError(try CodaMediaPolicy.readScript(file))
         XCTAssertThrowsError(try CodaMediaPolicy.readScript(root))
     }

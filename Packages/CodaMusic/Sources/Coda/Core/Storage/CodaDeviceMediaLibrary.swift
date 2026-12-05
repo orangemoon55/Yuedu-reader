@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 import Combine
 import AVFoundation
 import CryptoKit
@@ -13,6 +14,16 @@ final class CodaDeviceMediaLibrary: ObservableObject {
     @Published private(set) var selectedProviderID: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var sourceUpdateNotices: [String: String] = [:]
+    static let automaticSourceFallbackKey = "coda.deviceMedia.automaticSourceFallback"
+    @Published var automaticSourceFallback = UserDefaults.standard.object(forKey: CodaDeviceMediaLibrary.automaticSourceFallbackKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(automaticSourceFallback, forKey: Self.automaticSourceFallbackKey) }
+    }
+    /// Selected source first; stored ordering determines subsequent safe attempts.
+    var fallbackSources: [CodaSourceManifest] {
+        let enabled = sources.filter { $0.isEnabled && $0.isApproved }
+        let ordered = enabled.filter { $0.id == selectedSourceID } + enabled.filter { $0.id != selectedSourceID }
+        return automaticSourceFallback ? ordered : Array(ordered.prefix(1))
+    }
     private var store: CodaDeviceMediaStore?
     private var downloads: [UUID: (sourceID: String, task: Task<CodaEphemeralAudio, Error>)] = [:]
     private static let providerSelectionPrefix = "coda.deviceMedia.selectedLXProvider."
@@ -94,7 +105,7 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         case .netease: expected = "wy"
         case .qq: expected = "tx"
         case .kugou: expected = "kg"
-        case .qishui: throw CodaDeviceMediaError.unavailable
+        case .qishui: expected = targetProvider == "sd" ? "sd" : "qs"
         }
         guard targetProvider == expected, track.durationMS >= 0,
               track.durationMS <= 100_000_000_000 else { throw CodaDeviceMediaError.unavailable }
@@ -138,7 +149,11 @@ final class CodaDeviceMediaLibrary: ObservableObject {
                 guard CodaMediaPolicy.identifier(albumID) else { throw CodaDeviceMediaError.unavailable }
                 value["albumId"] = albumID
             }
-        case .qishui: throw CodaDeviceMediaError.unavailable
+        case .qishui:
+            guard let id = song?.qishui?.trackID, CodaMediaPolicy.identifier(id), id != "0" else {
+                throw CodaDeviceMediaError.unavailable
+            }
+            value["id"] = id; value["songmid"] = id
         }
         let json = try CodaMediaPolicy.canonicalMetadata(value)
         guard CodaMediaPolicy.safeMetadata(json) else { throw CodaDeviceMediaError.unsafeMetadata }
@@ -164,16 +179,37 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         refresh(); return source
     }
     /// Explicit user download only. It neither runs code nor visits embedded endpoints.
-    func importOnline(_ address: String) async throws {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
-              CodaSourceNetworkPolicy.allowedURL(url) else { throw CustomSourceStore.ImportError.invalidURL }
+    private func downloadSourceScript(_ url: URL) async throws -> String {
         let response = try await CodaPinnedHTTP.perform(url: url, method: "GET", headers: ["Accept": "text/javascript,text/plain"], body: nil)
         try Task.checkCancellation()
         guard let status = response["statusCode"] as? Int, (200..<300).contains(status),
-              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.scriptLimit else {
+              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.remoteScriptDownloadLimit else {
             throw CustomSourceStore.ImportError.download
         }
+        try CodaMediaPolicy.validateScript(script)
+        return script
+    }
+    func importOnline(_ address: String) async throws {
+        let url = try CustomSourceStore.scriptURL(address)
+        let script = try await downloadSourceScript(url)
         _ = try importScript(script, name: url.deletingPathExtension().lastPathComponent, sourceURL: url.absoluteString)
+    }
+    func bindSourceURL(_ id: String, address: String?) throws {
+        try requireStore().bindSourceURL(id, address: address); refresh()
+    }
+    /// Returns false for identical bytes. Changed content retains identity but is
+    /// disabled/unapproved; no download path can silently re-grant script trust.
+    @discardableResult
+    func refreshSource(_ id: String) async throws -> Bool {
+        let store = try requireStore()
+        guard let expected = store.manifest.sources.first(where: { $0.id == id }),
+              let address = expected.sourceURL else { throw CodaDeviceMediaError.unavailable }
+        let script = try await downloadSourceScript(CustomSourceStore.scriptURL(address))
+        try Task.checkCancellation()
+        let changed = try store.refreshSource(expected, script: script)
+        refresh()
+        if changed { sourceUpdateNotices[id] = nil }
+        return changed
     }
     func exportSources() throws -> String {
         let store = try requireStore()
@@ -281,7 +317,19 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         let object = raw as? [String: Any]
         guard let list = raw as? [[String: Any]] ?? object?["list"] as? [[String: Any]] ?? object?["data"] as? [[String: Any]] else { throw CodaDeviceMediaError.unsafeMetadata }
         var seen = Set<String>()
-        return try list.prefix(100).compactMap { value in
+        return try list.prefix(100).compactMap { item in
+            var value = item
+            // Some adapters return an ephemeral row ID plus a real provider ID
+            // in meta. Persist only that real identity, never timestamp row IDs,
+            // artwork URLs, headers or the entire plugin-controlled meta object.
+            let platform = provider == "mg" ? "mg" : provider == "kw" ? "kw" : provider
+            if let meta = item["meta"] as? [String: Any], let own = meta[platform] as? [String: Any],
+               let rawID = own["id"], let id = Self.searchIdentifier(rawID) {
+                value["id"] = id
+                if provider == "mg" { value["copyrightId"] = id }
+            }
+            if provider == "mg" || provider == "kw", let id = value["id"] as? String,
+               id.hasPrefix(provider + "_") { return nil }
             // Keep only stable LX identifiers and metadata, never artwork/URL/header blobs.
             let json = try CodaMediaPolicy.canonicalMetadata(value)
             guard CodaMediaPolicy.safeMetadata(json),
@@ -293,6 +341,16 @@ final class CodaDeviceMediaLibrary: ObservableObject {
             let album = value["albumName"] as? String ?? value["album"] as? String ?? ""
             return Track(deviceName: title, artist: String(artist.prefix(250)), album: String(album.prefix(250)), duration: 0, localID: nil, custom: ref)
         }
+    }
+    private static func searchIdentifier(_ value: Any) -> String? {
+        let text: String
+        if let string = value as? String { text = string }
+        else if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+                number.doubleValue.isFinite, number.doubleValue > 0,
+                number.doubleValue <= 9_007_199_254_740_991,
+                number.doubleValue.rounded() == number.doubleValue { text = number.stringValue }
+        else { return nil }
+        return CodaMediaPolicy.identifier(text) && text != "0" ? text : nil
     }
     /// Build the transient official LX shape from already validated, same-source metadata.
     /// Empty compatibility fields never enter the persisted reference or carry URLs/headers.
@@ -364,8 +422,9 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         let mapped: [(String, AudioQuality)] = [
             ("128k", .standard), ("192k", .higher), ("320k", .exhigh),
             ("ape", .lossless), ("wav", .lossless), ("flac", .lossless),
-            ("flac24bit", .hires), ("hires", .hires), ("jyeffect", .hires),
-            ("sky", .hires), ("jymaster", .hires),
+            ("flac24bit", .hires), ("hires", .hires), ("jyeffect", .jyeffect),
+            ("atmos", .jyeffect), ("atmos_plus", .jyeffect),
+            ("sky", .sky), ("spatial", .sky), ("jymaster", .jymaster), ("master", .jymaster),
         ]
         var options: [AudioQualityOption] = []
         var seen = Set<AudioQuality>()
