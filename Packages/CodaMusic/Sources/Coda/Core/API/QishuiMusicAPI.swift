@@ -406,8 +406,7 @@ final class QishuiMusicAPI: ObservableObject {
     }
 
     func recommendedPlaylists(limit: Int) async throws -> [ProviderPlaylist] {
-        let body = try await request(path: "/luna/discover/mix", payload: ["count": min(50, max(1, limit))])
-        return try Self.discoveryPlaylists(in: body, limit: limit)
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     private static let chartQuery = [
@@ -427,26 +426,7 @@ final class QishuiMusicAPI: ObservableObject {
     }
 
     func charts() async throws -> [ProviderPlaylist] {
-        let body = try? await request(host: .pc, path: "/luna/pc/discover", query: Self.chartQuery,
-                                      payload: [:], cookie: "")
-        try Task.checkCancellation()
-        let blocks = body?["blocks"] as? [[String: Any]] ?? []
-        let charts = blocks.filter { Self.string($0["type"]) == "discover_top_song_list" }
-            .flatMap { $0["inner_block"] as? [[String: Any]] ?? [] }
-        let discovered = charts.compactMap { block -> ProviderPlaylist? in
-            guard Self.string(block["type"]) == "discover_track_top_list",
-                  let id = Int(Self.string(block["inner_block_id"])), id > 0,
-                  let title = block["title"] as? String, !title.isEmpty else { return nil }
-            let resources = Self.discoveryResources(block)
-            let cover = Self.knownCharts.first { $0.id == id }?.coverURL ?? resources.lazy.compactMap { resource in
-                let entity = resource["entity"] as? [String: Any]
-                let ranked = entity?["ranked_track"] as? [String: Any]
-                return Self.song(ranked?["track"] as? [String: Any])?.coverURL
-            }.first
-            return ProviderPlaylist(id: id, name: title, coverURL: cover, trackCount: resources.count, source: .qishui)
-        }
-        var seen = Set<Int>()
-        return (discovered + Self.knownCharts).filter { seen.insert($0.id).inserted }
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     struct ChartEntry {
@@ -455,42 +435,16 @@ final class QishuiMusicAPI: ObservableObject {
     }
 
     func chartEntries(id: Int) async throws -> [ChartEntry] {
-        let body = try await request(host: .pc, path: "/luna/pc/charts/\(id)", query: Self.chartQuery, cookie: "")
-        guard let chart = body["chart"] as? [String: Any],
-              let rows = chart["track_ranks"] as? [[String: Any]] else { throw QishuiError.invalidResponse }
-        return rows.enumerated().compactMap { index, row in
-            guard let song = Self.song(row["track"] as? [String: Any]) else { return nil }
-            let rank = row["rank"] as? [String: Any]
-            let delta = Int(Self.string(rank?["rank_delta"])).flatMap { (0...rows.count).contains($0) ? $0 : nil } ?? 0
-            let position = index + 1
-            let previousRank: Int?
-            switch Self.string(rank?["rank_type"]) {
-            case "up": previousRank = position + delta
-            case "down": previousRank = max(1, position - delta)
-            case "equal": previousRank = position
-            case "new": previousRank = 0
-            default: previousRank = nil
-            }
-            return ChartEntry(song: song, previousRank: previousRank)
-        }
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     func discoveryRadios() async throws -> [ProviderPlaylist] {
-        let (blocks, _) = try await pcDiscoveryMix(channel: -2)
-        var seen = Set<Int>()
-        return blocks.flatMap(Self.discoveryResources).compactMap(Self.radioCard)
-            .filter { seen.insert($0.id).inserted }
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     func discoveryPlaylists(excluding exposureIDs: [UInt64]) async throws
         -> (items: [ProviderPlaylist], exposureIDs: [UInt64], hasMore: Bool) {
-        let (blocks, hasMore) = try await pcDiscoveryMix(channel: 0, exposureIDs: exposureIDs)
-        var seen = Set<Int>()
-        let items = blocks.flatMap { [$0] + Self.discoveryResources($0) }.compactMap { resource in
-            Self.playlist((resource["entity"] as? [String: Any])?["playlist"] as? [String: Any])
-        }.filter { seen.insert($0.id).inserted }
-        let ids = blocks.compactMap { UInt64(Self.string($0["inner_block_id"])) }
-        return (items, ids, hasMore)
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     private func pcDiscoveryMix(channel: Int, exposureIDs: [UInt64] = []) async throws

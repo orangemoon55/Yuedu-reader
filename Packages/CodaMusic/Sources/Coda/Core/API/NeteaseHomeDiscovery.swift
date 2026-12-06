@@ -124,12 +124,7 @@ extension NeteaseAPI {
 
     static func homeDiscovery(refresh: Bool = false, using client: NeteaseClient = .shared) async throws
         -> [HomeDiscoverySlot: HomeDiscoveryContent] {
-        if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.homeDiscovery() }
-        try MusicProviderContext.shared.requireNetease()
-        let ticket = MusicProviderContext.shared.ticket
-        let data = try await client.eapi("/homepage/block/page", ["refresh": refresh])
-        try MusicProviderContext.shared.check(ticket)
-        return try decodeHomeDiscovery(data)
+        return try await CodaYingxiaCatalog.home(provider: MusicProviderContext.shared.current)
     }
 
     struct HomeTopSongsResponse: Decodable { let data: [Track] }
@@ -137,14 +132,8 @@ extension NeteaseAPI {
     /// Same discovery/new/songs source as MeloX's regional fallback.
     /// areaId: 0 all, 7 Chinese, 96 Western, 8 Japanese, 16 Korean.
     static func homeTopSongs(areaID: Int, using client: NeteaseClient = .shared) async throws -> [Track] {
-        if MusicProviderContext.shared.current != .netease {
-            guard areaID == 0 else { throw MusicProviderError.unsupported }
-            return try await PlatformMusicAPI.shared.recommendations()
-        }
-        try MusicProviderContext.shared.requireNetease()
-        let ticket = MusicProviderContext.shared.ticket
-        let data = try await client.eapi("/v1/discovery/new/songs", ["areaId": areaID, "total": true])
-        try MusicProviderContext.shared.check(ticket)
-        return try client.decoded(HomeTopSongsResponse.self, from: data).data.filter { $0.id > 0 }
+        // No authoritative regional/new-song API exists in the pinned Yingxia
+        // facade. Never silently fall back to the replaced Coda discovery API.
+        throw CodaYingxiaCatalog.Failure.unsupportedSearch
     }
 }

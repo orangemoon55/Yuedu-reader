@@ -762,7 +762,8 @@ final class PlaybackEngine: @unchecked Sendable {
     /// parameter exists so the stream path cannot silently diverge from the
     /// file path if that ever changes.
     func startStreaming(from remote: URL, formatHint: String?, writingTo partURL: URL,
-                        on deck: Deck, trimDB: Double = 0) {
+                        on deck: Deck, trimDB: Double = 0, headers: [String: String] = [:],
+                        validateRequest: (@Sendable () async throws -> Void)? = nil) {
         queue.async {
             let state = self.deckStates[deck]!
             self.invalidateTransitionLocked(touching: deck)
@@ -770,7 +771,7 @@ final class PlaybackEngine: @unchecked Sendable {
             state.trim = LoudnessCompensation.gain(fromDB: trimDB)
             let loader = ProgressiveLoader(remoteURL: remote, formatHint: formatHint,
                                            partURL: partURL, output: self.graphFormat,
-                                           queue: self.queue)
+                                           queue: self.queue, headers: headers, validateRequest: validateRequest)
             state.source = .stream(loader)
             self.returnToServiceLocked(state)
             self.trace.record(.scheduleBuffer, state.traceDeck, .startStream,

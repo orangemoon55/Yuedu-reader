@@ -105,13 +105,17 @@ enum MusicPlaybackRouting {
         }
     }
 
-    /// Public queues remain homogeneous, but are validated by each row's source
-    /// rather than by the unrelated provider currently being browsed.
+    /// Every occurrence is resolved against its own identity. Public platform
+    /// tracks may share a queue; device media remains isolated to one scope.
     static func validateQueue(_ tracks: [Track], startAt: Track? = nil) throws -> MusicProvider {
         guard let first = tracks.first else { throw MusicProviderError.missingTrack }
         for track in tracks { try validate(track) }
         let provider = first.musicProvider
-        guard tracks.allSatisfy({ $0.deviceQueueScope == first.deviceQueueScope }) else { throw MusicProviderError.unsupported }
+        if tracks.contains(where: { $0.isDeviceMedia }) {
+            guard tracks.allSatisfy({ $0.isDeviceMedia && $0.deviceQueueScope == first.deviceQueueScope }) else {
+                throw MusicProviderError.unsupported
+            }
+        }
         if let startAt,
            !tracks.contains(where: { $0.musicIdentity == startAt.musicIdentity && $0.id == startAt.id }) {
             throw MusicProviderError.missingTrack
@@ -133,34 +137,17 @@ enum MusicPlaybackRouting {
             return try await CodaDeviceMediaLibrary.shared.qualityOptions(ref, durationMS: track.durationMS)
         }
         if track.localAudioID != nil { return [] }
-        let session = PlaybackProviderSession(track.musicProvider)
-        let result: [AudioQualityOption]
-        if track.musicProvider == .netease {
-            result = try await netease(track.id, .netease)
-        } else {
-            result = try await platform(track.id, track.musicProvider)
-        }
-        try session.check()
-        return result
+        return try await CodaYingxiaPlayback.qualityOptions(for: track)
     }
 
     static func preferredURL(for track: Track, quality: AudioQuality, alwaysHighest: Bool) async throws -> SongURLData? {
         try validate(track)
         guard !track.isDeviceMedia else { throw MusicProviderError.unsupported }
-        let session = PlaybackProviderSession(track.musicProvider)
-        PlatformMusicAPI.shared.restore(track)
-        let result = try await NeteaseAPI.preferredSongURL(id: track.id, quality: quality,
-            alwaysHighest: alwaysHighest, playbackProvider: track.musicProvider)
-        try session.check()
-        return result
+        return try await CodaYingxiaPlayback.select(track)
     }
     static func url(for track: Track, level: String) async throws -> SongURLData? {
         try validate(track)
         guard !track.isDeviceMedia else { throw MusicProviderError.unsupported }
-        let session = PlaybackProviderSession(track.musicProvider)
-        PlatformMusicAPI.shared.restore(track)
-        let result = try await NeteaseAPI.songURL(ids: [track.id], level: level, playbackProvider: track.musicProvider).first
-        try session.check()
-        return result
+        return try await CodaYingxiaPlayback.select(track)
     }
 }

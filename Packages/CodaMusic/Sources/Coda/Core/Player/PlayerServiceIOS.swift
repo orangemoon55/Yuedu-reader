@@ -2,6 +2,7 @@
 import Combine
 import AVFoundation
 import Foundation
+import YingxiaMusic
 import UIKit
 
 enum RepeatMode: String, CaseIterable {
@@ -12,6 +13,24 @@ enum RepeatMode: String, CaseIterable {
         case .off: return .all
         case .all: return .one
         case .one: return .off
+        }
+    }
+}
+
+enum PlaybackSourceChoice: Hashable {
+    case platform
+    case imported(String)
+}
+
+
+private enum PlaybackSourceSwitchError: LocalizedError {
+    case platformUnavailable, sourceUnavailable, noPlayableMatch, trialOnly
+    var errorDescription: String? {
+        switch self {
+        case .platformUnavailable: return "平台暂未返回可播放地址，继续原音源播放"
+        case .sourceUnavailable: return "所选音源未启用、未批准或已被移除"
+        case .noPlayableMatch: return "所选音源未找到匹配的完整可播放资源，继续原音源播放"
+        case .trialOnly: return "所选平台仅返回试听资源，继续原音源完整播放"
         }
     }
 }
@@ -153,6 +172,10 @@ final class PlayerService: ObservableObject {
         }
     }
     @Published private(set) var isSwitchingAudioQuality = false
+    @Published private(set) var isSwitchingPlaybackSource = false
+    @Published private(set) var playbackSpeed: Float = 1
+    static let playbackSpeedOptions: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    private static let playbackSpeedDefaultsKey = "player.playbackSpeed"
     private var isReplacingQualityStream = false
     /// The quality title of the third-party stream, with its bitrate.
     @Published private(set) var externalQualityTitle: String?
@@ -213,10 +236,18 @@ final class PlayerService: ObservableObject {
     /// The list the player is walking through (shuffled or ordered).
     var activeQueue: [Track] { shuffleEnabled ? shuffledQueue : queue }
 
+    /// Earlier occurrences remain visible in the complete playback list.
+    var queueHistoryTracks: [Track] {
+        guard !isFMMode, currentIndex >= 0, activeQueue.indices.contains(currentIndex) else { return [] }
+        let playingQueueRow = activeQueue[currentIndex].musicIdentity == currentTrack?.musicIdentity
+            && activeQueue[currentIndex].id == currentTrack?.id
+        return Array(activeQueue.prefix(currentIndex + (playingQueueRow ? 0 : 1)))
+    }
+
     var upcomingTracks: [Track] {
         guard !activeQueue.isEmpty, currentIndex >= 0 else { return playNextList }
         let rest = activeQueue.suffix(from: min(currentIndex + 1, activeQueue.count))
-        return playNextList + Array(rest.prefix(200))
+        return playNextList + Array(rest)
     }
 
     var hasCurrentTrack: Bool { currentTrack != nil }
@@ -270,34 +301,301 @@ final class PlayerService: ObservableObject {
     private var seekCompletion: (@MainActor () -> Void)?
     private var clockSampling: Task<Void, Never>?
     private var lyricsResync: Task<Void, Never>?
+    @Published private var activeYingxiaSelection: CodaYingxiaPlayback.Prepared?
     private var streamCache: StreamingAudioCacheWriter?
     private var audioCacheLease: UUID?
     private var engineInstallationID = UUID()
     private var resolveGeneration = 0
     private var customMediaFile: CodaEphemeralAudio?
-    private var customAcquisition: CodaSourceAcquisition?
+    /// The actual serving binding, independent of the queue's original identity.
+    @Published private(set) var activeCustomSourceReference: CodaCustomTrackReference?
+    private var customAcquisition: CodaSourceAcquisition? {
+        didSet { activeCustomSourceReference = customAcquisition?.reference }
+    }
     /// Identity of the currently serving custom acquisition, not browse selection.
     var activeCustomQualityIdentity: ObjectIdentifier? {
         guard let acquisition = customAcquisition,
-              (currentTrack?.customSource == acquisition.reference || currentUnblockSourceID == .custom),
+              (currentTrack?.customSource != nil || currentUnblockSourceID == .custom),
               isCurrentPlaybackResolution(resolveGeneration) else { return nil }
         return ObjectIdentifier(acquisition)
     }
 
-    func activeCustomQualityOptions() async -> [AudioQualityOption] {
-        guard let acquisition = customAcquisition, let identity = activeCustomQualityIdentity,
-              let track = currentTrack else { return [] }
+    /// Actual installed Yingxia capability, separate from queue/custom-track identity.
+    var activePlaybackQualityIdentity: UUID? {
+        guard let entry = activeYingxiaSelection,
+              currentTrack?.musicIdentity == entry.identity,
+              isCurrentPlaybackResolution(resolveGeneration) else { return nil }
+        do { try entry.checkAuthority(); return entry.id } catch { return nil }
+    }
+
+    var activePlaybackLXSourceID: String? {
+        guard activePlaybackQualityIdentity != nil else { return nil }
+        return activeYingxiaSelection?.lxSourceID
+    }
+
+    func activePlaybackQualityOptionsForSelection() async throws -> [AudioQualityOption] {
+        guard let identity = activePlaybackQualityIdentity, let entry = activeYingxiaSelection,
+              let track = currentTrack else { throw PlaybackSourceSwitchError.sourceUnavailable }
         let generation = resolveGeneration
+        try entry.checkAuthority()
+        let result = try await CodaYingxiaPlayback.qualityOptions(for: track, sourceID: entry.lxSourceID)
+        try entry.checkAuthority()
+        guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity,
+              activePlaybackQualityIdentity == identity else { throw CancellationError() }
+        return result
+    }
+
+    func activeCustomQualityOptions() async -> [AudioQualityOption] {
+        (try? await activeCustomQualityOptionsForSelection()) ?? []
+    }
+
+    func activeCustomQualityOptionsForSelection() async throws -> [AudioQualityOption] {
+        guard let acquisition = customAcquisition, let identity = activeCustomQualityIdentity,
+              let track = currentTrack else { throw PlaybackSourceSwitchError.sourceUnavailable }
+        let generation = resolveGeneration
+        try acquisition.check()
+        let result = try await CodaDeviceMediaLibrary.shared.qualityOptions(
+            acquisition.reference, durationMS: track.durationMS)
+        try acquisition.check()
+        guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity,
+              currentTrack?.id == track.id, customAcquisition === acquisition,
+              activeCustomQualityIdentity == identity else { throw CancellationError() }
+        return result
+    }
+
+    func setPlaybackSpeed(_ speed: Float) {
+        guard Self.playbackSpeedOptions.contains(where: { abs($0 - speed) < 0.001 }) else { return }
+        playbackSpeed = speed
+        engine.setPlaybackRate(speed)
+        UserDefaults.standard.set(Double(speed), forKey: Self.playbackSpeedDefaultsKey)
+        updateLyricsCursor(at: livePlaybackTime)
+        lyricsCursor.seekRevision &+= 1
+        NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? Double(speed) : 0)
+    }
+
+    /// Resolve and install the selected source while retaining the current item
+    /// until a replacement stream/file has actually been acquired.
+    func switchPlaybackSource(to choice: PlaybackSourceChoice) async {
+        guard !isSwitchingPlaybackSource, !isSwitchingAudioQuality, let track = currentTrack,
+              track.localAudioID == nil, engine.hasCurrentItem, !isBuffering else { return }
+        guard networkState.connected else {
+            ToastCenter.shared.show("切换音源需要网络连接")
+            return
+        }
+        if case .platform = choice {
+            guard track.customSource == nil else {
+                ToastCenter.shared.show("本机绑定音源没有可用的平台原始流")
+                return
+            }
+            if activePlaybackLXSourceID == nil, currentUnblockSourceID == nil, customAcquisition == nil, unblockSource == nil,
+               audioCacheLease == nil, offlinePlaybackLease == nil { return }
+        }
+        if case .imported(let sourceID) = choice,
+           activePlaybackLXSourceID == sourceID ||
+            (currentUnblockSourceID == .custom && activeCustomSourceReference?.sourceID == sourceID) { return }
+
+        let generation = resolveGeneration
+        let originalInstallation = engineInstallationID
+        let scope = offlineAccountScope
+        var position = livePlaybackTime
+        var snapshot = PlaybackSourceSnapshot(url: engine.sourceURL, acquisition: customAcquisition,
+            sourceID: currentUnblockSourceID, sourceName: unblockSource, qualityTitle: externalQualityTitle,
+            externalBitrate: externalBitrate, servedQuality: servedQuality,
+            qishuiQuality: servedQishuiQualityOption, reportingBitrate: reportingBitrate,
+            isTrial: isTrial, duration: duration, position: position,
+            cacheLease: audioCacheLease, offlineLease: offlinePlaybackLease,
+            yingxiaSelection: activeYingxiaSelection)
+        isSwitchingPlaybackSource = true
+        var replacementStarted = false
+        // Detach only at the actual replacement boundary, retaining the original
+        // file until a new deck commits or its rollback takes ownership.
+        var ownsPreviousLeases = false
+        defer {
+            isSwitchingPlaybackSource = false; isReplacingQualityStream = false
+            if ownsPreviousLeases { releasePlaybackSourceLeases(snapshot) }
+        }
+
         do {
-            try acquisition.check()
-            let result = try await CodaDeviceMediaLibrary.shared.qualityOptions(
-                acquisition.reference, durationMS: track.durationMS)
-            try acquisition.check()
+            switch choice {
+            case .platform:
+                guard let data = try await MusicPlaybackRouting.preferredURL(for: track,
+                    quality: SettingsManager.shared.preferredPlaybackQuality,
+                    alwaysHighest: SettingsManager.shared.alwaysHighestAudioQuality),
+                    let rawURL = data.url, let url = track.playbackURL(rawURL) else {
+                    throw PlaybackSourceSwitchError.platformUnavailable
+                }
+                guard generation == resolveGeneration, currentTrack?.id == track.id,
+                      currentTrack?.musicIdentity == track.musicIdentity,
+                      originalInstallation == engineInstallationID, scope == offlineAccountScope,
+                      !Task.isCancelled, isCurrentPlaybackResolution(generation) else { return }
+                position = livePlaybackTime
+                snapshot.position = position
+                audioCacheLease = nil; offlinePlaybackLease = nil
+                ownsPreviousLeases = true
+                guard data.freeTrialInfo == nil || snapshot.isTrial else {
+                    // No new deck was started; return the detached ownership.
+                    audioCacheLease = snapshot.cacheLease; offlinePlaybackLease = snapshot.offlineLease
+                    ownsPreviousLeases = false
+                    throw PlaybackSourceSwitchError.trialOnly
+                }
+                customAcquisition = nil; customMediaFile = nil
+                currentUnblockSourceID = nil; unblockSource = nil
+                externalQualityTitle = nil; externalBitrate = nil
+                servedQuality = data.resolvedAudioQuality?.rawValue ?? data.level
+                servedQishuiQualityOption = track.platformSong?.source == .qishui ? data.qishuiQualityOption : nil
+                reportingBitrate = data.br > 0 ? data.br / 1000 : nil
+                isTrial = data.freeTrialInfo != nil
+                isReplacingQualityStream = true
+                replacementStarted = true
+                let result = await installResolvedAsset(AVURLAsset(url: url), for: track,
+                    generation: generation, durationMS: data.time, remoteURL: url, resumeAt: position)
+                guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
+                if case .loaded = result {
+                    replacementStarted = false
+                    scheduleLyricsResync(); persistState()
+                    return
+                }
+                if case .superseded = result { return }
+
+            case .imported(let sourceID):
+                guard let selectedSource = CodaDeviceMediaLibrary.shared.sources.first(where: {
+                    $0.id == sourceID && $0.isEnabled && $0.isApproved
+                        && $0.providers.contains(where: { $0.actions.contains("musicUrl") })
+                }) else { throw PlaybackSourceSwitchError.sourceUnavailable }
+                if !track.isDeviceMedia {
+                    let data = try await CodaYingxiaPlayback.select(track, sourceID: selectedSource.id)
+                    try CodaYingxiaPlayback.check(data)
+                    guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity,
+                          originalInstallation == engineInstallationID, scope == offlineAccountScope,
+                          !Task.isCancelled, isCurrentPlaybackResolution(generation),
+                          let address = data.url, let url = URL(string: address) else { return }
+                    position = livePlaybackTime; snapshot.position = position
+                    audioCacheLease = nil; offlinePlaybackLease = nil; ownsPreviousLeases = true
+                    customAcquisition = nil; customMediaFile = nil; currentUnblockSourceID = nil
+                    unblockSource = CodaYingxiaPlayback.sourceName(data)
+                    externalQualityTitle = nil; externalBitrate = nil; servedQishuiQualityOption = nil
+                    servedQuality = data.resolvedAudioQuality?.rawValue ?? data.level
+                    reportingBitrate = data.br > 0 ? data.br / 1000 : nil; isTrial = false
+                    isReplacingQualityStream = true; replacementStarted = true
+                    let result = await installResolvedAsset(try CodaYingxiaPlayback.asset(url, for: track),
+                        for: track, generation: generation, durationMS: data.time, remoteURL: url, resumeAt: position)
+                    guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity else { return }
+                    if case .loaded = result {
+                        replacementStarted = false; scheduleLyricsResync(); persistState(); return
+                    }
+                    if case .superseded = result { return }
+                    break
+                }
+                guard let acquisition = try await CustomUnblockSource.acquireForPlayback(track,
+                    quality: SettingsManager.shared.preferredPlaybackQuality,
+                    alwaysHighest: SettingsManager.shared.alwaysHighestAudioQuality,
+                    sourceID: selectedSource.id) else { throw PlaybackSourceSwitchError.noPlayableMatch }
+                try acquisition.check()
+                guard generation == resolveGeneration, currentTrack?.id == track.id,
+                      currentTrack?.musicIdentity == track.musicIdentity,
+                      originalInstallation == engineInstallationID, scope == offlineAccountScope,
+                      !Task.isCancelled, isCurrentPlaybackResolution(generation) else { return }
+                position = livePlaybackTime
+                snapshot.position = position
+                audioCacheLease = nil; offlinePlaybackLease = nil
+                ownsPreviousLeases = true
+                customAcquisition = acquisition; customMediaFile = acquisition.media
+                currentUnblockSourceID = .custom
+                unblockSource = selectedSource.name
+                externalQualityTitle = acquisition.title
+                externalBitrate = acquisition.bitrate
+                servedQuality = acquisition.quality?.rawValue
+                servedQishuiQualityOption = nil
+                reportingBitrate = acquisition.bitrate.map { $0 / 1000 }
+                isTrial = false
+                isReplacingQualityStream = true
+                replacementStarted = true
+                let result = await installResolvedAsset(AVURLAsset(url: acquisition.media.url), for: track,
+                    generation: generation, durationMS: track.durationMS, resumeAt: position)
+                guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
+                if case .loaded = result {
+                    replacementStarted = false
+                    scheduleLyricsResync(); persistState()
+                    return
+                }
+                if case .superseded = result { return }
+            }
+
+            if replacementStarted {
+                ownsPreviousLeases = false
+                let restored = await restorePlaybackSource(snapshot, track: track, generation: generation)
+                replacementStarted = false
+                if generation == resolveGeneration, currentTrack?.id == track.id {
+                    ToastCenter.shared.show(restored ? "切换未成功，已恢复原音源" : "音源切换失败，请重试播放")
+                }
+            }
+        } catch {
+            guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
+            if replacementStarted {
+                ownsPreviousLeases = false
+                _ = await restorePlaybackSource(snapshot, track: track, generation: generation)
+                replacementStarted = false
+            }
             guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity,
-                  currentTrack?.id == track.id, customAcquisition === acquisition,
-                  activeCustomQualityIdentity == identity else { return [] }
-            return result
-        } catch { return [] }
+                  !Task.isCancelled else { return }
+            if let mediaError = error as? CodaDeviceMediaError, case .unavailable = mediaError {
+                ToastCenter.shared.show(PlaybackSourceSwitchError.noPlayableMatch.localizedDescription)
+            } else { ToastCenter.shared.show(error.localizedDescription) }
+        }
+    }
+
+    private func releasePlaybackSourceLeases(_ snapshot: PlaybackSourceSnapshot) {
+        if let lease = snapshot.cacheLease { releaseAudioCacheLease(lease) }
+        if let lease = snapshot.offlineLease { Task { try? await OfflineStore.shared.release(lease) } }
+    }
+
+    /// Consumes the retained leases exactly once: either returns them to the
+    /// restored deck or releases them if this transaction has been superseded.
+    private func restorePlaybackSource(_ snapshot: PlaybackSourceSnapshot, track: Track, generation: Int) async -> Bool {
+        guard generation == resolveGeneration, currentTrack?.id == track.id,
+              currentTrack?.musicIdentity == track.musicIdentity else {
+            releasePlaybackSourceLeases(snapshot)
+            return false
+        }
+        if let acquisition = snapshot.acquisition, (try? acquisition.check()) == nil {
+            releasePlaybackSourceLeases(snapshot)
+            return false
+        }
+        guard let url = snapshot.acquisition?.media.url ?? snapshot.url else {
+            releasePlaybackSourceLeases(snapshot)
+            isPlaying = false
+            return false
+        }
+        customAcquisition = snapshot.acquisition
+        customMediaFile = snapshot.acquisition?.media
+        currentUnblockSourceID = snapshot.sourceID
+        unblockSource = snapshot.sourceName
+        externalQualityTitle = snapshot.qualityTitle
+        externalBitrate = snapshot.externalBitrate
+        servedQuality = snapshot.servedQuality
+        servedQishuiQualityOption = snapshot.qishuiQuality
+        reportingBitrate = snapshot.reportingBitrate
+        isTrial = snapshot.isTrial
+        duration = snapshot.duration
+        // Keep the latest play/pause intent, including controls used while resolving.
+        let restoreDuration = snapshot.duration > 0 ? Int(snapshot.duration * 1000) : track.durationMS
+        let remoteURL = snapshot.acquisition == nil && snapshot.sourceID == nil
+            && snapshot.sourceName == nil && !url.isFileURL ? url : nil
+        let result = await installResolvedAsset(AVURLAsset(url: url), for: track, generation: generation,
+            durationMS: restoreDuration > 0 ? restoreDuration : nil, remoteURL: remoteURL,
+            cacheLease: snapshot.cacheLease, offlineLease: snapshot.offlineLease,
+            resumeAt: snapshot.position, preparedSelection: snapshot.yingxiaSelection)
+        guard generation == resolveGeneration, currentTrack?.musicIdentity == track.musicIdentity else { return false }
+        switch result {
+        case .loaded:
+            scheduleLyricsResync(); persistState()
+            return true
+        case .failed:
+            isPlaying = false
+            return false
+        case .superseded:
+            return false
+        }
     }
 
     private var sourceTrustObservation: AnyCancellable?
@@ -357,11 +655,30 @@ final class PlayerService: ObservableObject {
         case superseded
     }
 
+    private struct PlaybackSourceSnapshot {
+        let url: URL?
+        let acquisition: CodaSourceAcquisition?
+        let sourceID: AudioSourceID?
+        let sourceName: String?
+        let qualityTitle: String?
+        let externalBitrate: Int?
+        let servedQuality: String?
+        let qishuiQuality: AudioQualityOption?
+        let reportingBitrate: Int?
+        let isTrial: Bool
+        let duration: TimeInterval
+        var position: TimeInterval
+        let cacheLease: UUID?
+        let offlineLease: OfflinePlaybackLease?
+        let yingxiaSelection: CodaYingxiaPlayback.Prepared?
+    }
+
     private init() {
         sourceTrustObservation = NotificationCenter.default.publisher(for: CodaDeviceMediaLibrary.sourceRevokedNotification)
             .sink { [weak self] notification in
                 guard let self, let sourceID = notification.object as? String,
-                      self.customAcquisition?.lease.sourceID == sourceID || self.currentTrack?.customSource?.sourceID == sourceID else { return }
+                      self.customAcquisition?.lease.sourceID == sourceID || self.currentTrack?.customSource?.sourceID == sourceID
+                        || self.activeYingxiaSelection?.lease?.sourceID == sourceID else { return }
                 self.revokeCustomPlayback()
             }
         sleepTimer.onDeadlineReached = { [weak self] in
@@ -372,6 +689,9 @@ final class PlayerService: ObservableObject {
         volume = UIDevice.current.userInterfaceIdiom == .pad
             ? 1 : (UserDefaults.standard.object(forKey: "player.volume") as? Float ?? 0.8)
         engine.volume = volume
+        let storedSpeed = Float(UserDefaults.standard.double(forKey: Self.playbackSpeedDefaultsKey))
+        playbackSpeed = Self.playbackSpeedOptions.first(where: { abs($0 - storedSpeed) < 0.001 }) ?? 1
+        engine.setPlaybackRate(playbackSpeed)
         repeatMode = UserDefaults.standard.string(forKey: "player.repeat")
             .flatMap(RepeatMode.init) ?? .off
 
@@ -477,7 +797,7 @@ final class PlayerService: ObservableObject {
             guard shouldResume, ReadccHostBridge.audio.owner == .coda else { return }
             engine.play()
             isPlaying = engine.state == .playing || engine.state == .loading
-            NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? 1 : 0)
+            NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? Double(playbackSpeed) : 0)
         @unknown default:
             break
         }
@@ -679,7 +999,7 @@ final class PlayerService: ObservableObject {
             isPlaying = engine.state == .playing || engine.state == .loading
             if isPlaying { scrobbleStartIfNeeded() }
         }
-        NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? 1 : 0)
+        NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? Double(playbackSpeed) : 0)
     }
 
     func pause() {
@@ -788,7 +1108,7 @@ final class PlayerService: ObservableObject {
     /// Resolve first while the old stream keeps playing. Only swap after a
     /// usable URL arrives; the queue, lyrics and current play/pause state stay put.
     func switchAudioQuality(to quality: AudioQuality?, alwaysHighest: Bool) async {
-        guard !isSwitchingAudioQuality else { return }
+        guard !isSwitchingAudioQuality, !isSwitchingPlaybackSource else { return }
         let settings = SettingsManager.shared
         settings.alwaysHighestAudioQuality = alwaysHighest
         if let quality { settings.audioQuality = quality }
@@ -820,48 +1140,22 @@ final class PlayerService: ObservableObject {
             var durationMS: Int?
             var trial = false
             var external: ResolvedAudioSource?
-            if let sourceID = currentUnblockSourceID {
-                // A gray track switches tiers on the source that is serving it.
-                let resolution = await UnblockResolver.resolve(
-                    track, quality: settings.preferredPlaybackQuality,
-                    excluding: Set(AudioSourceID.allCases).subtracting([sourceID]))
-                guard !Task.isCancelled, generation == resolveGeneration,
-                      currentTrack?.id == track.id, scope == offlineAccountScope else { return }
-                guard let resolved = resolution.source else {
-                    ToastCenter.shared.show("当前音源暂不支持此音质，继续原音质播放")
-                    return
-                }
-                url = resolved.url
-                served = resolved.quality?.rawValue
-                external = resolved
-            } else {
-                let result: SongURLData?
-                if alwaysHighest {
-                    result = try await MusicPlaybackRouting.preferredURL(for: track,
-                        quality: settings.preferredPlaybackQuality, alwaysHighest: true)
-                } else {
-                    result = try await MusicPlaybackRouting.url(for: track, level: settings.audioQuality.rawValue)
-                }
-                guard !Task.isCancelled, generation == resolveGeneration,
-                      currentTrack?.id == track.id, scope == offlineAccountScope else { return }
-                guard let data = result, let address = data.url,
-                      let platformURL = track.playbackURL(address) else {
-                    ToastCenter.shared.show("当前歌曲或账号暂不支持此音质，继续原音质播放")
-                    return
-                }
-                guard data.freeTrialInfo == nil || isTrial else {
-                    ToastCenter.shared.show("此音质仅可试听，继续原音质完整播放")
-                    return
-                }
-                url = platformURL
-                served = data.resolvedAudioQuality?.rawValue ?? data.level
-                qishuiOption = track.platformSong?.source == .qishui ? data.qishuiQualityOption : nil
-                bitrate = data.br > 0 ? data.br / 1000 : nil
-                durationMS = data.time
-                trial = data.freeTrialInfo != nil
-            }
+            let servingSelection = activeYingxiaSelection
+            try servingSelection?.checkAuthority()
+            let data = try await CodaYingxiaPlayback.select(track, sourceID: servingSelection?.lxSourceID)
+            try CodaYingxiaPlayback.check(data)
+            guard !Task.isCancelled, generation == resolveGeneration,
+                  currentTrack?.musicIdentity == track.musicIdentity,
+                  scope == offlineAccountScope, let address = data.url,
+                  let selectedURL = URL(string: address) else { return }
+            url = selectedURL; served = data.resolvedAudioQuality?.rawValue
+            bitrate = data.br > 0 ? data.br / 1000 : nil; durationMS = data.time
+            let selection = try CodaYingxiaPlayback.preparedSelection(for: selectedURL, track: track)
             let actual = served.flatMap(AudioQuality.init(rawValue:))
-            if let served, served == servedQuality, external?.id == currentUnblockSourceID, trial == isTrial {
+            if let served, served == servedQuality,
+               selection.selection.candidate.provider == activeYingxiaSelection?.selection.candidate.provider,
+               selection.selection.stream.upstream == activeYingxiaSelection?.selection.stream.upstream,
+               trial == isTrial {
                 if let actual, !alwaysHighest, actual != quality {
                     ToastCenter.shared.show("当前可播放音质为\(actual.displayName)")
                 }
@@ -869,6 +1163,7 @@ final class PlayerService: ObservableObject {
             }
             let position = livePlaybackTime
             let previousURL = engine.sourceURL
+            let previousSelection = activeYingxiaSelection
             let previousQuality = servedQuality
             let previousQishuiQualityOption = servedQishuiQualityOption
             let previousBitrate = reportingBitrate
@@ -900,7 +1195,7 @@ final class PlayerService: ObservableObject {
             servedQishuiQualityOption = qishuiOption
             reportingBitrate = bitrate
             isTrial = trial
-            unblockSource = external?.displayName
+            unblockSource = CodaYingxiaPlayback.sourceName(data)
             externalQualityTitle = external?.title
             externalBitrate = external?.bitrate
             if let external { reportingBitrate = external.bitrate.map { $0 / 1000 } }
@@ -931,7 +1226,7 @@ final class PlayerService: ObservableObject {
                     generation: generation, durationMS: nil,
                     remoteURL: previousURL.isFileURL ? nil : previousURL,
                     cacheLease: previousCacheLease, offlineLease: previousOfflineLease,
-                    resumeAt: position)
+                    resumeAt: position, preparedSelection: previousSelection)
                 guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
                 if case .loaded = restored {
                     scheduleLyricsResync()
@@ -957,12 +1252,12 @@ final class PlayerService: ObservableObject {
             return
         }
         let generation = resolveGeneration
-        let explicit = track.customSource == old.reference
+        let explicit = track.customSource != nil
         let expectedSourceID = currentUnblockSourceID
         guard explicit || (track.customSource == nil && expectedSourceID == .custom) else { return }
         func owns(_ acquisition: CodaSourceAcquisition) -> Bool {
             let sameSource = explicit
-                ? currentTrack?.customSource == old.reference
+                ? currentTrack?.customSource == track.customSource
                 : currentTrack?.customSource == nil && currentUnblockSourceID == .custom
             return generation == resolveGeneration && currentTrack?.id == track.id
                 && currentTrack?.musicIdentity == track.musicIdentity && sameSource
@@ -973,12 +1268,19 @@ final class PlayerService: ObservableObject {
         defer { isSwitchingAudioQuality = false; isReplacingQualityStream = false }
         do {
             try old.check()
-            let next = try await CodaDeviceMediaLibrary.shared.acquire(old.reference,
-                preferredQuality: preferredQuality, alwaysHighest: alwaysHighest,
-                durationMS: track.durationMS)
+            let next: CodaSourceAcquisition
+            if alwaysHighest {
+                guard let selected = try await CustomUnblockSource.acquireForPlayback(track,
+                    quality: preferredQuality, alwaysHighest: true) else { throw CodaDeviceMediaError.unavailable }
+                next = selected
+            } else {
+                // A manual tier choice stays on the actually serving source.
+                next = try await CodaDeviceMediaLibrary.shared.acquire(old.reference,
+                    preferredQuality: preferredQuality, alwaysHighest: false, durationMS: track.durationMS)
+            }
             guard owns(old) else { return }
             try old.check(); try next.check()
-            guard next.reference == old.reference, next.lease == old.lease else { return }
+            guard alwaysHighest || (next.reference == old.reference && next.lease == old.lease) else { return }
 
             let position = livePlaybackTime
             let oldDuration = duration
@@ -1003,6 +1305,8 @@ final class PlayerService: ObservableObject {
                 servedQuality = next.quality?.rawValue
                 servedQishuiQualityOption = nil
                 if oldSourceID == .custom {
+                    unblockSource = CodaDeviceMediaLibrary.shared.sources.first { $0.id == next.reference.sourceID }?.name
+                        ?? AudioSourceID.custom.displayName
                     externalQualityTitle = next.title
                     externalBitrate = next.bitrate
                     reportingBitrate = next.bitrate.map { $0 / 1000 }
@@ -1067,6 +1371,7 @@ final class PlayerService: ObservableObject {
     }
 
     private func clearEngine() {
+        activeYingxiaSelection = nil
         engineInstallationID = UUID()
         engine.onStateChanged = nil
         engine.onSeekCompleted = nil
@@ -1477,9 +1782,16 @@ final class PlayerService: ObservableObject {
         // Always re-resolve. Never pass this URL into persistent provider/cache metadata.
         if let reference = track.customSource {
             do {
-                let acquisition = try await CodaDeviceMediaLibrary.shared.acquire(reference,
-                    preferredQuality: SettingsManager.shared.preferredPlaybackQuality,
-                    alwaysHighest: SettingsManager.shared.alwaysHighestAudioQuality, durationMS: track.durationMS)
+                let settings = SettingsManager.shared
+                let acquisition: CodaSourceAcquisition
+                if settings.alwaysHighestAudioQuality {
+                    guard let selected = try await CustomUnblockSource.acquireForPlayback(track,
+                        quality: settings.preferredPlaybackQuality, alwaysHighest: true) else { throw CodaDeviceMediaError.unavailable }
+                    acquisition = selected
+                } else {
+                    acquisition = try await CodaDeviceMediaLibrary.shared.acquire(reference,
+                        preferredQuality: settings.preferredPlaybackQuality, alwaysHighest: false, durationMS: track.durationMS)
+                }
                 try acquisition.check()
                 guard isCurrentPlaybackResolution(generation) else { return }
                 let media = acquisition.media
@@ -1499,16 +1811,8 @@ final class PlayerService: ObservableObject {
         }
 
         let settings = SettingsManager.shared
-        // Resolve the real highest tier before choosing a local cache key. A
-        // lower-tier prefetch must never silently override "always highest".
-        var highestSource: SongURLData?
-        if settings.alwaysHighestAudioQuality, networkState.connected, track.platformSong?.source != .qishui {
-            highestSource = try? await MusicPlaybackRouting.preferredURL(for: track,
-                quality: settings.preferredPlaybackQuality, alwaysHighest: true)
-            guard isCurrentPlaybackResolution(generation) else { return }
-        }
-        let quality = highestSource?.resolvedAudioQuality?.rawValue ?? highestSource?.level ?? settings.preferredPlaybackQuality.rawValue
-        let cacheEnabled = SettingsManager.shared.enableAudioCache && !skipsLocalCopies
+        let quality = settings.preferredPlaybackQuality.rawValue
+        let cacheEnabled = SettingsManager.shared.enableAudioCache && !skipsLocalCopies && (usesOfflineQueue || !networkState.connected)
 
         // A downloaded copy beats the network, and is all there is without one.
         if !skipsLocalCopies, let lease = await acquireOfflineLease(for: track, generation: generation, reusing: localLease, preferredQuality: quality) {
@@ -1559,75 +1863,24 @@ final class PlayerService: ObservableObject {
             return
         }
 
-        var data: SongURLData?
-        var qishuiRefusal: Error?
         do {
-            if let highestSource {
-                data = highestSource
-            } else {
-                data = try await MusicPlaybackRouting.preferredURL(for: track,
-                    quality: SettingsManager.shared.preferredPlaybackQuality,
-                    alwaysHighest: SettingsManager.shared.alwaysHighestAudioQuality)
-            }
+            let data = try await CodaYingxiaPlayback.select(track)
+            try CodaYingxiaPlayback.check(data)
+            guard isCurrentPlaybackResolution(generation), let address = data.url,
+                  let url = URL(string: address) else { return }
+            servedQuality = data.resolvedAudioQuality?.rawValue
+            servedQishuiQualityOption = nil
+            reportingBitrate = data.br > 0 ? data.br / 1000 : nil
+            unblockSource = CodaYingxiaPlayback.sourceName(data)
+            currentUnblockSourceID = nil
+            externalQualityTitle = nil; externalBitrate = nil; isTrial = false
+            _ = await loadResolvedURL(track, url: url, durationMS: data.time,
+                generation: generation, resumeAt: resumeAt)
         } catch {
-            guard isCurrentPlaybackResolution(generation) else { return }
-            if track.platformSong?.source == .qishui {
-                // Without membership or rights, look for the song elsewhere.
-                guard (error as? QishuiError)?.invitesUnblock == true else {
-                    isPlaying = false
-                    ToastCenter.shared.show(error.localizedDescription)
-                    return
-                }
-                qishuiRefusal = error
-            } else if ConnectivityFailure.matches(error) {
-                // A download covers a request that died on the network. Anything
-                // else keeps upstream's path: third-party sources, then the cache.
-                if let lease = await acquireOfflineLease(for: track, generation: generation, anyQuality: true) {
-                    await playOfflineFile(lease, for: track, generation: generation, resumeAt: resumeAt)
-                    return
-                }
-                guard isCurrentPlaybackResolution(generation) else { return }
-                if usesOfflineQueue {
-                    if cacheEnabled, await loadFallbackCache(for: track, generation: generation, resumeAt: resumeAt) { return }
-                    guard isCurrentPlaybackResolution(generation) else { return }
-                    unavailableOffline(track, generation: generation)
-                    return
-                }
-            }
+            guard !(error is CancellationError), !Task.isCancelled,
+                  isCurrentPlaybackResolution(generation) else { return }
+            handleUnplayable(track, reason: error.localizedDescription)
         }
-        guard isCurrentPlaybackResolution(generation) else { return }
-
-        var resolvedURL: URL?
-        if let urlString = data?.url {
-            resolvedURL = track.playbackURL(urlString)
-        }
-
-        // NetEase refused the request. Try other providers.
-        if resolvedURL == nil || data?.freeTrialInfo != nil {
-            if await resolveAndLoadUnblocked(track, generation: generation, resumeAt: resumeAt) { return }
-        }
-        guard isCurrentPlaybackResolution(generation) else { return }
-
-        guard let url = resolvedURL else {
-            if cacheEnabled, await loadFallbackCache(
-                for: track,
-                generation: generation,
-                resumeAt: resumeAt
-            ) {
-                return
-            }
-            handleUnplayable(track, reason: qishuiRefusal?.localizedDescription)
-            return
-        }
-
-        servedQuality = data?.resolvedAudioQuality?.rawValue ?? data?.level
-        servedQishuiQualityOption = track.platformSong?.source == .qishui ? data?.qishuiQualityOption : nil
-        reportingBitrate = data.flatMap { $0.br > 0 ? $0.br / 1000 : nil }
-        if data?.freeTrialInfo != nil {
-            isTrial = true
-            ToastCenter.shared.show(String(localized: "VIP 歌曲，当前为试听片段"))
-        }
-        _ = await loadResolvedURL(track, url: url, durationMS: data?.time, generation: generation, resumeAt: resumeAt)
     }
 
     private func resolveAndLoadUnblocked(
@@ -1641,45 +1894,21 @@ final class PlayerService: ObservableObject {
               !requiresActivePlayback || isPlaying
         else { return false }
 
-        let resolution = await UnblockResolver.resolve(
-            track,
-            quality: SettingsManager.shared.preferredPlaybackQuality,
-            excluding: attemptedUnblockSources
-        )
-        guard isCurrentPlaybackResolution(generation) else { return false }
-        attemptedUnblockSources.formUnion(resolution.attemptedSources)
-        guard let unblocked = resolution.source else { return false }
-        guard generation == resolveGeneration,
-              !requiresActivePlayback || isPlaying
-        else { return false }
-
-        currentUnblockSourceID = unblocked.id
-        unblockSource = unblocked.displayName
-        externalQualityTitle = unblocked.title
-        externalBitrate = unblocked.bitrate
-        reportingBitrate = unblocked.bitrate.map { $0 / 1000 }
-        servedQishuiQualityOption = nil
-        servedQuality = unblocked.quality?.rawValue
-        isTrial = false
-
-        if let acquisition = unblocked.customAcquisition {
-            do { try acquisition.check() } catch { return false }
-            customAcquisition = acquisition; customMediaFile = acquisition.media
-            let result = await installResolvedAsset(AVURLAsset(url: acquisition.media.url), for: track,
-                generation: generation, durationMS: track.durationMS, resumeAt: resumeAt)
+        do {
+            let data = try await CodaYingxiaPlayback.select(track)
+            try CodaYingxiaPlayback.check(data)
+            guard isCurrentPlaybackResolution(generation),
+                  !requiresActivePlayback || isPlaying,
+                  let address = data.url, let url = URL(string: address) else { return false }
+            unblockSource = CodaYingxiaPlayback.sourceName(data)
+            servedQuality = data.resolvedAudioQuality?.rawValue
+            reportingBitrate = data.br > 0 ? data.br / 1000 : nil
+            isTrial = false; currentUnblockSourceID = nil
+            let result = await loadResolvedURL(track, url: url, durationMS: data.time,
+                generation: generation, resumeAt: resumeAt)
             if case .loaded = result { return true }
-            return false
-        }
-        let loadResult = await loadResolvedURL(
-            track,
-            url: unblocked.url,
-            durationMS: nil,
-            generation: generation,
-            resumeAt: resumeAt
-        )
-        guard case .loaded = loadResult else { return false }
-
-        return true
+        } catch { return false }
+        return false
     }
 
     private func handleUnplayable(_ track: Track, reason explicitReason: String? = nil) {
@@ -1708,13 +1937,13 @@ final class PlayerService: ObservableObject {
         generation: Int,
         resumeAt: TimeInterval = 0
     ) async -> ResolvedURLLoadResult {
-        // Skip a CDN host that just failed to connect (see NeteaseCDNHost).
-        let remote = url.isFileURL ? url : NeteaseCDNHost.preferred(for: url)
-
-        return await installResolvedAsset(
-            AVURLAsset(url: remote), for: track, generation: generation,
-            durationMS: durationMS, remoteURL: remote.isFileURL ? nil : remote, resumeAt: resumeAt
-        )
+        do {
+            // No legacy CDN rewriting: signed addresses and Referer headers are
+            // part of the verified Yingxia selection and must stay together.
+            let asset = url.isFileURL ? AVURLAsset(url: url) : try CodaYingxiaPlayback.asset(url, for: track)
+            return await installResolvedAsset(asset, for: track, generation: generation,
+                durationMS: durationMS, remoteURL: url.isFileURL ? nil : url, resumeAt: resumeAt)
+        } catch { return .failed }
     }
 
     private func loadFallbackCache(
@@ -1770,17 +1999,36 @@ final class PlayerService: ObservableObject {
         remoteURL: URL? = nil,
         cacheLease: UUID? = nil,
         offlineLease: OfflinePlaybackLease? = nil,
-        resumeAt: TimeInterval = 0
+        resumeAt: TimeInterval = 0,
+        preparedSelection: CodaYingxiaPlayback.Prepared? = nil
     ) async -> ResolvedURLLoadResult {
         guard isCurrentPlaybackResolution(generation) else {
             if let cacheLease { releaseAudioCacheLease(cacheLease) }
             if let offlineLease { Task { try? await OfflineStore.shared.release(offlineLease) } }
             return .superseded
         }
+        let requestHeaders: [String: String]
+        let onlineSelection: CodaYingxiaPlayback.Prepared?
+        do {
+            onlineSelection = asset.url.isFileURL ? nil : try preparedSelection
+                ?? CodaYingxiaPlayback.preparedSelection(for: asset.url, track: track)
+            if let onlineSelection {
+                guard onlineSelection.identity == track.musicIdentity,
+                      onlineSelection.selection.stream.url == asset.url else { throw CodaDeviceMediaError.unavailable }
+                try onlineSelection.check()
+            }
+            requestHeaders = onlineSelection?.selection.stream.headers ?? [:]
+        }
+        catch {
+            if let cacheLease { releaseAudioCacheLease(cacheLease) }
+            if let offlineLease { Task { try? await OfflineStore.shared.release(offlineLease) } }
+            return .failed
+        }
         clearEngine()
         releaseCurrentPlaybackResources()
         audioCacheLease = cacheLease
         offlinePlaybackLease = offlineLease
+        activeYingxiaSelection = onlineSelection
         let installationID = engineInstallationID
         let sourceID = currentUnblockSourceID
         if let remoteURL, track.musicProvider == .netease,
@@ -1793,10 +2041,15 @@ final class PlayerService: ObservableObject {
                 servedQuality: servedQuality,
                 source: unblockSource.map(AudioCacheSource.unblock) ?? .netease,
                 servedBitrate: unblockSource == nil ? nil : externalBitrate,
-                scope: AccountStore.shared.offlineScope)
+                scope: AccountStore.shared.offlineScope, selection: onlineSelection)
             guard isCurrentPlaybackResolution(generation), installationID == engineInstallationID else {
                 writer?.cancel()
                 return .superseded
+            }
+            if !asset.url.isFileURL,
+               (try? onlineSelection?.check()) == nil {
+                writer?.cancel()
+                return .failed
             }
             streamCache = writer
             engine.httpDataSink = writer.map { writer in { chunk in writer.receive(chunk) } }
@@ -1842,8 +2095,14 @@ final class PlayerService: ObservableObject {
         let extendedBuffer = !asset.url.isFileURL
             && ["lossless", "hires", "jyeffect", "sky", "jymaster"].contains(servedQuality ?? "")
         let loaded = await engine.load(asset.url, identifier: track.id, startAt: initialPosition,
-                                       autoplay: isPlaying, bufferDuration: extendedBuffer ? 16 : 8)
+                                       autoplay: isPlaying, bufferDuration: extendedBuffer ? 16 : 8, headers: requestHeaders)
         guard isCurrentPlaybackResolution(generation), installationID == engineInstallationID else { return .superseded }
+        if !asset.url.isFileURL,
+           (try? onlineSelection?.check()) == nil {
+            clearEngine()
+            releaseCurrentPlaybackResources()
+            return .failed
+        }
         if loaded {
             itemBecameReady(generation: generation)
             if track.platformSong?.source == .qishui, asset.url.isFileURL,
@@ -2068,6 +2327,15 @@ final class PlayerService: ObservableObject {
         defer { if lyricsRequestID == requestID { lyricsSourceLoading = false } }
         do {
             guard !usesOfflineQueue else { throw URLError(.notConnectedToInternet) }
+            if source == .automatic {
+                await fetchYingxiaLyrics(for: track, generation: generation, requestID: requestID)
+                if let scope, SettingsManager.shared.enableAudioCache || DownloadManager.shared.isDownloaded(trackID: track.id) {
+                    await OfflineMetadataStore.shared.keepPlaybackData(track: track, scope: scope)
+                }
+                return
+            }
+            // Explicit manual selection remains authoritative; it is not an
+            // automatic audio-source fallback and is never overwritten by TTML.
             let selection = try await AlternativeLyricsAPI.resolve(track: track, source: source, onUpdate: { [weak self] interim in
                 await MainActor.run {
                     guard let self, self.lyricsRequestID == requestID,
@@ -2097,6 +2365,38 @@ final class PlayerService: ObservableObject {
                 ToastCenter.shared.show(message)
             }
         }
+    }
+
+    /// Catalog lyrics are shown first; optional AMLL enrichment is applied only
+    /// to the same automatic, online request after all suspension points.
+    private func fetchYingxiaLyrics(for track: Track, generation: Int, requestID: UUID) async {
+        let identity = track.musicIdentity
+        func isCurrent() -> Bool {
+            !Task.isCancelled && !usesOfflineQueue && !track.isDeviceMedia &&
+                resolveGeneration == generation && lyricsRequestID == requestID &&
+                currentTrack?.musicIdentity == identity
+        }
+        func manualOverride() -> Bool {
+            lyricsSource != .automatic || LyricsSource.saved(for: track) != .automatic
+        }
+        guard isCurrent(), !manualOverride(),
+              let song = try? CodaYingxiaCatalog.upstreamTrack(track) else { return }
+        let platform = try? CodaYingxiaCatalog.platform(track.musicProvider)
+        let loader = MusicLyricsLoader(sources: [NeteaseMusicCatalog(), QQMusicCatalog()])
+        if let base = await loader.catalogLyrics(for: song, playing: platform),
+           isCurrent(), !manualOverride(), let adapted = YingxiaOnlineLyrics.adapt(base, requiresWords: false) {
+            lyrics = adapted
+            resolvedLyricsSource = track.musicProvider == .qq ? .qqMusic : .netease
+            updateLyricsCursor(at: livePlaybackTime)
+        }
+        guard isCurrent(), !manualOverride() else { return }
+        if let enriched = await YingxiaOnlineLyrics.replacement(for: song, playing: platform,
+            isCurrent: { isCurrent() }, hasManualOverride: { manualOverride() }),
+           isCurrent(), !manualOverride() {
+            lyrics = enriched
+            updateLyricsCursor(at: livePlaybackTime)
+        }
+        if isCurrent() { lyricsLoadFailed = lyrics == nil }
     }
 
     // MARK: - Offline playback

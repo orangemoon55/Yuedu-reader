@@ -240,10 +240,18 @@ final class PlayerService: ObservableObject {
         }
     }
 
+    /// Earlier occurrences remain visible in the complete playback list.
+    var queueHistoryTracks: [Track] {
+        guard !isFMMode, currentIndex >= 0, activeQueue.indices.contains(currentIndex) else { return [] }
+        let playingQueueRow = activeQueue[currentIndex].musicIdentity == currentTrack?.musicIdentity
+            && activeQueue[currentIndex].id == currentTrack?.id
+        return Array(activeQueue.prefix(currentIndex + (playingQueueRow ? 0 : 1)))
+    }
+
     var upcomingTracks: [Track] {
         guard !activeQueue.isEmpty, currentIndex >= 0 else { return playNextList }
         let rest = activeQueue.suffix(from: min(currentIndex + 1, activeQueue.count))
-        return playNextList + Array(rest.prefix(200))
+        return playNextList + Array(rest)
     }
 
     var hasCurrentTrack: Bool { currentTrack != nil }
@@ -262,6 +270,7 @@ final class PlayerService: ObservableObject {
     /// which are never cached.
     private var currentCacheKey: EngineAudioCache.Key?
     private var currentRemoteURL: URL?
+    private var activeYingxiaSelection: CodaYingxiaPlayback.Prepared?
     private var progressTimer: Timer?
     private var lyricsClockSampling: Task<Void, Never>?
     private var lastPlaybackCheckpoint = ContinuousClock.now
@@ -280,6 +289,7 @@ final class PlayerService: ObservableObject {
     private var customMediaFile: CodaEphemeralAudio?
     private var customAcquisition: CodaSourceAcquisition?
     private var sourceTrustObservation: AnyCancellable?
+    private var yingxiaConfigurationObservation: AnyCancellable?
     @Published private(set) var customArtworkData: Data?
     private var playbackProviderSession: PlaybackProviderSession?
     private func isCurrentPlaybackResolution(_ generation: Int) -> Bool {
@@ -308,6 +318,7 @@ final class PlayerService: ObservableObject {
         let unblockSource: String?
         let externalQualityTitle: String?
         var analysis: TrackAnalysis?
+        let selection: CodaYingxiaPlayback.Prepared
     }
 
     private var prefetchTask: Task<Void, Never>?
@@ -380,10 +391,18 @@ final class PlayerService: ObservableObject {
     private var currentWasAdvanced = false
 
     private init() {
+        yingxiaConfigurationObservation = NotificationCenter.default.publisher(for: .yingxiaMusicConfigurationDidChange)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.disarmTransition()
+                self.prefetchTask?.cancel(); self.prefetchedNext = nil
+                if self.activeYingxiaSelection != nil { self.revokeCustomPlayback() }
+            }
         sourceTrustObservation = NotificationCenter.default.publisher(for: CodaDeviceMediaLibrary.sourceRevokedNotification)
             .sink { [weak self] notification in
                 guard let self, let sourceID = notification.object as? String,
-                      self.customAcquisition?.lease.sourceID == sourceID || self.currentTrack?.customSource?.sourceID == sourceID else { return }
+                      self.customAcquisition?.lease.sourceID == sourceID || self.currentTrack?.customSource?.sourceID == sourceID
+                        || self.activeYingxiaSelection?.lease?.sourceID == sourceID else { return }
                 self.revokeCustomPlayback()
             }
         sleepTimer.onDeadlineReached = { [weak self] in
@@ -858,46 +877,17 @@ final class PlayerService: ObservableObject {
             if generation == resolveGeneration, currentTrack?.id == track.id { schedulePrefetch() }
         }
         do {
-            let url: URL
-            let level: String?
-            var qishuiOption: AudioQualityOption?
-            var external: ResolvedAudioSource?
-            if let sourceID = currentUnblockSourceID {
-                // A gray track switches tiers on the source that is serving it.
-                let resolution = await UnblockResolver.resolve(
-                    track, quality: settings.preferredPlaybackQuality,
-                    excluding: Set(AudioSourceID.allCases).subtracting([sourceID]))
-                guard !Task.isCancelled, generation == resolveGeneration,
-                      currentTrack?.id == track.id, scope == offlineAccountScope else { return }
-                guard let resolved = resolution.source else {
-                    ToastCenter.shared.show("当前音源暂不支持此音质，继续原音质播放")
-                    return
-                }
-                url = resolved.url
-                level = resolved.quality?.rawValue
-                external = resolved
-            } else {
-                let data: SongURLData?
-                if alwaysHighest {
-                    data = try await MusicPlaybackRouting.preferredURL(for: track,
-                        quality: settings.preferredPlaybackQuality, alwaysHighest: true)
-                } else {
-                    data = try await MusicPlaybackRouting.url(for: track, level: settings.audioQuality.rawValue)
-                }
-                guard !Task.isCancelled, generation == resolveGeneration,
-                      currentTrack?.id == track.id, scope == offlineAccountScope else { return }
-                guard let data, let address = data.url,
-                      let platformURL = track.playbackURL(address),
-                      data.freeTrialInfo == nil else {
-                    ToastCenter.shared.show("当前歌曲或账号暂不支持此完整音质，继续原音质播放")
-                    return
-                }
-                url = platformURL
-                level = data.resolvedAudioQuality?.rawValue ?? data.level
-                qishuiOption = data.qishuiQualityOption
-            }
+            let data = try await CodaYingxiaPlayback.select(track, sourceID: activeYingxiaSelection?.lxSourceID)
+            try CodaYingxiaPlayback.check(data)
+            guard let address = data.url, let url = URL(string: address) else { throw CodaDeviceMediaError.unavailable }
+            let selection = try CodaYingxiaPlayback.preparedSelection(for: url, track: track)
+            let level = data.resolvedAudioQuality?.rawValue ?? data.level
+            let qishuiOption: AudioQualityOption? = nil
+            let external: ResolvedAudioSource? = nil
             let actual = level.flatMap(AudioQuality.init(rawValue:))
-            if let level, level == servedQuality, external?.id == currentUnblockSourceID, !isTrial {
+            if let level, level == servedQuality,
+               selection.selection.candidate.provider == activeYingxiaSelection?.selection.candidate.provider,
+               selection.selection.stream.upstream == activeYingxiaSelection?.selection.stream.upstream, !isTrial {
                 if let actual,
                    !alwaysHighest, actual != quality {
                     ToastCenter.shared.show("当前可播放音质为\(actual.displayName)")
@@ -905,11 +895,13 @@ final class PlayerService: ObservableObject {
                 return
             }
             let key = EngineAudioCache.Key(trackID: track.id, level: level ?? "unknown",
-                source: external.map { "unblock:\($0.id.rawValue)" } ?? track.platformSong?.source.rawValue ?? "netease",
+                source: cacheSource(selection),
                 fileExtension: url.pathExtension.isEmpty ? "mp3" : url.pathExtension.lowercased())
-            let local = url.isFileURL ? url : try await EngineAudioCache.shared.download(from: url, key: key)
+            let local = url.isFileURL ? url : try await EngineAudioCache.shared.download(from: url, key: key,
+                headers: selection.selection.stream.headers, validate: { try selection.check() })
             guard !Task.isCancelled, generation == resolveGeneration,
-                  currentTrack?.id == track.id, scope == offlineAccountScope else { return }
+                  currentTrack?.musicIdentity == track.musicIdentity, scope == offlineAccountScope else { return }
+            try selection.checkAuthority()
             let position = livePlaybackTime
             let replacement = activeDeck.other
             disarmTransition()
@@ -929,6 +921,7 @@ final class PlayerService: ObservableObject {
             enginePaused = false
             currentCacheKey = key
             currentRemoteURL = url
+            activeYingxiaSelection = selection
             currentLocalURL = local
             currentAnalysis = nil
             duration = fileDuration
@@ -1390,6 +1383,7 @@ final class PlayerService: ObservableObject {
         deckFiles[activeDeck] = nil
         currentCacheKey = nil
         currentRemoteURL = nil
+        activeYingxiaSelection = nil
         hasLocalFile = false
         deckLoaded = false
         // A new track is a new decision round for the queue-order mode: the
@@ -1455,6 +1449,7 @@ final class PlayerService: ObservableObject {
         let attemptedUnblockSources: Set<AudioSourceID>
         let isTrial: Bool
         let durationMS: Int?
+        let selection: CodaYingxiaPlayback.Prepared
     }
 
     /// The full URL-resolution chain (quality fallback → https upgrade →
@@ -1465,70 +1460,24 @@ final class PlayerService: ObservableObject {
                                excluding excludedSources: Set<AudioSourceID> = [],
                                purpose: UnblockResolver.Purpose = .playback,
                                onFailure: ((Error) -> Void)? = nil) async -> ResolvedSource? {
-        let settings = SettingsManager.shared
-        let quality = settings.audioQuality.rawValue
-        let isNetease = track.musicProvider == .netease
-        var data: SongURLData?
-        if track.musicProvider == .qishui {
-            do { data = try await MusicPlaybackRouting.url(for: track, level: settings.preferredPlaybackQuality.rawValue) }
-            catch is CancellationError { return nil }
-            catch {
-                onFailure?(error)
-                guard (error as? QishuiError)?.invitesUnblock == true else { return nil }
-            }
-        } else if isNetease || settings.alwaysHighestAudioQuality {
-            do {
-                data = try await MusicPlaybackRouting.preferredURL(for: track,
-                    quality: settings.preferredPlaybackQuality, alwaysHighest: settings.alwaysHighestAudioQuality)
-            } catch is CancellationError { return nil }
-            catch { }
-        } else {
-            do { data = try await MusicPlaybackRouting.url(for: track, level: quality) }
-            catch is CancellationError { return nil }
-            catch { }
-        }
-        if Task.isCancelled { return nil }
-        if !isNetease, data?.url == nil, quality != AudioQuality.standard.rawValue {
-            do { data = try await MusicPlaybackRouting.url(for: track, level: AudioQuality.standard.rawValue) }
-            catch is CancellationError { return nil }
-            catch { }
-        }
-        var url: URL?
-        var unblock: ResolvedAudioSource?
-        var attempted = Set<AudioSourceID>()
-        if let urlString = data?.url {
-            url = track.playbackURL(urlString)
-        }
-        // The platform refused the song or offers only a preview: look for
-        // the same recording elsewhere.
-        if url == nil || data?.freeTrialInfo != nil {
-            let resolution = await UnblockResolver.resolve(
-                track,
-                quality: settings.preferredPlaybackQuality,
-                excluding: excludedSources,
-                purpose: purpose
-            )
-            attempted = resolution.attemptedSources
-            if let unblocked = resolution.source {
-                url = unblocked.url
-                unblock = unblocked
-                data = nil
-            }
-        }
-        guard let url else { return nil }
-        let level = data?.resolvedAudioQuality?.rawValue ?? data?.level ?? unblock?.quality?.rawValue
-        let ext = url.pathExtension.isEmpty ? "mp3" : url.pathExtension.lowercased()
-        return ResolvedSource(
-            url: url,
-            key: EngineAudioCache.Key(trackID: track.id, level: level ?? (isNetease && unblock == nil ? "unknown" : quality),
-                                source: unblock.map { "unblock:\($0.id.rawValue)" } ?? track.platformSong?.source.rawValue ?? "netease",
-                                fileExtension: ext),
-            level: level,
-            qishuiQualityOption: track.platformSong?.source == .qishui ? data?.qishuiQualityOption : nil,
-            unblockSource: unblock,
-            attemptedUnblockSources: attempted,
-            isTrial: data?.freeTrialInfo != nil,
-            durationMS: data?.time)
+        do {
+            let data = try await CodaYingxiaPlayback.select(track)
+            try CodaYingxiaPlayback.check(data)
+            guard let address = data.url, let url = URL(string: address) else { return nil }
+            let selection = try CodaYingxiaPlayback.preparedSelection(for: url, track: track)
+            let level = data.resolvedAudioQuality?.rawValue ?? data.level
+            return ResolvedSource(url: url,
+                key: EngineAudioCache.Key(trackID: track.id, level: level ?? "unknown",
+                    source: cacheSource(selection),
+                    fileExtension: url.pathExtension.isEmpty ? "mp3" : url.pathExtension.lowercased()),
+                level: level, qishuiQualityOption: nil, unblockSource: nil,
+                attemptedUnblockSources: [], isTrial: false, durationMS: data.time, selection: selection)
+        } catch is CancellationError { return nil }
+        catch { onFailure?(error); return nil }
+    }
+
+    private func cacheSource(_ selection: CodaYingxiaPlayback.Prepared) -> String {
+        "yingxia:\(selection.selection.candidate.provider.rawValue):\(selection.lxSourceID ?? "builtin"):r\(selection.revision)"
     }
 
     private func resolveAndLoad(_ track: Track, generation: Int,
@@ -1649,18 +1598,22 @@ final class PlayerService: ObservableObject {
         let key = resolved.key
         currentCacheKey = resolved.isTrial ? nil : key
         currentRemoteURL = resolved.url
+        activeYingxiaSelection = resolved.selection
 
         // Progressive streams cannot seek before their bytes arrive. A received
         // checkpoint therefore loads a complete file through the existing cache.
         if resumeAt > 0, !resolved.isTrial {
             isBuffering = true
             do {
-                let local = try await EngineAudioCache.shared.download(from: resolved.url, key: key)
-                guard isCurrentPlaybackResolution(generation) else { return }
+                let local = try await EngineAudioCache.shared.download(from: resolved.url, key: key,
+                    headers: resolved.selection.selection.stream.headers, validate: { try resolved.selection.check() })
+                guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
                 playLocalFile(local, lease: nil, for: track, generation: generation, from: resumeAt, resolved: resolved)
                 return
             } catch {
-                guard isCurrentPlaybackResolution(generation) else { return }
+                guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
                 isBuffering = false
                 isPlaying = false
                 engine.stop(deck: activeDeck)
@@ -1674,13 +1627,16 @@ final class PlayerService: ObservableObject {
             if local == nil, let inflight = await EngineAudioCache.shared.activeDownload(for: key) {
                 // A prefetch of this very track is mid-flight — wait for it
                 // instead of opening a second transfer of the same file.
-                guard isCurrentPlaybackResolution(generation) else { return }
+                guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
                 isBuffering = true
                 local = try? await inflight.value
-                guard isCurrentPlaybackResolution(generation) else { return }
+                guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
                 isBuffering = false
             }
-            guard isCurrentPlaybackResolution(generation) else { return }
+            guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
             // A cached sidecar (this track has been heard before) lets the deck
             // open at its compensated level right away. On a miss the trim is 0
             // and stays 0 for this play: `ensureCurrentAnalysis` below will
@@ -1688,7 +1644,8 @@ final class PlayerService: ObservableObject {
             // audible jump mid-song, so it takes effect from the next load.
             let cachedAnalysis = analysisWanted
                 ? await AnalysisStore.shared.loadAnalysis(for: key) : nil
-            guard isCurrentPlaybackResolution(generation) else { return }
+            guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
             if let local,
                let fileDuration = try? engine.loadFile(
                    at: local, on: activeDeck, trimDB: loudnessTrimDB(for: cachedAnalysis),
@@ -1714,7 +1671,8 @@ final class PlayerService: ObservableObject {
             }
             // Unreadable cache entry — fall through to streaming.
         }
-        guard isCurrentPlaybackResolution(generation) else { return }
+        guard isCurrentPlaybackResolution(generation),
+                  (try? resolved.selection.checkAuthority()) != nil else { return }
 
         let partURL: URL
         if resolved.isTrial {
@@ -1729,7 +1687,9 @@ final class PlayerService: ObservableObject {
         deckLoaded = true
         isBuffering = true
         engine.startStreaming(from: resolved.url, formatHint: key.fileExtension,
-                              writingTo: partURL, on: activeDeck)
+                              writingTo: partURL, on: activeDeck,
+                              headers: resolved.selection.selection.stream.headers,
+                              validateRequest: { try await resolved.selection.check() })
         engine.play(deck: activeDeck, from: 0)
         isPlaying = true
         AudioSpectrum.shared.markTapped()
@@ -1757,8 +1717,11 @@ final class PlayerService: ObservableObject {
             guard deck == activeDeck, deckLoaded, let key = currentCacheKey else { return }
             let generation = resolveGeneration
             Task { [weak self] in
-                guard let final = try? await EngineAudioCache.shared.commitPartFile(for: key),
-                      let self, generation == self.resolveGeneration else { return }
+                guard let self, generation == self.resolveGeneration,
+                      let selection = self.activeYingxiaSelection,
+                      let final = try? await EngineAudioCache.shared.commitPartFile(for: key,
+                        validate: { try selection.checkAuthority() }),
+                      generation == self.resolveGeneration else { return }
                 // The complete file just landed — which is exactly what
                 // `currentLocalURL` means. The deck keeps playing its stream
                 // source (so `hasLocalFile` stays honest), but everything that
@@ -1802,9 +1765,12 @@ final class PlayerService: ObservableObject {
             streamFallbackFailed()
             return
         }
+        let selection = activeYingxiaSelection
         Task {
             do {
-                let local = try await EngineAudioCache.shared.download(from: remote, key: key)
+                guard let selection else { throw CodaDeviceMediaError.unavailable }
+                let local = try await EngineAudioCache.shared.download(from: remote, key: key,
+                    headers: selection.selection.stream.headers, validate: { try selection.check() })
                 guard generation == resolveGeneration else { return }
                 // Mid-song recovery: keep the level exactly where the listener
                 // has been hearing it (the stream started at unity), so the
@@ -1941,7 +1907,8 @@ final class PlayerService: ObservableObject {
             if resolved.url.isFileURL {
                 prepared = resolved.url
             } else {
-                prepared = try? await EngineAudioCache.shared.download(from: resolved.url, key: resolved.key)
+                prepared = try? await EngineAudioCache.shared.download(from: resolved.url, key: resolved.key,
+                    headers: resolved.selection.selection.stream.headers, validate: { try resolved.selection.check() })
             }
             guard let local = prepared else {
                 AutoMixDebugModel.shared.setNextStage(.failed("download failed"))
@@ -1966,7 +1933,7 @@ final class PlayerService: ObservableObject {
                 track: target, key: resolved.key, localURL: local,
                 level: resolved.level, qishuiQualityOption: resolved.qishuiQualityOption,
                 unblockSource: resolved.unblockSource?.displayName,
-                externalQualityTitle: resolved.unblockSource?.title, analysis: analysis)
+                externalQualityTitle: resolved.unblockSource?.title, analysis: analysis, selection: resolved.selection)
             self.armTransitionIfReady()
         }
     }
@@ -1992,7 +1959,8 @@ final class PlayerService: ObservableObject {
     }
 
     private func armTransitionIfReady() {
-        guard !transitionArmed, let next = prefetchedNext else { return }
+        guard !transitionArmed, let next = prefetchedNext,
+              (try? next.selection.checkAuthority()) != nil else { return }
         // "Stop after this track" needs the track to *end*: an armed hand-over
         // (AutoMix or gapless) would carry playback into the next one first.
         guard sleepTimer.state != .endOfCurrentTrack else { return }
@@ -3031,6 +2999,7 @@ final class PlayerService: ObservableObject {
         deckLoaded = true
         hasLocalFile = true
         isBuffering = false
+        activeYingxiaSelection = prefetchedNext?.selection
         currentCacheKey = prefetchedNext?.key
         currentLocalURL = prefetchedNext?.localURL
         currentRemoteURL = nil

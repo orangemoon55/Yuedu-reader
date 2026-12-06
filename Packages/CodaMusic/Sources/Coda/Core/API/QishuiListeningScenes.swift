@@ -98,21 +98,7 @@ final class QishuiQueueContinuation {
 
 extension QishuiMusicAPI {
     func listeningScenes() async throws -> [QishuiListeningScene] {
-        let body = try await signedPCPost(path: "/luna/pc/feed/mode", payload: [:])
-        guard let blocks = body["feed_mode_block"] as? [[String: Any]] else {
-            throw QishuiError.invalidResponse
-        }
-        var seen = Set(QishuiListeningScene.preferences.map(\.id))
-        let scenes = blocks.flatMap { $0["feed_mode"] as? [[String: Any]] ?? [] }.compactMap { entry -> QishuiListeningScene? in
-            let entity = entry["entity"] as? [String: Any]
-            let scene = entity?["feed_scene_mode"] as? [String: Any]
-            let mode = Self.string(scene?["sub_queue_type"])
-            let title = Self.string(entry["text"])
-            guard let id = Int(Self.string(scene?["scene_mode_id"])), id >= 0,
-                  !mode.isEmpty, !title.isEmpty, seen.insert(mode).inserted else { return nil }
-            return .init(title: title, mode: mode, sceneID: id)
-        }
-        return QishuiListeningScene.preferences + scenes
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     func feedState(_ kind: QishuiFeedState.Kind) -> QishuiFeedState {
@@ -120,34 +106,7 @@ extension QishuiMusicAPI {
     }
 
     func feedPage(_ state: QishuiFeedState, played: [QishuiPlayedMedia] = []) async throws -> QishuiFeedPage {
-        var payload: [String: Any] = ["played_media": played.map(\.payload)]
-        let path: String
-        let first = state.requestCount == 0
-        var next = state
-        next.requestCount += 1
-        switch state.kind {
-        case .scene(let scene):
-            path = "/luna/pc/feed/song-tab"
-            payload["did_first_use_time"] = state.startedAt
-            payload["is_first_request"] = first
-            payload["is_did_first_request"] = first
-            payload["feed_counts"] = ["mix_session_count": next.requestCount]
-            if let id = scene.sceneID {
-                payload["feed_preference"] = ["scene_mode_id": id]
-            } else if scene.id != QishuiListeningScene.defaultRecommendation.id {
-                payload["feed_preference"] = ["preference_mode": scene.mode]
-            }
-        case .radio(let id, let radio):
-            path = "/luna/pc/feed/radio/tracks"
-            payload["radio_id"] = id
-            payload["cursor"] = state.cursor
-            payload["flow_type"] = radio.flowType
-            payload["trigger_info"] = radio.triggerInfo
-        }
-        let body = try await signedPCPost(path: path, payload: payload)
-        next.hasMore = body["has_more"].map(Self.boolean) ?? true
-        next.cursor = Self.string(body["next_cursor"] ?? body["cursor"])
-        return .init(songs: try Self.feedSongs(body), state: next)
+        throw CodaYingxiaCatalog.Failure.unsupportedCatalog
     }
 
     // A response may contain only tracks the listener already has. Move through

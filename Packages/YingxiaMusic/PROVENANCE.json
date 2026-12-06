@@ -1,0 +1,213 @@
+{
+  "repository": "https://github.com/jo32/tvbox-silicon",
+  "current": "1233aabeb062c1609a208485d84cc1f75a8b304d",
+  "six_builtin_revision": "4d4cee9b1b55d26652fe9cc02ea8eed7b6507249",
+  "removal_commit": "6f2803a0d046cdb30d38a8ff8b0f9d8bc2115cae",
+  "license": "GPL-3.0-only upstream; retain full LICENSE and upstream third-party notices, not legal certification",
+  "files": [
+    {
+      "path": "Sources/YingxiaMusic/BuiltinMusicProviders.swift",
+      "sha256": "49022e3ca6e392e08d72de3f8efc990d6d36027789860e97dbeedad16e3bed53",
+      "kind": "historical",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/implementation/backend-evidence/historical/Sources/TVCore/MusicProviders.swift",
+      "original_sha256": "bd18880e802d41759ae18cadbca5b6e7a175e9ef5c6bce87299f19452d25c425",
+      "preserved_original": "UpstreamOriginals/BuiltinMusicProviders.swift.txt",
+      "patch": "UpstreamPatches/BuiltinMusicProviders.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/JSONValue.swift",
+      "sha256": "5c1ea2bce78a45be661da993d7171b09371530b1920146e97d92052721417905",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/Models.swift",
+      "original_sha256": "d40504ed54a98e0125e32ec412972b44b1e0a9f434eb359350272a7b1eb09fa9",
+      "preserved_original": "UpstreamOriginals/JSONValue.swift.txt",
+      "patch": "UpstreamPatches/JSONValue.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/LXSourceMapping.swift",
+      "sha256": "13486d5acc5a7a453e5a397a522f92c2ec407f2d8e5a5a8272f1f36744ab889e",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicLXSources.swift",
+      "original_sha256": "4b576770f3b33a311c7487d7ce75a714b97ed3733b2a2847dd5876a7549f8c52",
+      "preserved_original": "UpstreamOriginals/LXSourceMapping.swift.txt",
+      "patch": "UpstreamPatches/LXSourceMapping.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MiguProvider.swift",
+      "sha256": "bea26a76e91434320e413fdf947a47a6eb62207173b152a121b40f91933e16a6",
+      "kind": "historical",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/implementation/backend-evidence/historical/Sources/TVCore/MusicMiguKuwo.swift",
+      "original_sha256": "427f5619d251818b74e38e459aa40a938486ad5f465005224798963790043272",
+      "preserved_original": "UpstreamOriginals/MiguProvider.swift.txt",
+      "patch": "UpstreamPatches/MiguProvider.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicBrowse.swift",
+      "sha256": "513cb167791df4c08df4492e7bcc42468e9a5bc74b1dd6f871a08508a7b5ff51",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicBrowse.swift",
+      "original_sha256": "d48987740063ddf7b11656803fe363f92b0628f547577a865442329a77bf33a3",
+      "preserved_original": "UpstreamOriginals/MusicBrowse.swift.txt",
+      "patch": "UpstreamPatches/MusicBrowse.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicCatalog.swift",
+      "sha256": "3e2a0aea284a4a2bdc45574a92eb8d15503ada9c272a6bc39823187b38234c70",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicCatalog.swift",
+      "original_sha256": "038a91bf42c349856f09622e97282beb4dc78845b87ae3597c834637994095f1",
+      "preserved_original": "UpstreamOriginals/MusicCatalog.swift.txt",
+      "patch": "UpstreamPatches/MusicCatalog.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicCollectionCatalogs.swift",
+      "sha256": "32fc33f1212936058f07946e2d2f82d843f23b961865d80663fb4c22ff13d67e",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicCollectionCatalogs.swift",
+      "original_sha256": "32fc33f1212936058f07946e2d2f82d843f23b961865d80663fb4c22ff13d67e",
+      "preserved_original": "UpstreamOriginals/MusicCollectionCatalogs.swift.txt",
+      "patch": "UpstreamPatches/MusicCollectionCatalogs.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicCollections.swift",
+      "sha256": "12ddaa54c237e0b21fe292c70712d6f5f7b80f237f2ba66d025319b8f8a3e092",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicCollections.swift",
+      "original_sha256": "1b7a83fa95c6e916a14906a7f8dee481f5654a4f0bb7caa75218893a6655e04e",
+      "preserved_original": "UpstreamOriginals/MusicCollections.swift.txt",
+      "patch": "UpstreamPatches/MusicCollections.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicLyrics.swift",
+      "sha256": "da143a5fe392bbebee5d083d724c829a199ecae1e04dd0d8139311b2ed62bb79",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicLyrics.swift",
+      "original_sha256": "da143a5fe392bbebee5d083d724c829a199ecae1e04dd0d8139311b2ed62bb79",
+      "preserved_original": "UpstreamOriginals/MusicLyrics.swift.txt",
+      "patch": "UpstreamPatches/MusicLyrics.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicMatching.swift",
+      "sha256": "5aeaeb84089d7fdaa4032e31640d38c8932a23fb7d1a12a176e1bb861d554c62",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicMatching.swift",
+      "original_sha256": "cf76fcb46d23e45969141f21cf7d7b1f4e28fa5bbc06abf99a84bf8a3c836a2e",
+      "preserved_original": "UpstreamOriginals/MusicMatching.swift.txt",
+      "patch": "UpstreamPatches/MusicMatching.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicMiguKuwo.swift",
+      "sha256": "fbc7f8044900b1a14c373e2df06f982f8d255212bb0d03cf622672d1ac0b8306",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicMiguKuwo.swift",
+      "original_sha256": "fbc7f8044900b1a14c373e2df06f982f8d255212bb0d03cf622672d1ac0b8306",
+      "preserved_original": "UpstreamOriginals/MusicMiguKuwo.swift.txt",
+      "patch": "UpstreamPatches/MusicMiguKuwo.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicModels.swift",
+      "sha256": "c53da840ef740c3a0ee1b21f4b0c678c391933aa7cf555acd5f73b68d124afe2",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicModels.swift",
+      "original_sha256": "1d643c71461a448548f21d72b537e5cd2c296c7742598a7dc49aaa15d2431c4a",
+      "preserved_original": "UpstreamOriginals/MusicModels.swift.txt",
+      "patch": "UpstreamPatches/MusicModels.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicNativeMetadata.swift",
+      "sha256": "34079c582777b240cf8230434250fd2d005b194f8aec31c339b5e66b1e0a080d",
+      "kind": "locally authored music-only adapter"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicNeteaseCollections.swift",
+      "sha256": "6cdeddc9c56177604c3866e49966f434df486d88569cb1ff4041317a6e8c979e",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicNeteaseCollections.swift",
+      "original_sha256": "6cdeddc9c56177604c3866e49966f434df486d88569cb1ff4041317a6e8c979e",
+      "preserved_original": "UpstreamOriginals/MusicNeteaseCollections.swift.txt",
+      "patch": "UpstreamPatches/MusicNeteaseCollections.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicNetwork.swift",
+      "sha256": "97e6d9e8266199db0ec21ed10bd84607b9f61005c3dcb412a45b794f8af0d93c",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicNetwork.swift",
+      "original_sha256": "97e6d9e8266199db0ec21ed10bd84607b9f61005c3dcb412a45b794f8af0d93c",
+      "preserved_original": "UpstreamOriginals/MusicNetwork.swift.txt",
+      "patch": "UpstreamPatches/MusicNetwork.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicOnlineTTML.swift",
+      "sha256": "0f436ccdb4dabb494db4f4b094384ce2d55ac1bdce9873ec4533984ca6575375",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicOnlineTTML.swift",
+      "original_sha256": "0f436ccdb4dabb494db4f4b094384ce2d55ac1bdce9873ec4533984ca6575375",
+      "preserved_original": "UpstreamOriginals/MusicOnlineTTML.swift.txt",
+      "patch": "UpstreamPatches/MusicOnlineTTML.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicProviders.swift",
+      "sha256": "0bb74514a963f6d35bc3968447d5fb423bb79c089b14a4813edf0386cf46d818",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicProviders.swift",
+      "original_sha256": "3c96d24d611fb1d0811b871bd5b49edb37cc3e63aa2a6ab1e490195c90e9c9e2",
+      "preserved_original": "UpstreamOriginals/MusicProviders.swift.txt",
+      "patch": "UpstreamPatches/MusicProviders.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicResolution.swift",
+      "sha256": "408d3b06fb6c49b0c5381a6730e7c1c832b5c71a31ce609fbf3488d623bf781a",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicResolution.swift",
+      "original_sha256": "ee7b13aaba8ec7527470337ae8888da6c903d0d11dc951a537e7326d1f5a24a5",
+      "preserved_original": "UpstreamOriginals/MusicResolution.swift.txt",
+      "patch": "UpstreamPatches/MusicResolution.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicSearchFilter.swift",
+      "sha256": "ddc956ebe1d6ad04242ffcfbe31acaef88d5244619e37fbe695e4525fffc17a9",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicSearchFilter.swift",
+      "original_sha256": "ddc956ebe1d6ad04242ffcfbe31acaef88d5244619e37fbe695e4525fffc17a9",
+      "preserved_original": "UpstreamOriginals/MusicSearchFilter.swift.txt",
+      "patch": "UpstreamPatches/MusicSearchFilter.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicSearchModel.swift",
+      "sha256": "371f334ec3788dbf6c61427fb5fa553968e64a5ddefd6214c6886a95649d1167",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicSearchModel.swift",
+      "original_sha256": "2249c8d7928b1640785ebd1409e503e6ecdb314a8cd4805bf0482d46e61a8652",
+      "preserved_original": "UpstreamOriginals/MusicSearchModel.swift.txt",
+      "patch": "UpstreamPatches/MusicSearchModel.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicSourceHealth.swift",
+      "sha256": "df89d34dc8ee245670d658fc9ac33ea7923cf5269219e0ec5a1c528d57048009",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicSourceHealth.swift",
+      "original_sha256": "192e62565f3eb808e7c44f027ca9ace984a026429850b2c9fac1793123050655",
+      "preserved_original": "UpstreamOriginals/MusicSourceHealth.swift.txt",
+      "patch": "UpstreamPatches/MusicSourceHealth.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/MusicTimedLyrics.swift",
+      "sha256": "aff8b095037bbcc418f1ae4ecdac178367b24e9a502db3186c01ba322cc60fc2",
+      "kind": "current",
+      "original": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-0114-yingxia-music-replacement/upstream/tvbox-silicon-1233aabeb062c1609a208485d84cc1f75a8b304d/Sources/TVCore/MusicTimedLyrics.swift",
+      "original_sha256": "aff8b095037bbcc418f1ae4ecdac178367b24e9a502db3186c01ba322cc60fc2",
+      "preserved_original": "UpstreamOriginals/MusicTimedLyrics.swift.txt",
+      "patch": "UpstreamPatches/MusicTimedLyrics.swift.patch"
+    },
+    {
+      "path": "Sources/YingxiaMusic/NovelScript.swift",
+      "sha256": "481f2c737e9182899fe187789b911bba9638812c9f9bd95062dab483fafff40e",
+      "kind": "locally authored music-only adapter"
+    },
+    {
+      "path": "Sources/YingxiaMusic/YingxiaMusicConfiguration.swift",
+      "sha256": "f3784911643654a6d4505f326588ffceaa8a278064f90bc1a5a04e709c814ee2",
+      "kind": "locally authored music-only adapter"
+    }
+  ]
+}

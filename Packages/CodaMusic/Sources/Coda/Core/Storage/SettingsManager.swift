@@ -88,6 +88,7 @@ final class SettingsManager: ObservableObject {
     enum Keys {
         static let quality = "settings.audioQuality"
         static let highestQuality = "settings.alwaysHighestAudioQuality"
+        static let automaticHighestSourceDefaultsVersion = "settings.automaticHighestSourceDefaultsVersion"
         static let appearance = "settings.appearance"
         static let showTranslation = "settings.showLyricsTranslation"
         static let showRomaji = "settings.showLyricsRomaji"  // migrated to `annotation`
@@ -285,8 +286,17 @@ final class SettingsManager: ObservableObject {
             )
         }
     }
+    /// Apply this release's requested defaults once, including existing installs.
+    /// Later manual quality/source choices are preserved on every subsequent launch.
+    static func migrateAutomaticHighestSourceDefaults(_ defaults: UserDefaults) {
+        guard defaults.integer(forKey: Keys.automaticHighestSourceDefaultsVersion) < 1 else { return }
+        defaults.set(true, forKey: Keys.highestQuality)
+        defaults.set(true, forKey: CodaDeviceMediaLibrary.automaticSourceFallbackKey)
+        defaults.set(1, forKey: Keys.automaticHighestSourceDefaultsVersion)
+    }
     private init() {
         let defaults = UserDefaults.standard
+        Self.migrateAutomaticHighestSourceDefaults(defaults)
         audioQuality = defaults.string(forKey: Keys.quality).flatMap(AudioQuality.init) ?? .exhigh
         alwaysHighestAudioQuality = defaults.bool(forKey: Keys.highestQuality)
         enableAudioCache = defaults.object(forKey: Keys.enableAudioCache) as? Bool ?? true

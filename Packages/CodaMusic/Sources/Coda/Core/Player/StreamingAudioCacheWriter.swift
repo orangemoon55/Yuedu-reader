@@ -9,11 +9,12 @@ final class StreamingAudioCacheWriter {
 
     static func make(url: URL, track: Track, requestedQuality: String, servedQuality: String?,
                      source: AudioCacheSource, servedBitrate: Int? = nil,
-                     scope: String?) async -> StreamingAudioCacheWriter? {
+                     scope: String?, selection: CodaYingxiaPlayback.Prepared? = nil) async -> StreamingAudioCacheWriter? {
         let cache = AudioCache.shared
         let limit = await SettingsManager.shared.effectiveAudioCacheSizeMB()
         guard SettingsManager.shared.enableAudioCache, limit > 0 else { return nil }
         do {
+            try selection?.check()
             // The response MIME type supplies an extension for opaque CDN URLs.
             let ext = CachingAudioResourceLoader.fileExtension(for: url, contentType: nil) ?? "audio"
             let session = try await cache.beginWrite(trackID: track.id, provider: track.musicProvider,
@@ -21,11 +22,13 @@ final class StreamingAudioCacheWriter {
                 servedQuality: servedQuality, source: source, servedBitrate: servedBitrate,
                 fileExtension: ext, maximumSizeMB: limit)
             do {
+                try selection?.check()
                 let file = try StreamingAudioCacheFile(fileURL: session.partialFileURL,
                     maximumBytes: Int64(limit) * 1_000_000) { result in
                     Task { @MainActor in
                         do {
                             let completed = try result.get()
+                            try selection?.checkAuthority()
                             guard SettingsManager.shared.enableAudioCache,
                                   let ext = fileExtension(url: url, contentType: completed.contentType) else {
                                 try? await cache.discard(session)

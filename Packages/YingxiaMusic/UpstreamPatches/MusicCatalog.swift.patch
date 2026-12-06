@@ -1,0 +1,11 @@
+--- upstream/MusicCatalog.swift
++++ Sources/YingxiaMusic/MusicCatalog.swift
+@@ -47,6 +47,8 @@
+         var track = MusicTrack(platform: .qq, songID: mid, title: title, artists: artists,
+                                album: song[path: "album", "name"]?.string, duration: song["interval"]?.double,
+                                artwork: albumMid.isEmpty ? nil : URL(string: "https://y.gtimg.cn/music/photo_new/T002R300x300M000\(albumMid).jpg"))
++        track.catalogPlaybackFee = song["fee"]?.int ?? song[path: "pay", "pay_play"]?.int
++            ?? song[path: "pay", "payplay"]?.int
+         // "2005-11-01"; empty for some live recordings.
+         track.year = song["time_public"]?.string.flatMap { Int($0.prefix(4)) }.flatMap { $0 > 1900 ? $0 : nil }
+         track.genre = song["genre"]?.int.flatMap(MusicGenre.init(qqCode:))

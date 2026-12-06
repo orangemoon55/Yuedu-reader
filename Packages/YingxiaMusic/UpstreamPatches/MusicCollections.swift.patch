@@ -1,0 +1,11 @@
+--- upstream/MusicCollections.swift
++++ Sources/YingxiaMusic/MusicCollections.swift
+@@ -88,7 +88,7 @@
+ 
+     /// Whether Go to Album has anything to look for: a catalog song that names its album.
+     public static func canLook(_ track: MusicTrack) -> Bool {
+-        track.source == nil && !(track.album ?? "").isEmpty
++        !(track.album ?? "").isEmpty
+     }
+ 
+     /// The album from an ID the song carries, without a request.

@@ -20,6 +20,7 @@ struct QueuePrefetchSource {
     /// Zero when the server did not say.
     let byteCount: Int64
     let fileExtension: String?
+    var selection: SongURLData? = nil
 }
 
 /// Fills the song cache with the next few songs while the network is free, so
@@ -51,7 +52,7 @@ final class QueuePrefetcher {
          cacheLimitMB: @escaping () async -> Int = { await SettingsManager.shared.effectiveAudioCacheSizeMB() },
          isDownloaded: @escaping @MainActor (Int) -> Bool = { DownloadManager.shared.isDownloaded(trackID: $0) },
          resolver: @escaping Resolver = QueuePrefetcher.resolveSongURL,
-         download: @escaping Downloader = { try await URLSession.shared.download(for: $0) },
+         download: @escaping Downloader = { try await YingxiaStreamDownload.download($0) },
          completion: @escaping (Track, String?) async -> Void = QueuePrefetcher.keepPlaybackData) {
         self.cache = cache
         self.limits = limits
@@ -156,14 +157,18 @@ final class QueuePrefetcher {
     /// or of a type it cannot name.
     private func store(_ source: QueuePrefetchSource, track: Track, quality: String, limitMB: Int,
                        windowLimitBytes: Int64, ticket: Int) async throws -> Int64? {
-        var urlRequest = URLRequest(url: NeteaseCDNHost.preferred(for: source.url))
+        if let data = source.selection { try CodaYingxiaPlayback.check(data) }
+        var urlRequest = URLRequest(url: source.url)
+        urlRequest.allHTTPHeaderFields = source.selection?.httpHeaders ?? [:]
+        urlRequest.httpShouldHandleCookies = false
         urlRequest.allowsExpensiveNetworkAccess = false
         urlRequest.allowsConstrainedNetworkAccess = false
-        let (temporary, response) = try await downloadWithFailover(urlRequest, ticket: ticket)
+        let (temporary, response) = try await download(urlRequest)
         let fileManager = FileManager.default
         var kept = false
         defer { if !kept { try? fileManager.removeItem(at: temporary) } }
         guard isCurrent(ticket) else { return nil }
+        if let data = source.selection { try CodaYingxiaPlayback.check(data) }
         let http = response as? HTTPURLResponse
         guard let http, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
         let byteCount = Int64((try? temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
@@ -178,6 +183,8 @@ final class QueuePrefetcher {
             requestedQuality: quality, servedQuality: source.servedQuality,
             source: .netease, fileExtension: fileExtension, maximumSizeMB: limitMB)
         do {
+            guard isCurrent(ticket) else { throw CancellationError() }
+            if let data = source.selection { try CodaYingxiaPlayback.check(data) }
             try fileManager.removeItem(at: session.partialFileURL)
             try fileManager.moveItem(at: temporary, to: session.partialFileURL)
             kept = true
@@ -195,24 +202,6 @@ final class QueuePrefetcher {
         }
     }
 
-    private func downloadWithFailover(_ request: URLRequest, ticket: Int, canRetry: Bool = true) async throws -> (URL, URLResponse) {
-        do {
-            let result = try await download(request)
-            if let url = result.1.url { NeteaseCDNHost.markReachable(url) }
-            return result
-        } catch {
-            // The async download API does not expose the response on failure.
-            // A timeout could be mid-body, so only report definite connection
-            // failures here rather than poisoning a host that already answered.
-            guard isCurrent(ticket), (error as NSError).code != NSURLErrorTimedOut,
-                  let url = request.url,
-                  let twin = NeteaseCDNHost.failover(from: url, after: error), canRetry else { throw error }
-            var retry = request
-            retry.url = twin
-            return try await downloadWithFailover(retry, ticket: ticket, canRetry: false)
-        }
-    }
-
     private static func sanitized(_ fileExtension: String) -> String? {
         let value = fileExtension.lowercased()
         guard !value.isEmpty, value.count <= 10, value.unicodeScalars.allSatisfy(CharacterSet.alphanumerics.contains) else { return nil }
@@ -227,7 +216,9 @@ final class QueuePrefetcher {
         guard let data = try await NeteaseAPI.songURL(ids: [track.id], level: quality, playbackProvider: .netease).first,
               data.freeTrialInfo == nil, let string = data.url,
               let url = track.remotePlaybackURL(string) else { return nil }
-        return .init(url: url, servedQuality: data.level, byteCount: Int64(max(data.size, 0)), fileExtension: data.type)
+        try CodaYingxiaPlayback.check(data)
+        return .init(url: url, servedQuality: data.level, byteCount: Int64(max(data.size, 0)),
+                     fileExtension: data.type, selection: data)
     }
 
     /// Track metadata and artwork a cached song shows offline, like a download.

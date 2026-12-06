@@ -97,7 +97,10 @@ actor EngineAudioCache {
     /// Atomically promotes the `.part` file to the final cache entry, then
     /// runs LRU eviction (sparing the file just committed).
     @discardableResult
-    func commitPartFile(for key: Key) throws -> URL {
+    func commitPartFile(for key: Key,
+                        validate: (@MainActor @Sendable () throws -> Void)? = nil) async throws -> URL {
+        try await validate?()
+        try Task.checkCancellation()
         let part = partFileURL(for: key)
         let final = fileURL(for: key)
         if FileManager.default.fileExists(atPath: final.path) {
@@ -114,13 +117,23 @@ actor EngineAudioCache {
     /// key coalesce into one download. Moves the finished file straight to
     /// its final path — never through the `.part` slot, which belongs to a
     /// possibly concurrent progressive-stream mirror of the same key.
-    func download(from remote: URL, key: Key) async throws -> URL {
+    func download(from remote: URL, key: Key, headers: [String: String] = [:],
+                  validate: (@MainActor @Sendable () throws -> Void)? = nil) async throws -> URL {
+        try await validate?()
+        try Task.checkCancellation()
         if let cached = cachedFileURL(for: key) { return cached }
         if let existing = inflight[key] {
-            return try await existing.value
+            let local = try await existing.value
+            try await validate?()
+            try Task.checkCancellation()
+            return local
         }
         let task = Task<URL, Error> {
-            let (temp, response) = try await Self.fetch(remote)
+            try await validate?()
+            let (temp, response) = try await Self.fetch(remote, headers: headers)
+            defer { try? FileManager.default.removeItem(at: temp) }
+            try await validate?()
+            try Task.checkCancellation()
             if let http = response as? HTTPURLResponse,
                !(200..<300).contains(http.statusCode) {
                 try? FileManager.default.removeItem(at: temp)
@@ -140,26 +153,12 @@ actor EngineAudioCache {
         return try await task.value
     }
 
-    /// Downloads `remote`, starting on its CDN twin when its host failed
-    /// recently, and retrying once on the twin when the host cannot be
-    /// reached (see `NeteaseCDNHost`).
-    private static func fetch(_ remote: URL) async throws -> (URL, URLResponse) {
-        let first = NeteaseCDNHost.preferred(for: remote)
-        do {
-            let result = try await URLSession.shared.download(from: first)
-            NeteaseCDNHost.markReachable(first)
-            return result
-        } catch {
-            guard let twin = NeteaseCDNHost.failover(from: first, after: error) else { throw error }
-            do {
-                let result = try await URLSession.shared.download(from: twin)
-                NeteaseCDNHost.markReachable(twin)
-                return result
-            } catch {
-                _ = NeteaseCDNHost.failover(from: twin, after: error)
-                throw error
-            }
-        }
+    /// Keep the exact resolved recipient and signed headers. No CDN twin,
+    /// redirects, cookies or persistent URL cache may replace this capability.
+    private static func fetch(_ remote: URL, headers: [String: String]) async throws -> (URL, URLResponse) {
+        var request = URLRequest(url: remote)
+        request.allHTTPHeaderFields = headers
+        return try await YingxiaStreamDownload.download(request)
     }
 
     /// The in-flight coalesced download for this key, if any — lets callers

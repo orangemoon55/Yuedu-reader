@@ -20,6 +20,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private var player: AudioPlayer?
     private var loadContinuation: CheckedContinuation<Bool, Never>?
     private var source: URL?
+    private var sourceHeaders: [String: String] = [:]
     private var finishedPosition: TimeInterval?
     private var currentEntryID: AudioEntryId?
     private var initialSeek: TimeInterval?
@@ -57,11 +58,17 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         set {
             if newValue == 0 { pause() }
             else {
-                playbackRate = newValue
-                player?.rate = newValue
+                setPlaybackRate(newValue)
                 play()
             }
         }
+    }
+    /// Changes the actual AVAudioUnitTimePitch rate without changing the
+    /// current play/pause intent. The selected rate also survives deck reloads.
+    func setPlaybackRate(_ value: Float) {
+        guard value.isFinite else { return }
+        playbackRate = min(32, max(1.0 / 32.0, value))
+        player?.rate = playbackRate
     }
     var volume: Float {
         get { outputVolume }
@@ -72,17 +79,19 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     }
 
     func load(_ source: URL, identifier: Int? = nil,
-              startAt: TimeInterval = 0, autoplay: Bool = false, bufferDuration: TimeInterval = 8) async -> Bool {
+              startAt: TimeInterval = 0, autoplay: Bool = false, bufferDuration: TimeInterval = 8,
+              headers: [String: String] = [:]) async -> Bool {
         clear()
         let id = UUID()
         itemID = id
         itemIdentifier = identifier
         self.source = source
+        sourceHeaders = source.isFileURL ? [:] : headers
         wantsPlayback = autoplay
         initialSeek = max(startAt, 0)
         isSeeking = true
         transition(to: .loading)
-        let format = await AudioPlaybackFormat.load(from: source)
+        let format = await AudioPlaybackFormat.load(from: source, headers: sourceHeaders)
         guard itemID == id, !Task.isCancelled else { return false }
         let player = AudioPlayer(
             configuration: AudioPlayerConfiguration(
@@ -92,13 +101,14 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         self.player = player
         channelCount = format?.channelCount ?? 2
         player.volume = 0
+        player.rate = playbackRate
         player.delegate = self
         if let sampleSink {
             player.frameFiltering.add(entry: "coda.spectrum") { buffer, _ in sampleSink(buffer) }
         }
         return await withCheckedContinuation { continuation in
             loadContinuation = continuation
-            player.play(url: source)
+            player.play(url: source, headers: sourceHeaders)
         }
     }
 
@@ -134,7 +144,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         if player.state == .stopped, let source {
             initialSeek = max(seconds, 0)
             currentEntryID = nil
-            player.play(url: source)
+            player.play(url: source, headers: sourceHeaders)
             return
         }
         player.seek(to: max(seconds, 0))
@@ -145,6 +155,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         itemID = nil
         itemIdentifier = nil
         source = nil
+        sourceHeaders = [:]
         finishedPosition = nil
         currentEntryID = nil
         player?.delegate = nil
@@ -153,7 +164,6 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         initialSeek = nil
         isSeeking = false
         wantsPlayback = false
-        playbackRate = 1
         error = nil
         loadContinuation?.resume(returning: false)
         loadContinuation = nil

@@ -106,6 +106,34 @@ final class DeckTests: XCTestCase {
         XCTAssertEqual(deck.currentPlaybackTime ?? -1, 1, accuracy: 0.03)
     }
 
+    func testPlaybackRateSelectionPersistsAcrossDeckReloadsWithoutResumingPausedDeck() async {
+        let deck = AudioPlaybackDeck()
+        deck.volume = 0
+        defer { deck.clear() }
+        deck.setPlaybackRate(1.5)
+        XCTAssertEqual(deck.state, .idle)
+        let firstLoaded = await load(deck, at: 0.5)
+        XCTAssertTrue(firstLoaded)
+        XCTAssertEqual(deck.state, .paused)
+        XCTAssertEqual(deck.rate, 0)
+
+        deck.play()
+        let playingAtFirstRate = await waitUntil { abs(deck.rate - 1.5) < 0.001 }
+        XCTAssertTrue(playingAtFirstRate)
+        deck.pause()
+        XCTAssertEqual(deck.state, .paused)
+        deck.setPlaybackRate(0.75)
+        XCTAssertEqual(deck.state, .paused, "Changing speed must not resume a paused item")
+        XCTAssertEqual(deck.rate, 0)
+
+        let secondLoaded = await load(deck, at: 0.5)
+        XCTAssertTrue(secondLoaded)
+        XCTAssertEqual(deck.state, .paused)
+        deck.play()
+        let playingAtSecondRate = await waitUntil { abs(deck.rate - 0.75) < 0.001 }
+        XCTAssertTrue(playingAtSecondRate)
+    }
+
     func testPauseFreezesClockAndResumeAdvancesIt() async {
         let deck = AudioPlaybackDeck()
         deck.volume = 0

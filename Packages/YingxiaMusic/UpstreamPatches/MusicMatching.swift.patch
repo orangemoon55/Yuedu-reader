@@ -1,0 +1,11 @@
+--- upstream/MusicMatching.swift
++++ Sources/YingxiaMusic/MusicMatching.swift
+@@ -33,7 +33,7 @@
+         return spelled
+     }
+     /// Results repeat their artists many times over.
+-    nonisolated(unsafe) private static let spellings = NSCache<NSString, NSString>()
++    private static let spellings = NSCache<NSString, NSString>()
+ 
+     /// A query typed without Han characters ("xufei", "xu fei"), normalized; it can name an artist by pinyin.
+     static func latinQuery(_ normalizedQuery: String) -> Bool {

@@ -1,0 +1,141 @@
+{
+  "repository": "my-name-is-alan/iDuanJu",
+  "commit": "8c7bea88f4dc6c8352c81f448fd6e86efa079bd5",
+  "engine": "actual CQuickJS",
+  "upstream_verification": {
+    "pin": "8c7bea88f4dc6c8352c81f448fd6e86efa079bd5",
+    "github_tree_sha": "e4d190b8f0898777e3e2b101ec7fd290f31d37e8",
+    "computed_root_tree_sha": "e4d190b8f0898777e3e2b101ec7fd290f31d37e8",
+    "recomputed_tree_objects": 343,
+    "api_response_sha": "8c7bea88f4dc6c8352c81f448fd6e86efa079bd5",
+    "api_truncated": false,
+    "git_tree_entries": 2176,
+    "expected_blobs": 1834,
+    "verified_blobs": 1834,
+    "gitlinks": [],
+    "archive_sha256": "2c3db56fe1df675da5b30de10113a381145302faf5bc79e7f94b2c0fde742e59",
+    "errors": [],
+    "pass": true,
+    "completed_utc": "2026-12-06T12:21:51Z"
+  },
+  "original_files": {
+    "THIRD_PARTY_NOTICES.md": {
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669
+    },
+    "LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150
+    },
+    "README.md": {
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843
+    },
+    "STV/Plugins/PluginCrypto.swift": {
+      "sha256": "0de49820f79d164677804294845350b7fc2fe1b6896372ae054c3a1579cac870",
+      "bytes": 11281
+    },
+    "Packages/QuickJS/Package.swift": {
+      "sha256": "14b8014e5bc391097cc6f5a634dedbe3dbf814b7276413177971d5cc1a7dd1a4",
+      "bytes": 819
+    },
+    "STV/Music/MusicSecondaryViews.swift": {
+      "sha256": "2a74748fab9d8c7b9dabe6f49e6f6b8987bcd83c25840eb827a2d17fa956a476",
+      "bytes": 64421
+    },
+    "STV/Music/MusicLXSource.swift": {
+      "sha256": "46174b9bbd0fec454ce7f206dc21cb679f11d5fb0408b3a8116285ea0b91b465",
+      "bytes": 54115
+    },
+    "Packages/QuickJS/LICENSE-quickjs-ng.txt": {
+      "sha256": "98de27cc1e8c21a61cb242021aeb5b3711d694fab59fd75ad5b84c36b2c86b7e",
+      "bytes": 1212
+    },
+    "Packages/QuickJS/README.md": {
+      "sha256": "47d19618eb67a795fa3774c5cd5b55a5d2e6243e2c88a988d8ac7db00b98e86d",
+      "bytes": 1163
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs.c": {
+      "sha256": "c9dcb1de0f977c329fe69fd716d49df30552958d4abb8289faa1df37d8dc8378",
+      "bytes": 1885714
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libregexp.c": {
+      "sha256": "6a9e9fbd27e98900937ef1334380d416bc00e6deed49156540d79c7b20247f28",
+      "bytes": 86880
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libunicode-table.h": {
+      "sha256": "edf404e2092c680b6bc88835db79a5834f688be6b6c5d1c1b91da9ecf29deba9",
+      "bytes": 226662
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs-c-atomics.h": {
+      "sha256": "29883c742a5c512278fce54d19b1b9af949006e1d7dfc9ffa2e0946b184d8c5c",
+      "bytes": 2305
+    },
+    "Packages/QuickJS/Sources/CQuickJS/include/idj_sandbox.h": {
+      "sha256": "95dccd76e6d65b91a906cd8600f3a85abcf711cb609a990a70c2f51563f08593",
+      "bytes": 3669
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libunicode.c": {
+      "sha256": "97eb7dff52a8984e68636b103e0f0238b889931681b8beb9e7b152a5a1633a02",
+      "bytes": 51154
+    },
+    "Packages/QuickJS/Sources/CQuickJS/xsum.h": {
+      "sha256": "1f846ed3065c4f712d14e687fb0823606661da68db7cd58bfc561902cf187bb6",
+      "bytes": 5291
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libregexp-opcode.h": {
+      "sha256": "c5ee518885eb6e720537b6df5565ddc2bcaadbda512f3fc072adc96fb24a7648",
+      "bytes": 2287
+    },
+    "Packages/QuickJS/Sources/CQuickJS/builtin-array-fromasync.h": {
+      "sha256": "f2034633cb7ea13b1d52eac50776d14dcc37c50fd46bfaa2efad44904b957520",
+      "bytes": 5260
+    },
+    "Packages/QuickJS/Sources/CQuickJS/cutils.c": {
+      "sha256": "7d9f51469daeba039562a48e134a00403be51ea858d0bd98a5b0e7f64f3ed3d4",
+      "bytes": 42476
+    },
+    "Packages/QuickJS/Sources/CQuickJS/dirent_compat.h": {
+      "sha256": "1df2a28f2d830c6840c41f19a4aed96ec082e45f7ceb89dc9c497c0ef92699c5",
+      "bytes": 26912
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs-opcode.h": {
+      "sha256": "c246039c7b0db92fe37f5eac3764368d4e9d51cae35ccc0c611e175952966375",
+      "bytes": 15663
+    },
+    "Packages/QuickJS/Sources/CQuickJS/list.h": {
+      "sha256": "cb6e24e8ee54bccdd66234fe54cd702d1160b9841db2b9b9adeb5003afe301d5",
+      "bytes": 3177
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libregexp.h": {
+      "sha256": "d71f4fef315669351e3b66d06d326d1df1d4c46cc10bb10370219e74cd5f9015",
+      "bytes": 3386
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs-atom.h": {
+      "sha256": "fb19582f01f30983511591058f0075634dfea70125edbb28ce80ba16deaa1f9a",
+      "bytes": 7695
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs.h": {
+      "sha256": "fef1e155a7e9bbdda23c2ec911f2336885a399b381702b51a8863b3a24bc6bc3",
+      "bytes": 55258
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libunicode.h": {
+      "sha256": "70f9f38b1cd10186d22e30d5f604465f4747662701f3310e089e5749060f4d4f",
+      "bytes": 3776
+    },
+    "Packages/QuickJS/Sources/CQuickJS/xsum.c": {
+      "sha256": "cb53ef5bc45bbf3d9eb11b5eb61c23b5a915c0f2f8b6f35570272678cdbf8ab7",
+      "bytes": 33853
+    },
+    "Packages/QuickJS/Sources/CQuickJS/idj_sandbox.c": {
+      "sha256": "d48ce6ba4002d33c2a12f511d7a14447b583ed35062cb83552ef116279f49c8b",
+      "bytes": 22228
+    },
+    "Packages/QuickJS/Sources/CQuickJS/cutils.h": {
+      "sha256": "5f2cbc57b1c7a734a13b4007df840d99a9b4fb0f16ecb245c8ff497d392076f8",
+      "bytes": 16218
+    }
+  },
+  "modifications": "THIRD_PARTY_NOTICES.md and UPSTREAM_QUICKJS.patch",
+  "distribution": "not performed; upstream README/license notices retained without project-wide relicensing"
+}

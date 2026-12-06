@@ -1,0 +1,121 @@
+--- upstream/MusicResolution.swift
++++ Sources/YingxiaMusic/MusicResolution.swift
+@@ -104,10 +104,17 @@
+     }
+ 
+     static func wav(_ bytes: [UInt8]) -> MusicProbeResult? {
+-        var index = 12, rate = 0, depth = 0, channels = 0, dataSize: Int?
++        var index = 12, rate = 0, depth = 0, channels = 0, blockAlign = 0, byteRate = 0, dataSize: Int?
+         while index + 8 <= bytes.count {
+             let id = bytes[index..<index + 4], size = le32(bytes, index + 4)
+-            if id == [0x66, 0x6D, 0x74, 0x20], index + 24 <= bytes.count {
++            if id == [0x66, 0x6D, 0x74, 0x20] {
++                guard size >= 16, index + 8 + size <= bytes.count else { return nil }
++                let formatTag = Int(bytes[index + 8]) | Int(bytes[index + 9]) << 8
++                // Only uncompressed PCM is established by this header path.
++                // Compressed/extensible/float WAVE must be inspected by the decoder.
++                guard formatTag == 0x0001 else { return nil }
++                byteRate = le32(bytes, index + 16)
++                blockAlign = Int(bytes[index + 20]) | Int(bytes[index + 21]) << 8
+                 channels = Int(bytes[index + 10]) | Int(bytes[index + 11]) << 8
+                 rate = le32(bytes, index + 12)
+                 depth = index + 24 <= bytes.count ? Int(bytes[index + 22]) | Int(bytes[index + 23]) << 8 : 0
+@@ -116,8 +123,10 @@
+             }
+             index += 8 + size + (size & 1)
+         }
+-        guard rate > 0 else { return nil }
+-        let bytesPerSecond = rate * max(channels, 1) * max(depth, 8) / 8
++        guard (1...32).contains(channels), (1...768_000).contains(rate),
++              [8, 16, 24, 32].contains(depth), blockAlign == channels * depth / 8,
++              byteRate == rate * blockAlign else { return nil }
++        let bytesPerSecond = byteRate
+         return MusicProbeResult(format: MusicAudioFormat(codec: .wav, sampleRate: rate, bitDepth: depth > 0 ? depth : nil),
+                                 duration: dataSize.map { Double($0) / Double(bytesPerSecond) }, evidence: [.header])
+     }
+@@ -304,19 +313,9 @@
+         self.lookupDelay = lookupDelay
+     }
+ 
+-    /// The providers the viewer left on.
++    /// Six native channels; LX is explicitly injected by the host, never a bundled JS engine.
+     public init(preferences: MusicPreferences, transport: MusicTransport = URLSessionMusicTransport(), health: MusicHealth = .shared) {
+-        var list: [any MusicStreamProvider] = []
+-        if preferences.enabled(.extension), let extensions = MusicExtensionProvider() { list.append(extensions) }
+-        if let listing = CloudMusic.current {
+-            for channel in listing.channels where preferences.enabled(channel.id) {
+-                list.append(CloudMusicProvider(channel: channel, api: listing.api, key: preferences.key(channel.id), health: health))
+-            }
+-        }
+-        if preferences.enabled(.lx), let lx = LXMusicProvider(sources: LXSourceLibrary.shared.enabled, health: health) { list.append(lx) }
+-        self.init(providers: list, prober: MusicProber(transport: transport), health: health,
+-                  companions: MusicCompanionFinder(catalogs: MusicSearchModel.defaultCatalogs(transport: transport, health: health)))
+-        channelsListed = CloudMusic.current != nil
++        self = YingxiaMusicConfiguration(preferences: preferences).makeResolver(transport: transport, health: health)
+     }
+ 
+     public func candidates(for track: MusicTrack) -> [MusicCandidate] {
+@@ -480,6 +479,7 @@
+         let (_, result, seconds) = await attempt(candidate, track: track, quality: quality, timeout: budget, cache: cache)
+         switch result {
+         case .success(let (stream, probe)):
++            guard preference != .losslessOnly || probe.format.isLossless else { throw MusicProviderError.notLossless }
+             let attempt = MusicAttempt(candidate: candidate, outcome: .playable(probe), seconds: seconds)
+             return MusicPlaybackSelection(track: track, candidate: candidate, stream: stream, probe: probe,
+                                           degraded: preference.wantsLossless && !probe.format.isLossless, attempts: [attempt], untried: [])
+@@ -543,7 +543,7 @@
+         let start = Date()
+         // Each quality gets its own address: a lossless resolution is no stand-in for a 128 kbps request.
+         let cacheKey = candidate.id + "|" + quality.rawValue
+-        if let cached = await cache.get(cacheKey) { return (candidate, .success((cached.stream, cached.probe)), 0) }
++        if let cached = await cache.get(cacheKey), !Task.isCancelled { return (candidate, .success((cached.stream, cached.probe)), 0) }
+         let key = MusicHealth.key(candidate.provider.rawValue, candidate.platform, .resolve)
+         do {
+             guard let provider = providers[candidate.provider] else { throw MusicProviderError.authRequired }
+@@ -559,14 +559,20 @@
+             var skipped: Set<String> = []
+             while true {
+                 do {
+-                    probe = try await playable(stream, track: track)
++                    let left = deadline.timeIntervalSinceNow
++                    guard left > 0 else { throw MusicProviderError.timeout }
++                    let snapshot = stream
++                    probe = try await MusicHTTP.withTimeout(left) {
++                        try await playable(snapshot, track: track)
++                    }
++                    try Task.checkCancellation()
+                     break
+                 } catch {
+                     let failure = MusicProviderError(error)
+                     guard let alternatives = provider as? any MusicStreamAlternatives, let upstream = stream.upstream,
+                           failure != .cancelled, deadline.timeIntervalSinceNow > 1 else { throw failure }
++                    guard !skipped.contains(upstream) else { throw failure }
+                     skipped.insert(upstream)
+-                    Diagnostics.shared.record(.info, "music", "\(candidate.provider.rawValue) \(candidate.platform.rawValue) \(upstream) unplayable: \(failure.detail)")
+                     let left = deadline.timeIntervalSinceNow, tried = skipped
+                     // No source left, or none answers: the address that didn't play is the reason.
+                     guard let next = try? await MusicHTTP.withTimeout(min(8, left), {
+@@ -575,13 +581,13 @@
+                     stream = next
+                 }
+             }
++            try Task.checkCancellation()
+             await cache.put(cacheKey, .init(stream: stream, probe: probe))
+-            Diagnostics.shared.record(.info, "music", "\(candidate.provider.rawValue) \(candidate.platform.rawValue) host=\(stream.url.host() ?? "-") \(probe.format.label) \(probe.completeness.rawValue) in \(String(format: "%.1f", Date().timeIntervalSince(start)))s")
++            try Task.checkCancellation()
+             return (candidate, .success((stream, probe)), Date().timeIntervalSince(start))
+         } catch {
+             let failure = MusicProviderError(error)
+             if failure != .cancelled { await health.record(key, error: failure) }
+-            Diagnostics.shared.record(.info, "music", "\(candidate.provider.rawValue) \(candidate.platform.rawValue) failed: \(failure.detail)")
+             return (candidate, .failure(failure), Date().timeIntervalSince(start))
+         }
+     }
+@@ -631,7 +637,6 @@
+             guard let results = answers[index],
+                   let match = results.first(where: { MusicMatching.sameRecording(wider, $0) != nil }) else { continue }
+             wider = MusicMatching.merge([[wider], [match]]).first ?? wider
+-            Diagnostics.shared.record(.info, "music", "companion \(catalog.platform.rawValue) found: \(wider.evidence.joined(separator: ","))")
+         }
+         return wider.ids.count > track.ids.count ? wider : nil
+     }

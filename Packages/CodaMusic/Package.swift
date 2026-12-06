@@ -9,10 +9,12 @@ let package = Package(
     defaultLocalization: "zh-Hans",
     platforms: [.iOS("16.0")],
     products: [.library(name: "CodaCore", targets: ["CodaCore"])],
-    dependencies: [],
+    dependencies: [.package(path: "../IDJMusicSources"), .package(path: "../YingxiaMusic")],
     targets: [
         .target(
             name: "CodaCore",
+            dependencies: [.product(name: "IDJMusicSources", package: "IDJMusicSources"),
+                           .product(name: "YingxiaMusic", package: "YingxiaMusic")],
             path: "Sources/Coda",
             resources: [
                 .process("Resources/en.lproj"),
@@ -26,7 +28,7 @@ let package = Package(
         ),
         .testTarget(
             name: "CodaCoreTests",
-            dependencies: ["CodaCore"],
+            dependencies: ["CodaCore", .product(name: "YingxiaMusic", package: "YingxiaMusic")],
             path: "Tests/CodaCoreTests",
             exclude: ["OfflineArtworkTests.swift", "NowPlayingArtworkStoreTests.swift"],
             resources: [.copy("Fixtures")],

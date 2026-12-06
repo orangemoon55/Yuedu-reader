@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Show the last resolved stream quality until the next stream resolves.
 struct NowPlayingQualityControl: View {
+    var referenceReplica = false
     @EnvironmentObject private var player: PlayerService
     @EnvironmentObject private var account: AccountStore
     @ObservedObject private var settings = SettingsManager.shared
@@ -10,6 +11,15 @@ struct NowPlayingQualityControl: View {
     @State private var loading = false
     @State private var failed = false
     @State private var qualityRequestID = UUID()
+
+    private var isQualitySelectionBlocked: Bool {
+        if player.isSwitchingAudioQuality { return true }
+        #if os(iOS)
+        return player.isSwitchingPlaybackSource
+        #else
+        return false
+        #endif
+    }
 
     private var currentQuality: AudioQuality? {
         player.servedQuality.flatMap(AudioQuality.init(rawValue:))
@@ -33,6 +43,14 @@ struct NowPlayingQualityControl: View {
 
     private var currentProvider: MusicProvider { player.currentTrack?.musicProvider ?? account.provider }
 
+    private var activePlaybackQualityIdentity: String? {
+        #if os(iOS)
+        return player.activePlaybackQualityIdentity?.uuidString
+        #else
+        return nil
+        #endif
+    }
+
     private var activeCustomQualityIdentity: String? {
         #if os(iOS)
         return player.activeCustomQualityIdentity.map(String.init(describing:))
@@ -42,7 +60,8 @@ struct NowPlayingQualityControl: View {
     }
 
     private func qualityTitle(_ quality: AudioQuality) -> String {
-        currentProvider == .qishui ? quality.displayName : AudioQualityOption.unifiedTitle(quality: quality)
+        let fallback = currentProvider == .qishui ? quality.displayName : AudioQualityOption.unifiedTitle(quality: quality)
+        return AudioQualityOption.selectableTiers([.init(quality: quality, title: fallback)]).first?.title ?? fallback
     }
 
     private var badgeQuality: AudioQuality? {
@@ -62,14 +81,14 @@ struct NowPlayingQualityControl: View {
         var options = externalQualities
         if let currentQuality {
             let served = AudioQualityOption(quality: currentQuality, title: player.externalQualityTitle
-                ?? AudioQualityOption.unifiedTitle(quality: currentQuality))
+                ?? qualityTitle(currentQuality))
             if let index = options.firstIndex(where: { $0.quality == currentQuality }) {
                 if player.externalQualityTitle != nil { options[index] = served }
             } else {
                 options.append(served)
             }
         }
-        return AudioQualityOption.unified(options)
+        return AudioQualityOption.selectableTiers(options)
     }
 
     private var options: [AudioQualityOption] {
@@ -86,9 +105,9 @@ struct NowPlayingQualityControl: View {
                     options.append(servedOption ?? .init(quality: currentQuality, title: currentQuality.displayName))
                 }
             }
-            return options.sorted { (AudioQuality.allCases.firstIndex(of: $0.quality) ?? 0) < (AudioQuality.allCases.firstIndex(of: $1.quality) ?? 0) }
+            return AudioQualityOption.selectableTiers(options)
         }
-        return AudioQualityOption.unified(qualities)
+        return AudioQualityOption.selectableTiers(qualities)
     }
 
     var body: some View {
@@ -96,7 +115,7 @@ struct NowPlayingQualityControl: View {
             // Keep the trigger separate from the scrubber gesture.
             if !title.isEmpty { qualityMenu }
         }
-        .task(id: "\(player.currentTrack?.musicProvider.rawValue ?? ""):\(player.currentTrack?.musicIdentity.songID ?? ""):\(account.sessionRevision):\(account.authenticationEpoch):\(player.currentUnblockSourceID?.rawValue ?? ""):\(String(describing: activeCustomQualityIdentity))") {
+        .task(id: "\(player.currentTrack?.musicProvider.rawValue ?? ""):\(player.currentTrack?.musicIdentity.songID ?? ""):\(account.sessionRevision):\(account.authenticationEpoch):\(player.currentUnblockSourceID?.rawValue ?? ""):\(String(describing: activeCustomQualityIdentity)):\(activePlaybackQualityIdentity ?? "")") {
             await loadQualities()
         }
     }
@@ -106,7 +125,7 @@ struct NowPlayingQualityControl: View {
             qualityOptions
         } label: {
             HStack(spacing: 4) {
-                if player.isSwitchingAudioQuality {
+                if isQualitySelectionBlocked {
                     ProgressView().controlSize(.mini).tint(.white)
                 } else if let badgeQuality,
                           [AudioQuality.lossless, .hires, .jyeffect, .sky, .jymaster].contains(badgeQuality) {
@@ -116,20 +135,24 @@ struct NowPlayingQualityControl: View {
                 }
                 Text(title)
                     .lineLimit(1)
+                if referenceReplica {
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold))
+                }
             }
-            .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(.white.opacity(0.70))
-            .padding(.horizontal, 7)
-            .frame(height: 21)
+            .font(.system(size: referenceReplica ? 13 : 10.5, weight: referenceReplica ? .bold : .medium))
+            .foregroundStyle(.white.opacity(referenceReplica ? 1 : 0.70))
+            .padding(.horizontal, referenceReplica ? 12 : 7)
+            .frame(height: referenceReplica ? 26 : 21)
+            .background(Capsule().fill(referenceReplica ? Color(white: 0.56) : Color.clear))
             .overlay {
                 Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 0.75)
             }
             .fixedSize(horizontal: true, vertical: false)
-            .frame(maxWidth: .infinity, minHeight: 24)
+            .frame(maxWidth: referenceReplica ? nil : .infinity, minHeight: referenceReplica ? 32 : 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(title.isEmpty || player.currentTrack == nil || player.isSwitchingAudioQuality)
+        .disabled(title.isEmpty || player.currentTrack == nil || isQualitySelectionBlocked)
         .accessibilityLabel("当前音质")
         .accessibilityValue(title)
         .accessibilityHint("选择当前歌曲音质或总是最高")
@@ -140,16 +163,20 @@ struct NowPlayingQualityControl: View {
     @ViewBuilder
     private var qualityOptions: some View {
         ForEach(options) { option in
-            Toggle(option.title, isOn: Binding(
-                get: { !settings.alwaysHighestAudioQuality && settings.audioQuality == option.quality },
-                set: { selected in
-                    guard selected else { return }
-                    Task { await player.switchAudioQuality(to: option.quality, alwaysHighest: false) }
-                }
-            ))
+            Button {
+                guard !isQualitySelectionBlocked else { return }
+                // A button can lock the currently served tier even when adaptive
+                // highest is on; a checked Toggle would only try to turn it off.
+                Task { await player.switchAudioQuality(to: option.quality, alwaysHighest: false) }
+            } label: {
+                if currentQuality == option.quality {
+                    Label(option.title, systemImage: "checkmark")
+                } else { Text(option.title) }
+            }
         }
         if loading { Text("正在获取音质…") }
-        if failed && !playsExternalSource {
+        if failed {
+            Text("未返回可切换的音质档位")
             Button("重新获取音质列表") { Task { await loadQualities() } }
         } else if !loading && options.isEmpty {
             Text("当前音源暂无可切换音质")
@@ -172,21 +199,48 @@ struct NowPlayingQualityControl: View {
         let requestID = UUID()
         qualityRequestID = requestID
         #if os(iOS)
+        if let identity = player.activePlaybackQualityIdentity {
+            qualities = []; externalQualities = []; loading = true; failed = false
+            do {
+                let result = try await player.activePlaybackQualityOptionsForSelection()
+                guard !Task.isCancelled, qualityRequestID == requestID,
+                      player.currentTrack?.musicIdentity == track.musicIdentity,
+                      player.activePlaybackQualityIdentity == identity else { return }
+                if playsExternalSource { externalQualities = result } else { qualities = result }
+                loading = false; failed = result.isEmpty
+            } catch {
+                guard !Task.isCancelled, qualityRequestID == requestID,
+                      player.currentTrack?.musicIdentity == track.musicIdentity,
+                      player.activePlaybackQualityIdentity == identity else { return }
+                loading = false; failed = true
+            }
+            return
+        }
         if let identity = player.activeCustomQualityIdentity {
             qualities = []; externalQualities = []; loading = true; failed = false
-            let result = await player.activeCustomQualityOptions()
-            guard !Task.isCancelled, qualityRequestID == requestID,
-                  player.currentTrack?.id == id,
-                  player.currentTrack?.musicIdentity == track.musicIdentity,
-                  player.activeCustomQualityIdentity == identity else { return }
-            if player.currentUnblockSourceID == .custom { externalQualities = result }
-            else { qualities = result }
-            loading = false
+            do {
+                let result = try await player.activeCustomQualityOptionsForSelection()
+                guard !Task.isCancelled, qualityRequestID == requestID,
+                      player.currentTrack?.id == id,
+                      player.currentTrack?.musicIdentity == track.musicIdentity,
+                      player.activeCustomQualityIdentity == identity else { return }
+                if player.currentUnblockSourceID == .custom { externalQualities = result }
+                else { qualities = result }
+                loading = false
+                failed = result.isEmpty
+            } catch {
+                guard !Task.isCancelled, qualityRequestID == requestID,
+                      player.currentTrack?.id == id,
+                      player.currentTrack?.musicIdentity == track.musicIdentity,
+                      player.activeCustomQualityIdentity == identity else { return }
+                loading = false
+                failed = true
+            }
             return
         }
         // Do not fall back to a browsing selection or resolve every source again.
         if track.customSource != nil || player.currentUnblockSourceID == .custom {
-            qualities = []; externalQualities = []; loading = false; failed = false
+            qualities = []; externalQualities = []; loading = false; failed = true
             return
         }
         #endif
@@ -198,6 +252,7 @@ struct NowPlayingQualityControl: View {
                   player.currentUnblockSourceID == source else { return }
             externalQualities = result
             loading = false
+            failed = result.isEmpty
             return
         }
         let scope = account.offlineScope

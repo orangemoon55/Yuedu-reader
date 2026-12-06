@@ -25,11 +25,29 @@ private struct ReturnToReadccKey: EnvironmentKey {
 private struct ReturnToBookshelfKey: EnvironmentKey {
     static let defaultValue: (() -> Void)? = nil
 }
+/// Host-rendered chrome only. Labels, Buttons and selection behavior stay in Coda.
+public struct ReadccTabBarStyle {
+    let background: @MainActor () -> AnyView
+    let selection: @MainActor () -> AnyView
+    public init(background: @escaping @MainActor () -> AnyView,
+                selection: @escaping @MainActor () -> AnyView) {
+        self.background = background
+        self.selection = selection
+    }
+}
+private struct ReadccTabBarStyleKey: EnvironmentKey {
+    static let defaultValue: ReadccTabBarStyle? = nil
+}
+
 private struct ReadccTabBarMetricsKey: EnvironmentKey {
     static let defaultValue: ReadccTabBarMetrics? = nil
 }
 
 extension EnvironmentValues {
+    var readccTabBarStyle: ReadccTabBarStyle? {
+        get { self[ReadccTabBarStyleKey.self] }
+        set { self[ReadccTabBarStyleKey.self] = newValue }
+    }
     var returnToBookshelf: (() -> Void)? {
         get { self[ReturnToBookshelfKey.self] }
         set { self[ReturnToBookshelfKey.self] = newValue }
@@ -135,6 +153,10 @@ enum Destination: Hashable {
     case radarPlaylist(Int)
     case album(Int)
     case artist(Int)
+    case savedArtist(ProviderArtist)
+    // Local collections use the SAME bound path as platform destinations.
+    case localCollection(CodaLocalCollection)
+    case savedPlaylist(ProviderPlaylist)
     case artistSection(Int, ArtistSection)
     case daily
     case toplists
@@ -192,32 +214,54 @@ struct DestinationsModifier: ViewModifier {
 
     @ViewBuilder
     private func sizedDestinationView(for destination: Destination) -> some View {
+        // All routes retain the same column geometry and chrome clearance.
+        standardSizedDestinationView(for: destination)
+    }
+
+    #if os(iOS)
+    @ViewBuilder
+    private func iPadDestinationContent(for destination: Destination) -> some View {
+        if case .localCollection = destination {
+            // Native bar owns Back; do not add a second floating dismiss button.
+            destinationView(for: destination)
+                .navigationBarBackButtonHidden(false)
+        } else {
+            destinationView(for: destination)
+                .iPadDestinationBackButton()
+        }
+    }
+    #endif
+
+    @ViewBuilder
+    private func standardSizedDestinationView(for destination: Destination) -> some View {
         if compactWindowLayout {
             destinationView(for: destination)
                 .navigationBarBackButtonHidden(false)
         } else {
         #if os(iOS)
         if let mainColumnGeometry, iPadChrome == .legacy {
-            destinationView(for: destination)
-                .iPadDestinationBackButton()
+            iPadDestinationContent(for: destination)
                 .legacyIPadContentClearance(geometry: mainColumnGeometry)
         } else if let mainColumnGeometry {
             // Pushed pages need their own subscription: NavigationStack can
             // retain the environment captured when the destination was pushed.
             IPadDetailColumnContent(geometry: mainColumnGeometry) {
-                destinationView(for: destination)
-                    .iPadDestinationBackButton()
+                iPadDestinationContent(for: destination)
             }
         } else {
-            destinationView(for: destination)
-                .iPadDestinationBackButton()
+            iPadDestinationContent(for: destination)
         }
         #else
         destinationView(for: destination)
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, alignment: .leading, spacing: 12) {
-                DesktopDestinationBackButton()
-                    .padding(.leading, 20)
+                if case .localCollection = destination {
+                    // This page already provides its macOS header Back button.
+                    EmptyView()
+                } else {
+                    DesktopDestinationBackButton()
+                        .padding(.leading, 20)
+                }
             }
             .desktopContentClearance()
         #endif
@@ -247,6 +291,12 @@ struct DestinationsModifier: ViewModifier {
             AlbumDetailView(albumID: id)
         case .artist(let id):
             ArtistDetailView(artistID: id)
+        case .savedArtist(let reference):
+            ProviderSavedArtistView(reference: reference)
+        case .localCollection(let collection):
+            CodaLocalPlaylistDetailView(collection: collection)
+        case .savedPlaylist(let reference):
+            ProviderSavedPlaylistView(reference: reference)
         case .artistSection(let id, let section):
             ArtistSectionView(artistID: id, section: section)
         case .daily:

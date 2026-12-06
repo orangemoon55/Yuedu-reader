@@ -90,7 +90,10 @@ final class ProgressiveLoader: NSObject, @unchecked Sendable {
 
     /// Confined to workQueue after init: a host that cannot be reached is
     /// swapped for its CDN twin (see `retryOnTwinHost`).
-    private var remoteURL: URL
+    private let remoteURL: URL
+    private let headers: [String: String]
+    private let validateRequest: (@Sendable () async throws -> Void)?
+    private var requestGeneration = UUID()
     private let partURL: URL
     private let typeHint: AudioFileTypeID
     /// Decoded output format — the engine's fixed graph format; the
@@ -187,8 +190,11 @@ final class ProgressiveLoader: NSObject, @unchecked Sendable {
     private var completed = false
 
     init(remoteURL: URL, formatHint: String?, partURL: URL,
-         output: AVAudioFormat, queue: DispatchQueue) {
-        self.remoteURL = NeteaseCDNHost.preferred(for: remoteURL)
+         output: AVAudioFormat, queue: DispatchQueue, headers: [String: String] = [:],
+         validateRequest: (@Sendable () async throws -> Void)? = nil) {
+        self.remoteURL = remoteURL
+        self.headers = headers
+        self.validateRequest = validateRequest
         self.partURL = partURL
         self.outputFormat = output
         self.callbackQueue = queue
@@ -379,15 +385,43 @@ final class ProgressiveLoader: NSObject, @unchecked Sendable {
 
     private func startRequest(rangeOffset: Int64?) {
         task?.cancel()
+        let generation = UUID()
+        requestGeneration = generation
+        guard let validateRequest else { beginRequest(rangeOffset: rangeOffset); return }
+        Task { [weak self] in
+            do {
+                try await validateRequest()
+                self?.workQueue.async { [weak self] in
+                    guard let self, !self.cancelled, !self.failed,
+                          self.requestGeneration == generation else { return }
+                    self.beginRequest(rangeOffset: rangeOffset)
+                }
+            } catch {
+                self?.workQueue.async { [weak self] in
+                    guard let self, self.requestGeneration == generation else { return }
+                    self.fail(error)
+                }
+            }
+        }
+    }
+
+    private func beginRequest(rangeOffset: Int64?) {
         if session == nil {
             let delegateQueue = OperationQueue()
             delegateQueue.maxConcurrentOperationCount = 1
             delegateQueue.underlyingQueue = workQueue
-            session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: delegateQueue)
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.httpCookieStorage = nil
+            configuration.httpShouldSetCookies = false
+            configuration.urlCache = nil
+            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+            session = URLSession(configuration: configuration, delegate: self, delegateQueue: delegateQueue)
         }
         requestRangeOffset = rangeOffset
         receivedResponse = false
         var request = URLRequest(url: remoteURL)
+        request.allHTTPHeaderFields = headers
+        request.httpShouldHandleCookies = false
         if let rangeOffset {
             request.setValue("bytes=\(rangeOffset)-", forHTTPHeaderField: "Range")
             expectPartialContent = true
@@ -723,7 +757,11 @@ extension ProgressiveLoader: URLSessionDataDelegate {
             return
         }
         receivedResponse = true
-        NeteaseCDNHost.markReachable(remoteURL)
+        guard response.url == remoteURL, response is HTTPURLResponse else {
+            completionHandler(.cancel)
+            fail(URLError(.badServerResponse))
+            return
+        }
         if let http = response as? HTTPURLResponse {
             guard http.statusCode == 200 || http.statusCode == 206 else {
                 completionHandler(.cancel)
@@ -771,7 +809,6 @@ extension ProgressiveLoader: URLSessionDataDelegate {
         guard task === self.task, !cancelled else { return }
         if let error {
             if (error as NSError).code == NSURLErrorCancelled { return }
-            if !receivedResponse, retryOnTwinHost(after: error) { return }
             fail(error)
             return
         }
@@ -791,18 +828,12 @@ extension ProgressiveLoader: URLSessionDataDelegate {
         finishOnQueue()
     }
 
-    /// The host could not be reached before any response: reissue the same
-    /// request on the CDN twin, once. Nothing from the failed request reached
-    /// the parser or the `.part` mirror, so playback just starts late. The
-    /// failure is reported even when the twin was already tried, so later
-    /// songs do not pay for this host again.
-    private func retryOnTwinHost(after error: Error) -> Bool {
-        guard let twin = NeteaseCDNHost.failover(from: remoteURL, after: error),
-              !triedTwinHost else { return false }
-        triedTwinHost = true
-        remoteURL = twin
-        startRequest(rangeOffset: requestRangeOffset)
-        return true
+    // Signed recipients must not be rewritten or redirected, including seeks.
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 
     // MARK: - Deferred parsing (workQueue)
