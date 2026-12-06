@@ -83,9 +83,21 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
   }
   const toBytes = (data) => {
     if (typeof data === 'string') return utf8Encode(data)
-    if (Array.isArray(data) || ArrayBuffer.isView(data)) return Array.from(data)
+    if (Array.isArray(data)) {
+      if (!data.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) throw new Error('Invalid byte array')
+      return data.slice()
+    }
+    if (ArrayBuffer.isView(data)) return Array.from(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
     if (data instanceof ArrayBuffer) return Array.from(new Uint8Array(data))
     throw new Error('Unsupported data type: ' + typeof data)
+  }
+
+  const runZlib = (input, operation) => {
+    const bytes = toBytes(input)
+    if (bytes.length > 256 * 1024) throw new Error('Zlib input too long')
+    const encoded = host.zlib(b64Encode(bytes), operation)
+    if (encoded == null) throw new Error('Zlib request rejected')
+    return b64Decode(encoded)
   }
 
   // Timers run on the native queue.
@@ -106,7 +118,10 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
     host.setTimeout(key, id, interval)
     return id
   }
-  const clearTimer = (id) => { timers.delete(id) }
+  const clearTimer = (id) => {
+    timers.delete(id)
+    if (typeof host.clearTimeout === 'function') host.clearTimeout(key, id)
+  }
   const fireTimer = (id) => {
     const timer = timers.get(id)
     if (!timer) return
@@ -120,16 +135,25 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
   let requestSeq = 1
   const request = (url, options, callback) => {
     if (typeof options === 'function') { callback = options; options = {} }
-    const { method = 'get', timeout, headers, body, form, formData, binary } = options || {}
+    const { method = 'get', timeout, headers, form, formData, binary, json } = options || {}
+    const body = options && options.body !== undefined ? options.body : (json && typeof json === 'object' ? json : undefined)
+    const hasBody = body !== undefined
+    if (hasBody && !['string','number','boolean','object'].includes(typeof body)) throw new Error('Unsupported request body')
+    if (typeof body === 'number' && !Number.isFinite(body)) throw new Error('Invalid JSON number')
+    if (typeof callback !== 'function' || pendingRequests.size >= 64) throw new Error('Invalid or excessive HTTP requests')
+    const bodyBytes = body instanceof ArrayBuffer || ArrayBuffer.isView(body)
     const id = String(requestSeq++)
-    pendingRequests.set(id, callback)
+    pendingRequests.set(id, { callback, json: json !== false, binary: binary === true })
     send('request', {
       id,
       url: String(url),
       method: String(method).toUpperCase(),
       timeout: typeof timeout === 'number' && timeout > 0 ? timeout : 0,
       headers: headers || {},
-      body: body === undefined ? null : body,
+      hasBody,
+      body: bodyBytes || body === undefined ? null : body,
+      bodyBase64: bodyBytes ? b64Encode(toBytes(body)) : null,
+      json: json !== false,
       form: form || null,
       formData: formData || null,
       binary: binary === true,
@@ -139,46 +163,80 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
     }
   }
   const handleResponse = ({ id, error, response }) => {
-    const callback = pendingRequests.get(id)
-    if (!pendingRequests.delete(id) || typeof callback !== 'function') return
+    const pending = pendingRequests.get(id)
+    if (!pending || !pendingRequests.delete(id) || typeof pending.callback !== 'function') return
+    const callback = pending.callback
     if (error) return callback(new Error(error), null, null)
+    response = response && typeof response === 'object' ? response : {}
+    let body = response.body
+    let text = typeof body === 'string' ? body : null
+    let parsed = null
+    let hasJSON = false
     if (response.bodyBase64 != null) {
-      response.body = b64Decode(response.bodyBase64)
+      body = b64Decode(response.bodyBase64)
       delete response.bodyBase64
+    } else {
+      if (text == null && body != null) {
+        try { text = JSON.stringify(body) } catch (_) { text = String(body) }
+      }
+      if (pending.json && typeof body === 'string') {
+        try { parsed = JSON.parse(body); hasJSON = true; body = parsed } catch (_) {}
+      } else if (pending.json && body != null && typeof body === 'object') {
+        parsed = body; hasJSON = true
+      }
     }
-    callback(null, response, response.body)
+    const statusCode = response.statusCode ?? response.status ?? response.code
+    if (statusCode != null) {
+      response.statusCode = statusCode
+      response.status = statusCode
+      response.code = statusCode
+    }
+    response.text = text
+    response.json = hasJSON ? parsed : null
+    response.body = body
+    response.data = hasJSON ? parsed : body
+    callback(null, response, body)
   }
 
   // Events.
   const EVENT_NAMES = { request: 'request', inited: 'inited', updateAlert: 'updateAlert' }
-  const PLATFORMS = ['kw', 'kg', 'tx', 'wy', 'mg']
+  let declaredSources = Object.create(null)
   let requestHandler = null
   let isInited = false
   let isAlerted = false
 
   const handleInited = (info) => {
-    const sources = {}
-    const declared = (info && info.sources) || {}
-    for (const platform of PLATFORMS) {
+    const sources = Object.create(null)
+    const declared = info && info.sources
+    if (!declared || typeof declared !== 'object' || Array.isArray(declared) || Object.keys(declared).length > 30) throw new Error('Invalid source declarations')
+    for (const platform of Object.keys(declared)) {
       const source = declared[platform]
-      if (!source || source.type !== 'music') continue
+      if (!source || (source.type || 'music') !== 'music') continue
+      const qualitys = source.qualitys || source.qualities
       sources[platform] = {
-        name: typeof source.name === 'string' ? source.name : '',
+        name: typeof source.name === 'string' ? source.name : platform,
         actions: Array.isArray(source.actions) ? source.actions.filter(a => typeof a === 'string') : [],
-        qualitys: Array.isArray(source.qualitys) ? source.qualitys.filter(q => typeof q === 'string') : [],
+        qualitys: Array.isArray(qualitys) ? qualitys.filter(q => typeof q === 'string') : [],
       }
     }
+    declaredSources = sources
     send('inited', { sources })
   }
 
   const handleCall = ({ id, source, action, info }) => {
     const fail = (err) => send('reply', { id, ok: false, error: String((err && err.message) || err || 'failed').slice(0, 300) })
     if (!requestHandler) return fail('The script did not register a request handler')
+    if (!declaredSources[source] || !declaredSources[source].actions.includes(action)) return fail('Undeclared source or action')
     try {
       Promise.resolve(requestHandler.call(globalThis.lx, { source, action, info })).then(result => {
-        if (action !== 'musicUrl') throw new Error('Unsupported action')
-        if (typeof result !== 'string' || result.length > 4096 || !/^https?:/i.test(result)) throw new Error('Invalid music URL')
-        send('reply', { id, ok: true, url: result })
+        if (!['musicUrl','search','lyric','pic'].includes(action)) throw new Error('Unsupported action')
+        if (action === 'musicUrl') {
+          const url = typeof result === 'string' ? result : result && result.url
+          if (typeof url !== 'string' || url.length > 4096 || !/^https:\/\//i.test(url) ||
+              (result && typeof result === 'object' && (result.headers != null || result.header != null))) throw new Error('Invalid music URL')
+          result = url
+        }
+        send('reply', { id, ok: true, data: result })
       }).catch(fail)
     } catch (err) {
       fail(err)
@@ -192,9 +250,10 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
         return host.md5(checked(text))
       },
       randomBytes(size) {
-        const bytes = new Uint8Array(size)
-        for (let i = 0; i < size; i++) bytes[i] = Math.floor(Math.random() * 256)
-        return bytes
+        if (!Number.isSafeInteger(size) || size < 0 || size > 256 * 1024) throw new Error('Invalid random byte count')
+        const encoded = host.randomBytes(size)
+        if (encoded == null) throw new Error('Secure random source unavailable')
+        return b64Decode(encoded)
       },
       aesEncrypt(buffer, mode, keyBytes, iv) {
         const result = host.aesEncrypt(b64Encode(toBytes(buffer)), b64Encode(toBytes(keyBytes)),
@@ -234,6 +293,14 @@ globalThis.__coda_setup__ = (key, scriptInfo) => {
           default: return utf8Decode(bytes)
         }
       },
+    },
+    zlib: {
+      gzip: input => runZlib(input, 'gzip'), gzipSync: input => runZlib(input, 'gzip'),
+      gunzip: input => runZlib(input, 'gunzip'), gunzipSync: input => runZlib(input, 'gunzip'),
+      ungzip: input => runZlib(input, 'gunzip'), unzip: input => runZlib(input, 'gunzip'),
+      deflate: input => runZlib(input, 'deflate'), deflateSync: input => runZlib(input, 'deflate'),
+      inflate: input => runZlib(input, 'inflate'), inflateSync: input => runZlib(input, 'inflate'),
+      deflateRaw: input => runZlib(input, 'deflateRaw'), inflateRaw: input => runZlib(input, 'inflateRaw'),
     },
   }
 

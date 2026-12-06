@@ -51,9 +51,8 @@ struct NowPlayingReferenceLyricsTransport: View {
         HStack(spacing: 0) {
             PlayerTransportButton(icon: player.repeatMode == .one ? "repeat.1" : "repeat",
                                   label: "循环模式", size: 22, width: side, height: playSide,
-                                  active: player.repeatMode != .off, disabled: player.isFMMode,
-                                  action: player.cycleRepeatMode)
-                .background(NowPlayingPosterControlDisc())
+                                  active: player.repeatMode != .off, showsActiveBackground: false,
+                                  disabled: player.isFMMode, action: player.cycleRepeatMode)
             PlayerTransportButton(icon: "backward.fill", label: "上一首", size: 28,
                                   width: side, height: playSide, disabled: player.isFMMode,
                                   action: player.previous)

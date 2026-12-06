@@ -64,7 +64,7 @@ enum UnblockResolver {
     static func qualityOptions(for track: Track, source id: AudioSourceID) async -> [AudioQualityOption] {
         guard let source = (parallelSources + [lastSource]).first(where: { $0.id == id }) else { return [] }
         let options = (try? await source.qualityOptions(UnblockQuery(track: track))) ?? []
-        return AudioQualityOption.unified(options)
+        return AudioQualityOption.selectableTiers(options)
     }
 
     /// Mirrors first, in listed order; then platforms with a saved account
@@ -90,7 +90,8 @@ enum UnblockResolver {
         await withTaskGroup(of: Event.self) { group in
             for (index, source) in sources.enumerated() {
                 group.addTask {
-                    .finished(index, await attempt(source, query: query, quality: quality, timeout: sourceTimeout))
+                    .finished(index, await attempt(source, query: query, quality: quality,
+                        timeout: source.id == .custom ? CodaHighestQualityPolicy.totalBudget + 1 : sourceTimeout))
                 }
             }
             group.addTask {

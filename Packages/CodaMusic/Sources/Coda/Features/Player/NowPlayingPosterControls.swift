@@ -7,19 +7,29 @@ struct NowPlayingPosterTransportControls: View {
     @EnvironmentObject private var player: PlayerService
     let width: CGFloat
     let height: CGFloat
+    // Phone portrait moves the queue into the old leftmost shuffle position.
+    // Other layouts retain their existing shuffle/FM control.
+    var onQueue: (() -> Void)? = nil
 
     private var playSide: CGFloat { min(82, width * 0.26) }
     private var sideWidth: CGFloat { max(0, (width - playSide) / 4) }
 
     var body: some View {
         HStack(spacing: 0) {
-            PlayerTransportButton(icon: player.isFMMode ? "trash" : "shuffle",
-                                  label: player.isFMMode ? "不喜欢" : "随机播放",
-                                  size: 19, width: sideWidth, height: height,
-                                  active: !player.isFMMode && player.shuffleEnabled) {
-                if player.isFMMode { player.fmTrash() } else { player.toggleShuffle() }
+            if let onQueue {
+                PlayerTransportButton(icon: "list.bullet", label: "待播清单", size: 22,
+                                      width: sideWidth, height: height, action: onQueue)
+                    .background(NowPlayingPosterControlDisc())
+                    .accessibilityIdentifier("portraitPlaybackQueueButton")
+            } else {
+                PlayerTransportButton(icon: player.isFMMode ? "trash" : "shuffle",
+                                      label: player.isFMMode ? "不喜欢" : "随机播放",
+                                      size: 19, width: sideWidth, height: height,
+                                      active: !player.isFMMode && player.shuffleEnabled) {
+                    if player.isFMMode { player.fmTrash() } else { player.toggleShuffle() }
+                }
+                .background(NowPlayingPosterControlDisc(selected: !player.isFMMode && player.shuffleEnabled))
             }
-            .background(NowPlayingPosterControlDisc(selected: !player.isFMMode && player.shuffleEnabled))
             PlayerTransportButton(icon: "backward.fill", label: "上一首", size: 26,
                                   width: sideWidth, height: height, disabled: player.isFMMode,
                                   action: player.previous)
@@ -37,12 +47,26 @@ struct NowPlayingPosterTransportControls: View {
                 .background(NowPlayingPosterControlDisc())
             PlayerTransportButton(icon: player.repeatMode == .one ? "repeat.1" : "repeat",
                                   label: "循环模式", size: 19, width: sideWidth, height: height,
-                                  active: player.repeatMode != .off, disabled: player.isFMMode,
-                                  action: player.cycleRepeatMode)
-                .background(NowPlayingPosterControlDisc(selected: player.repeatMode != .off))
+                                  active: player.repeatMode != .off, showsActiveBackground: false,
+                                  disabled: player.isFMMode, action: player.cycleRepeatMode)
+                // Keep glass chrome independent of the removed active fill.
+                .background(NowPlayingPlaybackModeGlass())
+                .accessibilityIdentifier("posterRepeatModeButton")
         }
         .frame(width: width, height: height)
         .accessibilityIdentifier("posterTransportControls")
+    }
+}
+
+/// Permanent material shell, independent of repeat state. The button above
+/// still owns press feedback, FM disabling, hit testing and accessibility.
+struct NowPlayingPlaybackModeGlass: View {
+    var body: some View {
+        Color.clear
+            .frame(width: 44, height: 44)
+            .compatGlass(in: Circle())
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

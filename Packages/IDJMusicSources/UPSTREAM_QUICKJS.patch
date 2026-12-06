@@ -1,0 +1,91 @@
+--- a/Sources/CQuickJS/idj_sandbox.c
++++ b/Sources/CQuickJS/idj_sandbox.c
+@@ -13,6 +13,7 @@
+     JSValue plugin;
+     double deadline;
+     int interrupted;
++    atomic_int stop; /* Readcc: cross-thread, permanent session cancellation. */
+     idj_host_fn fn;
+     void *opaque;
+ };
+@@ -25,6 +26,7 @@
+ 
+ static int interrupt_cb(JSRuntime *rt, void *opaque) {
+     IDJBox *b = opaque;
++    if (atomic_load_explicit(&b->stop, memory_order_relaxed)) return 1;
+     if (b->deadline > 0 && now_s() > b->deadline) { b->interrupted = 1; return 1; }
+     return 0;
+ }
+@@ -58,7 +60,9 @@
+     JSContext *ctx = b->ctx;
+     JSValue e = JS_GetException(ctx);
+     char *out;
+-    if (b->interrupted) {
++    if (atomic_load_explicit(&b->stop, memory_order_relaxed)) {
++        out = err_json("E_CANCELLED", "source session closed");
++    } else if (b->interrupted) {
+         out = err_json("E_TIMEOUT", "插件执行超时，已被中断");
+     } else {
+         const char *code = NULL, *msg = NULL;
+@@ -118,6 +122,7 @@
+ static IDJBox *new_box(size_t mem_limit, size_t stack_limit, idj_host_fn fn, void *opaque, int with_eval) {
+     IDJBox *b = calloc(1, sizeof(IDJBox));
+     if (!b) return NULL;
++    atomic_init(&b->stop, 0);
+     b->fn = fn;
+     b->opaque = opaque;
+     b->plugin = JS_UNDEFINED;
+@@ -188,6 +193,10 @@
+ static JSValue await_value(IDJBox *b, JSValue v) {
+     JSContext *ctx = b->ctx;
+     for (;;) {
++        if (interrupt_cb(b->rt, b)) {
++            JS_FreeValue(ctx, v);
++            return JS_ThrowInternalError(ctx, "execution interrupted");
++        }
+         JSPromiseStateEnum st = JS_PromiseState(ctx, v);
+         if ((int)st < 0) return v;                       // not a promise
+         if (st == JS_PROMISE_FULFILLED) { JSValue r = JS_PromiseResult(ctx, v); JS_FreeValue(ctx, v); return r; }
+@@ -196,6 +205,19 @@
+         int k = JS_ExecutePendingJob(b->rt, &jc);
+         if (k < 0) { JS_FreeValue(ctx, v); return JS_EXCEPTION; }
+         if (k == 0) {
++            /* Readcc LX: timers are real, bounded host waits, not dropped microtasks.
++               No background jobs run outside the owner operation. */
++            JSValue global = JS_GetGlobalObject(ctx);
++            JSValue pump = JS_GetPropertyStr(ctx, global, "__idjRunNextTimer");
++            JS_FreeValue(ctx, global);
++            if (JS_IsFunction(ctx, pump)) {
++                JSValue tick = JS_Call(ctx, pump, JS_UNDEFINED, 0, NULL);
++                JS_FreeValue(ctx, pump);
++                if (JS_IsException(tick)) { JS_FreeValue(ctx, v); return JS_EXCEPTION; }
++                int did_run = JS_ToBool(ctx, tick);
++                JS_FreeValue(ctx, tick);
++                if (did_run > 0) continue;
++            } else JS_FreeValue(ctx, pump);
+             JS_FreeValue(ctx, v);
+             JSValue e = JS_NewError(ctx);
+             JS_SetPropertyStr(ctx, e, "code", JS_NewString(ctx, "E_INTERNAL"));
+@@ -337,6 +359,10 @@
+     return (size_t)u.malloc_size;
+ }
+ 
++void idj_interrupt(IDJBox *b) {
++    if (b) atomic_store_explicit(&b->stop, 1, memory_order_relaxed);
++}
++
+ void idj_free(IDJBox *b) {
+     if (!b) return;
+     JS_FreeValue(b->ctx, b->plugin);
+--- a/Sources/CQuickJS/include/idj_sandbox.h
++++ b/Sources/CQuickJS/include/idj_sandbox.h
+@@ -17,6 +17,9 @@
+ IDJBox *idj_new(size_t mem_limit, size_t stack_limit, idj_host_fn fn, void *opaque);
+ /// idj_new with eval / Function enabled (book-source scripts only; plugins use idj_new).
+ IDJBox *idj_new_with_eval(size_t mem_limit, size_t stack_limit, idj_host_fn fn, void *opaque);
++/// Readcc LX adaptation: any thread; permanently interrupts this session. Owner must
++/// synchronize lifetime with idj_free. Only the owning worker may evaluate/free it.
++void idj_interrupt(IDJBox *b);
+ /// Runs the trusted prelude (script) and then the plugin (ES module). Returns 0 on success; on failure *err
+ /// receives a malloc'd JSON error ({"code","message"}).
+ int idj_load(IDJBox *b, const char *prelude, const char *src, const char *filename, double timeout_sec, char **err);
