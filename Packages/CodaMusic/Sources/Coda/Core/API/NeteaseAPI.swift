@@ -750,7 +750,7 @@ enum NeteaseAPI {
             checked.append(.init(quality: tier, title: bitrate == nil && tier == option.quality ? option.title
                 : AudioQualityOption.unifiedTitle(quality: tier, bitrate: bitrate)))
         }
-        return AudioQualityOption.unified(checked)
+        return AudioQualityOption.selectableTiers(checked)
     }
 
     static func songAudioQualities(id: Int) async throws -> [AudioQuality] {
