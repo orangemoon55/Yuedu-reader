@@ -22,7 +22,7 @@ struct CodaDeviceMediaFoundationChecks {
         try rejects("invalid initialization") { _ = try CodaSourceManifest.providers(from: "{}") }
         try rejects("unknown quality") { _ = try CodaSourceManifest.providers(from: initialization.replacingOccurrences(of: "128k", with: "bad")) }
         try rejects("script credential") { try CodaMediaPolicy.validateScript(script + "; const token='fixture';") }
-        try rejects("oversized script") { try CodaMediaPolicy.validateScript(script + String(repeating: "x", count: 512 * 1024)) }
+        try CodaMediaPolicy.validateScript(script + "/*" + String(repeating: "x", count: 1_048_577) + "*/") // Local LX has no byte ceiling.
         let owned = directory.appendingPathComponent("owned"), store = try CodaDeviceMediaStore(directory: owned)
         let source = try store.install(script: script, name: "Fixture", initializationJSON: initialization)
         try require(try store.script(for: source.id) == script, "atomic script install")

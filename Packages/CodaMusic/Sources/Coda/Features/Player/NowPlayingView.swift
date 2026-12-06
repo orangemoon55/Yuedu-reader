@@ -28,8 +28,18 @@ private enum PortraitPageMotion {
 }
 #endif
 
-/// Immersive full-window now-playing page: artwork-driven flowing backdrop,
-/// large artwork on the left, big synced lyrics on the right.
+#if os(iOS)
+/// All capsule-expanded iOS layouts use the same new reference-compatible root.
+struct NowPlayingView: View {
+    let onOpenDestination: (Destination) -> Void
+    let backgroundColorScheme: ColorScheme
+
+    var body: some View {
+        ChangyishouExpandedPlayer(onOpenDestination: onOpenDestination)
+    }
+}
+#elseif os(macOS)
+/// The independent desktop presentation is outside the iOS capsule replacement.
 struct NowPlayingView: View {
     let onOpenDestination: (Destination) -> Void
     let backgroundColorScheme: ColorScheme
@@ -73,6 +83,11 @@ struct NowPlayingView: View {
     // iPhone portrait uses a local lyric page with instance-guarded line seeks.
     // Do not inherit the legacy single-column button's persisted choice.
     @State private var portraitFullLyricsPresented = false
+    @State private var portraitLyricSelection: PortraitLyricSelection?
+    private struct PortraitLyricSelection: Identifiable {
+        let id = UUID()
+        let text: String
+    }
     @Environment(\.accessibilityVoiceOverEnabled) private var playerVoiceOverEnabled
     #endif
     @State private var showLyricsOnMobile = false
@@ -178,7 +193,22 @@ struct NowPlayingView: View {
         }
         #if os(iOS)
         .onChange(of: player.showNowPlaying) { shown in
-            if !shown { portraitFullLyricsPresented = false }
+            if !shown {
+                portraitFullLyricsPresented = false
+                portraitLyricSelection = nil
+            }
+        }
+        .onChange(of: player.nowPlayingLyricSeekIdentity) { _ in
+            portraitLyricSelection = nil
+        }
+        .onChange(of: player.lyrics) { _ in
+            portraitLyricSelection = nil
+        }
+        .onChange(of: portraitFullLyricsPresented) { shown in
+            if !shown { portraitLyricSelection = nil }
+        }
+        .sheet(item: $portraitLyricSelection) { selection in
+            NowPlayingLyricActionsSheet(text: selection.text)
         }
         #endif
         #if os(macOS)
@@ -337,6 +367,7 @@ struct NowPlayingView: View {
 
     private func playbackControls<Utility: View>(width: CGFloat, animated: Bool = false,
                                                  metrics: ControlMetrics? = nil,
+                                                 onQueue: (() -> Void)? = nil,
                                                  @ViewBuilder utility: () -> Utility) -> some View {
         let metrics = metrics ?? ControlMetrics(width: width)
         return VStack(spacing: 0) {
@@ -349,7 +380,7 @@ struct NowPlayingView: View {
             controlLayer(animated: animated, offset: 165, showDelay: 0.05, hideDelay: 0.05) {
                 #if os(iOS)
                 if metrics.isPoster {
-                    NowPlayingPosterTransportControls(width: width, height: metrics.transportHeight)
+                    NowPlayingPosterTransportControls(width: width, height: metrics.transportHeight, onQueue: onQueue)
                 } else {
                     PlayerTransportControls(width: width, height: metrics.transportHeight)
                 }
@@ -464,9 +495,22 @@ struct NowPlayingView: View {
                                     lineStillPresent: player.lyrics?.lines.contains(line) == true) else { return }
                             // No Task/await between live identity check and engine seek.
                             player.seek(to: target)
+                        }, onLyricLongPress: { text in
+                            guard portraitFullLyricsPresented, player.showNowPlaying,
+                                  iPadPanel == .lyrics, playlistTrack == nil,
+                                  let renderedIdentity,
+                                  renderedIdentity == player.nowPlayingLyricSeekIdentity,
+                                  renderedLyrics == player.lyrics,
+                                  player.lyrics?.lines.contains(where: {
+                                      $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == text
+                                  }) == true else { return }
+                            // Readcc host adapter, not a claim about the unresolved
+                            // reference host closure: offer explicit copy/share only.
+                            portraitLyricSelection = PortraitLyricSelection(text: text)
                         })
                         .id(renderedIdentity)
-                        .padding(.horizontal, 24)
+                        // Padding belongs inside each row's hit shape, not outside
+                        // the lyric surface: both gutters remain tappable.
                         .transition(.opacity)
                         .accessibilityAction(named: Text("收回完整歌词")) {
                             setPhonePortraitLyricsPresented(false)
@@ -498,27 +542,12 @@ struct NowPlayingView: View {
                 }
             }
             .accessibilityAction(named: Text("收起播放页"), close)
-            if showsLyrics && portraitFullLyricsPresented {
-                referenceLyricsControls(width: NowPlayingReferenceLyricsLayout(width: size.width).contentWidth)
-            } else {
-                if showsLyrics {
-                    HStack {
-                        Spacer()
-                        Button(action: showPhonePortraitQueue) {
-                            Image(systemName: "list.bullet").frame(width: 44, height: 44)
-                        }
-                        .buttonStyle(.plain).foregroundStyle(.white)
-                        .contentShape(Rectangle())
-                        .background(NowPlayingPlayerGestureExclusion())
-                        .accessibilityLabel("待播清单")
-                        .accessibilityIdentifier("portraitPlaybackQueueButton")
-                    }
-                    .frame(width: portraitControlsWidth(availableWidth: width, phonePoster: true))
-                }
-                // Preserve earlier shuffle/volume/quality and utility controls.
-                portraitPlaybackControls(width: width, allowsArtwork: true,
-                    metrics: posterControlMetrics, phonePoster: true)
-            }
+            // One resident footer for artwork AND lyrics: identical size, order,
+            // volume/quality/utility actions, and no horizontal gesture observer.
+            portraitPlaybackControls(width: width, allowsArtwork: true,
+                metrics: posterControlMetrics, phonePoster: true)
+                .background(NowPlayingPlayerGestureExclusion())
+                .accessibilityIdentifier("portraitSharedPlaybackControls")
         }
         .padding(.bottom, 8)
         .frame(width: size.width, height: size.height)
@@ -548,21 +577,6 @@ struct NowPlayingView: View {
         registerPortraitControlsActivity()
     }
 
-    private func referenceLyricsControls(width: CGFloat) -> some View {
-        let theme = NowPlayingReferenceLyricsTheme(colors: colors)
-        return VStack(spacing: 0) {
-            NowPlayingScrubber(showsRemainingTime: true, rowHeight: 52, trackHeight: 4,
-                               tint: theme.accent)
-            Color.clear.frame(height: 12)
-            NowPlayingReferenceLyricsTransport(width: width, theme: theme, onQueue: showPhonePortraitQueue)
-            Color.clear.frame(height: 18)
-            portraitPosterUtilityBar.frame(height: 44)
-        }
-        .frame(width: width)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("referenceLyricsControls")
-    }
-
     /// Album cover, track identity and a non-button swipe affordance. Keeping
     /// the cover passive prevents the legacy album link from winning a swipe.
     private func phonePortraitArtworkPoster(width: CGFloat) -> some View {
@@ -578,8 +592,7 @@ struct NowPlayingView: View {
                         .accessibilityLabel(player.currentTrack.map { "专辑封面：\($0.album.name)" } ?? "专辑封面")
                         .padding(.bottom, 24)
                     portraitPosterMetadata.frame(width: layout.contentWidth)
-                        .background(NowPlayingPlayerGestureExclusion())
-                    Text("向左滑动查看完整歌词")
+                    Text("左右滑动切换歌词与播放界面")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(0.64))
                         .padding(.top, 24)
@@ -908,7 +921,8 @@ struct NowPlayingView: View {
         let showsPoster = allowsArtwork && iPadPanel == .lyrics && playlistTrack == nil
             && (phonePoster || portraitShowsArtwork)
         return playbackControls(width: controlsWidth, animated: true,
-                                metrics: metrics ?? (showsPoster ? posterControlMetrics : nil)) {
+                                metrics: metrics ?? (showsPoster ? posterControlMetrics : nil),
+                                onQueue: phonePoster && showsPoster ? showPhonePortraitQueue : nil) {
             if showsPoster {
                 portraitPosterUtilityBar
             } else {
@@ -1025,7 +1039,8 @@ struct NowPlayingView: View {
                 .background(NowPlayingPosterControlDisc())
             if let track = player.currentTrack {
                 Spacer(minLength: 0)
-                NowPlayingTrackMoreMenu(track: track, showsPlaybackControls: portraitFullLyricsPresented,
+                NowPlayingTrackMoreMenu(track: track,
+                                        showsPlaybackControls: UIDevice.current.userInterfaceIdiom == .phone || portraitFullLyricsPresented,
                                         onAddToPlaylist: togglePlaylistPanel,
                                         onOpenDestination: openTrackDestination)
                     .background(NowPlayingPosterControlDisc())
@@ -1600,6 +1615,8 @@ struct NowPlayingView: View {
 }
 
 
+#endif // platform-specific expanded root
+
 /// The main lyric line. Renders karaoke-style per-character highlighting from
 /// verbatim (`yrc`) timings, driven live by the player, when the line is active
 /// and verbatim data exists; otherwise a plain line.
@@ -1986,7 +2003,11 @@ struct NowPlayingTrackMoreMenu: View {
         }
         #if os(iOS)
         Button {
-            player.activePanel = player.activePanel == .queue ? nil : .queue
+            if let onShowQueue {
+                onShowQueue()
+            } else {
+                player.activePanel = player.activePanel == .queue ? nil : .queue
+            }
         } label: {
             Label("播放列表", systemImage: "list.bullet")
         }
