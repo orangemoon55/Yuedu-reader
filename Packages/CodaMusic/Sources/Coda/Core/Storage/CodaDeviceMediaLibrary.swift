@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 import Combine
 import AVFoundation
 import CryptoKit
@@ -13,11 +14,23 @@ final class CodaDeviceMediaLibrary: ObservableObject {
     @Published private(set) var selectedProviderID: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var sourceUpdateNotices: [String: String] = [:]
+    static let automaticSourceFallbackKey = "coda.deviceMedia.automaticSourceFallback"
+    @Published var automaticSourceFallback: Bool {
+        didSet { UserDefaults.standard.set(automaticSourceFallback, forKey: Self.automaticSourceFallbackKey) }
+    }
+    /// Selected source first; stored ordering determines subsequent safe attempts.
+    var fallbackSources: [CodaSourceManifest] {
+        let enabled = sources.filter { $0.isEnabled && $0.isApproved }
+        let ordered = enabled.filter { $0.id == selectedSourceID } + enabled.filter { $0.id != selectedSourceID }
+        return automaticSourceFallback ? ordered : Array(ordered.prefix(1))
+    }
     private var store: CodaDeviceMediaStore?
     private var downloads: [UUID: (sourceID: String, task: Task<CodaEphemeralAudio, Error>)] = [:]
     private static let providerSelectionPrefix = "coda.deviceMedia.selectedLXProvider."
 
     init(directory: URL? = nil) {
+        SettingsManager.migrateAutomaticHighestSourceDefaults(UserDefaults.standard)
+        automaticSourceFallback = UserDefaults.standard.object(forKey: Self.automaticSourceFallbackKey) as? Bool ?? true
         do {
             let regularDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Coda/Music/DeviceMedia", isDirectory: true)
@@ -94,7 +107,7 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         case .netease: expected = "wy"
         case .qq: expected = "tx"
         case .kugou: expected = "kg"
-        case .qishui: throw CodaDeviceMediaError.unavailable
+        case .qishui: expected = targetProvider == "sd" ? "sd" : "qs"
         }
         guard targetProvider == expected, track.durationMS >= 0,
               track.durationMS <= 100_000_000_000 else { throw CodaDeviceMediaError.unavailable }
@@ -138,14 +151,18 @@ final class CodaDeviceMediaLibrary: ObservableObject {
                 guard CodaMediaPolicy.identifier(albumID) else { throw CodaDeviceMediaError.unavailable }
                 value["albumId"] = albumID
             }
-        case .qishui: throw CodaDeviceMediaError.unavailable
+        case .qishui:
+            guard let id = song?.qishui?.trackID, CodaMediaPolicy.identifier(id), id != "0" else {
+                throw CodaDeviceMediaError.unavailable
+            }
+            value["id"] = id; value["songmid"] = id
         }
         let json = try CodaMediaPolicy.canonicalMetadata(value)
         guard CodaMediaPolicy.safeMetadata(json) else { throw CodaDeviceMediaError.unsafeMetadata }
         return json
     }
-    /// Compatibility entry for existing trusted local/native callers. Settings
-    /// uses stageSourceFile instead, and all link/clipboard paths remain inert.
+    /// A user-initiated file import grants trust by default, but only after
+    /// bounded initialization and durable approval succeed. Staging stays inert.
     func importSource(_ url: URL) async throws {
         let id = try stageSourceFile(url)
         try await approveSource(id)
@@ -163,17 +180,50 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         let source = try requireStore().stageSource(script: script, fallbackName: name, sourceURL: sourceURL)
         refresh(); return source
     }
-    /// Explicit user download only. It neither runs code nor visits embedded endpoints.
-    func importOnline(_ address: String) async throws {
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
-              CodaSourceNetworkPolicy.allowedURL(url) else { throw CustomSourceStore.ImportError.invalidURL }
+    /// User import runs initialization only after staging and validating its bytes.
+    /// A failure/cancellation leaves the staged source disabled and unapproved.
+    @discardableResult
+    func importAndEnableScript(_ script: String, name: String = "", sourceURL: String? = nil) async throws -> CodaSourceManifest {
+        try Task.checkCancellation()
+        let staged = try importScript(script, name: name, sourceURL: sourceURL)
+        try await approveSource(staged.id)
+        guard let enabled = sources.first(where: { $0.id == staged.id && $0.isEnabled && $0.isApproved }) else {
+            throw CodaDeviceMediaError.unavailable
+        }
+        return enabled
+    }
+    /// Explicit user download only. Download itself never evaluates the script.
+    private func downloadSourceScript(_ url: URL) async throws -> String {
         let response = try await CodaPinnedHTTP.perform(url: url, method: "GET", headers: ["Accept": "text/javascript,text/plain"], body: nil)
         try Task.checkCancellation()
         guard let status = response["statusCode"] as? Int, (200..<300).contains(status),
-              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.scriptLimit else {
+              let script = response["body"] as? String, script.utf8.count <= CodaMediaPolicy.remoteScriptDownloadLimit else {
             throw CustomSourceStore.ImportError.download
         }
-        _ = try importScript(script, name: url.deletingPathExtension().lastPathComponent, sourceURL: url.absoluteString)
+        try CodaMediaPolicy.validateScript(script)
+        return script
+    }
+    func importOnline(_ address: String) async throws {
+        let url = try CustomSourceStore.scriptURL(address)
+        let script = try await downloadSourceScript(url)
+        _ = try await importAndEnableScript(script, name: url.deletingPathExtension().lastPathComponent, sourceURL: url.absoluteString)
+    }
+    func bindSourceURL(_ id: String, address: String?) throws {
+        try requireStore().bindSourceURL(id, address: address); refresh()
+    }
+    /// Returns false for identical bytes. Changed content retains identity but is
+    /// disabled/unapproved; no download path can silently re-grant script trust.
+    @discardableResult
+    func refreshSource(_ id: String) async throws -> Bool {
+        let store = try requireStore()
+        guard let expected = store.manifest.sources.first(where: { $0.id == id }),
+              let address = expected.sourceURL else { throw CodaDeviceMediaError.unavailable }
+        let script = try await downloadSourceScript(CustomSourceStore.scriptURL(address))
+        try Task.checkCancellation()
+        let changed = try store.refreshSource(expected, script: script)
+        refresh()
+        if changed { sourceUpdateNotices[id] = nil }
+        return changed
     }
     func exportSources() throws -> String {
         let store = try requireStore()
@@ -192,7 +242,7 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         if let items = try CustomSourceStore.decodeClipboard(trimmed) {
             for item in items {
                 try Task.checkCancellation()
-                _ = try importScript(item.script, name: item.name ?? "", sourceURL: item.sourceURL)
+                _ = try await importAndEnableScript(item.script, name: item.name ?? "", sourceURL: item.sourceURL)
             }
             return items.count
         }
@@ -202,9 +252,10 @@ final class CodaDeviceMediaLibrary: ObservableObject {
             for line in lines { try await importOnline(line) }
             return lines.count
         }
-        _ = try importScript(trimmed); return 1
+        _ = try await importAndEnableScript(trimmed); return 1
     }
-    /// This is the ONLY new-import execution entry: user confirms trust first.
+    /// Shared execution/approval entry for explicit imports and manual approval.
+    /// Changed refresh payloads still require a separate grant; never skip byte CAS.
     func approveSource(_ id: String) async throws {
         let store = try requireStore(); let script = try store.script(for: id)
         let runtime = try await LXScriptRuntime.load(script: script,
@@ -281,7 +332,22 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         let object = raw as? [String: Any]
         guard let list = raw as? [[String: Any]] ?? object?["list"] as? [[String: Any]] ?? object?["data"] as? [[String: Any]] else { throw CodaDeviceMediaError.unsafeMetadata }
         var seen = Set<String>()
-        return try list.prefix(100).compactMap { value in
+        return try list.prefix(100).compactMap { item in
+            // Never erase a known restriction while canonicalizing a new
+            // provider's search row. Unknown rights are not an entitlement claim.
+            guard Self.lxSearchItemIsEligible(item) else { return nil }
+            var value = item
+            // Some adapters return an ephemeral row ID plus a real provider ID
+            // in meta. Persist only that real identity, never timestamp row IDs,
+            // artwork URLs, headers or the entire plugin-controlled meta object.
+            let platform = provider == "mg" ? "mg" : provider == "kw" ? "kw" : provider
+            if let meta = item["meta"] as? [String: Any], let own = meta[platform] as? [String: Any],
+               let rawID = own["id"], let id = Self.searchIdentifier(rawID) {
+                value["id"] = id
+                if provider == "mg" { value["copyrightId"] = id }
+            }
+            if provider == "mg" || provider == "kw", let id = value["id"] as? String,
+               id.hasPrefix(provider + "_") { return nil }
             // Keep only stable LX identifiers and metadata, never artwork/URL/header blobs.
             let json = try CodaMediaPolicy.canonicalMetadata(value)
             guard CodaMediaPolicy.safeMetadata(json),
@@ -291,8 +357,57 @@ final class CodaDeviceMediaLibrary: ObservableObject {
             guard let key = ref.searchDedupIdentity, seen.insert(key).inserted else { return nil }
             let artist = value["singer"] as? String ?? value["artist"] as? String ?? ""
             let album = value["albumName"] as? String ?? value["album"] as? String ?? ""
-            return Track(deviceName: title, artist: String(artist.prefix(250)), album: String(album.prefix(250)), duration: 0, localID: nil, custom: ref)
+            return Track(deviceName: title, artist: String(artist.prefix(250)), album: String(album.prefix(250)),
+                         duration: Self.lxSearchDuration(value), localID: nil, custom: ref)
         }
+    }
+    static func lxSearchItemIsEligible(_ item: [String: Any]) -> Bool {
+        func zeroFee(_ value: Any?) -> Bool {
+            guard let value, !(value is NSNull) else { return true }
+            if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                return number.doubleValue.isFinite && number.doubleValue == 0
+            }
+            return (value as? String) == "0"
+        }
+        guard zeroFee(item["fee"]), item["isCloud"] as? Bool != true,
+              item["noCopyright"] as? Bool != true else { return false }
+        for key in ["pc", "kugouCloud", "noCopyrightRcmd"] {
+            if let value = item[key], !(value is NSNull) { return false }
+        }
+        if let privilege = item["privilege"] as? [String: Any] {
+            guard zeroFee(privilege["fee"]) else { return false }
+            if let status = privilege["st"] as? NSNumber, status.doubleValue < 0 { return false }
+        }
+        return true
+    }
+
+    /// LX interval is mm:ss (or hh:mm:ss); duration, when supplied, is seconds.
+    /// Unknown/malformed duration stays unknown so strict recording matching rejects it.
+    static func lxSearchDuration(_ value: [String: Any]) -> Double {
+        if let number = value["duration"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+           number.doubleValue.isFinite, number.doubleValue > 0, number.doubleValue <= 86_400 {
+            return number.doubleValue
+        }
+        guard let interval = value["interval"] as? String else { return 0 }
+        let fields = interval.split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(fields.count), fields.allSatisfy({
+            !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) }
+        }) else { return 0 }
+        let parts = fields.compactMap { Int($0) }
+        guard parts.count == fields.count, parts.dropFirst().allSatisfy({ $0 < 60 }),
+              parts.allSatisfy({ $0 <= 86_400 }) else { return 0 }
+        let seconds = parts.reduce(0) { $0 * 60 + $1 }
+        return seconds > 0 && seconds <= 86_400 ? Double(seconds) : 0
+    }
+    private static func searchIdentifier(_ value: Any) -> String? {
+        let text: String
+        if let string = value as? String { text = string }
+        else if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+                number.doubleValue.isFinite, number.doubleValue > 0,
+                number.doubleValue <= 9_007_199_254_740_991,
+                number.doubleValue.rounded() == number.doubleValue { text = number.stringValue }
+        else { return nil }
+        return CodaMediaPolicy.identifier(text) && text != "0" ? text : nil
     }
     /// Build the transient official LX shape from already validated, same-source metadata.
     /// Empty compatibility fields never enter the persisted reference or carry URLs/headers.
@@ -344,19 +459,23 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         return try requireStore().lease(sourceID: ref.sourceID, provider: ref.provider)
     }
     func acquire(_ ref: CodaCustomTrackReference, preferredQuality: AudioQuality,
-                 alwaysHighest: Bool, durationMS: Int) async throws -> CodaSourceAcquisition {
+                 alwaysHighest: Bool, durationMS: Int, requestedToken: String? = nil,
+                 routingValidation: @escaping @MainActor () throws -> Void = {}) async throws -> CodaSourceAcquisition {
+        if alwaysHighest {
+            return try await acquireHighest([ref], durationMS: durationMS, validate: routingValidation)
+        }
+        try Task.checkCancellation(); try routingValidation()
         let lease = try self.lease(for: ref)
-        let wanted: AudioQuality = alwaysHighest ? .hires : preferredQuality
-        let url = try await resolve(ref, preferredQuality: wanted)
-        try checkLease(lease)
+        let url = try await resolve(ref, quality: requestedToken, preferredQuality: preferredQuality)
+        try checkLease(lease); try routingValidation()
         let id = UUID()
         let task = Task { try await CodaPinnedMediaDownload.download(url) }
         downloads[id] = (ref.sourceID, task)
         defer { downloads[id] = nil }
         let media = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
-        try checkLease(lease)
+        try Task.checkCancellation(); try checkLease(lease); try routingValidation()
         return try CodaSourceAcquisition(reference: ref, lease: lease, media: media, durationMS: durationMS,
-            validate: { try self.checkLease(lease) })
+            validate: { try self.checkLease(lease); try routingValidation() })
     }
     func qualityOptions(_ ref: CodaCustomTrackReference, durationMS: Int) async throws -> [AudioQualityOption] {
         let lease = try self.lease(for: ref)
@@ -364,8 +483,9 @@ final class CodaDeviceMediaLibrary: ObservableObject {
         let mapped: [(String, AudioQuality)] = [
             ("128k", .standard), ("192k", .higher), ("320k", .exhigh),
             ("ape", .lossless), ("wav", .lossless), ("flac", .lossless),
-            ("flac24bit", .hires), ("hires", .hires), ("jyeffect", .hires),
-            ("sky", .hires), ("jymaster", .hires),
+            ("flac24bit", .hires), ("hires", .hires), ("jyeffect", .jyeffect),
+            ("atmos", .jyeffect), ("atmos_plus", .jyeffect),
+            ("sky", .sky), ("spatial", .sky), ("jymaster", .jymaster), ("master", .jymaster),
         ]
         var options: [AudioQualityOption] = []
         var seen = Set<AudioQuality>()
@@ -375,7 +495,7 @@ final class CodaDeviceMediaLibrary: ObservableObject {
             options.append(.init(quality: quality, title: AudioQualityOption.unifiedTitle(quality: quality)))
         }
         try checkLease(lease)
-        return AudioQualityOption.unified(options)
+        return AudioQualityOption.selectableTiers(options)
     }
     func supplements(for ref: CodaCustomTrackReference) async throws -> CodaSourceSupplement {
         let (runtime, entry, lease) = try await runtime(ref.sourceID, provider: ref.provider)

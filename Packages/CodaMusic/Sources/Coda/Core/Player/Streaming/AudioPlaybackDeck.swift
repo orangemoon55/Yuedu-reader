@@ -57,11 +57,17 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         set {
             if newValue == 0 { pause() }
             else {
-                playbackRate = newValue
-                player?.rate = newValue
+                setPlaybackRate(newValue)
                 play()
             }
         }
+    }
+    /// Changes the actual AVAudioUnitTimePitch rate without changing the
+    /// current play/pause intent. The selected rate also survives deck reloads.
+    func setPlaybackRate(_ value: Float) {
+        guard value.isFinite else { return }
+        playbackRate = min(32, max(1.0 / 32.0, value))
+        player?.rate = playbackRate
     }
     var volume: Float {
         get { outputVolume }
@@ -92,6 +98,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         self.player = player
         channelCount = format?.channelCount ?? 2
         player.volume = 0
+        player.rate = playbackRate
         player.delegate = self
         if let sampleSink {
             player.frameFiltering.add(entry: "coda.spectrum") { buffer, _ in sampleSink(buffer) }
@@ -153,7 +160,6 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         initialSeek = nil
         isSeeking = false
         wantsPlayback = false
-        playbackRate = 1
         error = nil
         loadContinuation?.resume(returning: false)
         loadContinuation = nil

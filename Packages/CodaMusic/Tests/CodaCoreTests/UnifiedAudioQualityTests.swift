@@ -45,4 +45,34 @@ struct UnifiedAudioQualityTests {
         #expect(AudioQualityOption.unified([lower, higher]) == [higher])
         #expect(AudioQualityOption.unified([lower]) == [lower])
     }
+    @Test func selectableTiersKeepEveryReturnedLayerWithoutInventingOthers() {
+        let returned = AudioQuality.allCases.map {
+            AudioQualityOption(quality: $0, title: AudioQualityOption.unifiedTitle(quality: $0))
+        }
+        let result = AudioQualityOption.selectableTiers(returned)
+        #expect(result.map(\.quality) == AudioQuality.allCases)
+        #expect(Set(result.map(\.title)).count == AudioQuality.allCases.count)
+        #expect(AudioQualityOption.selectableTiers([]).isEmpty)
+        let partial: [AudioQualityOption] = [.init(quality: .standard, title: "标准"),
+            .init(quality: .lossless, title: "无损")]
+        #expect(AudioQualityOption.selectableTiers(partial).map(\.quality) == [.standard, .lossless])
+    }
+    @Test func selectableTiersKeep192And320AndReportedRatesSeparate() {
+        let lower = AudioQualityOption(quality: .higher, title: "高品质 · 192 kbps")
+        let higher = AudioQualityOption(quality: .exhigh, title: "高品质 · 320 kbps")
+        let result = AudioQualityOption.selectableTiers([higher, lower, lower])
+        #expect(result.map(\.quality) == [.higher, .exhigh])
+        #expect(result[0].title.contains("192 kbps"))
+        #expect(result[1].title.contains("320 kbps"))
+        #expect(result[0].title != result[1].title)
+    }
+    @Test func selectableEffectNamesKeepMeasuredSuffixWithoutInventingRates() {
+        let returned: [AudioQualityOption] = [.init(quality: .jyeffect, title: "音质 · 1400 kbps"),
+            .init(quality: .sky, title: "音质"), .init(quality: .jymaster, title: "音质")]
+        let result = AudioQualityOption.selectableTiers(returned)
+        #expect(result[0].title == AudioQuality.jyeffect.displayName + " · 1400 kbps")
+        #expect(result[1].title == AudioQuality.sky.displayName)
+        #expect(result[2].title == AudioQuality.jymaster.displayName)
+    }
+
 }

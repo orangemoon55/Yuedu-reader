@@ -140,4 +140,40 @@ final class CodaCatalogLXBindingTests: XCTestCase {
         XCTAssertThrowsError(try library.makeSelectedLXBoundTrack(from: paid))
         XCTAssertThrowsError(try library.makeLXBoundTrack(from: kugou, sourceID: source.id, providerID: "tx"))
     }
+
+    func testLXScriptSearchRetainsExplicitRightsRejections() {
+        XCTAssertTrue(CodaDeviceMediaLibrary.lxSearchItemIsEligible(["fee": 0]))
+        XCTAssertTrue(CodaDeviceMediaLibrary.lxSearchItemIsEligible([:]))
+        let unavailable: [[String: Any]] = [["fee": 1], ["fee": "4"], ["isCloud": true],
+            ["noCopyright": true], ["noCopyrightRcmd": [String: Any]()], ["pc": [String: Any]()],
+            ["privilege": ["fee": 1]], ["privilege": ["st": -1]]]
+        for item in unavailable {
+            XCTAssertFalse(CodaDeviceMediaLibrary.lxSearchItemIsEligible(item))
+        }
+    }
+
+    func testLXSearchDurationPreservesTimeForCrossProviderMatching() {
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["interval": "03:21"]), 201)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["interval": "01:02:03"]), 3723)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["duration": 123.5]), 123.5)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["duration": -1]), 0)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["duration": true]), 0)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["interval": "03:99"]), 0)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration(["interval": "1:2:3:4"]), 0)
+        XCTAssertEqual(CodaDeviceMediaLibrary.lxSearchDuration([:]), 0)
+    }
+
+    func testLXScriptCatalogMatchRequiresDurationAndSameRecording() {
+        let query = UnblockQuery(origin: .netease, title: "Fixture song", artists: ["Fixture artist"],
+                                 album: "Fixture album", durationMS: 201000)
+        let known = UnblockCandidate(title: "Fixture song", artist: "Fixture artist", album: "Fixture album",
+            durationMS: Int(CodaDeviceMediaLibrary.lxSearchDuration(["interval": "03:21"]) * 1000), payload: "real-ID")
+        XCTAssertEqual(AudioSourceTrackMatcher.best(query, in: [known]), "real-ID")
+        let unknown = UnblockCandidate(title: "Fixture song", artist: "Fixture artist", album: "Fixture album",
+            durationMS: 0, payload: "unknown-duration")
+        let wrong = UnblockCandidate(title: "Fixture song (Live)", artist: "Fixture artist", album: "Fixture album",
+            durationMS: 201000, payload: "wrong-version")
+        XCTAssertNil(AudioSourceTrackMatcher.best(query, in: [unknown, wrong]))
+    }
+
 }

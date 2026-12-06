@@ -105,13 +105,17 @@ enum MusicPlaybackRouting {
         }
     }
 
-    /// Public queues remain homogeneous, but are validated by each row's source
-    /// rather than by the unrelated provider currently being browsed.
+    /// Every occurrence is resolved against its own identity. Public platform
+    /// tracks may share a queue; device media remains isolated to one scope.
     static func validateQueue(_ tracks: [Track], startAt: Track? = nil) throws -> MusicProvider {
         guard let first = tracks.first else { throw MusicProviderError.missingTrack }
         for track in tracks { try validate(track) }
         let provider = first.musicProvider
-        guard tracks.allSatisfy({ $0.deviceQueueScope == first.deviceQueueScope }) else { throw MusicProviderError.unsupported }
+        if tracks.contains(where: { $0.isDeviceMedia }) {
+            guard tracks.allSatisfy({ $0.isDeviceMedia && $0.deviceQueueScope == first.deviceQueueScope }) else {
+                throw MusicProviderError.unsupported
+            }
+        }
         if let startAt,
            !tracks.contains(where: { $0.musicIdentity == startAt.musicIdentity && $0.id == startAt.id }) {
             throw MusicProviderError.missingTrack
