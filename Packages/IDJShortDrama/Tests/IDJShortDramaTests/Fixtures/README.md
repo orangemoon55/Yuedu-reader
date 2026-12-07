@@ -1,0 +1,1 @@
+All fixtures are new public synthetic data authored for Readcc tests. example.com is reserved for documentation; tests inject a fake resolver and fake transport. No endpoint or media is contacted. No private subscription or upstream service credentials are included. SPDX-License-Identifier: GPL-3.0-or-later

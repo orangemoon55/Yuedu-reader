@@ -102,8 +102,13 @@ class PackageTests(unittest.TestCase):
             signatures = [i for i, call in enumerate(calls) if call[:2] == ('/usr/bin/codesign', '--force')]
             self.assertEqual(len(strips), 3)
             self.assertTrue(all(calls[index][:4] == ('xcrun', 'strip', '-S', '-x') for index in strips))
-            self.assertEqual(len(signatures), 3)
-            self.assertLess(max(strips), min(signatures))
+            self.assertEqual(len(signatures), 0)
+            self.assertEqual(len([c for c in calls if c[:2] == ('/usr/bin/codesign', '--remove-signature')]), 0)
+            self.assertFalse(any('--sign' in call for call in calls))
+            signature_report = json.loads((root / 'SIGNATURE_REPORT.json').read_text())
+            self.assertEqual(signature_report['policy'], 'UNSIGNED_NO_TEAM')
+            self.assertFalse(signature_report['ad_hoc_signature'])
+            self.assertEqual(len(signature_report['images']), 3)
             with zipfile.ZipFile(output) as archive:
                 self.assertIsNone(archive.testzip())
                 self.assertIn('Payload/Test.app/Info.plist', archive.namelist())

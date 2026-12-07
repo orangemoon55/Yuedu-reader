@@ -1,0 +1,39 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "org.example.synthetic",
+    "name": "Synthetic video plugin",
+    "version": "1.0.0",
+    "author": {
+      "name": "Public synthetic fixture"
+    },
+    "type": "shortdrama",
+    "adult": false,
+    "minAppVersion": "1.0.0",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "api.example.com"
+      ],
+      "media": [
+        "media.example.com",
+        "img.example.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-6fLoSjDsPriP4EuAK6C80kZip/AXJgR12bwGtQ0unyE="
+      }
+    }
+  },
+  "files": {
+    "main.js": "export default {\n async home() { return {categories:[{id:\"short\",name:\"Short drama\"}],items:[{id:\"p101\",title:\"Synthetic plugin drama\",cover:\"https://img.example.com/p.jpg\"}],hasMore:false}; },\n async category(a) { return {items:[{id:\"p102\",title:\"Synthetic category\"}],hasMore:false}; },\n async search(a) { const r=await host.http.get(\"https://api.example.com/search?wd=\"+encodeURIComponent(a.keyword),{responseType:\"json\",headers:{Referer:\"https://api.example.com/\"}}); return r.body; },\n async detail(a) { return {title:\"Synthetic plugin drama\",desc:\"No real media\",lines:[{name:\"Main\",episodes:[{id:\"episode1\",name:\"Episode 1\"}]},{name:\"Backup\",episodes:[{id:\"episode1b\",name:\"Episode 1\"}]}]}; },\n async play(a) { return {streams:[{name:\"720P\",url:\"https://media.example.com/stream.m3u8\",format:\"hls\",headers:{Referer:\"https://api.example.com/\",Origin:\"https://api.example.com\"}}]}; }\n};"
+  }
+}
