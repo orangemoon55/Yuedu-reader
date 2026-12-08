@@ -1,0 +1,2070 @@
+{
+  "schema": 2,
+  "repo": "https://github.com/my-name-is-alan/iDuanJu",
+  "commit": "8c7bea88f4dc6c8352c81f448fd6e86efa079bd5",
+  "license_interpretation": "GPL-3.0-only conservatively; no affirmative later-version grant found in examined project notices. GPL appendix sample language is not a project-specific grant. MPL exceptions remain file-specific. No legal certification.",
+  "input_manifest": {
+    "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/PINNED_SELECTED_MANIFEST.json",
+    "sha256": "8ff034ac6ed37c6a11d3f65d2cacd01dc2316a55742385b55b854561e56127eb",
+    "verified_blobs": 116,
+    "missing_blobs": [],
+    "mismatches": []
+  },
+  "source_records": [
+    {
+      "path": "Packages/IDJShortDrama/Package.swift",
+      "sha256": "cd05e919f05fb2995cfb2290590ec10967d202db23608cebca214aa6274d1d8d",
+      "bytes": 615,
+      "line_count": 15,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDBuiltinVideo.swift",
+      "sha256": "35ebd3be67e0ab12aebed3eb3f23c4904141f86f639952c6c3cefae2da6994be",
+      "bytes": 8631,
+      "line_count": 96,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Providers/Huangguo/HuangguoClient.swift",
+          "sha256": "939574043725339ac8c299bd1c8737cfc01fdc52818fef5a2ad938138dd7147e",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "HuangguoClient",
+              "declaration_lines": [],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "enum SDBuiltinVideo {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDCMS.swift",
+      "sha256": "1b588455d204d6593646bd68d81df1e6945cd640a3ef5768d594f5d6b5ace999",
+      "bytes": 7905,
+      "line_count": 108,
+      "license_expression": "GPL-3.0-only",
+      "classification": "DECLARED_ADAPTATION_WITH_OBSERVED_EXCERPTS",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/MacCMS.swift",
+          "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "MacCMSProvider",
+              "declaration_lines": [
+                98
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            },
+            {
+              "upstream_symbol": "CMSXML",
+              "declaration_lines": [
+                284
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                315,
+                319
+              ],
+              "delivered_lines": [
+                99,
+                103
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "struct SDPage { let items: [SDItem]; let categories: [SDCategory]; let hasMore: Bool }"
+        },
+        {
+          "line": 8,
+          "declaration": "enum SDCMS {"
+        },
+        {
+          "line": 69,
+          "declaration": "final class SDCMSXML: NSObject, XMLParserDelegate {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDContentFilter.swift",
+      "sha256": "85a00020a22fb5d124cc050c520d3b01ffc2b91132f0bc5f79b5ed3cce77fc72",
+      "bytes": 3535,
+      "line_count": 52,
+      "license_expression": "GPL-3.0-only",
+      "classification": "EXTRACTED_UPSTREAM_RULES_WITH_READCC_WRAPPER",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/ContentFilterStore.swift",
+          "sha256": "0a6ed117899b40ff3d7d24d3ac5d38e2a5a8eb67b249235e834294f925ac2340",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "ContentFilterRules",
+              "declaration_lines": [
+                6
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            },
+            {
+              "upstream_symbol": "defaultCJK",
+              "declaration_lines": [
+                50
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            },
+            {
+              "upstream_symbol": "defaultLatin",
+              "declaration_lines": [
+                52
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            },
+            {
+              "upstream_symbol": "defaultNonConsent",
+              "declaration_lines": [
+                55
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                7,
+                42
+              ],
+              "delivered_lines": [
+                6,
+                41
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            },
+            {
+              "upstream_lines": [
+                50,
+                56
+              ],
+              "delivered_lines": [
+                43,
+                49
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 5,
+          "declaration": "struct SDVideoFilterRules {"
+        },
+        {
+          "line": 42,
+          "declaration": "enum SDContentFilter {"
+        }
+      ],
+      "limitations": "Author extraction script read, not executed. Symbol/range comparisons below distinguish extracted rules from integration; whole upstream store/UI not included."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDHTML.swift",
+      "sha256": "bfeec29d303bcac825e38049227274e344076bf783216f5393e8dff6455dfc0a",
+      "bytes": 1987,
+      "line_count": 28,
+      "license_expression": "GPL-3.0-only",
+      "classification": "DECLARED_ADAPTATION_WITH_OBSERVED_EXCERPTS",
+      "upstream_inputs": [
+        {
+          "path": "STV/Providers/Common/HTMLScrape.swift",
+          "sha256": "9992ccb3ed92292d45e6ed0ef1fb19561b5747859328922a88f6532c33ab36d9",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "HTMLScrape",
+              "declaration_lines": [],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                22,
+                24
+              ],
+              "delivered_lines": [
+                12,
+                14
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "enum SDHTML {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDHTTPWire.swift",
+      "sha256": "65e585f25cbdc767b8c7b7c6785383a851ab9db7acc573e5c277d9d41c888d1c",
+      "bytes": 4431,
+      "line_count": 56,
+      "license_expression": "MPL-2.0",
+      "classification": "NEW_READCC_MPL_HTTP_PARSER",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 5,
+          "declaration": "enum SDHTTPWire {"
+        }
+      ],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDHostCodec.swift",
+      "sha256": "45b57cb55d32e4efa10b92937b98f42bfb23c19d53a2fc27ba69b7121645bcb3",
+      "bytes": 2833,
+      "line_count": 54,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginCrypto.swift",
+          "sha256": "0de49820f79d164677804294845350b7fc2fe1b6896372ae054c3a1579cac870",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginCrypto",
+              "declaration_lines": [
+                7
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "enum SDHostCodec {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDImporter.swift",
+      "sha256": "0207d77ffa2aba3c54d390df88e43b6bfa62c808494cfd932b145a033a93c2bd",
+      "bytes": 13294,
+      "line_count": 162,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginStore.swift",
+          "sha256": "f57203dd68bafabebf3e229a3d7d5da653be1431c475b36505df43af728455f8",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginStore",
+              "declaration_lines": [
+                75
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/TVBox/Engine/TVBoxConfig.swift",
+          "sha256": "8933bc2f65c6c4a7689971d554c9d9e6a09cc7148fd85d636fe1470525b6c35a",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "TVBoxConfig",
+              "declaration_lines": [
+                77
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "struct SDImporter {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDModels.swift",
+      "sha256": "17f25a7bb0d0312cff456b4266db0e60c96a7f2fe0db6019f9d8d2c43ef062d6",
+      "bytes": 5884,
+      "line_count": 132,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginManifest.swift",
+          "sha256": "185e97471c49a9f1fe047a4f817b458011f0b1cdbe62eb61d2f57fcc705765cf",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginManifest",
+              "declaration_lines": [
+                19
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/PluginProviders.swift",
+          "sha256": "b7271079c408f34548d3fd3a1005deea6049a870769e2d5ef6b1cec73ef6e1a0",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "JSVideoProvider",
+              "declaration_lines": [
+                365
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/MacCMS.swift",
+          "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "CMSSite",
+              "declaration_lines": [
+                6
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "public enum SDSourceKind: String, Codable, Hashable { case cms, plugin, builtin, tvbox }"
+        },
+        {
+          "line": 9,
+          "declaration": "public struct SDSource: Identifiable, Codable, Hashable {"
+        },
+        {
+          "line": 21,
+          "declaration": "public struct SDCategory: Identifiable, Hashable {"
+        },
+        {
+          "line": 26,
+          "declaration": "public struct SDItem: Identifiable, Hashable, Codable {"
+        },
+        {
+          "line": 36,
+          "declaration": "public struct SDEpisode: Identifiable, Hashable {"
+        },
+        {
+          "line": 47,
+          "declaration": "public struct SDLine: Identifiable, Hashable {"
+        },
+        {
+          "line": 53,
+          "declaration": "public struct SDDetail: Hashable {"
+        },
+        {
+          "line": 59,
+          "declaration": "public struct SDStream: Identifiable, Hashable {"
+        },
+        {
+          "line": 72,
+          "declaration": "public struct SDImportPreview {"
+        },
+        {
+          "line": 85,
+          "declaration": "public struct SDMediaResource {"
+        },
+        {
+          "line": 94,
+          "declaration": "public enum SDError: LocalizedError, Equatable {"
+        },
+        {
+          "line": 108,
+          "declaration": "struct SDRecord: Codable {"
+        },
+        {
+          "line": 119,
+          "declaration": "enum SDValue {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDNetworking.swift",
+      "sha256": "9f1a1c8ee63ef0e6b0ad596d067571af41b3a2bbd58eeafa3face62bee6b5de9",
+      "bytes": 6242,
+      "line_count": 88,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginNet.swift",
+          "sha256": "ba6343f9c8bb4e46a3fbf1ec52adad5cad32c86ecd973a306aa1e0f9db333846",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginNet",
+              "declaration_lines": [
+                246
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/PluginStore.swift",
+          "sha256": "f57203dd68bafabebf3e229a3d7d5da653be1431c475b36505df43af728455f8",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginStore",
+              "declaration_lines": [
+                75
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "public struct SDHTTPResponse: Sendable {"
+        },
+        {
+          "line": 15,
+          "declaration": "public protocol SDHTTPTransport: Sendable { func send(_ request: URLRequest, limit: Int) async throws -> SDHTTPResponse }"
+        },
+        {
+          "line": 16,
+          "declaration": "private final class SDNoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {"
+        },
+        {
+          "line": 19,
+          "declaration": "public final class SDURLSessionTransport: SDHTTPTransport, @unchecked Sendable {"
+        },
+        {
+          "line": 44,
+          "declaration": "struct SDClient: Sendable {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPersistence.swift",
+      "sha256": "cf97ce9a04e2dd74914ee31989b6bf304ac26e35f4e1ba1682ea389b3fe2fcbf",
+      "bytes": 1683,
+      "line_count": 30,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/MacCMS.swift",
+          "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "CMSStore",
+              "declaration_lines": [
+                23
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/PluginStore.swift",
+          "sha256": "f57203dd68bafabebf3e229a3d7d5da653be1431c475b36505df43af728455f8",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginStore",
+              "declaration_lines": [
+                75
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "public protocol SDPersistence: Sendable {"
+        },
+        {
+          "line": 11,
+          "declaration": "public struct SDFilePersistence: SDPersistence {"
+        },
+        {
+          "line": 30,
+          "declaration": "struct SDEnvelope: Codable { let schema: Int; let records: [SDRecord] }"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPinnedHTTP.swift",
+      "sha256": "ebd14e30576177291f4db5e9d047214dfbbe7576b4a61cb8d9260beaf63d7ce4",
+      "bytes": 6232,
+      "line_count": 96,
+      "license_expression": "MPL-2.0",
+      "classification": "MPL_READCC_TRANSPORT_ADAPTATION",
+      "upstream_inputs": [
+        {
+          "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift",
+          "sha256": "9abc0e59a266bf7e61f1773c81b9312823cccec7bd783a6fd69eb8d6578d6fb1",
+          "pin_manifest_match": false,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "CodaPinnedHTTPTransport",
+              "declaration_lines": [],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                97,
+                101
+              ],
+              "delivered_lines": [
+                57,
+                61
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            },
+            {
+              "upstream_lines": [
+                112,
+                116
+              ],
+              "delivered_lines": [
+                67,
+                71
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            },
+            {
+              "upstream_lines": [
+                118,
+                121
+              ],
+              "delivered_lines": [
+                73,
+                76
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 14,
+          "declaration": "public struct SDPinnedHTTPTransport: SDHTTPTransport {"
+        },
+        {
+          "line": 46,
+          "declaration": "private final class SDPinnedExchange: @unchecked Sendable {"
+        }
+      ],
+      "limitations": "Origin is local Readcc generic storage transport, not iDuanJu. MPL-2.0 retained; exact whole-file derivation is not certified."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPluginPrelude.swift",
+      "sha256": "6d3c03b5dc2828f6254bad50a18c5b342f9f703c74a0537250431c5712fa4de6",
+      "bytes": 4766,
+      "line_count": 73,
+      "license_expression": "GPL-3.0-only",
+      "classification": "VERIFIED_TRANSFORMED_OR_EMBEDDED_UPSTREAM",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginPrelude.swift",
+          "sha256": "0b92bccb6daef9251bdb24295ec025b6a8cd26741f3710a6cedcdb4cb4df1c4f",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginPrelude",
+              "declaration_lines": [
+                3
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                4,
+                71
+              ],
+              "delivered_lines": [
+                6,
+                73
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 5,
+          "declaration": "enum SDPluginPrelude {"
+        }
+      ],
+      "limitations": "Transformation checked against actual input bytes/text; additional wrapper/integration remains Readcc code.",
+      "transformation_check": {
+        "complete_input_after_documented_transform_is_contained": true,
+        "transform": "PluginPrelude type renamed to SDPluginPrelude",
+        "upstream_range": [
+          1,
+          71
+        ]
+      }
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPluginProvider.swift",
+      "sha256": "dd3b7145fd5af6d23c078b0410f29e8daddb479eb79fdec30656fe719a59d3a5",
+      "bytes": 5031,
+      "line_count": 63,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginProviders.swift",
+          "sha256": "b7271079c408f34548d3fd3a1005deea6049a870769e2d5ef6b1cec73ef6e1a0",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginOut",
+              "declaration_lines": [
+                231
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            },
+            {
+              "upstream_symbol": "JSVideoProvider",
+              "declaration_lines": [
+                365
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "enum SDPluginOutput {"
+        },
+        {
+          "line": 49,
+          "declaration": "struct Candidate { let url: URL; let headers: [String: String]; let quality: String }"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPluginRuntime.swift",
+      "sha256": "7ad63bcee6c7ed9646860fb45bdea0ebaef9af0616e55f6e56e720a1beb48edf",
+      "bytes": 12305,
+      "line_count": 188,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginRuntime.swift",
+          "sha256": "34d60c82dd5fab43ffb08852a04db2e5068f54b9847603409137818193f1c8b8",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "JSPlugin",
+              "declaration_lines": [],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 9,
+          "declaration": "final class SDPluginThread: Thread, @unchecked Sendable {"
+        },
+        {
+          "line": 35,
+          "declaration": "final class SDPluginEngine: @unchecked Sendable {"
+        },
+        {
+          "line": 93,
+          "declaration": "final class SDPluginHost: @unchecked Sendable {"
+        },
+        {
+          "line": 183,
+          "declaration": "private final class SDResultBox<T>: @unchecked Sendable {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPolicy.swift",
+      "sha256": "6febba38ccfb708173d34c6b545249e4cac0931f597a9f6d3ff8f4d4146b2456",
+      "bytes": 5756,
+      "line_count": 97,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginManifest.swift",
+          "sha256": "185e97471c49a9f1fe047a4f817b458011f0b1cdbe62eb61d2f57fcc705765cf",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "DomainRule",
+              "declaration_lines": [
+                200
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            },
+            {
+              "upstream_symbol": "DomainPolicy",
+              "declaration_lines": [
+                253
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/PluginNet.swift",
+          "sha256": "ba6343f9c8bb4e46a3fbf1ec52adad5cad32c86ecd973a306aa1e0f9db333846",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "NetGuard",
+              "declaration_lines": [
+                154
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "struct SDPolicy: Sendable {"
+        },
+        {
+          "line": 48,
+          "declaration": "public protocol SDHostResolver: Sendable { func addresses(for host: String) async throws -> [String] }"
+        },
+        {
+          "line": 49,
+          "declaration": "public struct SDSystemResolver: SDHostResolver {"
+        },
+        {
+          "line": 67,
+          "declaration": "enum SDAddress {"
+        },
+        {
+          "line": 85,
+          "declaration": "final class SDGate: @unchecked Sendable {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDStore.swift",
+      "sha256": "267bc0394ff9a11c40cf107a73ad6f350ea7fa7b44975ec6822d1e4b018b8ffd",
+      "bytes": 23548,
+      "line_count": 349,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/MacCMS.swift",
+          "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "CMSStore",
+              "declaration_lines": [
+                23
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/PluginStore.swift",
+          "sha256": "f57203dd68bafabebf3e229a3d7d5da653be1431c475b36505df43af728455f8",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginStore",
+              "declaration_lines": [
+                75
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "@MainActor public final class SDStore: ObservableObject {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDTVBoxBootstrap.swift",
+      "sha256": "bc7ac4b40951377f7ef75d58d31c895203a37eeb0828d41af9eed1c728a94307",
+      "bytes": 32700,
+      "line_count": 565,
+      "license_expression": "GPL-3.0-only",
+      "classification": "VERIFIED_TRANSFORMED_OR_EMBEDDED_UPSTREAM",
+      "upstream_inputs": [
+        {
+          "path": "shared/tvbox/js/bootstrap.js",
+          "sha256": "06e05bbd25d62744548346d3f4565df2d015558387e4a0fff6261234d9cb3868",
+          "pin_manifest_match": false,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                1,
+                558
+              ],
+              "delivered_lines": [
+                5,
+                562
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 3,
+          "declaration": "enum SDTVBoxBootstrap {"
+        }
+      ],
+      "limitations": "Transformation checked against actual input bytes/text; additional wrapper/integration remains Readcc code.",
+      "transformation_check": {
+        "complete_input_after_documented_transform_is_contained": true,
+        "transform": "Embedded verbatim within Swift raw string",
+        "upstream_range": [
+          1,
+          558
+        ]
+      }
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDTVBoxEngine.swift",
+      "sha256": "5330204e67a9c6b4106366d72af76030e028d54a32a701f4f9f245ddda154546",
+      "bytes": 8804,
+      "line_count": 131,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/TVBox/Engine/Runtime/QuickJSEngine.swift",
+          "sha256": "f55c1dbf4a2019b85b2dbcaca887253fedc38e9a30cfa0dc131eaccf57a69cfc",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "QuickJSEngine",
+              "declaration_lines": [
+                6
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/TVBox/Engine/ScriptSpiders.swift",
+          "sha256": "69f0bcf15d22476c28af2a8f8bab3576b5e4c408fcbf4f692f02322e5eb61d13",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "ScriptSpider",
+              "declaration_lines": [],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "shared/tvbox/HOST_ABI.md",
+          "sha256": "b85016248e0e7508e1b1ea8b3aaa54def3aa87cab0b0d4e8d8f3c443a88af3bf",
+          "pin_manifest_match": false,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 10,
+          "declaration": "final class SDTVPointer: @unchecked Sendable {"
+        },
+        {
+          "line": 20,
+          "declaration": "final class SDTVBoxEngine: @unchecked Sendable {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDTVBoxProvider.swift",
+      "sha256": "fae249d97c3565c5252122791bd5322537a136f5a291dc1ec821cff9fa992569",
+      "bytes": 3081,
+      "line_count": 38,
+      "license_expression": "GPL-3.0-only",
+      "classification": "READCC_REWRITE_WITH_DECLARED_UPSTREAM_REFERENCE",
+      "upstream_inputs": [
+        {
+          "path": "STV/TVBox/Engine/VodModels.swift",
+          "sha256": "17c8a040dff6c64100d022d70e922c4812dff0f01f494fa52c91834d95152ca3",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "VodItem",
+              "declaration_lines": [
+                37
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/TVBox/Engine/SiteSpiders.swift",
+          "sha256": "7723df81d3dbddf50dfadfa192aecda41dbf2e85c217ee9ec9cff4e9d0a7a8d1",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "SiteSpider",
+              "declaration_lines": [],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        },
+        {
+          "path": "STV/Plugins/MacCMS.swift",
+          "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "MacCMSProvider",
+              "declaration_lines": [
+                98
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": []
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "enum SDTVBoxOutput {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDVideoManifest.swift",
+      "sha256": "3fda25ff01673263e693b1a73c97997e16ed02f731c1ace991918407d2bd3dca",
+      "bytes": 6452,
+      "line_count": 100,
+      "license_expression": "GPL-3.0-only",
+      "classification": "DECLARED_ADAPTATION_WITH_OBSERVED_EXCERPTS",
+      "upstream_inputs": [
+        {
+          "path": "STV/Plugins/PluginManifest.swift",
+          "sha256": "185e97471c49a9f1fe047a4f817b458011f0b1cdbe62eb61d2f57fcc705765cf",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [
+            {
+              "upstream_symbol": "PluginManifest",
+              "declaration_lines": [
+                19
+              ],
+              "mapping_limit": "declaration anchor only; complete function equivalence not established"
+            }
+          ],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                66,
+                71
+              ],
+              "delivered_lines": [
+                29,
+                34
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ]
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "public struct SDVideoManifest: Codable, Hashable {"
+        },
+        {
+          "line": 9,
+          "declaration": "public enum VideoType: String, Codable, Hashable { case video, shortdrama }"
+        },
+        {
+          "line": 10,
+          "declaration": "public struct Author: Codable, Hashable { public let name: String; public let contact: String? }"
+        },
+        {
+          "line": 11,
+          "declaration": "public struct Permissions: Codable, Hashable {"
+        },
+        {
+          "line": 18,
+          "declaration": "public struct CookieShare: Codable, Hashable { let from: String; let to: [String]; let names: [String] }"
+        },
+        {
+          "line": 20,
+          "declaration": "public struct Setting: Codable, Hashable { let key: String; let name: String; let type: String; let `default`: String?; let options: [String]? }"
+        },
+        {
+          "line": 21,
+          "declaration": "public struct Update: Codable, Hashable { let url: String?; let channel: String? }"
+        },
+        {
+          "line": 22,
+          "declaration": "public struct Signature: Codable, Hashable { let alg: String; let publicKey: String; let value: String }"
+        },
+        {
+          "line": 23,
+          "declaration": "public struct Integrity: Codable, Hashable {"
+        }
+      ],
+      "limitations": "Exact code origination UNKNOWN beyond observed matching ranges. Core final per-file author map is absent; header/reference alone does not verify whole-file adaptation. Preserve declared origination and distribute any derivative combination under applicable GPL terms; obtain author clarification before claiming verified adaptation."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/IDJShortDramaAudioHost.swift",
+      "sha256": "297b7aa5c64c56f2a3b6567b481350edfece07839fcc0597663337c7fbd711c1",
+      "bytes": 1652,
+      "line_count": 46,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "public enum IDJShortDramaAudioHost {"
+        },
+        {
+          "line": 9,
+          "declaration": "private struct Owner {"
+        }
+      ],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification.",
+      "author_record_current_hash_matches": true,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ"
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/IDJShortDramaView.swift",
+      "sha256": "d28b0fbba5298b919c4fd27996bd6540de71c80f9c5a70dba0755b0a9059adca",
+      "bytes": 10020,
+      "line_count": 214,
+      "license_expression": "GPL-3.0-only",
+      "classification": "AUTHOR_RECORDED_BEHAVIORAL_ADAPTATION",
+      "upstream_inputs": [
+        {
+          "path": "STV/Views/CategoryView.swift",
+          "sha256": "0af60f12bc661973b0ef9c7a64febd6493808ade1816f4c0745bb99dcc61d6be",
+          "pin_manifest_match": false,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [],
+          "author_declared_ranges": "28-34,105-147,181-199",
+          "author_declared_adaptation": "video-only source/category selection; behavioral rewrite",
+          "author_record_sha_matches_local_input": true
+        },
+        {
+          "path": "STV/Views/SearchView.swift",
+          "sha256": "4b24b38d5189849b3a550bcf156533d062567e6790dee27633e8869e1347385e",
+          "pin_manifest_match": false,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [],
+          "author_declared_ranges": "732-753",
+          "author_declared_adaptation": "single-source paged search; behavioral rewrite",
+          "author_record_sha_matches_local_input": true
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 8,
+          "declaration": "private struct SDBrowseRequest: Hashable {"
+        },
+        {
+          "line": 17,
+          "declaration": "public struct IDJShortDramaView: View {"
+        }
+      ],
+      "limitations": "Input paths/hashes checked against local recovered/full-checkout evidence; author-selected behavioral ranges are not a verified whole-file port. Later Readcc changes are not attributed to upstream.",
+      "author_record_current_hash_matches": true,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ"
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDCheckedMediaPolicy.swift",
+      "sha256": "eae9102f6d9a0ad2e8542216320e44c31e6733e550a2edf6d118f9127dbd7984",
+      "bytes": 8953,
+      "line_count": 148,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 5,
+          "declaration": "enum SDMediaReferenceKind: String { case unknown, playlist, bytes, key }"
+        },
+        {
+          "line": 8,
+          "declaration": "enum SDMediaBytes {"
+        },
+        {
+          "line": 40,
+          "declaration": "enum SDHLSManifest {"
+        },
+        {
+          "line": 41,
+          "declaration": "private struct Attribute {"
+        }
+      ],
+      "limitations": "Later-added checked-HLS/media integration, recorded from actual delivered file/header. No upstream HLSPlayback/LocalHLSProxy adaptation is asserted; no final author report located for these files. This is not verified clean-room authorship."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDCoverView.swift",
+      "sha256": "44e2e0af64d932f784fa1634f6cf1ad93f9ec0e483fb16b4bc989c63021a18ba",
+      "bytes": 3621,
+      "line_count": 78,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "private struct SDCoverRequest: Hashable {"
+        },
+        {
+          "line": 13,
+          "declaration": "struct SDCoverView: View {"
+        }
+      ],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification.",
+      "author_record_current_hash_matches": true,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ"
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDDetailView.swift",
+      "sha256": "8a6045912532801d08339554e77c70ca4c247b760e48b1945323b25b6a6e2f45",
+      "bytes": 14507,
+      "line_count": 266,
+      "license_expression": "GPL-3.0-only",
+      "classification": "AUTHOR_RECORDED_BEHAVIORAL_ADAPTATION",
+      "upstream_inputs": [
+        {
+          "path": "STV/Views/DramaDetailView.swift",
+          "sha256": "efc0fa6d45743f170216e8fe7f5a04a8b06efebf8bdb8fa296678bbcc940311d",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [],
+          "author_declared_ranges": "4-31,675-755",
+          "author_declared_adaptation": "adapted 30/50/60 grouping, expandable description, selected line behavior",
+          "author_record_sha_matches_local_input": true
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 11,
+          "declaration": "private struct SDEpisodeGroup: Identifiable {"
+        },
+        {
+          "line": 29,
+          "declaration": "struct SDDetailView: View {"
+        }
+      ],
+      "limitations": "Input paths/hashes checked against local recovered/full-checkout evidence; author-selected behavioral ranges are not a verified whole-file port. Later Readcc changes are not attributed to upstream.",
+      "author_record_current_hash_matches": false,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ"
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDMediaAssetSession.swift",
+      "sha256": "6097a92d5649d1f69dc8a371fbcd18b8e7ab1a56c85936e236cdf847a3f945e1",
+      "bytes": 14493,
+      "line_count": 281,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 10,
+          "declaration": "final class SDMediaAssetSession: NSObject, AVAssetResourceLoaderDelegate {"
+        },
+        {
+          "line": 11,
+          "declaration": "private struct Resource { let url: URL; let kind: SDMediaReferenceKind }"
+        },
+        {
+          "line": 12,
+          "declaration": "private struct Representation {"
+        },
+        {
+          "line": 16,
+          "declaration": "private struct Pending { let request: AVAssetResourceLoadingRequest; let task: Task<Void, Never> }"
+        }
+      ],
+      "limitations": "Later-added checked-HLS/media integration, recorded from actual delivered file/header. No upstream HLSPlayback/LocalHLSProxy adaptation is asserted; no final author report located for these files. This is not verified clean-room authorship."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDPlayback.swift",
+      "sha256": "8a42e364044adb0369192ec88119bb9c4825ec389b33bd3f13d854488b751a2b",
+      "bytes": 15628,
+      "line_count": 303,
+      "license_expression": "GPL-3.0-only",
+      "classification": "DECLARED_ADAPTATION_WITH_OBSERVED_EXCERPTS",
+      "upstream_inputs": [
+        {
+          "path": "STV/Playback/PlaybackCoordinator.swift",
+          "sha256": "1f088be7d2d3bd43cf7c306f53e1a766fec3fb8d72e537cdb7320d19b83b2682",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [
+            {
+              "upstream_lines": [
+                435,
+                438
+              ],
+              "delivered_lines": [
+                129,
+                132
+              ],
+              "comparison": "exact lines after stripping leading/trailing whitespace; not proof of independent authorship"
+            }
+          ],
+          "author_declared_ranges": "24-38",
+          "author_declared_adaptation": "AVURLAsset stream header option adapted",
+          "author_record_sha_matches_local_input": true
+        },
+        {
+          "path": "STV/Playback/Engine/AVPlayerEngine.swift",
+          "sha256": "b28851c02ac443f8200748fbb4e5bc82d97d4eac5def91c2d50169eb1a9792ea",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [],
+          "author_declared_ranges": "76-128,209-223",
+          "author_declared_adaptation": "generation, item/end observation, cancel/replace release adapted",
+          "author_record_sha_matches_local_input": true
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 13,
+          "declaration": "final class SDPlaybackController: ObservableObject {"
+        },
+        {
+          "line": 14,
+          "declaration": "enum Phase: Equatable { case idle, resolving, loading, ready, ended, stopped, failed, revoked }"
+        },
+        {
+          "line": 287,
+          "declaration": "struct SDNativePlayer: UIViewControllerRepresentable {"
+        }
+      ],
+      "limitations": "Input paths/hashes checked against local recovered/full-checkout evidence; author-selected behavioral ranges are not a verified whole-file port. Later Readcc changes are not attributed to upstream.",
+      "author_record_current_hash_matches": false,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ",
+      "local_modifications": [
+        {
+          "reason": "Native run48003459564 compiler main-actor property access in nonisolated deinit",
+          "symbol": "SDPlaybackController.deinit/playerCleanup",
+          "mechanism": "Capture the installed AVPlayer in a MainActor Sendable fallback, disarm on synchronous release, schedule captured values only in deinit",
+          "previous_sha256": "d87cf8f130457962764d2b4124b61b19768d2ef2692b2f6cff9192ca0bb8357c",
+          "native_validation": "PENDING_REQUIRED_IN_WORKFLOW"
+        }
+      ]
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDSourceViews.swift",
+      "sha256": "19ec8ecac2221faf6f8d0fb8febe7b7b3371eca6c72c4d4446f6cf6a6de4cecb",
+      "bytes": 14394,
+      "line_count": 272,
+      "license_expression": "GPL-3.0-only",
+      "classification": "AUTHOR_RECORDED_BEHAVIORAL_ADAPTATION",
+      "upstream_inputs": [
+        {
+          "path": "STV/Views/SourcesView.swift",
+          "sha256": "45fd7a411a0544f850c11a21a2307877cf391a8b3132a97491ae80758b3e31e6",
+          "pin_manifest_match": true,
+          "relationship": "declared adaptation or behavioral reference; see file classification",
+          "symbol_anchors": [],
+          "observed_normalized_matching_ranges": [],
+          "author_declared_ranges": "61-92",
+          "author_declared_adaptation": "video source enabled/disabled management reference only; no mixed settings copied",
+          "author_record_sha_matches_local_input": true
+        }
+      ],
+      "delivered_symbols": [
+        {
+          "line": 9,
+          "declaration": "struct SDSourceManagerView: View {"
+        },
+        {
+          "line": 69,
+          "declaration": "private struct SDDomainList: View {"
+        },
+        {
+          "line": 85,
+          "declaration": "private struct SDImportView: View {"
+        }
+      ],
+      "limitations": "Input paths/hashes checked against local recovered/full-checkout evidence; author-selected behavioral ranges are not a verified whole-file port. Later Readcc changes are not attributed to upstream.",
+      "author_record_current_hash_matches": true,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ"
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDUIComponents.swift",
+      "sha256": "1cc4a7ad52990d85cc00a0ebbdc887e4d1dadcbc356c2ccd35696b243cf48112",
+      "bytes": 2127,
+      "line_count": 54,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 6,
+          "declaration": "struct SDStatusView: View {"
+        },
+        {
+          "line": 29,
+          "declaration": "struct SDItemRow: View {"
+        }
+      ],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification.",
+      "author_record_current_hash_matches": true,
+      "author_record_match_scope": "pre-correction author SHA; header/later integration changes may differ"
+    },
+    {
+      "path": "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDMediaLoaderTests.swift",
+      "sha256": "a5f5be20f61dc93bfa7f67428a568e8daab140b6982b8894c86cd9a847bef2bd",
+      "bytes": 5049,
+      "line_count": 102,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "final class SDMediaLoaderTests: XCTestCase {"
+        }
+      ],
+      "limitations": "Later-added checked-HLS/media integration, recorded from actual delivered file/header. No upstream HLSPlayback/LocalHLSProxy adaptation is asserted; no final author report located for these files. This is not verified clean-room authorship."
+    },
+    {
+      "path": "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDPolicyTests.swift",
+      "sha256": "6656bb325dc3f6804bb7eae48f9128becd521bbadbed2a7a12f932e079a04199",
+      "bytes": 6291,
+      "line_count": 82,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 6,
+          "declaration": "final class SDPolicyTests: XCTestCase {"
+        },
+        {
+          "line": 45,
+          "declaration": "@MainActor final class SDQuickJSSafetyTests: XCTestCase {"
+        }
+      ],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification.",
+      "final_unified_revision": {
+        "by": "CF4F20EF/B2219B72",
+        "previous_sha256": "ee323e4e407f3d67b1a607fbe9f1b2bf35676eeedf2f486b93e782476fcbf9aa",
+        "change_scope": "Tests and assertions only; historical origin classification retained"
+      }
+    },
+    {
+      "path": "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDStoreTests.swift",
+      "sha256": "739003fa3b8aad7b60e09eb40587a9bf1bf658a8219110d2078fa9595a30346b",
+      "bytes": 20800,
+      "line_count": 310,
+      "license_expression": "GPL-3.0-only",
+      "classification": "NEW_READCC_INTEGRATION_OR_TEST",
+      "upstream_inputs": [],
+      "delivered_symbols": [
+        {
+          "line": 7,
+          "declaration": "final class MemoryDisk: SDPersistence, @unchecked Sendable {"
+        },
+        {
+          "line": 17,
+          "declaration": "struct FixtureDNS: SDHostResolver {"
+        },
+        {
+          "line": 25,
+          "declaration": "actor FixtureHTTP: SDHTTPTransport {"
+        },
+        {
+          "line": 39,
+          "declaration": "actor FixedHTTP: SDHTTPTransport {"
+        },
+        {
+          "line": 65,
+          "declaration": "@MainActor final class SDStoreTests: XCTestCase {"
+        }
+      ],
+      "limitations": "No upstream copying claim; existing local original-code header/author record is evidence, not a legal authorship certification.",
+      "final_unified_revision": {
+        "by": "CF4F20EF/B2219B72",
+        "previous_sha256": "17d5389d707af9a75ecc390bb242ecb2336229fb3a7d3f2044d50a923f48aff1",
+        "change_scope": "Tests and assertions only; historical origin classification retained"
+      }
+    }
+  ],
+  "upstream_evidence": [
+    {
+      "path": "LICENSE",
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "line_count": 675,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/LICENSE",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": [
+        {
+          "line": 4,
+          "text": " Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>"
+        },
+        {
+          "line": 41,
+          "text": "(1) assert copyright on the software, and (2) offer you this License"
+        },
+        {
+          "line": 77,
+          "text": "  \"Copyright\" also means copyright-like laws that apply to other kinds of"
+        },
+        {
+          "line": 80,
+          "text": "  \"The Program\" refers to any copyrightable work licensed under this"
+        },
+        {
+          "line": 85,
+          "text": "in a fashion requiring copyright permission, other than the making of an"
+        },
+        {
+          "line": 94,
+          "text": "infringement under applicable copyright law, except executing it on a"
+        },
+        {
+          "line": 105,
+          "text": "feature that (1) displays an appropriate copyright notice, and (2)"
+        },
+        {
+          "line": 157,
+          "text": "copyright on the Program, and are irrevocable provided the stated"
+        },
+        {
+          "line": 162,
+          "text": "rights of fair use or other equivalent, as provided by copyright law."
+        },
+        {
+          "line": 170,
+          "text": "not control copyright.  Those thus making or running the covered works"
+        },
+        {
+          "line": 173,
+          "text": "your copyrighted material outside their relationship with you."
+        },
+        {
+          "line": 183,
+          "text": "11 of the WIPO copyright treaty adopted on 20 December 1996, or"
+        },
+        {
+          "line": 199,
+          "text": "appropriately publish on each copy an appropriate copyright notice;"
+        },
+        {
+          "line": 239,
+          "text": "\"aggregate\" if the compilation and its resulting copyright are not"
+        },
+        {
+          "line": 359,
+          "text": "for which you have or can give appropriate copyright permission."
+        },
+        {
+          "line": 362,
+          "text": "add to a covered work, you may (if authorized by the copyright holders of"
+        },
+        {
+          "line": 416,
+          "text": "license from a particular copyright holder is reinstated (a)"
+        },
+        {
+          "line": 417,
+          "text": "provisionally, unless and until the copyright holder explicitly and"
+        },
+        {
+          "line": 418,
+          "text": "finally terminates your license, and (b) permanently, if the copyright"
+        },
+        {
+          "line": 422,
+          "text": "  Moreover, your license from a particular copyright holder is"
+        },
+        {
+          "line": 423,
+          "text": "reinstated permanently if the copyright holder notifies you of the"
+        },
+        {
+          "line": 426,
+          "text": "copyright holder, and you cure the violation prior to 30 days after"
+        },
+        {
+          "line": 442,
+          "text": "modify any covered work.  These actions infringe copyright if you do"
+        },
+        {
+          "line": 473,
+          "text": "  A \"contributor\" is a copyright holder who authorizes use under this"
+        },
+        {
+          "line": 586,
+          "text": "author or copyright holder as a result of your choosing to follow a"
+        },
+        {
+          "line": 592,
+          "text": "APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT"
+        },
+        {
+          "line": 603,
+          "text": "WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS"
+        },
+        {
+          "line": 632,
+          "text": "the \"copyright\" line and a pointer to where the full notice is found."
+        },
+        {
+          "line": 635,
+          "text": "    Copyright (C) <year>  <name of author>"
+        },
+        {
+          "line": 655,
+          "text": "    <program>  Copyright (C) <year>  <name of author>"
+        },
+        {
+          "line": 665,
+          "text": "if any, to sign a \"copyright disclaimer\" for the program, if necessary."
+        }
+      ]
+    },
+    {
+      "path": "README.md",
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843,
+      "line_count": 71,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-1944-iduanju-music/upstream/iDuanJu-8c7bea88f4dc6c8352c81f448fd6e86efa079bd5/README.md",
+      "pin_manifest_match": false,
+      "identity_limit": "Local full-checkout evidence, corroborated by author record where available; not in PINNED_SELECTED_MANIFEST.",
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669,
+      "line_count": 143,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/THIRD_PARTY_NOTICES.md",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": [
+        {
+          "line": 4,
+          "text": "Copyright © ALOS (https://github.com/Alos21750/UAV-Downloader), commit de92300 (latest as of 2026-11-10)."
+        },
+        {
+          "line": 90,
+          "text": "  SwiftPM product `AetherEngine`, statically linked, **unmodified**. Copyright (C) 2026 Vincent Herbst."
+        },
+        {
+          "line": 109,
+          "text": "- https://github.com/quietvoid/dovi_tool — Copyright (c) quietvoid and contributors (MIT OR Apache-2.0, used under MIT)."
+        }
+      ]
+    },
+    {
+      "path": "STV/Plugins/PluginPrelude.swift",
+      "sha256": "0b92bccb6daef9251bdb24295ec025b6a8cd26741f3710a6cedcdb4cb4df1c4f",
+      "bytes": 4631,
+      "line_count": 71,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginPrelude.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "shared/tvbox/js/bootstrap.js",
+      "sha256": "06e05bbd25d62744548346d3f4565df2d015558387e4a0fff6261234d9cb3868",
+      "bytes": 32475,
+      "line_count": 558,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-1944-iduanju-music/upstream/iDuanJu-8c7bea88f4dc6c8352c81f448fd6e86efa079bd5/shared/tvbox/js/bootstrap.js",
+      "pin_manifest_match": false,
+      "identity_limit": "Local full-checkout evidence, corroborated by author record where available; not in PINNED_SELECTED_MANIFEST.",
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Providers/Huangguo/HuangguoClient.swift",
+      "sha256": "939574043725339ac8c299bd1c8737cfc01fdc52818fef5a2ad938138dd7147e",
+      "bytes": 53014,
+      "line_count": 860,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Providers/Huangguo/HuangguoClient.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/MacCMS.swift",
+      "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+      "bytes": 18767,
+      "line_count": 324,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/MacCMS.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/ContentFilterStore.swift",
+      "sha256": "0a6ed117899b40ff3d7d24d3ac5d38e2a5a8eb67b249235e834294f925ac2340",
+      "bytes": 13799,
+      "line_count": 281,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/ContentFilterStore.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Providers/Common/HTMLScrape.swift",
+      "sha256": "9992ccb3ed92292d45e6ed0ef1fb19561b5747859328922a88f6532c33ab36d9",
+      "bytes": 9623,
+      "line_count": 192,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Providers/Common/HTMLScrape.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/PluginCrypto.swift",
+      "sha256": "0de49820f79d164677804294845350b7fc2fe1b6896372ae054c3a1579cac870",
+      "bytes": 11281,
+      "line_count": 213,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginCrypto.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/PluginStore.swift",
+      "sha256": "f57203dd68bafabebf3e229a3d7d5da653be1431c475b36505df43af728455f8",
+      "bytes": 42306,
+      "line_count": 835,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginStore.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/TVBox/Engine/TVBoxConfig.swift",
+      "sha256": "8933bc2f65c6c4a7689971d554c9d9e6a09cc7148fd85d636fe1470525b6c35a",
+      "bytes": 17959,
+      "line_count": 402,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/TVBox/Engine/TVBoxConfig.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/PluginManifest.swift",
+      "sha256": "185e97471c49a9f1fe047a4f817b458011f0b1cdbe62eb61d2f57fcc705765cf",
+      "bytes": 16907,
+      "line_count": 329,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginManifest.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/PluginProviders.swift",
+      "sha256": "b7271079c408f34548d3fd3a1005deea6049a870769e2d5ef6b1cec73ef6e1a0",
+      "bytes": 81198,
+      "line_count": 1503,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginProviders.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/PluginNet.swift",
+      "sha256": "ba6343f9c8bb4e46a3fbf1ec52adad5cad32c86ecd973a306aa1e0f9db333846",
+      "bytes": 33167,
+      "line_count": 708,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginNet.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift",
+      "sha256": "9abc0e59a266bf7e61f1773c81b9312823cccec7bd783a6fd69eb8d6578d6fb1",
+      "bytes": 9122,
+      "line_count": 141,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/unified-stage/Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift",
+      "pin_manifest_match": false,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Plugins/PluginRuntime.swift",
+      "sha256": "34d60c82dd5fab43ffb08852a04db2e5068f54b9847603409137818193f1c8b8",
+      "bytes": 30831,
+      "line_count": 601,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Plugins/PluginRuntime.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/TVBox/Engine/Runtime/QuickJSEngine.swift",
+      "sha256": "f55c1dbf4a2019b85b2dbcaca887253fedc38e9a30cfa0dc131eaccf57a69cfc",
+      "bytes": 5440,
+      "line_count": 136,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/TVBox/Engine/Runtime/QuickJSEngine.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/TVBox/Engine/ScriptSpiders.swift",
+      "sha256": "69f0bcf15d22476c28af2a8f8bab3576b5e4c408fcbf4f692f02322e5eb61d13",
+      "bytes": 14439,
+      "line_count": 305,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/TVBox/Engine/ScriptSpiders.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "shared/tvbox/HOST_ABI.md",
+      "sha256": "b85016248e0e7508e1b1ea8b3aaa54def3aa87cab0b0d4e8d8f3c443a88af3bf",
+      "bytes": 4212,
+      "line_count": 53,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-1944-iduanju-music/upstream/iDuanJu-8c7bea88f4dc6c8352c81f448fd6e86efa079bd5/shared/tvbox/HOST_ABI.md",
+      "pin_manifest_match": false,
+      "identity_limit": "Local full-checkout evidence, corroborated by author record where available; not in PINNED_SELECTED_MANIFEST.",
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/TVBox/Engine/VodModels.swift",
+      "sha256": "17c8a040dff6c64100d022d70e922c4812dff0f01f494fa52c91834d95152ca3",
+      "bytes": 11472,
+      "line_count": 221,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/TVBox/Engine/VodModels.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/TVBox/Engine/SiteSpiders.swift",
+      "sha256": "7723df81d3dbddf50dfadfa192aecda41dbf2e85c217ee9ec9cff4e9d0a7a8d1",
+      "bytes": 6386,
+      "line_count": 126,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/TVBox/Engine/SiteSpiders.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Views/CategoryView.swift",
+      "sha256": "0af60f12bc661973b0ef9c7a64febd6493808ade1816f4c0745bb99dcc61d6be",
+      "bytes": 25618,
+      "line_count": 535,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-1944-iduanju-music/upstream/iDuanJu-8c7bea88f4dc6c8352c81f448fd6e86efa079bd5/STV/Views/CategoryView.swift",
+      "pin_manifest_match": false,
+      "identity_limit": "Local full-checkout evidence, corroborated by author record where available; not in PINNED_SELECTED_MANIFEST.",
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Views/SearchView.swift",
+      "sha256": "4b24b38d5189849b3a550bcf156533d062567e6790dee27633e8869e1347385e",
+      "bytes": 59513,
+      "line_count": 1210,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-1944-iduanju-music/upstream/iDuanJu-8c7bea88f4dc6c8352c81f448fd6e86efa079bd5/STV/Views/SearchView.swift",
+      "pin_manifest_match": false,
+      "identity_limit": "Local full-checkout evidence, corroborated by author record where available; not in PINNED_SELECTED_MANIFEST.",
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Views/DramaDetailView.swift",
+      "sha256": "efc0fa6d45743f170216e8fe7f5a04a8b06efebf8bdb8fa296678bbcc940311d",
+      "bytes": 92066,
+      "line_count": 1965,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Views/DramaDetailView.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Playback/PlaybackCoordinator.swift",
+      "sha256": "1f088be7d2d3bd43cf7c306f53e1a766fec3fb8d72e537cdb7320d19b83b2682",
+      "bytes": 29253,
+      "line_count": 601,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Playback/PlaybackCoordinator.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Playback/Engine/AVPlayerEngine.swift",
+      "sha256": "b28851c02ac443f8200748fbb4e5bc82d97d4eac5def91c2d50169eb1a9792ea",
+      "bytes": 16625,
+      "line_count": 347,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Playback/Engine/AVPlayerEngine.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": []
+    },
+    {
+      "path": "STV/Views/SourcesView.swift",
+      "sha256": "45fd7a411a0544f850c11a21a2307877cf391a8b3132a97491ae80758b3e31e6",
+      "bytes": 36395,
+      "line_count": 549,
+      "local_evidence_path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/recovery/selected/STV/Views/SourcesView.swift",
+      "pin_manifest_match": true,
+      "identity_limit": null,
+      "copyright_or_license_lines": [
+        {
+          "line": 376,
+          "text": "        Item(id: \"dav1d\", title: \"dav1d\", license: \"BSD-2-Clause · Copyright © VideoLAN and dav1d authors\","
+        },
+        {
+          "line": 378,
+          "text": "        Item(id: \"dovi\", title: \"libdovi（dovi_tool dolby_vision crate）\", license: \"MIT · Copyright (c) quietvoid and contributors\","
+        },
+        {
+          "line": 381,
+          "text": "        Item(id: \"cpython\", title: \"CPython 3.13（Python 脚本运行时）\", license: \"PSF-2.0 · Copyright © Python Software Foundation\","
+        },
+        {
+          "line": 426,
+          "text": "                    Text(\"Copyright © ALOS (github.com/Alos21750)\\nLicensed under the Apache License, Version 2.0\")"
+        },
+        {
+          "line": 464,
+          "text": "                    Text(\"MIT License · Copyright © 2017-2024 Fabrice Bellard, Charlie Gordon; © 2023-2025 Ben Noordhuis, Saúl Ibarra Corretgé\").font(.subheadline).foregroundStyle(STVTheme.secondary)"
+        },
+        {
+          "line": 479,
+          "text": "                    Text(\"MIT License · Copyright © hect0x7\").font(.subheadline).foregroundStyle(STVTheme.secondary)"
+        }
+      ]
+    }
+  ],
+  "author_evidence": [
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/core-report/INTEGRATION.md",
+      "sha256": "232ff10065cd9b55b096ec6d292bb1f2c4b51e1791c2c1da7b7219ab48443556"
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/core-report/MEDIA_INTERFACE.md",
+      "sha256": "b258625a62a01f49ac895f65c18f03e79585230824ac2921239bd9e6c05c6458"
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/core-report/copy_prelude.py",
+      "sha256": "e6b4bf0f737bb89e01f278acbad00999a9c8d6b36d14d7c9a635698701409c46"
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/core-report/embed_tvbox.py",
+      "sha256": "35df78a2396f2e6ddb934b4186804bfd0359724d9f475c5cae71a432b0876ddd"
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/core-report/extract_filter.py",
+      "sha256": "8f344bfe6c7fcd2b4120e88f9f85a099e373796e303eb070e104410fbf1d54c8"
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/ui-report/PROVENANCE.json",
+      "sha256": "1ae8347211bfbc9ef6a0ce2e425ef471e7215c962943082f4e45baffbde6dbfa"
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/ui-report/REPORT.md",
+      "sha256": "0f51296a6df32973d6e45b2a619a53fa9b6f85302776ae5275bec231a8d5a81d"
+    }
+  ],
+  "missing_author_record": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261206-short-drama/combined-20261207-1235/core-report/PROVENANCE.json",
+  "preserved_legal_texts": [
+    {
+      "path": "Packages/IDJShortDrama/LICENSE",
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150
+    },
+    {
+      "path": "Packages/IDJShortDrama/UpstreamNotices/LICENSE",
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150
+    },
+    {
+      "path": "Packages/IDJShortDrama/UpstreamNotices/README.md",
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843
+    },
+    {
+      "path": "Packages/IDJShortDrama/UpstreamNotices/THIRD_PARTY_NOTICES.md",
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Resources/GPL-3.0.txt",
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150
+    },
+    {
+      "path": "Packages/IDJShortDrama/Sources/IDJShortDrama/Resources/MPL-2.0.txt",
+      "sha256": "68af3e43b43ba3ab70449bc2ea2de389796c3e7cb9b870b9eb58a62ea2a6bab0",
+      "bytes": 16725
+    }
+  ],
+  "coverage": {
+    "delivered_swift_and_headers": 33,
+    "c_headers_present": 0,
+    "resources_provenance_mirrors_root": true,
+    "provenance_self_hash": "Excluded to avoid recursive hashing; report records both final metadata hashes."
+  },
+  "limits": [
+    "No network, subscription access, source feature changes, existing scripts or fixtures were run.",
+    "Scope is package legal/header correction only; docs/short-drama does not exist.",
+    "Unknown exact origination remains UNKNOWN per record; reference-only inputs are not represented as verified copied code.",
+    "Upstream full-checkout-only inputs absent from the selected manifest are labeled separately; their local hashes are not falsely promoted to manifest pin verification.",
+    "This is not a legal certification, unified IPA build, feature-parity acceptance or distribution-rights grant.",
+    "Apple SDK compilation and native XCTest NOT RUN; pending real CI."
+  ],
+  "distribution": "Preserve original notices, provide corresponding combination source/build information as required; README free-distribution statement retained without modifying GPL. Preserve MPL/AGPL/MIT and other applicable obligations; no exclusively-GPL legal certification.",
+  "final_byte_refresh": {
+    "created_at": "2026-12-07T16:17:51.713894+00:00",
+    "reviewer": "CF4F20EF",
+    "source_records": 33,
+    "previous_provenance_sha256": "2bcd3e5f83b4cd3b0c5538451100ea64e449d57915f7195821f4d681b9f5b2ea",
+    "unknown_origins_remain_unknown": true,
+    "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+    "changed_record_paths": [
+      "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDPolicyTests.swift",
+      "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDStoreTests.swift"
+    ]
+  }
+}

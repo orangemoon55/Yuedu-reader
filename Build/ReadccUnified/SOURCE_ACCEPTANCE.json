@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "amendment": "sign-settings-20261208",
+  "status": "ACCEPTED_FOR_ONE_NATIVE_CI",
+  "historical_review": "Build/ReadccUnified/SOURCE_REVIEW.json (unchanged; does not accept this amendment)",
+  "baseline": "native-build-20261208-skip-gate-fix-once/unified-stage",
+  "previous_run": 48024667490,
+  "previous_actual_CODE_SIGN_IDENTITY": "UNKNOWN",
+  "historical_failure": "check_build_settings rejected CODE_SIGN_IDENTITY; prior settings.json not archived; absence is not established",
+  "change": "Only CODE_SIGN_IDENTITY, DEVELOPMENT_TEAM and PROVISIONING_PROFILE_SPECIFIER may be absent; present values must be exact str empty; every other requirement remains mandatory and exact str",
+  "diagnostic": "SIGN_SETTINGS_DIAGNOSTIC: ordinal targets; three empty-string states plus CODE_SIGNING_ALLOWED/REQUIRED and CODE_SIGN_STYLE states; only NO/YES/Manual/Automatic enum literals can be emitted",
+  "archive": "Existing build trap redacts raw.log into trollstore-output/build.log; workflow always() uploads that log; no raw settings.json upload",
+  "package_and_IPA_signature_implementation": "UNCHANGED",
+  "cloud_or_native_execution": "NOT_RUN_OFFLINE_ONLY",
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "main_actions": [
+    "Accepted by the identified main reviewer after actual source/roles/tool review; native tests and complete App remain required in the one new CI."
+  ],
+  "source_transaction": "../source-transaction/ (external to uploaded source)",
+  "reviewer": "Minis main 12D3F260-3677-4E67-8D12-65C23A63710F",
+  "main_review_evidence": "External MAIN_PREFLIGHT_REVIEW.json; exact reviewed code digests retained in this source evidence",
+  "reviewed_production_code_sha256": {
+    "scripts/prepare_trollstore_test.py": "758dd00448e1e193f5b66fe6a37d905c3716dedc13c4d48e23a20d416ccef880",
+    "scripts/test_trollstore_packaging.py": "1b2e3c3bcab982bb5fa9393fe1b34549520d0bfc267ea1ed877007450b9f01a8"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "status": "LOCAL_INPUT_PINNED_NATIVE_BUILD_AND_COMPLETE_NODE_NOTICES_PENDING",
+  "ksplayer": {
+    "upstream": "https://github.com/kingslay/KSPlayer",
+    "revision": "bdfa2da39bb18865b317c4ffd08cdef5f8efc043",
+    "selected_package": "Packages/KSPlayer",
+    "license": "GPL-3.0; see Packages/KSPlayer/LICENSE",
+    "patches": [
+      "KSOptions per-instance provider list (was actually missing in old writer snapshot)",
+      "KSMEPlayer instance SubtitleModel and addExternalSubtitle; removed duplicate definition",
+      "SubtitleModel initializer/installSources/addSubtitle",
+      "URLSubtitleDataSouce parsed-info initializer"
+    ],
+    "ffmpegkit_revision": "85b77c589de0360c111de16752db86b60496d70b"
+  },
+  "catvod": {
+    "input": "/var/minis/shared/readcc-build51/worktree",
+    "head": "cf4db6c3b8cfecf3d7ebf432785d96f051128db9",
+    "adaptation": "Film-only UI and lifecycle original integration; not a full byte-copy of Yingxia UI",
+    "yingxia_reference": {
+      "repo": "https://github.com/jo32/tvbox-silicon",
+      "revision": "ef0c2bc395677b7d5f991c9e61ab8c8712f3ec43"
+    }
+  },
+  "node": {
+    "local_input_ipa": "/var/minis/shared/readcc-build51/readcc-build51.ipa",
+    "member": "Payload/YueduReader.app/Frameworks/NodeMobile.framework/NodeMobile",
+    "original_bytes": 44973536,
+    "original_sha256": "3df5a163edc6e6ffd8eb6f40a325c01890714c77a8806993cb678927221dcd0e",
+    "selected_path": "Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile",
+    "selected_bytes": 44624608,
+    "selected_sha256": "797cf69af802bb55f47696e0af9bc2d694edb24183622a381862af140ff68d87",
+    "modification": "Removed LC_CODE_SIGNATURE command, compacted load-command area without changing segment offsets, and truncated terminal embedded signature blob. Omitted _CodeSignature directory. Not byte-identical to the IPA member. No signing performed. __LINKEDIT.filesize was reduced from 8,273,376 to 7,924,448 at fileoff 36,700,160 so the remaining file-backed segment ends exactly at the truncated EOF.",
+    "source_identity_status": "INFERRED_FROM_EXISTING_FETCH_SCRIPT_NOT_BINARY_ATTESTED",
+    "suggested_source_repository": "https://github.com/nodejs-mobile/nodejs-mobile",
+    "suggested_release": "v18.20.4",
+    "release_archive": "https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-ios.zip",
+    "release_archive_sha256_from_existing_script": "8c5ca3a0d1e38de7f182a5642593e82593b820efd375a14b3ecafc4bcfee620e",
+    "exact_source_commit": "UNKNOWN",
+    "full_release_and_node_component_notices": "UNKNOWN_NOT_LOCALLY_AVAILABLE",
+    "binary_to_release_archive_match": "NOT_PERFORMED_NO_LOCAL_RELEASE_ARCHIVE",
+    "firstparty_mit": "NODE-FIRSTPARTY-MIT.txt; not complete third-party notice bundle"
+  },
+  "subtitle_transport": {
+    "api": "IDJShortDrama.SDPinnedHTTPTransport public generic transport",
+    "dependency_cycle": false,
+    "per_hop": "HTTPS:443, all-address public check and literal-IP connection with original TLS SNI/certificate verification; no cookies/proxy or automatic redirects; 2MiB limit",
+    "source_generation": "Checked before/after each network hop",
+    "package_sources_modified_by_film": false
+  },
+  "source_change_manifest": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/film-implementation/CHANGES.json",
+  "native_compiled": false,
+  "network_requests_in_implementation": 0
+}

@@ -9,10 +9,11 @@ let package = Package(
     defaultLocalization: "zh-Hans",
     platforms: [.iOS("16.0")],
     products: [.library(name: "CodaCore", targets: ["CodaCore"])],
-    dependencies: [],
+    dependencies: [.package(path: "../IDJMusicSources")],
     targets: [
         .target(
             name: "CodaCore",
+            dependencies: [.product(name: "IDJMusicSources", package: "IDJMusicSources")],
             path: "Sources/Coda",
             resources: [
                 .process("Resources/en.lproj"),

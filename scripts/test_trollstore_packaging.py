@@ -102,8 +102,13 @@ class PackageTests(unittest.TestCase):
             signatures = [i for i, call in enumerate(calls) if call[:2] == ('/usr/bin/codesign', '--force')]
             self.assertEqual(len(strips), 3)
             self.assertTrue(all(calls[index][:4] == ('xcrun', 'strip', '-S', '-x') for index in strips))
-            self.assertEqual(len(signatures), 3)
-            self.assertLess(max(strips), min(signatures))
+            self.assertEqual(len(signatures), 0)
+            self.assertEqual(len([c for c in calls if c[:2] == ('/usr/bin/codesign', '--remove-signature')]), 0)
+            self.assertFalse(any('--sign' in call for call in calls))
+            signature_report = json.loads((root / 'SIGNATURE_REPORT.json').read_text())
+            self.assertEqual(signature_report['policy'], 'UNSIGNED_NO_TEAM')
+            self.assertFalse(signature_report['ad_hoc_signature'])
+            self.assertEqual(len(signature_report['images']), 3)
             with zipfile.ZipFile(output) as archive:
                 self.assertIsNone(archive.testzip())
                 self.assertIn('Payload/Test.app/Info.plist', archive.namelist())
@@ -211,6 +216,139 @@ class ArchiveTests(unittest.TestCase):
                 path.write_bytes(b'metadata')
                 with self.assertRaises(ValueError):
                     packaging.write_ipa(payload, root / 'Test.ipa')
+
+
+class SigningSettingsRegressionTests(unittest.TestCase):
+    EMPTY = ('CODE_SIGN_IDENTITY', 'DEVELOPMENT_TEAM', 'PROVISIONING_PROFILE_SPECIFIER')
+
+    def guard(self, items):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            packaging.check_build_settings(items)
+        return output.getvalue()
+
+    def test_all_eight_absence_combinations_across_three_targets(self):
+        for mask in range(8):
+            targets = []
+            for index in range(3):
+                item = dict(packaging.BUILD_REQUIREMENTS)
+                for bit, key in enumerate(self.EMPTY):
+                    if mask & (1 << bit):
+                        item.pop(key)
+                targets.append(item)
+            with self.subTest(mask=mask):
+                self.guard(targets)
+
+    def test_present_identity_team_profile_are_strict_empty_strings(self):
+        for key in self.EMPTY:
+            for value in (None, False, True, 0, 1, 0.0, [], {}, ' ', '\t', '\n',
+                          '-', 'Apple Development: PRIVATE_SENTINEL', 'PRIVATE_TEAM', 'PRIVATE_PROFILE'):
+                for index in range(3):
+                    items = [dict(packaging.BUILD_REQUIREMENTS) for _ in range(3)]
+                    items[index][key] = value
+                    with self.subTest(key=key, value=value, target=index), self.assertRaises(ValueError):
+                        self.guard(items)
+
+    def test_other_requirements_missing_or_wrong_type_still_fail(self):
+        for key in packaging.BUILD_REQUIREMENTS:
+            if key in self.EMPTY:
+                continue
+            for index in range(3):
+                items = [dict(packaging.BUILD_REQUIREMENTS) for _ in range(3)]
+                del items[index][key]
+                with self.subTest(key=key, target=index, missing=True), self.assertRaises(ValueError):
+                    self.guard(items)
+                for value in (None, False, 0, [], {}, '', 'incorrect'):
+                    items[index][key] = value
+                    with self.subTest(key=key, target=index, value=value), self.assertRaises(ValueError):
+                        self.guard(items)
+
+    def test_signing_flags_never_accept_non_no(self):
+        for key in ('CODE_SIGNING_ALLOWED', 'CODE_SIGNING_REQUIRED'):
+            for value in ('YES', 'NO ', 'no', 'Automatic', None, False, 0):
+                item = dict(packaging.BUILD_REQUIREMENTS, **{key: value})
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    self.guard([item])
+        for value in ('Automatic', '', 'Manual ', None):
+            with self.subTest(style=value), self.assertRaises(ValueError):
+                self.guard([dict(packaging.BUILD_REQUIREMENTS, CODE_SIGN_STYLE=value)])
+
+    def test_empty_or_malformed_target_list_rejected(self):
+        for items in ([], [None], [dict(packaging.BUILD_REQUIREMENTS), False]):
+            with self.subTest(items=items), self.assertRaises(ValueError):
+                self.guard(items)
+
+    def test_diagnostics_allowlist_states_types_and_fixed_enums_only(self):
+        first = dict(packaging.BUILD_REQUIREMENTS)
+        first.pop('CODE_SIGN_IDENTITY')
+        first['DEVELOPMENT_TEAM'] = None
+        first['UNRELATED_SECRET'] = 'PRIVATE_SENTINEL_UNRELATED'
+        second = dict(packaging.BUILD_REQUIREMENTS, CODE_SIGN_IDENTITY='PRIVATE_SENTINEL_IDENTITY',
+                      DEVELOPMENT_TEAM='PRIVATE_SENTINEL_TEAM',
+                      PROVISIONING_PROFILE_SPECIFIER='PRIVATE_SENTINEL_PROFILE',
+                      CODE_SIGNING_ALLOWED='PRIVATE_SENTINEL_FLAG')
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), self.assertRaises(ValueError):
+            packaging.check_build_settings([first, second])
+        text = output.getvalue()
+        self.assertNotIn('PRIVATE_SENTINEL', text)
+        self.assertNotIn('UNRELATED_SECRET', text)
+        report = json.loads(text.removeprefix('SIGN_SETTINGS_DIAGNOSTIC '))
+        self.assertEqual(len(report['targets']), 2)  # all targets before the first failure
+        states = report['targets'][0]['settings']
+        self.assertEqual(set(states), set(self.EMPTY) | {
+            'CODE_SIGNING_ALLOWED', 'CODE_SIGNING_REQUIRED', 'CODE_SIGN_STYLE'})
+        self.assertEqual(states['CODE_SIGN_IDENTITY'], {'state': 'absent'})
+        self.assertEqual(states['DEVELOPMENT_TEAM'], {'state': 'type', 'type': 'null'})
+        self.assertEqual(states['PROVISIONING_PROFILE_SPECIFIER'], {'state': 'empty'})
+        self.assertEqual(states['CODE_SIGNING_ALLOWED'], {'state': 'nonempty', 'value': 'NO'})
+        self.assertEqual(report['targets'][1]['settings']['CODE_SIGN_IDENTITY'], {'state': 'nonempty'})
+        self.assertEqual(report['targets'][1]['settings']['CODE_SIGNING_ALLOWED'], {'state': 'nonempty'})
+
+    def test_locate_handles_three_targets_with_omitted_empty_keys(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            app = root / 'Products/Test.app'
+            bid = 'com.local.readcc'
+            entries = []
+            for suffix in ('', '.shareextension', '.widget'):
+                item = dict(packaging.BUILD_REQUIREMENTS, PRODUCT_BUNDLE_IDENTIFIER=bid + suffix,
+                            WRAPPER_EXTENSION='appex' if suffix else 'app',
+                            BUILT_PRODUCTS_DIR=str(app.parent), WRAPPER_NAME=app.name)
+                for key in self.EMPTY:
+                    item.pop(key)
+                entries.append({'buildSettings': item})
+            source = root / 'settings.json'
+            source.write_text(json.dumps(entries))
+            destination = root / 'path.txt'
+            with patch.dict(os.environ, TROLLSTORE_PRIVATE_DIR=str(root), TEST_BUNDLE_ID=bid), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                packaging.locate(source, destination)
+            self.assertEqual(destination.read_text(), str(app))
+            for index in range(3):
+                entries[index]['buildSettings']['DEVELOPMENT_TEAM'] = 'PRIVATE_SENTINEL'
+                source.write_text(json.dumps(entries))
+                with patch.dict(os.environ, TROLLSTORE_PRIVATE_DIR=str(root), TEST_BUNDLE_ID=bid), \
+                        contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+                    packaging.locate(source, destination)
+                entries[index]['buildSettings'].pop('DEVELOPMENT_TEAM')
+
+    def test_diagnostics_reach_existing_always_archived_redacted_build_log(self):
+        shell = (packaging.ROOT / 'scripts/build_trollstore_test.sh').read_text()
+        workflow = (packaging.ROOT / '.github/workflows/trollstore-test.yml').read_text()
+        self.assertIn('exec >"$PRIVATE/raw.log" 2>&1', shell)
+        self.assertIn('redact "$PRIVATE/raw.log" "$OUT/build.log"', shell)
+        self.assertIn('trap finish EXIT', shell)
+        self.assertIn('if: always()', workflow)
+        self.assertIn('trollstore-output/build.log', workflow)
+        report = self.guard([dict(packaging.BUILD_REQUIREMENTS)])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, destination = root / 'raw.log', root / 'build.log'
+            source.write_text(report)
+            with patch.dict(os.environ, TROLLSTORE_PRIVATE_DIR=str(root)):
+                packaging.redact(source, destination)
+            self.assertIn('SIGN_SETTINGS_DIAGNOSTIC', destination.read_text())
 
 
 if __name__ == '__main__':
