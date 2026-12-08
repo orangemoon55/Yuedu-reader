@@ -33,8 +33,8 @@ enum CodaLibraryPresentation: Identifiable, Equatable {
     }
 }
 
-/// The player deliberately rejects mixed-provider queues. Plan a queue for the
-/// tapped row (or first visible row) without activating a different browse account.
+/// Plan a queue for the tapped row without activating a different browse account.
+/// Favorites may include multiple public providers; device media stays scoped.
 @MainActor
 enum CodaLocalPlaybackPlan {
     struct Plan {
@@ -43,16 +43,26 @@ enum CodaLocalPlaybackPlan {
         let omittedCount: Int
     }
     static func make(songs: [LocalLibrarySong], startAt identity: MusicTrackIdentity? = nil,
+                     allowsMixedPublicProviders: Bool = false,
                      resolver: @MainActor (LocalLibrarySong) throws -> Track = { try $0.makeTrack() }) throws -> Plan {
         guard let first = identity.flatMap({ target in songs.first { $0.identity == target } }) ?? (identity == nil ? songs.first : nil) else {
             throw MusicProviderError.missingTrack
         }
-        let sameProvider = songs.filter { $0.identity.provider == first.identity.provider }
-            .filter { $0.queueScope == first.queueScope }
+        let compatibleSongs: [LocalLibrarySong]
+        if first.deviceReference != nil {
+            // Device media keeps its existing strict scope boundary.
+            compatibleSongs = songs.filter { $0.queueScope == first.queueScope }
+        } else if allowsMixedPublicProviders {
+            // Favorite entries carry their own provider identity and playback resolver.
+            // Keep every public-platform favorite in order; never mix in device sources.
+            compatibleSongs = songs.filter { $0.deviceReference == nil }
+        } else {
+            compatibleSongs = songs.filter { $0.identity.provider == first.identity.provider && $0.queueScope == first.queueScope }
+        }
         // A failed explicitly requested row must fail, never start a different song.
         let start = try resolver(first)
         guard start.musicIdentity == first.identity else { throw MusicProviderError.missingTrack }
-        let tracks = sameProvider.compactMap { item -> Track? in
+        let tracks = compatibleSongs.compactMap { item -> Track? in
             if item.identity == first.identity { return start }
             return try? resolver(item)
         }
@@ -81,27 +91,6 @@ struct CodaLocalPlaylistDetailView: View {
     var body: some View {
         ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header
-                HStack {
-                    Button { play() } label: {
-                        Label("播放全部", systemImage: "play.fill")
-                            .font(.headline).padding(.horizontal, 18).frame(minHeight: 46)
-                            .foregroundStyle(.white).background(Color.red, in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    .buttonStyle(.plain).disabled(visibleSongs.isEmpty)
-                    .accessibilityIdentifier("coda.localDetail.playAll")
-                    Spacer()
-                    if selecting {
-                        Button("移除已选 (\(selected.count))", role: .destructive) { removeSelected() }
-                            .disabled(selected.isEmpty)
-                    }
-                }
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("在歌单中搜索歌曲/歌手", text: $query).textFieldStyle(.plain)
-                        .accessibilityIdentifier("coda.localDetail.search")
-                }
-                .padding(14).background(.background, in: RoundedRectangle(cornerRadius: 15))
                 if let error = library.loadError { Text(error).font(.caption).foregroundStyle(.red) }
                 if songs.isEmpty {
                     Text("歌单暂无歌曲，可从歌曲菜单加入本机歌单。")
@@ -121,33 +110,87 @@ struct CodaLocalPlaylistDetailView: View {
             }
             .padding(.horizontal, 16).padding(.top, 12)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            fixedControls
+        }
         .background(Color.primary.opacity(0.025))
         .navigationTitle("")
+        #if os(iOS)
+        // Keep UIKit/SwiftUI's original edge + content-pop ownership together.
+        .navigationBarBackButtonHidden(false)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        #else
         .navigationBarBackButtonHidden(true)
-        .playerContentInset()
-        .appNavigationBarBackground()
+        #endif
+        // Destination wrapper owns the single player inset on every platform.
         .sheet(isPresented: $showingCodes) { CodaLocalCollectionCodes(collection: collection, library: library) }
         .accessibilityIdentifier("coda.localDetail")
     }
 
+    /// Keep tools outside the song scroll view: visible controls must keep the
+    /// same hit region while the list scrolls or decelerates underneath them.
+    private var fixedControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            HStack {
+                Button { play() } label: {
+                    Label("播放全部", systemImage: "play.fill")
+                        .font(.headline).padding(.horizontal, 18).frame(minHeight: 46)
+                        .foregroundStyle(.white).background(Color.red, in: RoundedRectangle(cornerRadius: 16))
+                        .codaTouchTarget()
+                }
+                .buttonStyle(.plain).disabled(collection == .favorites ? songs.isEmpty : visibleSongs.isEmpty)
+                .accessibilityIdentifier("coda.localDetail.playAll")
+                Spacer()
+                if selecting {
+                    Button(role: .destructive) { removeSelected() } label: {
+                        Text("移除已选 (\(selected.count))").codaTouchTarget()
+                    }
+                    .disabled(selected.isEmpty)
+                }
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("在歌单中搜索歌曲/歌手", text: $query).textFieldStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("coda.localDetail.search")
+            }
+            .padding(.horizontal, 14).padding(.vertical, 4)
+            .background(.background, in: RoundedRectangle(cornerRadius: 15))
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(.background)
+        .accessibilityIdentifier("coda.localDetail.fixedControls")
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
+            #if !os(iOS)
             Button { dismiss() } label: {
-                Image(systemName: "chevron.left").font(.title3.bold()).frame(width: 40, height: 44)
+                Image(systemName: "chevron.left").font(.title3.bold()).codaTouchTarget()
             }.buttonStyle(.plain).accessibilityLabel("返回收藏")
+                .accessibilityIdentifier("coda.localDetail.back")
+            #endif
             VStack(alignment: .leading, spacing: 3) {
-                Text(collection.title(in: library)).font(.title2.bold()).lineLimit(1)
+                Text(collection.title(in: library)).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.75)
                 Text("\(songs.count) 首歌曲").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Menu {
                 Button("添加顺序") { alphabetical = false }
                 Button("歌曲名称") { alphabetical = true }
-            } label: { Text("排序").font(.subheadline.bold()).frame(minWidth: 40, minHeight: 44) }
-            Button(selecting ? "完成" : "选择") { selecting.toggle(); selected.removeAll() }
-                .font(.subheadline.bold()).frame(minWidth: 40, minHeight: 44)
-            Button { showingCodes = true } label: { Image(systemName: "qrcode").frame(width: 40, height: 44) }
+            } label: { Text("排序").font(.subheadline.bold()).codaTouchTarget() }
+            .accessibilityIdentifier("coda.localDetail.sort")
+            Button { selecting.toggle(); selected.removeAll() } label: {
+                Text(selecting ? "完成" : "选择").font(.subheadline.bold()).codaTouchTarget()
+            }
+            .accessibilityIdentifier("coda.localDetail.select")
+            Button { showingCodes = true } label: { Image(systemName: "qrcode").codaTouchTarget() }
                 .accessibilityLabel("歌曲编号二维码")
+                .accessibilityIdentifier("coda.localDetail.codes")
         }
         .buttonStyle(.plain)
     }
@@ -176,7 +219,8 @@ struct CodaLocalPlaylistDetailView: View {
             .buttonStyle(.plain).accessibilityLabel("\(item.providerSong.name)，\(item.providerSong.artists)")
             .accessibilityIdentifier("coda.localDetail.song.\(item.identity.provider.rawValue).\(item.identity.songID)")
             Button(role: .destructive) { remove(item) } label: {
-                Image(systemName: "minus.circle").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 54)
+                Image(systemName: "minus.circle").font(.title3).foregroundStyle(.secondary)
+                    .frame(width: 44, height: 54).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("移除 \(item.providerSong.name)")
             .contextMenu {
                 ForEach(library.playlists) { playlist in
@@ -191,9 +235,11 @@ struct CodaLocalPlaylistDetailView: View {
 
     private func play(startAt identity: MusicTrackIdentity? = nil) {
         do {
-            let plan = try CodaLocalPlaybackPlan.make(songs: visibleSongs, startAt: identity)
+            let queueSongs = collection == .favorites ? songs : visibleSongs
+            let plan = try CodaLocalPlaybackPlan.make(songs: queueSongs, startAt: identity,
+                allowsMixedPublicProviders: collection == .favorites)
             if plan.omittedCount > 0 {
-                ToastCenter.shared.show("本次播放 \(plan.start.isDeviceMedia ? "所选来源" : plan.start.musicProvider.name) 的 \(plan.tracks.count) 首歌曲，其他来源或当前不可用条目已略过")
+                ToastCenter.shared.show("已加入 \(plan.tracks.count) 首可播放歌曲；另有 \(plan.omittedCount) 首不可用或来源不兼容")
             }
             PlayerService.shared.play(tracks: plan.tracks, source: .none, startAt: plan.start)
         } catch { ToastCenter.shared.show(error.localizedDescription) }

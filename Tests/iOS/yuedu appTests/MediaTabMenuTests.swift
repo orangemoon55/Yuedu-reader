@@ -3,14 +3,17 @@ import Testing
 @testable import yuedu_app
 
 struct MediaTabMenuTests {
-    @Test("home quick menu contains only music")
+    @Test("home quick menu preserves music, short drama and film in the reviewed order")
     func discoveryMenuOrder() {
-        #expect(MediaHubKind.quickActionKinds(for: .explore) == [.music])
+        #expect(MediaHubKind.quickActionKinds(for: .explore) == [.music, .shortDrama, .film])
+        #expect(MediaHubSelection.route(.shortDrama, isLibrary: false)?.id == "shortDrama.hub")
+        #expect(MediaHubSelection.route(.shortDrama, isLibrary: true) == nil)
+        #expect(MediaHubSelection.route(.film, isLibrary: false)?.id == "film.hub")
     }
 
-    @Test("bookshelf quick menu contains only music library")
+    @Test("bookshelf quick menu contains independent music and film libraries")
     func bookshelfMenuOrder() {
-        #expect(MediaHubKind.quickActionKinds(for: .bookshelf) == [.music])
+        #expect(MediaHubKind.quickActionKinds(for: .bookshelf) == [.music, .film])
     }
 
     @Test("other root tabs do not receive a media menu")

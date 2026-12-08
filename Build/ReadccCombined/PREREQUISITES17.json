@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "authority_manifest_sha256": "64b8edfc3846cd98a5bbbd1af59d703c27fd7371c2507d4145470bda3be8d874",
+  "base_commit": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "review": "STATIC_SOURCE_CLOSURE_NOT_NATIVE_PASS",
+  "counts": {
+    "music86_compile_prerequisite": 8,
+    "preserve_confirmed_navigation": 9,
+    "extra_production_paths": 17
+  },
+  "entries": [
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/SettingsManager.swift",
+      "sha256": "57a373b1ea1af87070da0c7a24acdb56bf9b6bb0d48a392559347fd0ba79cb98",
+      "bytes": 15874,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S1",
+      "reason": "原86媒体库:32调用迁移方法；HEAD无此方法",
+      "source_archive_sha256": "5705bf3296e25d0ae9cecebff872d56c28335a5aff2be49a40fc497b83b20af6"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaStore.swift",
+      "sha256": "67a68e891634c3350211157e84532f8430b92ac81ba6ad63709dbf4f00b22c00",
+      "bytes": 31604,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S2",
+      "reason": "原86媒体库:200/213/222需要remoteScriptDownloadLimit、bindSourceURL、refreshSource",
+      "source_archive_sha256": "3536e1d25618cca2c15a23ecf414b742fef25e1c81f4beb43c49f24fc9916517"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaLXImportValidation.swift",
+      "sha256": "66ef25bf013e98b9062f3de0382b6895b9f9c8a10c2c503f6816f769636e9704",
+      "bytes": 6310,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S2",
+      "reason": "上述历史DeviceMediaStore.validateScript调用新验证器",
+      "source_archive_sha256": "3536e1d25618cca2c15a23ecf414b742fef25e1c81f4beb43c49f24fc9916517"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+      "sha256": "ff026efcc6ad3d87f54e1896e0053bc5dd25bbc265400764e5d3441230a999b0",
+      "bytes": 5324,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S3",
+      "reason": "原86媒体库:207/221调用scriptURL；HEAD未定义",
+      "source_archive_sha256": "0a0a4a42345360445612c7a983a3ae6403e8a3d5c28356e3fdd35cea9428e0d0"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+      "sha256": "2feed5784fd503b7d6f4fa989eef39c28480bded361db88bb40d9344543e2758",
+      "bytes": 6326,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S1",
+      "reason": "原86设置Section:45/99/104需要beginLinkImport、beginBinding、refresh",
+      "source_archive_sha256": "5705bf3296e25d0ae9cecebff872d56c28335a5aff2be49a40fc497b83b20af6"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift",
+      "sha256": "9abc0e59a266bf7e61f1773c81b9312823cccec7bd783a6fd69eb8d6578d6fb1",
+      "bytes": 9122,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S4",
+      "reason": "原86Runtime:55需要perform(...timeout:)；HEAD无timeout参数",
+      "source_archive_sha256": "d75c03165bcece744d41b4f71d13fe205d0c2d9827ff8aed7675613fb9d53ebc"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceNetworkPolicy.swift",
+      "sha256": "6b87673b349b939498de62aa9d66a4c4704796c7c794d63bdf68edd26182712d",
+      "bytes": 6991,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S4",
+      "reason": "历史PinnedHTTP需allowedRequestURL/allowedRequestMethod/requestMethodAllowsBody/validateRequestHeaders",
+      "source_archive_sha256": "d75c03165bcece744d41b4f71d13fe205d0c2d9827ff8aed7675613fb9d53ebc"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaScriptHTTPResponse.swift",
+      "sha256": "84b0c040e896a46066bdaa6af0890f88c89bbd4f0756fc0e6bd409fb1010e0f4",
+      "bytes": 9130,
+      "mode": 420,
+      "group": "music86_compile_prerequisite",
+      "source": "S4",
+      "reason": "历史PinnedHTTP使用CodaScriptHTTPResponse.Stream",
+      "source_archive_sha256": "d75c03165bcece744d41b4f71d13fe205d0c2d9827ff8aed7675613fb9d53ebc"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Features/Navigation.swift",
+      "sha256": "c3ec11eacd7cc020416b9946864fb3078ab3f5fa87b5a4a2df62a9ce4687598d",
+      "bytes": 20651,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S5",
+      "reason": "确认过的绑定path/localCollection及系统Back路由",
+      "source_archive_sha256": "569483278d1e3ab00a7f7c62577e76dacd0b610ac2e8320eba261978bf5965a5"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift",
+      "sha256": "65d187b3a741faff2f769819964e47ae53a5f198e5a832001429d674eab42776",
+      "bytes": 29566,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S5",
+      "reason": "确认过的NavigationLink(value:)本机收藏路径",
+      "source_archive_sha256": "569483278d1e3ab00a7f7c62577e76dacd0b610ac2e8320eba261978bf5965a5"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalPlaylistDetailView.swift",
+      "sha256": "b8d69f7b9bf181a16acadc8d194af164d1dc8db2f4c4f996daa85f036ec51ad6",
+      "bytes": 17983,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S5",
+      "reason": "确认过的系统返回及固定工具条，取消自定义pop挂载",
+      "source_archive_sha256": "569483278d1e3ab00a7f7c62577e76dacd0b610ac2e8320eba261978bf5965a5"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Features/Detail/PlaylistDetailView.swift",
+      "sha256": "8ebbc9cbedc5360d3d9bea977b89a0496359294559cdef27fad072e7ecc4e467",
+      "bytes": 19845,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S5",
+      "reason": "确认过的在线歌单取消自定义pop挂载",
+      "source_archive_sha256": "569483278d1e3ab00a7f7c62577e76dacd0b610ac2e8320eba261978bf5965a5"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift",
+      "sha256": "4bea6af186ece28e6305d86f358196ed282861087b18126dd0a125f513ada339",
+      "bytes": 8499,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S6",
+      "reason": "Navigation/LibraryView/PlaylistDetail依赖ProviderSaved*、LocalEntityFavoriteButton及本机实体类型",
+      "source_archive_sha256": "dbd7d6f25cc51441cc5ac86f206ac5ee7652e16dbd9080f266c3b7b12791a10a"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/LocalMusicLibrary.swift",
+      "sha256": "b6591d1d3cfa92981104833c68922417fb77e4c375467ea89642f97b8b9c0f46",
+      "bytes": 29199,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S7",
+      "reason": "历史LibraryView/Collections依赖favoriteArtists/favoritePlaylists及收藏实体方法",
+      "source_archive_sha256": "fbeb269e6af9a5546e33524d2e87c9724ae26f597a215a6e4149c4314847275c"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/API/PlatformMusicAPI.swift",
+      "sha256": "9173e087abfc4895bafeb043b632869ad4d7aa5551951449cba9d56afb179cff",
+      "bytes": 90729,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S8",
+      "reason": "历史Collections/PlaylistDetail依赖providerArtist/providerPlaylist/restore/routeID",
+      "source_archive_sha256": "60dccbc09e36a08615ff05e6216d275afa68070347260ee00dffb06458a44f6c"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/Core/API/Providers/ProviderModels.swift",
+      "sha256": "a3af2bd3688122e3f787f16188aebe500ce04467246c4784ba4ff5136537da39",
+      "bytes": 13806,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S8",
+      "reason": "历史PlatformMusicAPI及Collections依赖ProviderPlaylist.isChart",
+      "source_archive_sha256": "60dccbc09e36a08615ff05e6216d275afa68070347260ee00dffb06458a44f6c"
+    },
+    {
+      "path": "Packages/CodaMusic/Sources/Coda/DesignSystem/ButtonStyles.swift",
+      "sha256": "0430b81995b24896ac8f40b9b417f46f8fcd935db0bd1e23ccecb1fada583a8e",
+      "bytes": 8793,
+      "mode": 420,
+      "group": "preserve_confirmed_navigation",
+      "source": "S9",
+      "reason": "历史本机详情调用codaTouchTarget；HEAD未定义",
+      "source_archive_sha256": "88591068b18bb3050d2822362b7126c11ccb1937e22ec3aee06c3071f11569f9"
+    }
+  ]
+}

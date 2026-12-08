@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        F11A00000000000000000002 /* KSPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000003; };
+        F11A00000000000000000006 /* NodeMobile.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000004; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1C081706E1002E557584EDC6 /* YueduCoreTextTypography in Frameworks */ = {isa = PBXBuildFile; productRef = 3D3ACA9A6DDE978E3B91280C /* YueduCoreTextTypography */; };
 		1E90D290C84CF7DFB61183AB /* yuedu_app_Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4E4E1DDA4EE35F67778097F0 /* yuedu_app_Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2EE60C00FD763A43CFCAC2A0 /* yuedu_app_ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 81F92752186D8D0E971A17B9 /* yuedu_app_ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -49,6 +51,7 @@
 		D698BFBD3CA24E3C9A05AD4B /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = E661223F57364063B509666C /* GoogleService-Info.plist */; };
 		C0DA00000000000000000002 /* CodaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DA00000000000000000003 /* CodaCore */; };
 		C0DA00000000000000000004 /* CodaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DA00000000000000000005 /* CodaCore */; };
+		1D1D00000000000000000002 /* IDJShortDrama in Frameworks */ = {isa = PBXBuildFile; productRef = 1D1D00000000000000000003 /* IDJShortDrama */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -83,6 +86,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+        F11A00000000000000000005 /* Embed Film Runtime */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 10; files = (F11A00000000000000000006, ); name = "Embed Film Runtime"; runOnlyForDeploymentPostprocessing = 0; };
 		5FFE0D9ED24A85A7ACED161A /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -98,6 +102,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        F11A00000000000000000004 /* NodeMobile.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = Build/ReadccUnified/Film/NodeMobile.framework; sourceTree = SOURCE_ROOT; };
 		4602AABB2F51C45CAB3FACE1 /* Yuedu-reader_version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Yuedu-reader_version.xcconfig"; sourceTree = "<group>"; };
 		460D36592F51C5B8006E774C /* YueduReader.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YueduReader.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		460D36662F51C5B9006E774C /* yuedu appTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "yuedu appTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -174,6 +179,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F11A00000000000000000002 /* KSPlayer in Frameworks */,
+				1D1D00000000000000000002 /* IDJShortDrama in Frameworks */,
 				C0DA00000000000000000002 /* CodaCore in Frameworks */,
 				8A11B0E32F9A1C7300A1B001 /* ReadiumFuzi in Frameworks */,
 				46A6AB6F2FCD4ED60071B397 /* FirebaseAuthCombine-Community in Frameworks */,
@@ -318,6 +325,7 @@
 				460D36552F51C5B8006E774C /* Sources */,
 				460D36562F51C5B8006E774C /* Frameworks */,
 				460D36572F51C5B8006E774C /* Resources */,
+				F11A00000000000000000005 /* Embed Film Runtime */,
 				5FFE0D9ED24A85A7ACED161A /* Embed Foundation Extensions */,
 				46C7A511D5F0480000000001 /* Crashlytics Upload Symbols */,
 				46C7A512D5F0480000000002 /* Inject Git Commit SHA */,
@@ -335,6 +343,8 @@
 			);
 			name = "yuedu app";
 			packageProductDependencies = (
+				F11A00000000000000000003 /* KSPlayer */,
+				1D1D00000000000000000003 /* IDJShortDrama */,
 				C0DA00000000000000000003 /* CodaCore */,
 				8A11B0E22F9A1C7300A1B001 /* ReadiumFuzi */,
 				7F41A49C749809CDAB632913 /* ReadiumZIPFoundation */,
@@ -485,6 +495,8 @@
 			mainGroup = 460D36502F51C5B8006E774C;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				F11A00000000000000000001 /* Packages/KSPlayer */,
+				1D1D00000000000000000001 /* XCLocalSwiftPackageReference "Packages/IDJShortDrama" */,
 				C0DA00000000000000000001 /* XCLocalSwiftPackageReference "Packages/CodaMusic" */,
 				46935AA62F52E48600662F9D /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 				AAAA1111AAAA1111AAAA0003 /* XCRemoteSwiftPackageReference "Nuke" */,
@@ -658,10 +670,11 @@
 		1796357FCB75F4989CD52D5A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = "Widget/Yuedu-Reader-Widget.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
 				EXECUTABLE_NAME = yuedu_app_Widget;
 				INFOPLIST_FILE = Widget/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -689,6 +702,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 4602AABB2F51C45CAB3FACE1 /* Yuedu-reader_version.xcconfig */;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
@@ -722,7 +736,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -757,6 +771,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 4602AABB2F51C45CAB3FACE1 /* Yuedu-reader_version.xcconfig */;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
@@ -790,7 +805,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -817,14 +832,15 @@
 		460D367B2F51C5B9006E774C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = "Resources/Yuedu-Reader.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_APPINTENTS_DEPLOYMENT_AWARE_PROCESSING = NO;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -882,14 +898,15 @@
 		460D367C2F51C5B9006E774C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = "Resources/Yuedu-Reader.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
 				ENABLE_APPINTENTS_DEPLOYMENT_AWARE_PROCESSING = NO;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -947,10 +964,11 @@
 		460D367E2F51C5B9006E774C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -970,10 +988,11 @@
 		460D367F2F51C5B9006E774C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -993,9 +1012,10 @@
 		460D36812F51C5B9006E774C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhangruilin.yuedureader.uitests;
@@ -1018,9 +1038,10 @@
 		460D36822F51C5B9006E774C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhangruilin.yuedureader.uitests;
@@ -1043,10 +1064,11 @@
 		61425AD8B03743B687E0D0AF /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = "ShareExtension/Yuedu-Reader-ShareExtension.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
 				EXECUTABLE_NAME = yuedu_app_ShareExtension;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -1073,10 +1095,11 @@
 		81595F666338BADEFD739F72 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = "ShareExtension/Yuedu-Reader-ShareExtension.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
 				EXECUTABLE_NAME = yuedu_app_ShareExtension;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -1102,10 +1125,11 @@
 		DAE3450F4AE5267B4BBFACE4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+                CURRENT_PROJECT_VERSION = 52;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = "Widget/Yuedu-Reader-Widget.entitlements";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 65DHH783G3;
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
 				EXECUTABLE_NAME = yuedu_app_Widget;
 				INFOPLIST_FILE = Widget/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -1188,6 +1212,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+        F11A00000000000000000001 /* Packages/KSPlayer */ = {isa = XCLocalSwiftPackageReference; relativePath = Packages/KSPlayer; };
 		9E73816D0186A1DA34077B88 /* XCLocalSwiftPackageReference "Packages/SwiftSoup" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/SwiftSoup;
@@ -1203,6 +1228,10 @@
 		C0DA00000000000000000001 /* XCLocalSwiftPackageReference "Packages/CodaMusic" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/CodaMusic;
+		};
+		1D1D00000000000000000001 /* XCLocalSwiftPackageReference "Packages/IDJShortDrama" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/IDJShortDrama;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -1274,6 +1303,7 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+        F11A00000000000000000003 /* KSPlayer */ = {isa = XCSwiftPackageProductDependency; package = F11A00000000000000000001; productName = KSPlayer; };
 		3D3ACA9A6DDE978E3B91280C /* YueduCoreTextTypography */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 4503FB56A177080D0D9E31E4 /* XCRemoteSwiftPackageReference "YueduCoreText" */;
@@ -1440,6 +1470,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C0DA00000000000000000001;
 			productName = CodaCore;
+		};
+		1D1D00000000000000000003 /* IDJShortDrama */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1D1D00000000000000000001 /* XCLocalSwiftPackageReference "Packages/IDJShortDrama" */;
+			productName = IDJShortDrama;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

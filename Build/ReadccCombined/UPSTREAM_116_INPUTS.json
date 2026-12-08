@@ -1,0 +1,587 @@
+{
+  "repo": "my-name-is-alan/iDuanJu",
+  "commit": "8c7bea88f4dc6c8352c81f448fd6e86efa079bd5",
+  "files": {
+    "LICENSE": {
+      "bytes": 35150,
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "git_blob": "53d1f3d01864c35841739c55aeba9700657627b7"
+    },
+    "Packages/QuickJS/LICENSE-quickjs-ng.txt": {
+      "bytes": 1212,
+      "sha256": "98de27cc1e8c21a61cb242021aeb5b3711d694fab59fd75ad5b84c36b2c86b7e",
+      "git_blob": "3c78b6929844ea5f34f842904aac315ea5909f73"
+    },
+    "Packages/QuickJS/Package.swift": {
+      "bytes": 819,
+      "sha256": "14b8014e5bc391097cc6f5a634dedbe3dbf814b7276413177971d5cc1a7dd1a4",
+      "git_blob": "7f019e466e01365979c1dd54abeb527d29a7bfb1"
+    },
+    "Packages/QuickJS/README.md": {
+      "bytes": 1163,
+      "sha256": "47d19618eb67a795fa3774c5cd5b55a5d2e6243e2c88a988d8ac7db00b98e86d",
+      "git_blob": "3a7371a4f777a842d3c5f3c6682ce1621a97c088"
+    },
+    "STV/Playback/CENCDecryptor.swift": {
+      "bytes": 24812,
+      "sha256": "74d3c1d29da01e97435c99a3d7f894438b0d6097237840d78ed1295b6a554108",
+      "git_blob": "e6c53a1652e42ec9e69e8a509ffbbfb8a1a2095a"
+    },
+    "STV/Playback/DanmakuFile.swift": {
+      "bytes": 5277,
+      "sha256": "0d78a389bc2f6fcd9eacbba8a814e16bcb6c03fb2e5689485c77c01071791dd0",
+      "git_blob": "2f9769f5fcc1d42b52807d0548b922548704f757"
+    },
+    "STV/Playback/Engine/AVPlayerEngine.swift": {
+      "bytes": 16625,
+      "sha256": "b28851c02ac443f8200748fbb4e5bc82d97d4eac5def91c2d50169eb1a9792ea",
+      "git_blob": "020d04d9430da43e253ee753def38fce485d5f1c"
+    },
+    "STV/Playback/Engine/MPVPlayerEngine.swift": {
+      "bytes": 45988,
+      "sha256": "4bb1f5afc45d7f2911fdbf1332f0c2e5f45bee0fad23ccb5053bfaadc5a3cb03",
+      "git_blob": "85222ef9bd87aadadbff232c600df67dd2c14045"
+    },
+    "STV/Playback/Engine/PlayerEngine.swift": {
+      "bytes": 6868,
+      "sha256": "de32fe42bd4be1e485eacc98dd78556bb216d42ae49eea442ac89a3d0acf31a6",
+      "git_blob": "4b2d918a5bfc92db8bb8c19366f1d16d4f39685d"
+    },
+    "STV/Playback/EpisodePlaybackLoader.swift": {
+      "bytes": 4508,
+      "sha256": "65eaa587d5cebc65543e31d3c93276386073e0ddc5c7f2625137710a9e86784e",
+      "git_blob": "2e3413b0cc5d9495969183fa4a397922aed85d91"
+    },
+    "STV/Playback/ExternalSubtitles.swift": {
+      "bytes": 8013,
+      "sha256": "852bb575c7fe417f20ca345ce88fae1d8605b843ceaf65afdab73c094e4e8590",
+      "git_blob": "fc7f0d5a32694dde86b1c4ca7ec6b2a7d4f7dbff"
+    },
+    "STV/Playback/HLSAdFilter.swift": {
+      "bytes": 8589,
+      "sha256": "d8160e453f1ca162739ff5bf1a5824bc8f0e912dc164f20036ea999c371de619",
+      "git_blob": "8a0844e8af5f17dd3369cbba5cf5444c14fcf93e"
+    },
+    "STV/Playback/HLSPlayback.swift": {
+      "bytes": 6013,
+      "sha256": "0d621f290f266209fc448d310d1f2442db58e53c43573d7d75562880386e88c9",
+      "git_blob": "25babd4796e2f5b5beea022f024ef45b9aa28612"
+    },
+    "STV/Playback/LanPolicy.swift": {
+      "bytes": 4506,
+      "sha256": "8efa5062257d048fe77ee435b4645abcdff2a0889fa1ada164495484c97f48c6",
+      "git_blob": "9b2cb0572cab00e575fa72befb3605a1539dff64"
+    },
+    "STV/Playback/LocalHLSProxy.swift": {
+      "bytes": 66255,
+      "sha256": "b71216d566b08f4252a42d2095e22ad3aa2466513c5d6782ac918f177d9127e2",
+      "git_blob": "8718e44e330d2b6b9e161101c82f5efedbef40a7"
+    },
+    "STV/Playback/MediaContainer.swift": {
+      "bytes": 6500,
+      "sha256": "3d1428e04cd61e21951b58916d45c5519add98ff65eb89621cb25579d5fb6ced",
+      "git_blob": "1d0a36d207b61a6532b8bae516446e51fbf10b00"
+    },
+    "STV/Playback/NextDramaRecommender.swift": {
+      "bytes": 9062,
+      "sha256": "14a29fe733cb846ec5a901f49ec67bb73986e7064987a4b2cc958536df9d4962",
+      "git_blob": "8eb6b93cd613f9c09d820282ea2399cd54acff54"
+    },
+    "STV/Playback/PlaybackBackgroundLease.swift": {
+      "bytes": 701,
+      "sha256": "a1c9244aabafdaf534bbb232e821ad0e1960c609002f2a87844e2191336c9744",
+      "git_blob": "5c28b54a64095cf33e1516a963d7ff9c84110b67"
+    },
+    "STV/Playback/PlaybackClock.swift": {
+      "bytes": 1812,
+      "sha256": "b2037ebe885248446192f003bd5a1e7e41a32e57df775bfbfffa0a1ccac973e1",
+      "git_blob": "9f2a258e8a9fef67295bb218f48e3a35cae96c80"
+    },
+    "STV/Playback/PlaybackCoordinator+Controls.swift": {
+      "bytes": 15220,
+      "sha256": "9474a561a192b72fa2b00115464df8af12ac2d62a5ff4e547fea90e813a5c887",
+      "git_blob": "a801767ff3d9b546430c033c0d2241d0d4891092"
+    },
+    "STV/Playback/PlaybackCoordinator+Failover.swift": {
+      "bytes": 44735,
+      "sha256": "f4e35b378b17255cd7e0631702112c63b0dc1c5965a9349e4845b64c2eed1341",
+      "git_blob": "a5c039b8c1e9862aaa01abcd1ec11ef177c7fb83"
+    },
+    "STV/Playback/PlaybackCoordinator+PiP.swift": {
+      "bytes": 8961,
+      "sha256": "6e1b4e63724597415a84e89216547a1c5f4232b57868250b2390fe0ee40e218f",
+      "git_blob": "b2203cca4beea87a9f85f697ff6920bce99aa09c"
+    },
+    "STV/Playback/PlaybackCoordinator.swift": {
+      "bytes": 29253,
+      "sha256": "1f088be7d2d3bd43cf7c306f53e1a766fec3fb8d72e537cdb7320d19b83b2682",
+      "git_blob": "903c8edd0cc333821823eb877c118ab67a611dc3"
+    },
+    "STV/Playback/PlayerMedia.swift": {
+      "bytes": 8935,
+      "sha256": "39ef7dbbd8de544c3f83108b89e2bf8c0ba1d2d968b17406bd5d0b6fc8c0c7fe",
+      "git_blob": "1b6bd54ecdb897c6a1115e8bdebe4453b501d03e"
+    },
+    "STV/Playback/PlayerTransportObserver.swift": {
+      "bytes": 2687,
+      "sha256": "4e25b22f212a2ffd7cd450d257948c6d1eb9f2e7479969a3c2739dab8f49986b",
+      "git_blob": "4f1b25017b51776a049b0f0f46aaeac8ad106bdd"
+    },
+    "STV/Playback/Prefetch.swift": {
+      "bytes": 17435,
+      "sha256": "40344268739b3ced186c180afb82ed5dbaec7cf85251958646fc95a6fb979b5c",
+      "git_blob": "8dd45515b1da84cefe378c72a7f35cf97a57fafa"
+    },
+    "STV/Playback/SegmentFeed.swift": {
+      "bytes": 6872,
+      "sha256": "cfb02a1cc4dbf84cc1e057ea026f54aab1d19162db776d2c739dcbaed20762fe",
+      "git_blob": "7a183d3e5dc5a6aa76bf411f0e11fbd5e5aaade6"
+    },
+    "STV/Playback/TDLibStream.swift": {
+      "bytes": 9235,
+      "sha256": "7f07cc9ec30c81983265f50e83a9111bbac40e7eefb41173db167474820dc60c",
+      "git_blob": "9d26eecb9ad4581089af4f6d161ab41094817296"
+    },
+    "STV/Plugins/ContentFilterStore.swift": {
+      "bytes": 13799,
+      "sha256": "0a6ed117899b40ff3d7d24d3ac5d38e2a5a8eb67b249235e834294f925ac2340",
+      "git_blob": "5f6b910c93f6de284ed53aa1affea73cba91cc64"
+    },
+    "STV/Plugins/M3UImport.swift": {
+      "bytes": 18425,
+      "sha256": "2ec1a9cb9e2a315c4d7027172aa4203840020e78428bfce87a4a8ec0f0674e37",
+      "git_blob": "63a80ab753197d672fb4f1e0b35d9e0a956314ef"
+    },
+    "STV/Plugins/MacCMS.swift": {
+      "bytes": 18767,
+      "sha256": "af8f933817c8341e6545635cf373e2b557d90d7161beb6ab628fa8840e5c127d",
+      "git_blob": "dfcd6f5d7b29789ea41a38e26bee9cdf1cbf2771"
+    },
+    "STV/Plugins/PluginCF.swift": {
+      "bytes": 12931,
+      "sha256": "272606874d811b00bdee5d6301a93e33fc7e30a90ed61baa76f231604f1dc42d",
+      "git_blob": "ba46d054aee8886528247fee3d9e709d3fd9bbb2"
+    },
+    "STV/Plugins/PluginCrypto.swift": {
+      "bytes": 11281,
+      "sha256": "0de49820f79d164677804294845350b7fc2fe1b6896372ae054c3a1579cac870",
+      "git_blob": "1bf9a55f9b5f303df4c26b3f79372cdb8cfa26fc"
+    },
+    "STV/Plugins/PluginDebug.swift": {
+      "bytes": 6274,
+      "sha256": "9828ea23d7c03b62177a7e5dd502e57c96298bda402eeacecf24c887c37bbdc9",
+      "git_blob": "b351f331caf251a963d7931be152c62ded5aa1ee"
+    },
+    "STV/Plugins/PluginHTML.swift": {
+      "bytes": 14279,
+      "sha256": "70b7796969d539aad175bcdc9cb63e61966c5cbda9acc34063452212996c84bc",
+      "git_blob": "b7373134d5f0ce04da195ddce11d0a70e8b0e902"
+    },
+    "STV/Plugins/PluginManifest.swift": {
+      "bytes": 16907,
+      "sha256": "185e97471c49a9f1fe047a4f817b458011f0b1cdbe62eb61d2f57fcc705765cf",
+      "git_blob": "8a47ef96f225507f7dde51815d3055d5005425b5"
+    },
+    "STV/Plugins/PluginNet.swift": {
+      "bytes": 33167,
+      "sha256": "ba6343f9c8bb4e46a3fbf1ec52adad5cad32c86ecd973a306aa1e0f9db333846",
+      "git_blob": "748e4d8a8cb3146a8bcfcca870b5c7cd8ff1f84d"
+    },
+    "STV/Plugins/PluginNovel.swift": {
+      "bytes": 24197,
+      "sha256": "69edc7baaa83c324a1afe876abcd4140716d8d2fe8730dacd945cf5f97731b4b",
+      "git_blob": "1d07de643b65223621b83673ae6c853f4b876c23"
+    },
+    "STV/Plugins/PluginPrelude.swift": {
+      "bytes": 4631,
+      "sha256": "0b92bccb6daef9251bdb24295ec025b6a8cd26741f3710a6cedcdb4cb4df1c4f",
+      "git_blob": "e01147d9a95bad3c45d475fd5496bbafe6c9c300"
+    },
+    "STV/Plugins/PluginProviders.swift": {
+      "bytes": 81198,
+      "sha256": "b7271079c408f34548d3fd3a1005deea6049a870769e2d5ef6b1cec73ef6e1a0",
+      "git_blob": "0637368fd7fc074c3f88cd737650526226a34e8d"
+    },
+    "STV/Plugins/PluginRuntime.swift": {
+      "bytes": 30831,
+      "sha256": "34d60c82dd5fab43ffb08852a04db2e5068f54b9847603409137818193f1c8b8",
+      "git_blob": "636992e0b259e5e38f3fa6f4dba72e2a8fc1b710"
+    },
+    "STV/Plugins/PluginStore.swift": {
+      "bytes": 42306,
+      "sha256": "f57203dd68bafabebf3e229a3d7d5da653be1431c475b36505df43af728455f8",
+      "git_blob": "85b69e201008a3317cf916b08b2588e5aac9a20d"
+    },
+    "STV/Providers/Common/ByteUtils.swift": {
+      "bytes": 5488,
+      "sha256": "e70f14a99012c20bc450d0cc5b66cf8d5e194ff9de93ac34c2ea010c87bd74ff",
+      "git_blob": "6d66e3450df308c52d9d05564900682643e2d6ca"
+    },
+    "STV/Providers/Common/CatalogModels.swift": {
+      "bytes": 10056,
+      "sha256": "c5c1f0767da7883d80549f5d25541ca2dfb8acc8de1192349a2a19e28c77d9f3",
+      "git_blob": "dfa1f2fc1c3b33137a005f8080eddb1450a799ae"
+    },
+    "STV/Providers/Common/CoverImage.swift": {
+      "bytes": 29643,
+      "sha256": "7092aca174e67b9be00546c94da69f4c0e44ba817fa8cd501ce9ab05284f49aa",
+      "git_blob": "bae9352e25b45fbb6fa0ed3f54b25b36264e4952"
+    },
+    "STV/Providers/Common/Gzip.swift": {
+      "bytes": 930,
+      "sha256": "ab64613e2c40aea470bb2df88b1ae5e9b48f81b3d18ee875ba725df2bf154aa1",
+      "git_blob": "0cc5daf186e02a28a7187983553f2f7429d16857"
+    },
+    "STV/Providers/Common/HTMLScrape.swift": {
+      "bytes": 9623,
+      "sha256": "9992ccb3ed92292d45e6ed0ef1fb19561b5747859328922a88f6532c33ab36d9",
+      "git_blob": "3f695afa4ddd328b4c249eabdf2aebc02559c3ec"
+    },
+    "STV/Providers/Hongguo/HGActorRank.swift": {
+      "bytes": 8244,
+      "sha256": "b83503e8676f5ed97682e59bd5a4ad5c10ae3f144b333caaf4ac225cf7a2f3f1",
+      "git_blob": "f2ba4fefbc954bf55c8a48260690ba06fae4290e"
+    },
+    "STV/Providers/Hongguo/HGCurrentPlayer.swift": {
+      "bytes": 23197,
+      "sha256": "b23635cfe826b98237edcbb90982fdf1891861169e4161921a9b29bfb48d702b",
+      "git_blob": "2905fdc27e3755e4fd7aeced1129b043a66a71cf"
+    },
+    "STV/Providers/Hongguo/HGCurrentProfile.swift": {
+      "bytes": 4837,
+      "sha256": "a18062c1d4450d5019776f24ede2706172a61be8f9e861a848aeb939d16a7c80",
+      "git_blob": "728934fa63bf8a62f56b2e09d16889fb7f8cacbf"
+    },
+    "STV/Providers/Hongguo/HGDanmaku.swift": {
+      "bytes": 26405,
+      "sha256": "dd84e135808a4c40ff9a975073f08791b71a438d02bb9e52f4c963951d54f75d",
+      "git_blob": "6da1b79fa3206d105b1b7a005d2dbda014b5ca7a"
+    },
+    "STV/Providers/Hongguo/HGDevice.swift": {
+      "bytes": 16621,
+      "sha256": "2bda4b72c6a4c6ebcbbc16041178a88e2b6a19d3b53fe83356e2f7f379fd5595",
+      "git_blob": "d1686a1b245b812d3eb1c74bc4aeef45823151e2"
+    },
+    "STV/Providers/Hongguo/HGPlayerDevice.swift": {
+      "bytes": 5531,
+      "sha256": "fad8e967a5ee8221039f8333e73bbb2d410ba464ee0b89bf538aa6b1fd215737",
+      "git_blob": "d116cdaf32e123c5fe334e3eace6cc17baac2b42"
+    },
+    "STV/Providers/Hongguo/HGPlayerSign.swift": {
+      "bytes": 35975,
+      "sha256": "a5df406b43829114b8677ae07ea983c0fb66b273c9a49a527bc41b729dcabbc7",
+      "git_blob": "c864baf83b87d2382082b41882827142ccc77444"
+    },
+    "STV/Providers/Hongguo/HGProtocolConfig.swift": {
+      "bytes": 9450,
+      "sha256": "7a7dc7c41e3a08fb928b04793fe60c86f28a00002ac94f949f89d51313001452",
+      "git_blob": "57cbb3f614adc51beb315ecc95a59b3e7a67a313"
+    },
+    "STV/Providers/Hongguo/HGSign.swift": {
+      "bytes": 10602,
+      "sha256": "d0e8d58b542cd4dd0245d6984f06f68e4856bdb7ad74432660392f0dde834055",
+      "git_blob": "b3c22b5e80339a524417a3b3173ba52f44f472ea"
+    },
+    "STV/Providers/Hongguo/HGStreamExtras.swift": {
+      "bytes": 14323,
+      "sha256": "796585932d96b772796d48a2e8a7c87672eb2ae579f8e5e51b7b0c9fcb9bffbb",
+      "git_blob": "a046cd6923242ffa06dc0472b412eeb944f0aa8a"
+    },
+    "STV/Providers/Hongguo/HongguoClient+Catalog.swift": {
+      "bytes": 30382,
+      "sha256": "b1c7c4dd2f4373114c3d85248f00a7bdc54267458e7518ca93029e253a5faa90",
+      "git_blob": "8c74c5ac7f6d6450a0e3076b60b323881c9108c8"
+    },
+    "STV/Providers/Hongguo/HongguoClient+PlaybackResolve.swift": {
+      "bytes": 41269,
+      "sha256": "4f1ed6288e6da2445ce79a6b01670409f6a940bec25c3cd06551db1519d2ffc6",
+      "git_blob": "8ed30359d77fd5020ac47fdf104b1d7e91619b21"
+    },
+    "STV/Providers/Hongguo/HongguoClient+SeriesAndWeb.swift": {
+      "bytes": 34938,
+      "sha256": "36873f8865e371142f30cbf663264488f5206c7d34e661baab7d1500d29d1123",
+      "git_blob": "bf18c9bb8ad7ba648cc83e5b7bf96a389a7dfa05"
+    },
+    "STV/Providers/Hongguo/HongguoClient.swift": {
+      "bytes": 17509,
+      "sha256": "1c303f66808c25bfd1e08be9287eef74338c834cc01e0c1d51799d6dc4ddf730",
+      "git_blob": "1a01eab62d1ca90e8db8bc3ff9a21627d3b14c20"
+    },
+    "STV/Providers/Hongguo/HongguoWebAccount.swift": {
+      "bytes": 49107,
+      "sha256": "49c3447259a1b4411bcf2e085f980f81102053016e0b3672e655b8bd5f3e10ef",
+      "git_blob": "aef6d4472abe38f9b7adddf18ccd80ad7f0dedef"
+    },
+    "STV/Providers/Hongguo/Medusa.swift": {
+      "bytes": 21924,
+      "sha256": "bb01e3c23329110842a39ec7e23b5a7ccb7fc5fdc3457bfcb89bd5e313dcafba",
+      "git_blob": "9d3184633a6ce99ae81638441b9a2a16b50a124c"
+    },
+    "STV/Providers/Huangguo/HuangguoClient.swift": {
+      "bytes": 53014,
+      "sha256": "939574043725339ac8c299bd1c8737cfc01fdc52818fef5a2ad938138dd7147e",
+      "git_blob": "d35c6a3d5dd1dcd804066b598d3041258b8bdab4"
+    },
+    "STV/Resources/Licenses/quickjs-ng-LICENSE.txt": {
+      "bytes": 1212,
+      "sha256": "98de27cc1e8c21a61cb242021aeb5b3711d694fab59fd75ad5b84c36b2c86b7e",
+      "git_blob": "3c78b6929844ea5f34f842904aac315ea5909f73"
+    },
+    "STV/TVBox/Engine/Catchup.swift": {
+      "bytes": 6407,
+      "sha256": "fa60a8e6327269e41054b4906878c58382e208d17f95c9c268ec3feac7e3147c",
+      "git_blob": "debeb236f0405fb1469409e5059a9bc965d71b66"
+    },
+    "STV/TVBox/Engine/Epg.swift": {
+      "bytes": 24251,
+      "sha256": "1292d218f264e52cec6a25701d2a83ae2ea69255e3ee666ca9e6c9903be9912d",
+      "git_blob": "286c423221122b92f13f26d4db6b0e4396198152"
+    },
+    "STV/TVBox/Engine/LenientJson.swift": {
+      "bytes": 13228,
+      "sha256": "ce730b52bfaf6678d58d00c55027adb38bf1bc28e48827fa57b28c5243a8379f",
+      "git_blob": "957f5f09513349a95caf68c0bb8219ed893cc575"
+    },
+    "STV/TVBox/Engine/LiveParser.swift": {
+      "bytes": 21317,
+      "sha256": "20a8c68ccea99a225fe4f903506f617df1aa09684210dc1859a6005ddb839ab7",
+      "git_blob": "7a61ef2f8b29076101625cea17e0388a58ca61d6"
+    },
+    "STV/TVBox/Engine/ParseChain.swift": {
+      "bytes": 16089,
+      "sha256": "4e5afbc8ee4a701d39f9738bb28b99f56efe03f967ad71c539635dd85aa67b69",
+      "git_blob": "f3dcc6ff82a8fa87ce9d774a7d377199aa81534a"
+    },
+    "STV/TVBox/Engine/Python/PythonRuntime.swift": {
+      "bytes": 22252,
+      "sha256": "f49eec863f26942ad04172abf1fe45a1a10af9ebc0e6a81aecd2da517009d306",
+      "git_blob": "d4b73307dd17505c9b10e91f6e73d2bbc98b05df"
+    },
+    "STV/TVBox/Engine/Runtime/BridgeClient.swift": {
+      "bytes": 16291,
+      "sha256": "633e02eadd2c40c31286945f3d54f5772768e285277ef63f0557f05a21e4e5d8",
+      "git_blob": "79b8d326847e1d4094df476431e40af06e24a9f8"
+    },
+    "STV/TVBox/Engine/Runtime/HostCrypto.swift": {
+      "bytes": 20900,
+      "sha256": "9475066974b5c84349989e027df662f256dedad420f74b279bbbcf00cf1a860f",
+      "git_blob": "541f86aee7cf9a3fae71fa2478a4363a907a39d9"
+    },
+    "STV/TVBox/Engine/Runtime/HtmlQuery.swift": {
+      "bytes": 37774,
+      "sha256": "52ac82ceaed02d7bf84ac81973e9befbe8649554734e4476608416567a9afca5",
+      "git_blob": "a2cb3e2ab86303767921fb82fa2c11efd305422f"
+    },
+    "STV/TVBox/Engine/Runtime/LocalProxy.swift": {
+      "bytes": 17808,
+      "sha256": "c911d3e457330a65262942a670b33940c0b144d0996850e108f95183391afeff",
+      "git_blob": "1a99afac68363a51b3b437117a0746cdaf7f6db8"
+    },
+    "STV/TVBox/Engine/Runtime/PythonEngine.swift": {
+      "bytes": 2835,
+      "sha256": "b8e427948e64623e5913250260c2441d0d49d7279b5742a8856298c6d663104f",
+      "git_blob": "13d81b4cf59512bfccce024fbfe98e0e048f9224"
+    },
+    "STV/TVBox/Engine/Runtime/QuickJSEngine.swift": {
+      "bytes": 5440,
+      "sha256": "f55c1dbf4a2019b85b2dbcaca887253fedc38e9a30cfa0dc131eaccf57a69cfc",
+      "git_blob": "29a27019b6985e225a546a85a1ba7621f4bcac77"
+    },
+    "STV/TVBox/Engine/Runtime/RuntimeSupport.swift": {
+      "bytes": 3455,
+      "sha256": "f9c551565e26ab0719eea42a0a4dd858edface96c8516c32fe27ada3fc39e59d",
+      "git_blob": "fbeae0734e998a66c6376cd866bf79561ab2e8d4"
+    },
+    "STV/TVBox/Engine/Runtime/ScriptHost.swift": {
+      "bytes": 11668,
+      "sha256": "e158581491a0232d05bcaacd8ed8f750c8dfb8af127a7a8bf27991cb5fa8018d",
+      "git_blob": "d6f42afb0d56b9ce9b29c87bd662e483d80e28fc"
+    },
+    "STV/TVBox/Engine/Runtime/TVBoxRuntime.swift": {
+      "bytes": 2373,
+      "sha256": "faf48eee79658b9ea5a15c362c178eb3c40033e36a69361a7ee73170ba9efe2e",
+      "git_blob": "54b4f019cfbc1c5ea61cab2f56c9055411817efa"
+    },
+    "STV/TVBox/Engine/Runtime/WebSniffer.swift": {
+      "bytes": 21991,
+      "sha256": "4756121c4dc1cd194908902e92849189e08c14fea47515834eea7759e2f21582",
+      "git_blob": "2ff2946d031caeafca2e36b1f718e48be6f6d798"
+    },
+    "STV/TVBox/Engine/ScriptSpiders.swift": {
+      "bytes": 14439,
+      "sha256": "69f0bcf15d22476c28af2a8f8bab3576b5e4c408fcbf4f692f02322e5eb61d13",
+      "git_blob": "8e29729ee552f991aecf18dd67e2ab030a93edbd"
+    },
+    "STV/TVBox/Engine/SiteSpiders.swift": {
+      "bytes": 6386,
+      "sha256": "7723df81d3dbddf50dfadfa192aecda41dbf2e85c217ee9ec9cff4e9d0a7a8d1",
+      "git_blob": "87d5ae162a88d2f67b7f09e3b863330e7d1644b1"
+    },
+    "STV/TVBox/Engine/SpiderAPI.swift": {
+      "bytes": 10522,
+      "sha256": "0f8f2869e92758166f4612d50c627540ef551db962f6f08fc86baa8bdbb2c12a",
+      "git_blob": "27ce657241ba321ec9852ad3ee9a4965a2a08c81"
+    },
+    "STV/TVBox/Engine/SpiderSession.swift": {
+      "bytes": 14002,
+      "sha256": "581ac3068f436625d26288bf5a305eea031005ae117adc806ea8ae6215e9e630",
+      "git_blob": "d29b4201f7672aa743ca763e0773de1dc0c03537"
+    },
+    "STV/TVBox/Engine/TVBoxCache.swift": {
+      "bytes": 3800,
+      "sha256": "38bb554b842258d2471fced8f72a8e7cfa8139ccedcac65e84370e0fbe33bb19",
+      "git_blob": "9682eb1e05a369c9e8c6c4eae69eb27580f04c2a"
+    },
+    "STV/TVBox/Engine/TVBoxConfig.swift": {
+      "bytes": 17959,
+      "sha256": "8933bc2f65c6c4a7689971d554c9d9e6a09cc7148fd85d636fe1470525b6c35a",
+      "git_blob": "89fc033d94fe607211c4a7e9f7b90c7cd7a9ccbd"
+    },
+    "STV/TVBox/Engine/TVBoxEngine.swift": {
+      "bytes": 42793,
+      "sha256": "a1c0ccd45856e20ad0570006d18df7d0e2c94aae54792855f44d882b8cbfc5aa",
+      "git_blob": "d6be05edc7947ccde30f0b4e8b727cfedfd0fca0"
+    },
+    "STV/TVBox/Engine/TVBoxNet.swift": {
+      "bytes": 26015,
+      "sha256": "2b509da4cd05a3dce40d982ecd91d2ac6da3767edaebe8c9025bfd4b31c6873d",
+      "git_blob": "2726b1536a11f700669972fa69a44821abbb4eea"
+    },
+    "STV/TVBox/Engine/TVBoxState.swift": {
+      "bytes": 11479,
+      "sha256": "8f1e335b917c9df19b8998a3f1f3a4653685b956dfd89d27765ce0204a488e41",
+      "git_blob": "d23c8bb983bb515b08c2ee78ddfe18f71dc6bef5"
+    },
+    "STV/TVBox/Engine/TVBoxText.swift": {
+      "bytes": 30050,
+      "sha256": "cdb2ae92b94cf54c48ce2fd672f1bd64bbe62a831895fcd519f259253abb39e8",
+      "git_blob": "ce0f2d7b052390930593c1af4c110eb65617ba3e"
+    },
+    "STV/TVBox/Engine/TextDecode.swift": {
+      "bytes": 2984,
+      "sha256": "0b7ae335a350349b8e943c5f15180493daaab35cb3eff40430cacb24a5f3a7cf",
+      "git_blob": "dbc51f3fc11b15ec94d594eb82ae79d85125a91f"
+    },
+    "STV/TVBox/Engine/VodModels.swift": {
+      "bytes": 11472,
+      "sha256": "17c8a040dff6c64100d022d70e922c4812dff0f01f494fa52c91834d95152ca3",
+      "git_blob": "f7b924fd6d2bdca4238a56f8973fff523846ce8a"
+    },
+    "STV/TVBox/TVBoxConfigSheets.swift": {
+      "bytes": 12910,
+      "sha256": "2c466bef838364e78c91067a88fed9953ca025b9729cb4920d02099400cfb3f9",
+      "git_blob": "e33fb32c0c872eea0240cb529f9b6f6c835668e5"
+    },
+    "STV/TVBox/TVBoxConfigView.swift": {
+      "bytes": 22104,
+      "sha256": "7715be2526f956fa6944f2805a675761effd3afb89b01181e35b0cd3741e4f0f",
+      "git_blob": "e7b09c193e91b8a59cce8dc099ea7bccda9c105b"
+    },
+    "STV/TVBox/TVBoxFixture.swift": {
+      "bytes": 9889,
+      "sha256": "5c9552e9cf2fe2974b9c89982a9334f95e0576596ffa43abc921890b53d9e3bf",
+      "git_blob": "2a76e416c0c3d48885ccd4f05595e210d9850548"
+    },
+    "STV/TVBox/TVBoxHubGrid.swift": {
+      "bytes": 9533,
+      "sha256": "4334b15a4666a88a28db874ed2f81df7166d1b3ee99284e9de532ba98d2ec6c9",
+      "git_blob": "fcbd9557277674a090ec2a32eb9f0bec9eb9f8b3"
+    },
+    "STV/TVBox/TVBoxHubModel.swift": {
+      "bytes": 17134,
+      "sha256": "6de769a5aa8bd7cd00cfdeb2217a8adcb032fa05fc75802743ff5f2bd6a019d7",
+      "git_blob": "6a6558787c7c96ff24b213a7fb46363375bff77c"
+    },
+    "STV/TVBox/TVBoxHubView.swift": {
+      "bytes": 12322,
+      "sha256": "0616b70a604c39e3b3e62033cdb3bf2a0ca86d895e90330d8ce2cb8cfbecfdcf",
+      "git_blob": "f9491c19f3a6aee191a418ed174a114c60600bd5"
+    },
+    "STV/TVBox/TVBoxKit.swift": {
+      "bytes": 12372,
+      "sha256": "8b034272810dcba130f21dcddb1cdf9b59ad9247594eb3a029e73989d1defc9f",
+      "git_blob": "fb129dda3b95ac1f8d7a8176e05f70b12933c756"
+    },
+    "STV/TVBox/TVBoxLivePane.swift": {
+      "bytes": 6676,
+      "sha256": "793fa5693c0341c9a9ad8ff9dfccd8f3c7c535b114106caaa870a49c1c865b4b",
+      "git_blob": "63ebb4dbb6dfeedf80d1f5919dc563088e3da38e"
+    },
+    "STV/TVBox/TVBoxLiveView.swift": {
+      "bytes": 10752,
+      "sha256": "80b82b13079429fddb5ebff4a3340462ce79414c80e32b02db329e15baf1dee8",
+      "git_blob": "163f91f63fc9f4d7a38a5fdbdfe08fc1813de0b9"
+    },
+    "STV/TVBox/TVBoxPickers.swift": {
+      "bytes": 7393,
+      "sha256": "37a3b53ac719b76a582d4c912179556339fa85fe110f6ae648ccc5496d03bb1b",
+      "git_blob": "0b0ebb53a74bd822ebc1efedd4a5acac84b71c8c"
+    },
+    "STV/TVBox/TVBoxProviders.swift": {
+      "bytes": 3282,
+      "sha256": "0405111b9713e811fa938793a37c1b81da0fd62c67438b93a0ae74f0f0b62b1e",
+      "git_blob": "dddf48dd15a8260e50cbf4139567a4ccbd99ef09"
+    },
+    "STV/TVBox/TVBoxStore.swift": {
+      "bytes": 27249,
+      "sha256": "130c3d84a0d7f9161137b9a117be115af512ac8efc43b205355bec64a9165c57",
+      "git_blob": "a6688fbf33adeb8eb538bf424fccdd80f77f63c9"
+    },
+    "STV/TVBox/TVBoxVodView.swift": {
+      "bytes": 12076,
+      "sha256": "9fb421c47984d6c1af05a557b6f6b166bc65be3f050067bd75d59a78c2dcee44",
+      "git_blob": "571e988d7e168eab780894cce9fa116fda12aa40"
+    },
+    "STV/Views/DramaDetailView.swift": {
+      "bytes": 92066,
+      "sha256": "efc0fa6d45743f170216e8fe7f5a04a8b06efebf8bdb8fa296678bbcc940311d",
+      "git_blob": "703f3ddfde4d5c8c1f73894dc19eb0ab4ea018e8"
+    },
+    "STV/Views/PlayerChrome.swift": {
+      "bytes": 18960,
+      "sha256": "3ae1418c0db44da71b024f883deda617cb471989dffb312edaed1fc47c224231",
+      "git_blob": "6248f7c2aa44d9b4959c08ff22a720197e13540f"
+    },
+    "STV/Views/PlayerV3.swift": {
+      "bytes": 46112,
+      "sha256": "444dcdde27113cd2e4ac4e3020832a50d257247d79628b500817b991d50764b3",
+      "git_blob": "c3a2dc7e275e4cfe1a8590e5bf76486424527622"
+    },
+    "STV/Views/PluginDetailAndLoginViews.swift": {
+      "bytes": 54198,
+      "sha256": "9404efcb9a3f9062260d5cd1d4d909512d47ef4a314580f092a34da6bd4c1a4a",
+      "git_blob": "6d8e3810782a5f215482cf7d9fa684e8dc90d73a"
+    },
+    "STV/Views/PluginViews.swift": {
+      "bytes": 69817,
+      "sha256": "648836f20cb1a8ddda9282e9b0fd743ebd64192993a1ada961cda08aa1cc76b2",
+      "git_blob": "07f592c02a7a1ed197e70dbf010957258d53b42b"
+    },
+    "STV/Views/SourcesView.swift": {
+      "bytes": 36395,
+      "sha256": "45fd7a411a0544f850c11a21a2307877cf391a8b3132a97491ae80758b3e31e6",
+      "git_blob": "59a8144f419eb889ffeaa250bf7726b950bbd297"
+    },
+    "STV/Views/VerticalPlayerComponents.swift": {
+      "bytes": 25806,
+      "sha256": "481963ae0e5379cd03007fe499ae826281929cd3cfef565109756a5ea76a077a",
+      "git_blob": "401f0b2eecd78d00bc63b7b62d72b50b210f22d7"
+    },
+    "STV/Views/VerticalPlayerView.swift": {
+      "bytes": 80424,
+      "sha256": "b2b2854f93498aa06a26ed29c521b45e05d6f89354aa14a63a19b483e8fb3b03",
+      "git_blob": "dfb9b502fd86968ed8a628d4a711528d49ea3d19"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "bytes": 11669,
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "git_blob": "0e56cd375a3db567f8ae0731a07bb9c78ca1f95d"
+    },
+    "docs/plugins/SPEC_ZH.md": {
+      "bytes": 24719,
+      "sha256": "94908f672baa7fc57a12ab94d52f7ad8be50f096b69f6c019d632b81a82e16de",
+      "git_blob": "808280b9e2ecec7c5f9690bc889e444be1de8b1e"
+    }
+  },
+  "failures": []
+}

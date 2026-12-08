@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "status": "OFFICIAL_RELEASE_MEMBER_INSTALLED_EXACT_BYTES_WITH_COMPLETE_UPSTREAM_LICENSE",
+  "supersedes": "Only the node identity/notices section of historical Film PROVENANCE.json; other Film records unchanged.",
+  "official_repository": "https://github.com/nodejs-mobile/nodejs-mobile",
+  "release": {
+    "tag": "v18.20.4",
+    "release_id": 178689315,
+    "asset_id": 197432002,
+    "published_at": "2024-10-07T13:37:24Z",
+    "asset_updated_at": "2024-10-07T13:33:07Z",
+    "asset_url": "https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-ios.zip",
+    "archive_bytes": 51492431,
+    "archive_sha256": "8c5ca3a0d1e38de7f182a5642593e82593b820efd375a14b3ecafc4bcfee620e",
+    "checksum_evidence": "Downloaded bytes match exact SHA hardcoded by read-only old worktree/scripts/fetch_node_mobile.sh; GitHub asset API digest is null, not an independent signed upstream digest."
+  },
+  "source": {
+    "commit": "959b6e8637c86fb1f63f1aaf72adc86c7e8c335d",
+    "tree": "3f64aab7bfff247d51472630dc4162b653b7a8f4",
+    "tag_reference_api": "https://api.github.com/repos/nodejs-mobile/nodejs-mobile/git/ref/tags/v18.20.4",
+    "source_url": "https://github.com/nodejs-mobile/nodejs-mobile/tree/959b6e8637c86fb1f63f1aaf72adc86c7e8c335d",
+    "source_archive_url": "https://github.com/nodejs-mobile/nodejs-mobile/archive/959b6e8637c86fb1f63f1aaf72adc86c7e8c335d.tar.gz",
+    "source_archive_downloaded": false,
+    "identity_limit": "Exact public source commit/tag/tree and source LICENSE blob retrieved. Binary is official release asset, not a locally reproduced or cryptographically signed source-to-binary attestation."
+  },
+  "runtime": {
+    "version": "18.20.4",
+    "architecture": "arm64",
+    "platform": "iPhoneOS device",
+    "minimum_os": "13.0",
+    "module": "NodeMobile",
+    "install_name": "@rpath/NodeMobile.framework/NodeMobile",
+    "header_api": "int node_start(int argc, char *argv[]);",
+    "header_and_modulemap_match_previous_staged": true,
+    "node_start_export": "_node_start at 0x4000",
+    "signature": "Official ios-arm64 member has no LC_CODE_SIGNATURE and no _CodeSignature entries; no stripping, resigning or load-command patch performed.",
+    "binary_patch": null,
+    "official_members": [
+      {
+        "archive_member": "NodeMobile.xcframework/ios-arm64/NodeMobile.framework/Headers/NodeMobile.h",
+        "selected_path": "Build/ReadccUnified/Film/NodeMobile.framework/Headers/NodeMobile.h",
+        "bytes": 114,
+        "sha256": "04b1819778f67d32ad09c77e6c946968c348c7b94ef1845f977c7ead51a8d96e",
+        "installed_bytes_equal_archive_member": true
+      },
+      {
+        "archive_member": "NodeMobile.xcframework/ios-arm64/NodeMobile.framework/Info.plist",
+        "selected_path": "Build/ReadccUnified/Film/NodeMobile.framework/Info.plist",
+        "bytes": 890,
+        "sha256": "97a1488b23d0c40a4da9d16fc88ef1b698529b48ab4d2ac51bffa833b6048bdc",
+        "installed_bytes_equal_archive_member": true
+      },
+      {
+        "archive_member": "NodeMobile.xcframework/ios-arm64/NodeMobile.framework/Modules/module.modulemap",
+        "selected_path": "Build/ReadccUnified/Film/NodeMobile.framework/Modules/module.modulemap",
+        "bytes": 101,
+        "sha256": "1881c364968758855f06eb15dd937d2572bc664f10b018b36955e6c3d8bdee55",
+        "installed_bytes_equal_archive_member": true
+      },
+      {
+        "archive_member": "NodeMobile.xcframework/ios-arm64/NodeMobile.framework/NodeMobile",
+        "selected_path": "Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile",
+        "bytes": 54959120,
+        "sha256": "ce90de875343c8e956e7927cfb40fd51acc63a43e434e4d996ea421718c3d870",
+        "installed_bytes_equal_archive_member": true
+      }
+    ]
+  },
+  "licenses": {
+    "source_path": "LICENSE",
+    "source_url": "https://github.com/nodejs-mobile/nodejs-mobile/blob/959b6e8637c86fb1f63f1aaf72adc86c7e8c335d/LICENSE",
+    "git_blob_sha1": "511343a8dfd4bbb58e1955787ea41481b56cc91d",
+    "bytes": 116078,
+    "sha256": "66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34",
+    "contains": "Complete unabridged Node repository LICENSE including first-party, inherited Joyent and all bundled third-party license sections; no separate mobile LICENSE exists in examined doc_mobile tree.",
+    "third_party_sections": [
+      "Acorn, located at deps/acorn, is licensed as follows:",
+      "c-ares, located at deps/cares, is licensed as follows:",
+      "cjs-module-lexer, located at deps/cjs-module-lexer, is licensed as follows:",
+      "ittapi, located at deps/v8/third_party/ittapi, is licensed as follows:",
+      "ICU, located at deps/icu-small, is licensed as follows:",
+      "libuv, located at deps/uv, is licensed as follows:",
+      "llhttp, located at deps/llhttp, is licensed as follows:",
+      "corepack, located at deps/corepack, is licensed as follows:",
+      "undici, located at deps/undici, is licensed as follows:",
+      "postject, located at test/fixtures/postject-copy, is licensed as follows:",
+      "OpenSSL, located at deps/openssl, is licensed as follows:",
+      "Punycode.js, located at lib/punycode.js, is licensed as follows:",
+      "V8, located at deps/v8, is licensed as follows:",
+      "SipHash, located at deps/v8/src/third_party/siphash, is licensed as follows:",
+      "zlib, located at deps/zlib, is licensed as follows:",
+      "simdutf, located at deps/simdutf, is licensed as follows:",
+      "ada, located at deps/ada, is licensed as follows:",
+      "minimatch, located at deps/minimatch, is licensed as follows:",
+      "npm, located at deps/npm, is licensed as follows:",
+      "GYP, located at tools/gyp, is licensed as follows:",
+      "inspector_protocol, located at tools/inspector_protocol, is licensed as follows:",
+      "jinja2, located at tools/inspector_protocol/jinja2, is licensed as follows:",
+      "markupsafe, located at tools/inspector_protocol/markupsafe, is licensed as follows:",
+      "cpplint.py, located at tools/cpplint.py, is licensed as follows:",
+      "ESLint, located at tools/node_modules/eslint, is licensed as follows:",
+      "gtest, located at deps/googletest, is licensed as follows:",
+      "nghttp2, located at deps/nghttp2, is licensed as follows:",
+      "large_pages, located at src/large_pages, is licensed as follows:",
+      "caja, located at lib/internal/freeze_intrinsics.js, is licensed as follows:",
+      "brotli, located at deps/brotli, is licensed as follows:",
+      "HdrHistogram, located at deps/histogram, is licensed as follows:",
+      "highlight.js, located at doc/api_assets/highlight.pack.js, is licensed as follows:",
+      "node-heapdump, located at src/heap_utils.cc, is licensed as follows:",
+      "rimraf, located at lib/internal/fs/rimraf.js, is licensed as follows:",
+      "uvwasi, located at deps/uvwasi, is licensed as follows:",
+      "ngtcp2, located at deps/ngtcp2/ngtcp2/, is licensed as follows:",
+      "nghttp3, located at deps/ngtcp2/nghttp3/, is licensed as follows:",
+      "node-fs-extra, located at lib/internal/fs/cp, is licensed as follows:",
+      "base64, located at deps/base64/base64/, is licensed as follows:"
+    ],
+    "installed_paths": [
+      "Build/ReadccUnified/Film/LICENSE-NODE",
+      "Build/ReadccUnified/Film/NodeMobile.framework/LICENSE-NODE"
+    ],
+    "firstparty_mit_file": "Historical NODE-FIRSTPARTY-MIT.txt remains non-exhaustive; LICENSE-NODE is authoritative full upstream text."
+  },
+  "old_member_comparison": {
+    "selection_policy": "Replaced unknown IPA-derived binary; selected runtime is exact official release member.",
+    "old_member_sha256": "3df5a163edc6e6ffd8eb6f40a325c01890714c77a8806993cb678927221dcd0e",
+    "old_member_bytes": 44973536,
+    "whole_file_equal": false,
+    "mapped_segments_excluding_header_and_linkedit": [
+      {
+        "segment": "__TEXT",
+        "range": [
+          16384,
+          35586048
+        ],
+        "equal_bytes": true
+      },
+      {
+        "segment": "__DATA_CONST",
+        "range": [
+          35586048,
+          36585472
+        ],
+        "equal_bytes": true
+      },
+      {
+        "segment": "__DATA",
+        "range": [
+          36585472,
+          36700160
+        ],
+        "equal_bytes": true
+      }
+    ]
+  },
+  "evidence_inputs": [
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/LICENSE-NODE",
+      "sha256": "66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34",
+      "bytes": 116078
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/license-contents.json",
+      "sha256": "2c083022bf92134be6451c751c63573fd6b0e94db445032f1d55dff4244e3a83",
+      "bytes": 161002
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/mobile-tree.json",
+      "sha256": "5853e6f7a540152281db89581115381eca26f2a076b4fd6da35bc3a1b5303a5c",
+      "bytes": 1943
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/nodejs-mobile-v18.20.4-ios.zip",
+      "sha256": "8c5ca3a0d1e38de7f182a5642593e82593b820efd375a14b3ecafc4bcfee620e",
+      "bytes": 51492431
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/release.json",
+      "sha256": "5c536422b986972c17e291dfdfcd5857eb2f39b2d24e69e205342eb0885651f1",
+      "bytes": 6813
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/source-commit.json",
+      "sha256": "eb7e11cfc207b80849d95f39e45fc7ec378b7c0dcf5cfe078c2b68fb5abebf50",
+      "bytes": 2405
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/source-root-tree.json",
+      "sha256": "31bb515ed009c5c4d715456cf880f2efaeaac3fea143edb9d64ccc27510fa910",
+      "bytes": 13198
+    },
+    {
+      "path": "/var/minis/shared/readcc-build51/touch-fix-28d590a-55A8F392/request-20261207-2218-unified-ipa/node-provenance-fix/downloads/tag.json",
+      "sha256": "eaed53d820359a4b6f9b406ac22ece497faea46fcfb593d5ba11caa675d9d0b7",
+      "bytes": 401
+    }
+  ],
+  "network_limit": "Only official public GitHub release/source endpoints; no credentials, providers, private subscriptions, CI calls or old run accessed.",
+  "native_validation": "NOT_RUN; primary owns native build/runtime validation. Static platform/ABI/header/export/load-command checks only."
+}
