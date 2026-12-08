@@ -209,6 +209,48 @@ final class PlatformMusicAPI {
         }
         return nil
     }
+
+    /// Catalog accessors used by device-owned entity collections. They never
+    /// change the active browsing provider.
+    func providerArtist(id: Int) -> ProviderArtist? { catalog.artists[id] }
+    func providerPlaylist(id: Int) -> ProviderPlaylist? {
+        guard var item = catalog.playlists[id] else { return nil }
+        if catalog.charts.contains(id) { item.isChart = true }
+        return item
+    }
+
+    @discardableResult
+    func restore(_ artist: ProviderArtist) -> Int {
+        let provider = source(artist.source)
+        let id: Int
+        if provider == .netease, let native = Int(artist.id), native > 0 {
+            id = native
+        } else {
+            id = Self.identifier(provider: provider, kind: "artist", value: artist.id)
+        }
+        catalog.artists[id] = artist
+        persist()
+        return id
+    }
+
+    /// Pure identity lookup; safe for use while rendering a saved cover card.
+    func routeID(for playlist: ProviderPlaylist) -> Int {
+        let provider = source(playlist.source)
+        if provider == .netease, playlist.id > 0 { return playlist.id }
+        let kind = playlist.qishui?.radio != nil || playlist.isQQRadio == true
+            ? "radio" : (playlist.isChart == true ? "chart" : "playlist")
+        return Self.identifier(provider: provider, kind: kind,
+                               value: playlist.qishui?.playlistID ?? String(playlist.id))
+    }
+
+    @discardableResult
+    func restore(_ playlist: ProviderPlaylist) -> Int {
+        let id = routeID(for: playlist)
+        catalog.playlists[id] = playlist
+        if playlist.isChart == true { catalog.charts.insert(id) }
+        persist()
+        return id
+    }
     /// Registers aggregate-search provenance without changing the native NetEase
     /// Track shape. Positive IDs remain reserved for NetEase; other providers use
     /// register(_:)'s negative, provider/handle-scoped IDs. Keeping native NetEase
@@ -233,14 +275,15 @@ final class PlatformMusicAPI {
 
     func tracks(_ songs: [ProviderSong]) throws -> [Track] { try songs.map(register) }
     func playlist(_ item: ProviderPlaylist, owned: Bool = false, liked: Bool = false, chart: Bool = false) throws -> PlaylistSummary {
-        let kind = item.qishui?.radio != nil || item.isQQRadio == true ? "radio" : (chart ? "chart" : "playlist")
+        let kind = item.qishui?.radio != nil || item.isQQRadio == true ? "radio" : ((chart || item.isChart == true) ? "chart" : "playlist")
         let id = Self.identifier(provider: source(item.source), kind: kind, value: item.qishui?.playlistID ?? String(item.id))
         var metadata = item
+        metadata.isChart = chart || item.isChart == true
         // The catalog is shared across accounts. Subscription state belongs to
         // the active library and must never be restored from this metadata.
         if item.source == .qishui { metadata.isSubscribed = nil }
         catalog.playlists[id] = metadata
-        if chart { catalog.charts.insert(id) }
+        if chart || item.isChart == true { catalog.charts.insert(id) }
         persist()
         var object: [String: Any] = ["id": id, "name": item.name, "coverImgUrl": item.coverURL?.absoluteString ?? "",
             "trackCount": item.trackCount, "specialType": liked ? 5 : 0]

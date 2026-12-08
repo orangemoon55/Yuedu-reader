@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "reviewer": "CF4F20EF",
+  "status": "ACCEPTED_FOR_ONE_NATIVE_CI",
+  "build_context": "readcc-unified-20261207-2218",
+  "target_base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "requested_product": ["music", "shortDrama", "film"],
+  "source_review_results": {
+    "original_music86": "Exact hash and mode verified, no YingxiaMusic replacement",
+    "required_prerequisites17": "Exact hash and mode verified, including previously confirmed navigation fixes",
+    "short_drama": "Independent IDJShortDrama package retained; checked HLS resource loader retained; disabled imports and failed-write semantics have targeted native test sources",
+    "film": "Independent FilmHubRootView -> catalog/category/search/detail -> per-episode resolver/ticket -> existing VideoPlaybackController with local patched KSPlayer; original reader video surface retained",
+    "film_subtitles_audio": "Per-player subtitle model, actual menus/overlay, generation-guarded subtitle result, ownership takeover invokes session cleanup and releases lease; only source inspection, not runtime acceptance",
+    "source_preflight": "21/22 source contracts pass; remaining failure is deliberately unaccepted final source-review gate, not a native test result",
+    "short_drama_provenance": "33 actual final Swift records and resource mirror match; unresolved exact origin mappings remain UNKNOWN rather than relabeled verified",
+    "CI": "Same-run native package XCTest before generic iOS App build, structured xcresult evidence and strict unsigned collector; 10 mock fixtures and 15 structural/syntax checks are not native execution",
+    "CI_main_correction": "Freeze clone uses --dissociate; tiny actual Git clone remains readable after both source object pools are moved",
+    "transactions": "New self-contained rollback/real git apply tool reviewed and synthetic-tested; production four-role transaction not yet executed"
+  },
+  "blocking_before_public_upload": [],
+  "node_dependency_review": {"result": "Exact official v18.20.4 arm64 release member and full unabridged LICENSE verified against downloaded archive and source LICENSE git blob; no binary patches or signatures", "archive_sha256": "8c5ca3a0d1e38de7f182a5642593e82593b820efd375a14b3ecafc4bcfee620e", "binary_sha256": "ce90de875343c8e956e7927cfb40fd51acc63a43e434e4d996ea421718c3d870", "source_commit": "959b6e8637c86fb1f63f1aaf72adc86c7e8c335d", "source_evidence_path": "Build/ReadccUnified/Film/NODE_PROVENANCE.json", "native_runtime_tested": false},
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "native_compile_executed": false,
+  "package_XCTest_authored_methods": 24,
+  "app_film_ownership_tests_added_but_not_run": 4,
+  "known_limits_not_native_PASS": [
+    "Failed SDStore persistence revokes current in-memory execution immediately but cannot claim the old durable enabled record was rewritten; error must remain visible and restart durability is not guaranteed after failed storage writes",
+    "No full live app test suite, private subscriptions or authenticated service playback executed",
+    "No all-upstream-feature parity or legal compatibility certification is asserted",
+    "An unsigned IPA is not promised to install on stock iOS; no team, profile or signing material is supplied",
+    "TrollStore installation, startup, actual music/film/short-drama playback and account/cloud entitlements remain NOT_RUN until real device verification"
+  ],
+  "corresponding_source": "Exact full final tree, modified packages, dependency pins, license/notices and build scripts must accompany the IPA; historical 87-path patch is insufficient",
+  "distribution": "FREE_PERSONAL_SIDELOAD_UNSIGNED_NO_TEAM"
+}

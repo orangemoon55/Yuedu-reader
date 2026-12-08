@@ -26,6 +26,12 @@ ENTITLEMENTS = {
 # 与 build_trollstore_test.sh 同步；必须保留 Debug，避免执行 Crashlytics 上传阶段。
 BUILD_REQUIREMENTS = {
     "CONFIGURATION": "Debug",
+    "CODE_SIGNING_ALLOWED": "NO",
+    "CODE_SIGNING_REQUIRED": "NO",
+    "CODE_SIGN_STYLE": "Manual",
+    "CODE_SIGN_IDENTITY": "",
+    "DEVELOPMENT_TEAM": "",
+    "PROVISIONING_PROFILE_SPECIFIER": "",
     "ENABLE_DEBUG_DYLIB": "NO",
     "SWIFT_OPTIMIZATION_LEVEL": "-Osize",
     "GCC_OPTIMIZATION_LEVEL": "s",
@@ -133,6 +139,15 @@ def prepare():
     changed, count = re.subn(r"(PRODUCT_BUNDLE_IDENTIFIER\s*=\s*)" + re.escape(OLD) + r"([A-Za-z0-9.-]*)(;)",
                             lambda m: m[1] + bid + m[2] + m[3], original)
     need(count == 10, "项目 Bundle ID 配置数量已变化；请人工复核后调整准备脚本。")
+    # The published combined source must not auto-discover a real team.
+    # The packaging pipeline sets empty identity/team/profile and later removes
+    # any Xcode-generated ad-hoc LC_CODE_SIGNATURE instead of signing again.
+    team_settings = re.findall(r'(?m)^\s*DEVELOPMENT_TEAM\s*=\s*([^;]*);', original)
+    styles = re.findall(r'(?m)^\s*CODE_SIGN_STYLE\s*=\s*([^;]*);', original)
+    need(team_settings and all(v.strip().strip('"') == '' for v in team_settings),
+         "DEVELOPMENT_TEAM must remain empty in every project configuration.")
+    need(styles and all(v.strip().strip('"') == 'Manual' for v in styles),
+         "CODE_SIGN_STYLE must be Manual in every project configuration.")
     changed, names = re.subn(r'INFOPLIST_KEY_CFBundleDisplayName\s*=\s*"[^"]*";',
                             lambda _: 'INFOPLIST_KEY_CFBundleDisplayName = "' + name + '";', changed)
     need(names == 2, "主应用显示名称配置已变化。")
@@ -425,35 +440,23 @@ def package(source, path_file, output):
                 header = stream.read(4)
             if header in magic:
                 check_binary(path)
-    # 此后才允许签名；所有真实 Mach-O（包括扩展和嵌套框架）移除 debug/local，保留全局符号。
+    # 严格 unsigned：不使用真实团队身份，也不执行 codesign --sign -（后者是 ad-hoc）。
     strip_debug_symbols(staged)
     print("strip 后严格验证真机二进制数量：" + str(validate(staged)))
-    nested = list(staged.rglob("*.framework")) + list(staged.rglob("*.dylib"))
-    for path in sorted(nested, key=lambda p: len(p.parts), reverse=True):
-        if not path.is_symlink():
-            run("/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", path)
-            run("/usr/bin/codesign", "--verify", "--strict", path)
-    for bundle in sorted(bundles, key=lambda p: len(p.parts), reverse=True):
-        identifier = load(bundle / "Info.plist")["CFBundleIdentifier"]
-        suffix = identifier[len(bid):]
-        ent = load(ROOT / ENTITLEMENTS[suffix])
-        need(ent.get("com.apple.security.application-groups") == ["group." + bid], "签名权限的 App Group 不一致。")
-        # 自用版停用账号、Apple 登录、推送及 CloudKit，只保留扩展共享组。
-        if load(staged / "Info.plist").get("ReaderStandalone"):
-            ent = {"com.apple.security.application-groups": ["group." + bid]}
-        entfile = private_dir() / (bundle.name + ".entitlements")
-        save(entfile, ent)
-        run("/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--generate-entitlement-der", "--entitlements", entfile, bundle)
-        run("/usr/bin/codesign", "--verify", "--strict", bundle)
+    from unsigned_policy import remove_signatures, assert_unsigned_tree
+    report = remove_signatures(staged, run)
     normalize_permissions(staged)
     payload.chmod(0o755)
-    run("/usr/bin/codesign", "--verify", "--deep", "--strict", staged)
+    # 在归档前再检查每个 Mach-O，而非仅检查 Xcode 构建参数。
+    need(report == assert_unsigned_tree(staged), "无签名复核结果意外变化。")
+    signature_report = Path(output).parent / "SIGNATURE_REPORT.json"
+    signature_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary = private_dir() / "已复核.ipa"
     write_ipa(payload, temporary)
     with zipfile.ZipFile(temporary) as archive:
         need(f"Payload/{app.name}/Info.plist" in archive.namelist(), "IPA 缺少 Payload 应用目录。")
     shutil.copyfile(temporary, output)
-    print("IPA 已由真实编译产物生成并完成 ad-hoc 签名复核；不代表已经真机安装或获得 Apple 云服务授权。")
+    print("IPA 已由真实编译产物生成：UNSIGNED_NO_TEAM；全部 Mach-O 无 LC_CODE_SIGNATURE、无 ad-hoc 签名或 provisioning profile。尚未签名安装，不能保证普通 iOS 直接安装或扩展共享组可用。")
 
 
 def redact(source, destination):

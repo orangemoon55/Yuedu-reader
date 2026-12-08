@@ -1,0 +1,3406 @@
+{
+  "schema": 1,
+  "base_commit": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git",
+  "distribution": "UNSIGNED_NO_TEAM",
+  "build_context": "readcc-unified-20261207-2218",
+  "snapshot_created": "2026-12-08 skip-gate correction; new native validation remains required",
+  "acceptance": {
+    "source_ready_for_single_build": true,
+    "blockers": [],
+    "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+    "source_review": {
+      "status": "ACCEPTED",
+      "reviewer": "CF4F20EF + skip-gate-fix-main",
+      "evidence_paths": [
+        "Build/ReadccUnified/SOURCE_REVIEW.json",
+        "Packages/IDJShortDrama/PROVENANCE.json",
+        "COMBINED_DISTRIBUTION.md",
+        "scripts/test_native_test_evidence.py"
+      ]
+    }
+  },
+  "scope": {
+    "private_data_included": false,
+    "unowned_wip_included": [],
+    "excluded_iDuanJu_roles": [
+      "Manga",
+      "Novel",
+      "Telegram"
+    ],
+    "live_expanded_dirty_paths": 271,
+    "excluded_live_wip_versions": [
+      {
+        "path": "Modules/Features/Music/CodaMusicDestination.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Modules/SharedUI/Adaptive/FloatingRootTabBar.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/CodaYingxiaCatalog.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/CodaYingxiaLXProvider.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/CodaYingxiaPlayback.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseAPI.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseHomeDiscovery.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/PlatformMusicAPI.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/Providers/ProviderModels.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/QishuiListeningScenes.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/QishuiMusicAPI.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/YingxiaOfflineDownloadError.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/API/YingxiaStreamDownload.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Models/Models.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Models/YingxiaOnlineLyrics.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Engine/PlaybackEngine.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Engine/ProgressiveLoader.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/EngineAudioCache.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/MusicPlaybackRouting.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/PlayerService.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/PlayerServiceIOS.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/QueuePrefetcher.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Streaming/AudioPlaybackDeck.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Streaming/AudioPlaybackFormat.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/StreamingAudioCacheWriter.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CodaHighestQualityPolicy.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/LXHostPreload.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/LXNativeCrypto.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/UnblockResolver.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/AccountStore.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaStore.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaLXImportValidation.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaScriptHTTPResponse.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceAcquisition.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceBootstrap.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceNetworkPolicy.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/LocalMusicLibrary.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/SettingsManager.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Core/Storage/YingxiaMusicSettings.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/DesignSystem/ButtonStyles.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/EmbeddedTabBarPolicy.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Detail/ArtistDetailView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalCollectionBackSwipeObserver.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalPlaylistDetailView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Detail/PlaylistDetailView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Navigation.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/CodaSearchRecommendations.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/CustomSourcesSection.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicLibrarySection.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/SearchView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Pages/YingxiaMusicSettingsView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/AppleMusicLyricsColumn.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/ChangyishouExpandedPlayer.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/ChangyishouExpandedPlayerPolicy.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/LyricsScrollTracking.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingAddToPlaylistColumn.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingPlayerGestureObserver.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingPlayerGesturePolicy.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingPortraitArtwork.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingPosterControls.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingQualityControl.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingReferenceLyrics.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingTrackDestinationLinks.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/NowPlayingView.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/PlayerBar.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Player/SongCommentsColumn.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Features/Shared/TrackList.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/YingxiaMusic.md",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/ChangyishouExpandedPlayerTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaCatalogLXBindingTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaCustomSourceManagementTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaDeviceMediaOfflineTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaEmbeddedUIRegressionTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaHighestQualityPolicyTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaLocalCollectionNavigationTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaOfficialCustomSourceNativeTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaScriptHTTPTransportTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/CodaSearchInteractionPolicyTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/NowPlayingArtistNavigationTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/NowPlayingLyricsTouchNativeTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/NowPlayingLyricsTouchPolicyTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/NowPlayingPosterLayoutTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/NowPlayingRequestedPlayerInteractionTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/UnifiedAudioQualityTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/YingxiaCatalogBoundaryTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/YingxiaSettingsAndLyricsTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/CodaCoreTests/YingxiaSourceSelectionTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/Tests/StreamingPlaybackTests/DeckTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/CodaMusic/ios/CodaIOSUITests/NowPlayingLyricsTouchUITests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/LICENSE",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/PROVENANCE.json",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Package.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/README.md",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/BuiltinMusicProviders.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/JSONValue.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/LXSourceMapping.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MiguProvider.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicBrowse.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicCatalog.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicCollectionCatalogs.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicCollections.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicLyrics.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicMatching.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicMiguKuwo.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicModels.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicNativeMetadata.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicNeteaseCollections.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicNetwork.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicOnlineTTML.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicProviders.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicResolution.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicSearchFilter.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicSearchModel.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicSourceHealth.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/MusicTimedLyrics.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/NovelScript.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Sources/YingxiaMusic/YingxiaMusicConfiguration.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Tests/YingxiaMusicTests/YingxiaMusicTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/Tests/YingxiaMusicTests/YingxiaWAVHeaderTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UPSTREAM_THIRD_PARTY_NOTICES.md",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/BuiltinMusicProviders.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/JSONValue.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/LXSourceMapping.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MiguProvider.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicBrowse.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicCatalog.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicCollectionCatalogs.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicCollections.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicLyrics.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicMatching.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicMiguKuwo.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicModels.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicNeteaseCollections.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicNetwork.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicOnlineTTML.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicProviders.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicResolution.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicSearchFilter.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicSearchModel.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicSourceHealth.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamOriginals/MusicTimedLyrics.swift.txt",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/BuiltinMusicProviders.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/JSONValue.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/LXSourceMapping.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MiguProvider.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicBrowse.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicCatalog.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicCollectionCatalogs.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicCollections.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicLyrics.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicMatching.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicMiguKuwo.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicModels.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicNeteaseCollections.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicNetwork.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicOnlineTTML.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicProviders.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicResolution.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicSearchFilter.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicSearchModel.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicSourceHealth.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Packages/YingxiaMusic/UpstreamPatches/MusicTimedLyrics.swift.patch",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS-UI/CodaNowPlayingLyricsTouchUITests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS-UI/CodaProviderSearchUITests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/CodaEmbeddedUIRegressionTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/CodaSearchInteractionPolicyTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/FloatingRootTabBarTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/NowPlayingPosterLayoutTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccCodaCatalogLXBindingTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccCodaCustomSourceManagementTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccCodaDeviceMediaNativeTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccCodaDeviceMediaOfflineTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccCodaLocalCollectionNavigationTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccCodaOfficialCustomSourceNativeTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccNowPlayingLyricsTouchPolicyTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "Tests/iOS/yuedu appTests/ReadccNowPlayingRequestedPlayerInteractionTests.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "scripts/CodaDeviceMediaFoundationChecks.swift",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      },
+      {
+        "path": "scripts/run_coda_device_media_checks.py",
+        "decision": "EXCLUDE_LIVE_WIP_VERSION",
+        "reason": "Not one of protected original Music86; no authorization to bulk publish this live WIP. Independently authored same-path integration, if any, is separately hash-pinned."
+      }
+    ],
+    "music86_uses_original_sealed_version": true,
+    "excluded_optional_stage": [
+      "Modules/ShortDrama/ReadccShortDramaPresentation.swift"
+    ],
+    "required_historical_prerequisites_installed": {
+      "compile": 8,
+      "navigation": 9,
+      "live_worktree_version_not_used": true
+    },
+    "features": [
+      "music",
+      "shortDrama",
+      "film"
+    ]
+  },
+  "paths": {
+    ".github/workflows/trollstore-test.yml": {
+      "sha256": "2a24e9be73283cc1ae5331cf72ff6c57e64a1b4a47b6e3d93ec3b20212de8257",
+      "bytes": 2720,
+      "mode": 420,
+      "category": "build",
+      "reason": "Combined-source workflow; fetch-depth: 0 preserves BASE28 history for the exact source gate before native tests and unsigned build. Execute parser regressions before real native tests; no bypass or test skip.",
+      "owner": "AA1FBEC3-3B20-492D-ABD7-E5924788B744",
+      "origin": "CI shallow-checkout correction reviewed 2026-12-08"
+    },
+    "Build/ReadccCombined/MUSIC86.json": {
+      "sha256": "c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2",
+      "bytes": 16821,
+      "mode": 420,
+      "category": "provenance",
+      "reason": "Immutable original Music86 and verified upstream116 input manifests.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Build/ReadccCombined/PREREQUISITES17.json": {
+      "sha256": "84467022cc467730c4abb0dcefb604977497f02e705f4fd32f53cb0107bc3e7d",
+      "bytes": 8586,
+      "mode": 420,
+      "category": "provenance",
+      "reason": "Exact historical prerequisite source member hashes.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Build/ReadccCombined/UPSTREAM_116_INPUTS.json": {
+      "sha256": "8ff034ac6ed37c6a11d3f65d2cacd01dc2316a55742385b55b854561e56127eb",
+      "bytes": 25438,
+      "mode": 420,
+      "category": "provenance",
+      "reason": "Immutable original Music86 and verified upstream116 input manifests.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Build/ReadccUnified/Film/LICENSE-NODE": {
+      "sha256": "66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34",
+      "bytes": 116078,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Exact official NodeMobile v18.20.4 arm64 dependency and complete unabridged upstream component notices; replaces unknown IPA-derived runtime",
+      "owner": "90AEA6B8/CF4F20EF",
+      "origin": "Official nodejs-mobile v18.20.4 release asset and source commit 959b6e8637c86fb1f63f1aaf72adc86c7e8c335d"
+    },
+    "Build/ReadccUnified/Film/NODE-FIRSTPARTY-MIT.txt": {
+      "sha256": "b0a74ca346a9b5741eb4ace74b1f14fa8b12c7a26cb72fe807493209242343ea",
+      "bytes": 1701,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Full MIT text; explicitly not full bundled third-party LICENSE",
+      "owner": "A47F4C8A",
+      "origin": "Standard Node.js first-party MIT notice"
+    },
+    "Build/ReadccUnified/Film/NODE_PROVENANCE.json": {
+      "sha256": "dce594cfbdf5036044f10c4d623c875d671e539363f6c59a594cdb3a03d0a8fe",
+      "bytes": 10818,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Exact official NodeMobile v18.20.4 arm64 dependency and complete unabridged upstream component notices; replaces unknown IPA-derived runtime",
+      "owner": "90AEA6B8/CF4F20EF",
+      "origin": "Official nodejs-mobile v18.20.4 release asset and source commit 959b6e8637c86fb1f63f1aaf72adc86c7e8c335d"
+    },
+    "Build/ReadccUnified/Film/NodeMobile.framework/Headers/NodeMobile.h": {
+      "sha256": "04b1819778f67d32ad09c77e6c946968c348c7b94ef1845f977c7ead51a8d96e",
+      "bytes": 114,
+      "mode": 420,
+      "category": "film",
+      "reason": "Existing arm64 CatVod runtime payload; downstream strips Mach-O signature before unsigned conveyance",
+      "owner": "A47F4C8A",
+      "origin": "local readcc-build51.ipa:Payload/YueduReader.app/Frameworks/NodeMobile.framework/Headers/NodeMobile.h"
+    },
+    "Build/ReadccUnified/Film/NodeMobile.framework/Info.plist": {
+      "sha256": "97a1488b23d0c40a4da9d16fc88ef1b698529b48ab4d2ac51bffa833b6048bdc",
+      "bytes": 890,
+      "mode": 420,
+      "category": "film",
+      "reason": "Existing arm64 CatVod runtime payload; downstream strips Mach-O signature before unsigned conveyance",
+      "owner": "A47F4C8A",
+      "origin": "local readcc-build51.ipa:Payload/YueduReader.app/Frameworks/NodeMobile.framework/Info.plist"
+    },
+    "Build/ReadccUnified/Film/NodeMobile.framework/LICENSE-NODE": {
+      "sha256": "66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34",
+      "bytes": 116078,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Exact official NodeMobile v18.20.4 arm64 dependency and complete unabridged upstream component notices; replaces unknown IPA-derived runtime",
+      "owner": "90AEA6B8/CF4F20EF",
+      "origin": "Official nodejs-mobile v18.20.4 release asset and source commit 959b6e8637c86fb1f63f1aaf72adc86c7e8c335d"
+    },
+    "Build/ReadccUnified/Film/NodeMobile.framework/Modules/module.modulemap": {
+      "sha256": "1881c364968758855f06eb15dd937d2572bc664f10b018b36955e6c3d8bdee55",
+      "bytes": 101,
+      "mode": 420,
+      "category": "film",
+      "reason": "Existing arm64 CatVod runtime payload; downstream strips Mach-O signature before unsigned conveyance",
+      "owner": "A47F4C8A",
+      "origin": "local readcc-build51.ipa:Payload/YueduReader.app/Frameworks/NodeMobile.framework/Modules/module.modulemap"
+    },
+    "Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile": {
+      "sha256": "ce90de875343c8e956e7927cfb40fd51acc63a43e434e4d996ea421718c3d870",
+      "bytes": 54959120,
+      "mode": 493,
+      "category": "film",
+      "reason": "Exact official NodeMobile v18.20.4 arm64 dependency and complete unabridged upstream component notices; replaces unknown IPA-derived runtime",
+      "owner": "90AEA6B8/CF4F20EF",
+      "origin": "Official nodejs-mobile v18.20.4 release asset and source commit 959b6e8637c86fb1f63f1aaf72adc86c7e8c335d"
+    },
+    "Build/ReadccUnified/Film/PROVENANCE.json": {
+      "sha256": "11c26ebc0be804419dd557e3c662c4f69e78b77ae9bc7d8f8a36071ce0ee1a66",
+      "bytes": 3450,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Exact binary transformation and input provenance; no legal/native pass claim",
+      "owner": "A47F4C8A",
+      "origin": "Readcc film implementation source ledger"
+    },
+    "Build/ReadccUnified/Film/README.md": {
+      "sha256": "54a55fbaee39cc4c6122076a1d6fa26634cbc7acae5e84a4a8711cc44c18d83e",
+      "bytes": 1809,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Exact official NodeMobile v18.20.4 arm64 dependency and complete unabridged upstream component notices; replaces unknown IPA-derived runtime",
+      "owner": "90AEA6B8/CF4F20EF",
+      "origin": "Official nodejs-mobile v18.20.4 release asset and source commit 959b6e8637c86fb1f63f1aaf72adc86c7e8c335d"
+    },
+    "Build/ReadccUnified/SOURCE_REVIEW.json": {
+      "sha256": "aa10a25460e6d4f27453c74c9dd544ebbc5cfcf27dd7d7289d08747d5dd3d86b",
+      "bytes": 3685,
+      "mode": 420,
+      "category": "provenance",
+      "reason": "Main-reviewed unified distribution/provenance and explicit film ownership regression; no native PASS inference",
+      "owner": "CF4F20EF",
+      "origin": "Main source edits and exact evidence ledger"
+    },
+    "COMBINED_DISTRIBUTION.md": {
+      "sha256": "942965e1db863cc059af3c70ecacd98ce613308dac1c5005406c8d557affcb37",
+      "bytes": 6096,
+      "mode": 420,
+      "category": "license",
+      "reason": "Main-reviewed unified distribution/provenance and explicit film ownership regression; no native PASS inference",
+      "owner": "CF4F20EF",
+      "origin": "Main source edits and exact evidence ledger"
+    },
+    "COMBINED_SOURCE_SCOPE.md": {
+      "sha256": "d993efcc35e4ac6a0b71d5eacc0500c04d6e3c434ff2d7196504d0d7ca31ee85",
+      "bytes": 49275,
+      "mode": 420,
+      "category": "license",
+      "reason": "Generated explicit path/ownership scope; own hash sealed externally by final manifest",
+      "owner": "CF4F20EF",
+      "origin": "finalize_unified_manifest.py"
+    },
+    "Modules/Core/Video/VideoChapterLink.swift": {
+      "sha256": "ef0c488305902201b054cd035e376dd300426a814b818a62e43e7530eea36744",
+      "bytes": 11448,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Core/Video/VideoChapterLink.swift"
+    },
+    "Modules/Features/CatVod/CatVodMoviePage.swift": {
+      "sha256": "ee99f7052bd66357dca0b471fb7ce2999c8679a26fcc99f300af35e1e8f122cd",
+      "bytes": 3136,
+      "mode": 420,
+      "category": "film",
+      "reason": "Complete film-only source/catalog/detail/episode/player path; no upstream branded assets",
+      "owner": "A47F4C8A",
+      "origin": "Original Readcc integration over pinned CatVod models"
+    },
+    "Modules/Features/CatVod/FilmCatalogView.swift": {
+      "sha256": "a75a5b26e4730b683ea44a75b4597d0dd9be99b9e7149347246a7c4aa410ef69",
+      "bytes": 4736,
+      "mode": 420,
+      "category": "film",
+      "reason": "Complete film-only source/catalog/detail/episode/player path; no upstream branded assets",
+      "owner": "A47F4C8A",
+      "origin": "Original Readcc integration over pinned CatVod models"
+    },
+    "Modules/Features/CatVod/FilmHubRootView.swift": {
+      "sha256": "7e8261c37e51fb39638ae9eefc6848d45e5bd6e8041c3170a80e76c9c948ca7b",
+      "bytes": 4316,
+      "mode": 420,
+      "category": "film",
+      "reason": "Complete film-only source/catalog/detail/episode/player path; no upstream branded assets",
+      "owner": "A47F4C8A",
+      "origin": "Original Readcc integration over pinned CatVod models"
+    },
+    "Modules/Features/CatVod/FilmPlayerView.swift": {
+      "sha256": "4529a31cb8adacf0e14cf3ace87396cb5a8cdf4fc2266fcffd637aeaa0184f57",
+      "bytes": 3960,
+      "mode": 420,
+      "category": "film",
+      "reason": "Complete film-only source/catalog/detail/episode/player path; no upstream branded assets",
+      "owner": "A47F4C8A",
+      "origin": "Original Readcc integration over pinned CatVod models"
+    },
+    "Modules/Features/CatVod/YingxiaCatVodPlaybackSession.swift": {
+      "sha256": "7a025db805b89c05a3e2b3e8aa4de4dccbcfe81e97bb387b901ca934ba3c7f2e",
+      "bytes": 5473,
+      "mode": 420,
+      "category": "film",
+      "reason": "Complete film-only source/catalog/detail/episode/player path; no upstream branded assets",
+      "owner": "A47F4C8A",
+      "origin": "Original Readcc integration over pinned CatVod models"
+    },
+    "Modules/Features/Music/CodaMusicDestination.swift": {
+      "sha256": "8b8f6f67b8d99d1441ba8031b2d93b6a8142c8856a309dcbd82eda46e8e1a9cb",
+      "bytes": 2382,
+      "mode": 420,
+      "category": "integration",
+      "reason": "Coda/TTS/short-drama takeover closes film; music packages untouched",
+      "owner": "A47F4C8A",
+      "origin": "Existing Coda host extension"
+    },
+    "Modules/Features/Music/MediaHubKind.swift": {
+      "sha256": "5f12898a3ec5202eb26cfffab3cbdd24ee4bbe3c9984e402976350e11e16cf73",
+      "bytes": 1589,
+      "mode": 420,
+      "category": "integration",
+      "reason": "Retain music and independent short drama; add film to home/library quick menus",
+      "owner": "A47F4C8A",
+      "origin": "unified destination extension"
+    },
+    "Modules/Features/Music/MediaHubRootView.swift": {
+      "sha256": "605672e83aaf70a560240db230d215adf64d5a0497c5dd3ffef51e9a0f6a757c",
+      "bytes": 1615,
+      "mode": 420,
+      "category": "integration",
+      "reason": "Existing navigation owner remains unchanged",
+      "owner": "A47F4C8A",
+      "origin": "unified root destination extension"
+    },
+    "Modules/Features/Reader/Video/KSVideoSurface.swift": {
+      "sha256": "dc8a50667ab43a5e90daeefccf7a674de8e71a3c39ddb0addd6d126ace53e2b9",
+      "bytes": 1567,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Features/Reader/Video/KSVideoSurface.swift"
+    },
+    "Modules/Features/Reader/Video/NativeKSVideoKernel.swift": {
+      "sha256": "2cfba703e40035db0f2fa03046659861073416aa848da98718507b1609941872",
+      "bytes": 8069,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Features/Reader/Video/NativeKSVideoKernel.swift"
+    },
+    "Modules/Features/Reader/Video/VideoPlaybackController.swift": {
+      "sha256": "cc55d706b4e24228cc260c088f2ebe96163481b639c7cd218f288fada4869489",
+      "bytes": 29066,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Features/Reader/Video/VideoPlaybackController.swift"
+    },
+    "Modules/Features/Reader/Video/VideoPlayerView.swift": {
+      "sha256": "0af847c18e69336b49e473b2a507b4b680a2816c1d8220a892ab9c14a5676738",
+      "bytes": 27341,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Features/Reader/Video/VideoPlayerView.swift"
+    },
+    "Modules/Features/Reader/Video/YingxiaReadccSubtitleInfo.swift": {
+      "sha256": "826d1da4ec49062ee95725ae01da472b98badf62e73e6a717be788b5e71f099e",
+      "bytes": 764,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Features/Reader/Video/YingxiaReadccSubtitleInfo.swift"
+    },
+    "Modules/Services/CatVod/CatVodCatalog.swift": {
+      "sha256": "266174814213968a7de609ba358d357cdab52ede7dadb81ebf52d77ebdd37935",
+      "bytes": 7922,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/CatVod/CatVodCatalog.swift"
+    },
+    "Modules/Services/CatVod/CatVodContent.swift": {
+      "sha256": "faf8806b62c0dec8cdf6366524143831ef95ef05b9331f3b66ef75fe9549ab77",
+      "bytes": 22880,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/CatVod/CatVodContent.swift"
+    },
+    "Modules/Services/CatVod/CatVodHostScript.swift": {
+      "sha256": "b72047a16c618769122d371bb5ba853372c0562f665bf9c1af6ba62544442430",
+      "bytes": 18154,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/CatVod/CatVodHostScript.swift"
+    },
+    "Modules/Services/CatVod/CatVodRuntime.swift": {
+      "sha256": "9348974cad665427e6775bd2d66f9c576d6b43a8ad70167fad2ffcb815a5544b",
+      "bytes": 19051,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/CatVod/CatVodRuntime.swift"
+    },
+    "Modules/Services/CatVod/MediaHubLibrary.swift": {
+      "sha256": "9bf1d348385b09a904145e4bde22d8b8d706d50e1f2a1b188b2357ecbd31c853",
+      "bytes": 8435,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/CatVod/MediaHubLibrary.swift"
+    },
+    "Modules/Services/CatVod/MediaPreferences.swift": {
+      "sha256": "5995a6f66c33bdc3e43c1149e2d7554d40cb3622703484cddfcb06af3171b25d",
+      "bytes": 6760,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/CatVod/MediaPreferences.swift"
+    },
+    "Modules/Services/Md5Sources/Md5Source.swift": {
+      "sha256": "8f3161a5bb4e1769c669d80c166d9cde4cf8ae9c7143633885aee33ca688b21a",
+      "bytes": 6730,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/Md5Sources/Md5Source.swift"
+    },
+    "Modules/Services/Md5Sources/Md5SourceImportModel.swift": {
+      "sha256": "90f4f027729ad3ab4aa588126ed21df9dc7501838a10921a75a8867d883861fb",
+      "bytes": 7190,
+      "mode": 420,
+      "category": "film",
+      "reason": "Minimal CatVod production dependency import; old source unchanged",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Modules/Services/Md5Sources/Md5SourceImportModel.swift"
+    },
+    "Packages/CodaMusic/Package.swift": {
+      "sha256": "7353ff4699de392b6dec97a182c0078d9fef97b947e1b4c7a60b0d14d6167f34",
+      "bytes": 1464,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/API/PlatformMusicAPI.swift": {
+      "sha256": "9173e087abfc4895bafeb043b632869ad4d7aa5551951449cba9d56afb179cff",
+      "bytes": 90729,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "历史Collections/PlaylistDetail依赖providerArtist/providerPlaylist/restore/routeID",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/API/Providers/ProviderModels.swift": {
+      "sha256": "a3af2bd3688122e3f787f16188aebe500ce04467246c4784ba4ff5136537da39",
+      "bytes": 13806,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "历史PlatformMusicAPI及Collections依赖ProviderPlaylist.isChart",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomSourceStore.swift": {
+      "sha256": "ff026efcc6ad3d87f54e1896e0053bc5dd25bbc265400764e5d3441230a999b0",
+      "bytes": 5324,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "原86媒体库:207/221调用scriptURL；HEAD未定义",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaCustomSourceRuntime.swift": {
+      "sha256": "28622ba92ac3d81b0e0bef26fb11417e829dd88f84004c5fdfc2c4110ef9eea7",
+      "bytes": 5369,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaLibrary.swift": {
+      "sha256": "4d3281e799d4fe3435de6479b6d25c00761b1948c228d0d978bd7e3e78986afa",
+      "bytes": 35157,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaStore.swift": {
+      "sha256": "67a68e891634c3350211157e84532f8430b92ac81ba6ad63709dbf4f00b22c00",
+      "bytes": 31604,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "原86媒体库:200/213/222需要remoteScriptDownloadLimit、bindSourceURL、refreshSource",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaLXImportValidation.swift": {
+      "sha256": "66ef25bf013e98b9062f3de0382b6895b9f9c8a10c2c503f6816f769636e9704",
+      "bytes": 6310,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "上述历史DeviceMediaStore.validateScript调用新验证器",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift": {
+      "sha256": "9abc0e59a266bf7e61f1773c81b9312823cccec7bd783a6fd69eb8d6578d6fb1",
+      "bytes": 9122,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "原86Runtime:55需要perform(...timeout:)；HEAD无timeout参数",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaScriptHTTPResponse.swift": {
+      "sha256": "84b0c040e896a46066bdaa6af0890f88c89bbd4f0756fc0e6bd409fb1010e0f4",
+      "bytes": 9130,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "历史PinnedHTTP使用CodaScriptHTTPResponse.Stream",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceCryptoBudget.swift": {
+      "sha256": "9b668d566ce9b7f0fab0e10d8f58b71adec34978c8a83965578f1086652cc82c",
+      "bytes": 1025,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceNetworkPolicy.swift": {
+      "sha256": "6b87673b349b939498de62aa9d66a4c4704796c7c794d63bdf68edd26182712d",
+      "bytes": 6991,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "历史PinnedHTTP需allowedRequestURL/allowedRequestMethod/requestMethodAllowsBody/validateRequestHeaders",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/LocalMusicLibrary.swift": {
+      "sha256": "b6591d1d3cfa92981104833c68922417fb77e4c375467ea89642f97b8b9c0f46",
+      "bytes": 29199,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "历史LibraryView/Collections依赖favoriteArtists/favoritePlaylists及收藏实体方法",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/SettingsManager.swift": {
+      "sha256": "57a373b1ea1af87070da0c7a24acdb56bf9b6bb0d48a392559347fd0ba79cb98",
+      "bytes": 15874,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "原86媒体库:32调用迁移方法；HEAD无此方法",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/DesignSystem/ButtonStyles.swift": {
+      "sha256": "0430b81995b24896ac8f40b9b417f46f8fcd935db0bd1e23ccecb1fada583a8e",
+      "bytes": 8793,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "历史本机详情调用codaTouchTarget；HEAD未定义",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalPlaylistDetailView.swift": {
+      "sha256": "b8d69f7b9bf181a16acadc8d194af164d1dc8db2f4c4f996daa85f036ec51ad6",
+      "bytes": 17983,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "确认过的系统返回及固定工具条，取消自定义pop挂载",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Detail/PlaylistDetailView.swift": {
+      "sha256": "8ebbc9cbedc5360d3d9bea977b89a0496359294559cdef27fad072e7ecc4e467",
+      "bytes": 19845,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "确认过的在线歌单取消自定义pop挂载",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Navigation.swift": {
+      "sha256": "c3ec11eacd7cc020416b9946864fb3078ab3f5fa87b5a4a2df62a9ce4687598d",
+      "bytes": 20651,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "确认过的绑定path/localCollection及系统Back路由",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/CodaCustomSourceSection.swift": {
+      "sha256": "f3457e44482af07be2b74310d8219ea492883979571aa2937bcd2ab733310dd9",
+      "bytes": 13772,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/CustomSourcesSection.swift": {
+      "sha256": "2feed5784fd503b7d6f4fa989eef39c28480bded361db88bb40d9344543e2758",
+      "bytes": 6326,
+      "mode": 420,
+      "category": "required-music-prerequisite",
+      "reason": "原86设置Section:45/99/104需要beginLinkImport、beginBinding、refresh",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/IDJMusicSourcesSettingsView.swift": {
+      "sha256": "c337c2ea352437d17c762e950c4461c659af9776c676da6c67bcd921492b1419",
+      "bytes": 5064,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift": {
+      "sha256": "65d187b3a741faff2f769819964e47ae53a5f198e5a832001429d674eab42776",
+      "bytes": 29566,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "确认过的NavigationLink(value:)本机收藏路径",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift": {
+      "sha256": "4bea6af186ece28e6305d86f358196ed282861087b18126dd0a125f513ada339",
+      "bytes": 8499,
+      "mode": 420,
+      "category": "required-navigation-fix",
+      "reason": "Navigation/LibraryView/PlaylistDetail依赖ProviderSaved*、LocalEntityFavoriteButton及本机实体类型",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
+      "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b",
+      "bytes": 5314,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/README.md": {
+      "sha256": "fede19ac811f42e6bbe30d8c559bad6ea0c6d294d5597c2e339e3eec3af57a64",
+      "bytes": 9527,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/iDuanJu-8c7bea88/PROVENANCE.json": {
+      "sha256": "e7b9e7f6615463c0c026f86edac37c13697e9d27dd92bd85efe8473452154fb5",
+      "bytes": 5669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/iDuanJu-8c7bea88/README.md": {
+      "sha256": "b3945063031686e3fcb3741020e7b5f32168550fcdb2137ffeb338fbc6e4d99d",
+      "bytes": 2484,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/iDuanJu-8c7bea88/UPSTREAM-LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/iDuanJu-8c7bea88/UPSTREAM-README.md": {
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Sources/Coda/Resources/CodaLegal/ThirdPartyNotices/iDuanJu-8c7bea88/UPSTREAM-THIRD_PARTY_NOTICES.md": {
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/Tests/CodaCoreTests/CodaLXBridgeCompletionTests.swift": {
+      "sha256": "5741d776d03db9d562ec3b3f2633b9551b95fdb85b2d1d3e11176bb99a5c68d6",
+      "bytes": 10524,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/ThirdPartyNotices/README.md": {
+      "sha256": "fede19ac811f42e6bbe30d8c559bad6ea0c6d294d5597c2e339e3eec3af57a64",
+      "bytes": 9527,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/ThirdPartyNotices/iDuanJu-8c7bea88/PROVENANCE.json": {
+      "sha256": "e7b9e7f6615463c0c026f86edac37c13697e9d27dd92bd85efe8473452154fb5",
+      "bytes": 5669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/ThirdPartyNotices/iDuanJu-8c7bea88/README.md": {
+      "sha256": "b3945063031686e3fcb3741020e7b5f32168550fcdb2137ffeb338fbc6e4d99d",
+      "bytes": 2484,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/ThirdPartyNotices/iDuanJu-8c7bea88/UPSTREAM-LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/ThirdPartyNotices/iDuanJu-8c7bea88/UPSTREAM-README.md": {
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/CodaMusic/ThirdPartyNotices/iDuanJu-8c7bea88/UPSTREAM-THIRD_PARTY_NOTICES.md": {
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/PROVENANCE.json": {
+      "sha256": "e7b9e7f6615463c0c026f86edac37c13697e9d27dd92bd85efe8473452154fb5",
+      "bytes": 5669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Package.swift": {
+      "sha256": "30868a0d492b408890327a9d4e155a59b4b8a2a4ea65a0e15d7c09ebb4bc7fab",
+      "bytes": 722,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/IDJBoundedZlib.swift": {
+      "sha256": "6443a7d891174f0c2b0f46c35d2cf583df882f5d08ddbb294d86cde8a8b5218f",
+      "bytes": 3191,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/IDJCrypto.swift": {
+      "sha256": "2fb20658a3cdc94a20a4a224b5ce5c5cc77d5a3c56153f0fbef0e1aa315b72a3",
+      "bytes": 9488,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/IDJEngine.swift": {
+      "sha256": "9b820136b5e85f816e634c79ca573e9bd400444a59df775235e1a6945461c468",
+      "bytes": 7959,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/IDJHostBridge.swift": {
+      "sha256": "c347ccb56a0de67e243d4155a92ea638372a6ff24b2d86cc10e22c5eab572c6c",
+      "bytes": 9116,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/IDJSourceRuntime.swift": {
+      "sha256": "77140accc03b5a5c831722a4f849cf68398296bd2447d2067a92c217e1353b84",
+      "bytes": 7722,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/Resources/CodaCompatibility.js": {
+      "sha256": "966bc85fdabe2618f68048ff6a22f70bf0ecc6d21325cdd2f15fd462d4c0182f",
+      "bytes": 3536,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Sources/IDJMusicSources/Resources/LXBootstrap.js": {
+      "sha256": "3f9eedc119089651a79c7d54d66c96b01aeb392c09359267fd4aba09960a154d",
+      "bytes": 14596,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/THIRD_PARTY_NOTICES.md": {
+      "sha256": "b3945063031686e3fcb3741020e7b5f32168550fcdb2137ffeb338fbc6e4d99d",
+      "bytes": 2484,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/Tests/IDJMusicSourcesTests/IDJSourceRuntimeTests.swift": {
+      "sha256": "7f510355ba6837df88a215fb13b2ff2fdaeda02551102a12691e54dc71fe4d9e",
+      "bytes": 2165,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/UPSTREAM_QUICKJS.patch": {
+      "sha256": "dc01606fde3e0600220ed3c1f399950cf96a9ff7aab1c5931abb9f15a6f18abe",
+      "bytes": 4038,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/LICENSE-quickjs-ng.txt": {
+      "sha256": "98de27cc1e8c21a61cb242021aeb5b3711d694fab59fd75ad5b84c36b2c86b7e",
+      "bytes": 1212,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Package.swift": {
+      "sha256": "14b8014e5bc391097cc6f5a634dedbe3dbf814b7276413177971d5cc1a7dd1a4",
+      "bytes": 819,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/README.md": {
+      "sha256": "47d19618eb67a795fa3774c5cd5b55a5d2e6243e2c88a988d8ac7db00b98e86d",
+      "bytes": 1163,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/builtin-array-fromasync.h": {
+      "sha256": "f2034633cb7ea13b1d52eac50776d14dcc37c50fd46bfaa2efad44904b957520",
+      "bytes": 5260,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/cutils.c": {
+      "sha256": "7d9f51469daeba039562a48e134a00403be51ea858d0bd98a5b0e7f64f3ed3d4",
+      "bytes": 42476,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/cutils.h": {
+      "sha256": "5f2cbc57b1c7a734a13b4007df840d99a9b4fb0f16ecb245c8ff497d392076f8",
+      "bytes": 16218,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/dirent_compat.h": {
+      "sha256": "1df2a28f2d830c6840c41f19a4aed96ec082e45f7ceb89dc9c497c0ef92699c5",
+      "bytes": 26912,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/idj_sandbox.c": {
+      "sha256": "d48ce6ba4002d33c2a12f511d7a14447b583ed35062cb83552ef116279f49c8b",
+      "bytes": 22228,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/include/idj_sandbox.h": {
+      "sha256": "95dccd76e6d65b91a906cd8600f3a85abcf711cb609a990a70c2f51563f08593",
+      "bytes": 3669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/libregexp-opcode.h": {
+      "sha256": "c5ee518885eb6e720537b6df5565ddc2bcaadbda512f3fc072adc96fb24a7648",
+      "bytes": 2287,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/libregexp.c": {
+      "sha256": "6a9e9fbd27e98900937ef1334380d416bc00e6deed49156540d79c7b20247f28",
+      "bytes": 86880,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/libregexp.h": {
+      "sha256": "d71f4fef315669351e3b66d06d326d1df1d4c46cc10bb10370219e74cd5f9015",
+      "bytes": 3386,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/libunicode-table.h": {
+      "sha256": "edf404e2092c680b6bc88835db79a5834f688be6b6c5d1c1b91da9ecf29deba9",
+      "bytes": 226662,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/libunicode.c": {
+      "sha256": "97eb7dff52a8984e68636b103e0f0238b889931681b8beb9e7b152a5a1633a02",
+      "bytes": 51154,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/libunicode.h": {
+      "sha256": "70f9f38b1cd10186d22e30d5f604465f4747662701f3310e089e5749060f4d4f",
+      "bytes": 3776,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/list.h": {
+      "sha256": "cb6e24e8ee54bccdd66234fe54cd702d1160b9841db2b9b9adeb5003afe301d5",
+      "bytes": 3177,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/quickjs-atom.h": {
+      "sha256": "fb19582f01f30983511591058f0075634dfea70125edbb28ce80ba16deaa1f9a",
+      "bytes": 7695,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/quickjs-c-atomics.h": {
+      "sha256": "29883c742a5c512278fce54d19b1b9af949006e1d7dfc9ffa2e0946b184d8c5c",
+      "bytes": 2305,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/quickjs-opcode.h": {
+      "sha256": "c246039c7b0db92fe37f5eac3764368d4e9d51cae35ccc0c611e175952966375",
+      "bytes": 15663,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/quickjs.c": {
+      "sha256": "c9dcb1de0f977c329fe69fd716d49df30552958d4abb8289faa1df37d8dc8378",
+      "bytes": 1885714,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/quickjs.h": {
+      "sha256": "fef1e155a7e9bbdda23c2ec911f2336885a399b381702b51a8863b3a24bc6bc3",
+      "bytes": 55258,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/xsum.c": {
+      "sha256": "cb53ef5bc45bbf3d9eb11b5eb61c23b5a915c0f2f8b6f35570272678cdbf8ab7",
+      "bytes": 33853,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/Packages/QuickJS/Sources/CQuickJS/xsum.h": {
+      "sha256": "1f846ed3065c4f712d14e687fb0823606661da68db7cd58bfc561902cf187bb6",
+      "bytes": 5291,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/README.md": {
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/STV/Music/MusicLXSource.swift": {
+      "sha256": "46174b9bbd0fec454ce7f206dc21cb679f11d5fb0408b3a8116285ea0b91b465",
+      "bytes": 54115,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/STV/Music/MusicSecondaryViews.swift": {
+      "sha256": "2a74748fab9d8c7b9dabe6f49e6f6b8987bcd83c25840eb827a2d17fa956a476",
+      "bytes": 64421,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/STV/Plugins/PluginCrypto.swift": {
+      "sha256": "0de49820f79d164677804294845350b7fc2fe1b6896372ae054c3a1579cac870",
+      "bytes": 11281,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJMusicSources/originals/THIRD_PARTY_NOTICES.md": {
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/NOTICE.md": {
+      "sha256": "ad24bff167270919704280d38e7fc5092e79c8de71c33d6537a266668f33e3ce",
+      "bytes": 4377,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/PROVENANCE.json": {
+      "sha256": "d131fa7051dda51510bed13b3f48d4edce474b4786570691e01dc1bce4cfc701",
+      "bytes": 89141,
+      "mode": 420,
+      "category": "provenance",
+      "reason": "Main-reviewed unified distribution/provenance and explicit film ownership regression; no native PASS inference",
+      "owner": "CF4F20EF",
+      "origin": "Main source edits and exact evidence ledger"
+    },
+    "Packages/IDJShortDrama/Package.swift": {
+      "sha256": "cd05e919f05fb2995cfb2290590ec10967d202db23608cebca214aa6274d1d8d",
+      "bytes": 615,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDBuiltinVideo.swift": {
+      "sha256": "35ebd3be67e0ab12aebed3eb3f23c4904141f86f639952c6c3cefae2da6994be",
+      "bytes": 8631,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDCMS.swift": {
+      "sha256": "1b588455d204d6593646bd68d81df1e6945cd640a3ef5768d594f5d6b5ace999",
+      "bytes": 7905,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDContentFilter.swift": {
+      "sha256": "85a00020a22fb5d124cc050c520d3b01ffc2b91132f0bc5f79b5ed3cce77fc72",
+      "bytes": 3535,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDHTML.swift": {
+      "sha256": "bfeec29d303bcac825e38049227274e344076bf783216f5393e8dff6455dfc0a",
+      "bytes": 1987,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDHTTPWire.swift": {
+      "sha256": "65e585f25cbdc767b8c7b7c6785383a851ab9db7acc573e5c277d9d41c888d1c",
+      "bytes": 4431,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDHostCodec.swift": {
+      "sha256": "45b57cb55d32e4efa10b92937b98f42bfb23c19d53a2fc27ba69b7121645bcb3",
+      "bytes": 2833,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDImporter.swift": {
+      "sha256": "0207d77ffa2aba3c54d390df88e43b6bfa62c808494cfd932b145a033a93c2bd",
+      "bytes": 13294,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDModels.swift": {
+      "sha256": "17f25a7bb0d0312cff456b4266db0e60c96a7f2fe0db6019f9d8d2c43ef062d6",
+      "bytes": 5884,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDNetworking.swift": {
+      "sha256": "9f1a1c8ee63ef0e6b0ad596d067571af41b3a2bbd58eeafa3face62bee6b5de9",
+      "bytes": 6242,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPersistence.swift": {
+      "sha256": "cf97ce9a04e2dd74914ee31989b6bf304ac26e35f4e1ba1682ea389b3fe2fcbf",
+      "bytes": 1683,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPinnedHTTP.swift": {
+      "sha256": "ebd14e30576177291f4db5e9d047214dfbbe7576b4a61cb8d9260beaf63d7ce4",
+      "bytes": 6232,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPluginPrelude.swift": {
+      "sha256": "6d3c03b5dc2828f6254bad50a18c5b342f9f703c74a0537250431c5712fa4de6",
+      "bytes": 4766,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPluginProvider.swift": {
+      "sha256": "dd3b7145fd5af6d23c078b0410f29e8daddb479eb79fdec30656fe719a59d3a5",
+      "bytes": 5031,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPluginRuntime.swift": {
+      "sha256": "7ad63bcee6c7ed9646860fb45bdea0ebaef9af0616e55f6e56e720a1beb48edf",
+      "bytes": 12305,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDPolicy.swift": {
+      "sha256": "6febba38ccfb708173d34c6b545249e4cac0931f597a9f6d3ff8f4d4146b2456",
+      "bytes": 5756,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDStore.swift": {
+      "sha256": "267bc0394ff9a11c40cf107a73ad6f350ea7fa7b44975ec6822d1e4b018b8ffd",
+      "bytes": 23548,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDTVBoxBootstrap.swift": {
+      "sha256": "bc7ac4b40951377f7ef75d58d31c895203a37eeb0828d41af9eed1c728a94307",
+      "bytes": 32700,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDTVBoxEngine.swift": {
+      "sha256": "5330204e67a9c6b4106366d72af76030e028d54a32a701f4f9f245ddda154546",
+      "bytes": 8804,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDTVBoxProvider.swift": {
+      "sha256": "fae249d97c3565c5252122791bd5322537a136f5a291dc1ec821cff9fa992569",
+      "bytes": 3081,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Core/SDVideoManifest.swift": {
+      "sha256": "3fda25ff01673263e693b1a73c97997e16ed02f731c1ace991918407d2bd3dca",
+      "bytes": 6452,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Resources/GPL-3.0.txt": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Resources/MPL-2.0.txt": {
+      "sha256": "68af3e43b43ba3ab70449bc2ea2de389796c3e7cb9b870b9eb58a62ea2a6bab0",
+      "bytes": 16725,
+      "mode": 420,
+      "category": "license",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Resources/NOTICE.md": {
+      "sha256": "ad24bff167270919704280d38e7fc5092e79c8de71c33d6537a266668f33e3ce",
+      "bytes": 4377,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/Resources/PROVENANCE.json": {
+      "sha256": "d131fa7051dda51510bed13b3f48d4edce474b4786570691e01dc1bce4cfc701",
+      "bytes": 89141,
+      "mode": 420,
+      "category": "provenance",
+      "reason": "Main-reviewed unified distribution/provenance and explicit film ownership regression; no native PASS inference",
+      "owner": "CF4F20EF",
+      "origin": "Main source edits and exact evidence ledger"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/IDJShortDramaAudioHost.swift": {
+      "sha256": "297b7aa5c64c56f2a3b6567b481350edfece07839fcc0597663337c7fbd711c1",
+      "bytes": 1652,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/IDJShortDramaView.swift": {
+      "sha256": "d28b0fbba5298b919c4fd27996bd6540de71c80f9c5a70dba0755b0a9059adca",
+      "bytes": 10020,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDCheckedMediaPolicy.swift": {
+      "sha256": "eae9102f6d9a0ad2e8542216320e44c31e6733e550a2edf6d118f9127dbd7984",
+      "bytes": 8953,
+      "mode": 420,
+      "category": "test",
+      "reason": "HLS VOD 子 URI重写和Range边界策略。",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDCoverView.swift": {
+      "sha256": "44e2e0af64d932f784fa1634f6cf1ad93f9ec0e483fb16b4bc989c63021a18ba",
+      "bytes": 3621,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDDetailView.swift": {
+      "sha256": "8a6045912532801d08339554e77c70ca4c247b760e48b1945323b25b6a6e2f45",
+      "bytes": 14507,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Preserve upstream grants and actual per-file attribution; not a legal certification",
+      "owner": "90AEA6B8",
+      "origin": "LICENSE_CORRECTION.json"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDMediaAssetSession.swift": {
+      "sha256": "6097a92d5649d1f69dc8a371fbcd18b8e7ab1a56c85936e236cdf847a3f945e1",
+      "bytes": 14493,
+      "mode": 420,
+      "category": "test",
+      "reason": "独立 AVAssetResourceLoader，以 session bound local URL 阻断 direct remote media。",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDPlayback.swift": {
+      "sha256": "8a42e364044adb0369192ec88119bb9c4825ec389b33bd3f13d854488b751a2b",
+      "bytes": 15628,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "播放器改用受控资源Session，stop/revoke 同步取消加载器。",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDSourceViews.swift": {
+      "sha256": "19ec8ecac2221faf6f8d0fb8febe7b7b3371eca6c72c4d4446f6cf6a6de4cecb",
+      "bytes": 14394,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDUIComponents.swift": {
+      "sha256": "1cc4a7ad52990d85cc00a0ebbdc887e4d1dadcbc356c2ccd35696b243cf48112",
+      "bytes": 2127,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/README.md": {
+      "sha256": "59cc4fd5645affb7f74d771476b449f5ca0b1779891d8525ccb3441be7b59f3d",
+      "bytes": 309,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/cms-detail.json": {
+      "sha256": "c343f9d383804bd88427e3073cfcd36d901f1a330f8137f42d0fcc29e531a04c",
+      "bytes": 501,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/cms-import.json": {
+      "sha256": "71b23eae35172e47785369bf9e133f53663d70f5903994b2aeca7f13dccb6e2d",
+      "bytes": 409,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/cms-list-page1.json": {
+      "sha256": "8781bf6ecf831b5fe5dc3b79253a2191b0f8ae2c12fa3955e3524dd8a49fac39",
+      "bytes": 297,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/cms-list-page2.json": {
+      "sha256": "d48f906276b92f0bc872003388d0055b8d4cce5e844507271cce74420cd4d862",
+      "bytes": 219,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/cms-rss.xml": {
+      "sha256": "d7a292770b63dd2f8a2140c64e839aa03a722fa9f6772735e8c40d2af0da4d25",
+      "bytes": 369,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/Fixtures/video.idjplugin": {
+      "sha256": "5d86635623ebc01fb9ae290f5ef4aaab58fc267f801fe3a31f5d3c07361ff669",
+      "bytes": 1669,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDMediaLoaderTests.swift": {
+      "sha256": "a5f5be20f61dc93bfa7f67428a568e8daab140b6982b8894c86cd9a847bef2bd",
+      "bytes": 5049,
+      "mode": 420,
+      "category": "test",
+      "reason": "公共合成HLS/key/range fail-closed XCTest 源，不含真实媒体。",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDPolicyTests.swift": {
+      "sha256": "6656bb325dc3f6804bb7eae48f9128becd521bbadbed2a7a12f932e079a04199",
+      "bytes": 6291,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDStoreTests.swift": {
+      "sha256": "739003fa3b8aad7b60e09eb40587a9bf1bf658a8219110d2078fa9595a30346b",
+      "bytes": 20800,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "Packages/IDJShortDrama/UpstreamNotices/LICENSE": {
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+      "bytes": 35150,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/UpstreamNotices/README.md": {
+      "sha256": "36821e9feb67b3034ffb03104a630cb6a797ced1825d7e3e288f3ba09ba13e35",
+      "bytes": 5843,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/IDJShortDrama/UpstreamNotices/THIRD_PARTY_NOTICES.md": {
+      "sha256": "4fc5e00257dad02be4964c78e977204e2b355bb192e9ee4c20b663bdd19a5c76",
+      "bytes": 11669,
+      "mode": 420,
+      "category": "short-drama-gpl",
+      "reason": "Independent GPL video module implementation/test/notice, provisional until author review.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/KSPlayer/LICENSE": {
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "bytes": 35147,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Preserve pinned upstream license/provenance",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/LICENSE"
+    },
+    "Packages/KSPlayer/Package.swift": {
+      "sha256": "64dd5aad2aece4d8cae265c9220142544f6942d33bce598075981e8362360227",
+      "bytes": 558,
+      "mode": 420,
+      "category": "film",
+      "reason": "Deterministic local package; exact existing FFmpegKit revision; no cwd fallback",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Package.swift"
+    },
+    "Packages/KSPlayer/README.md": {
+      "sha256": "0ab9d2a2ac1b1773979af7ed7b24ddbe0a511bb8ecedf3eed5f70e2e65560386",
+      "bytes": 13059,
+      "mode": 420,
+      "category": "film-license",
+      "reason": "Preserve pinned upstream license/provenance",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/README.md"
+    },
+    "Packages/KSPlayer/Sources/DisplayCriteria/DisplayCriteria.m": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "bytes": 1,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/DisplayCriteria/DisplayCriteria.m"
+    },
+    "Packages/KSPlayer/Sources/DisplayCriteria/include/AVDisplayCriteriaKS.h": {
+      "sha256": "3e876b4b85906b324dcecaa9c2c11fe36c223997980ace08ef7fe41acbdad16f",
+      "bytes": 481,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/DisplayCriteria/include/AVDisplayCriteriaKS.h"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/KSAVPlayer.swift": {
+      "sha256": "84a853ec3726a1bb45c2bd6324c24d05807b55339a53df231e29b69bf4a1bd17",
+      "bytes": 20244,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/KSAVPlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/KSOptions.swift": {
+      "sha256": "34c828f7116d2badc967ab2fee971dd9fee8e2ea952135ffeef289ec2c455ca7",
+      "bytes": 27977,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/KSOptions.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/KSPictureInPictureController.swift": {
+      "sha256": "0d57c034c3a549b17bff64c4c66c5faebab25a7d09c754b0a039d65a85218906",
+      "bytes": 4508,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/KSPictureInPictureController.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/KSPlayerLayer.swift": {
+      "sha256": "11b28b84142c59908b1bc4f309adcf747f68115b05975be222d2b2df941c5475",
+      "bytes": 26594,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/KSPlayerLayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/KSVideoPlayer.swift": {
+      "sha256": "91c800975e8cf258e97809138a394e8987b53cbec8cbd5c59817a043e16f2177",
+      "bytes": 11946,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/KSVideoPlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/MediaPlayerProtocol.swift": {
+      "sha256": "796c245c64012ec28d7b83c9b277a4c166f8fbfb7e624f1a0e2a24d5f5a04a8c",
+      "bytes": 10369,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/MediaPlayerProtocol.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/AVPlayer/PlayerDefines.swift": {
+      "sha256": "036e26d937c709b4f0bb0132ffa7ecb1326d52615ebfc6be98130259385d2905",
+      "bytes": 10377,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/AVPlayer/PlayerDefines.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Audio/AudioPlayerView.swift": {
+      "sha256": "d4b49716f6ae79c0165a92a55e79a4e9b1feb53a0f9b2ee05848c122fcc6492c",
+      "bytes": 1383,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Audio/AudioPlayerView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Core/AppKitExtend.swift": {
+      "sha256": "722a2d8c1900849dd924361e55e8739f528ed3e2479301e5b382b57631dcc59c",
+      "bytes": 15788,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Core/AppKitExtend.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Core/PlayerToolBar.swift": {
+      "sha256": "c10a908a039d1dcd1129db65c8efaa057299ee89cb38e339a80f4d5973ba7134",
+      "bytes": 12068,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Core/PlayerToolBar.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Core/PlayerView.swift": {
+      "sha256": "bbd9860005485b05e9e72fca289088b538f0ef95662ecddf5d8e2e6ed01e09de",
+      "bytes": 6277,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Core/PlayerView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Core/UIKitExtend.swift": {
+      "sha256": "7beb69c152b450cb0f3e782bca4d54aa74b2dd08e21eafabb86648641d2e8d8e",
+      "bytes": 6277,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Core/UIKitExtend.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Core/UXKit.swift": {
+      "sha256": "12c05ffc91d096f2c3bf9da86d256ab84a265a57aeb63ab082fdbb41fa662d6a",
+      "bytes": 892,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Core/UXKit.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Core/Utility.swift": {
+      "sha256": "420e3f52797e4c28b223444d9b517a52c751a84d0ac1a985343107f704d5ff16",
+      "bytes": 27746,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Core/Utility.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/AVFFmpegExtension.swift": {
+      "sha256": "8c48d735cb0f09df765d9ea3fbce30eeea0df30bcf8b3b0f840c007f19b32d82",
+      "bytes": 23776,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/AVFFmpegExtension.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/AVFoundationExtension.swift": {
+      "sha256": "9c02b259df01b1c0201f8f66dd2e7d140a00526c7d63f59623e4a9875643982d",
+      "bytes": 14623,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/AVFoundationExtension.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/AudioEnginePlayer.swift": {
+      "sha256": "b9d8d94e10631f90288f0e0e48bcb681d5ab43e06e1a566bb0213505a90b1e05",
+      "bytes": 12968,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/AudioEnginePlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/AudioGraphPlayer.swift": {
+      "sha256": "99d432315107c011cdd63c3bbaf65b8e91cdb38555000968f9461b6976f7ffad",
+      "bytes": 13389,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/AudioGraphPlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/AudioRendererPlayer.swift": {
+      "sha256": "6b65ae93425ea3c2bedb6d16e5f1fcdaffb10caab686576d78e88dc03cc9b081",
+      "bytes": 4815,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/AudioRendererPlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/AudioUnitPlayer.swift": {
+      "sha256": "fc0b4f26f14302180fe6967678192f878493b6a20947f3889cc079a13245adaf",
+      "bytes": 8094,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/AudioUnitPlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/CircularBuffer.swift": {
+      "sha256": "a900bc99dc2106cdc86f14dfd79544186b5d26613780a7df312824766c907123",
+      "bytes": 6384,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/CircularBuffer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/EmbedDataSouce.swift": {
+      "sha256": "21874efc1bf3e5d44b5c7eebb766c065741b95b7942a54e25245ea65a59a2730",
+      "bytes": 672,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/EmbedDataSouce.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/FFmpegAssetTrack.swift": {
+      "sha256": "5371a40a89bf365845ccddcdefb37f9667face5d4ebb30d33a0f1443e00c116e",
+      "bytes": 13072,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/FFmpegAssetTrack.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/FFmpegDecode.swift": {
+      "sha256": "009c3b677d56acfeb2d78eb7614e448c1e9df57370d2b65ec2593827cedea435",
+      "bytes": 12646,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/FFmpegDecode.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/Filter.swift": {
+      "sha256": "349d1dfffab84a0df1d1bcd56f65192eabe1398bcd158e957173842aa03867bf",
+      "bytes": 6728,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/Filter.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/KSMEPlayer.swift": {
+      "sha256": "55901e225901fe689948e9bdbea195145620583bac7174279e58fc7175278894",
+      "bytes": 20589,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/KSMEPlayer.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/MEPlayerItem.swift": {
+      "sha256": "c6225d164fb6ec37efd5a724896db1166eb574dfc7af0ca0c7b6ba911cee32ee",
+      "bytes": 37550,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/MEPlayerItem.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/MEPlayerItemTrack.swift": {
+      "sha256": "bff7c097e0ecc8d5e47d3c737642a8285bf2d7b2b840b53aed257f77c63bb186",
+      "bytes": 10946,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/MEPlayerItemTrack.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/MetalPlayView.swift": {
+      "sha256": "571c51b2f067406896c493e1cd349e8f933934c3fd797780ee54b11d49807ea7",
+      "bytes": 16341,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/MetalPlayView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/Model.swift": {
+      "sha256": "9931611ecf425fb573eed92de01f68ffae12fc87658e65f5a613cabc4d46231c",
+      "bytes": 17586,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/Model.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/Resample.swift": {
+      "sha256": "5946ee515124f73a039de33b1fefb967fd87f992d38b319f5a11b20e6107b27a",
+      "bytes": 16526,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/Resample.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/SubtitleDecode.swift": {
+      "sha256": "95ae5d103116bb60104ffeca8ef7927d98969108adfe8145148d7c9e3b45e9de",
+      "bytes": 5271,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/SubtitleDecode.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/ThumbnailController.swift": {
+      "sha256": "a5de1133c25bc27d69ff903aad0a7258ae906ab1ff767c9b6e1b63d0c61cfaff",
+      "bytes": 5202,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/ThumbnailController.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/MEPlayer/VideoToolboxDecode.swift": {
+      "sha256": "72e154e0d8a3150491e9d46516ddcb485a5923b9bbefc5e43b097aa3ef3e7cc4",
+      "bytes": 9990,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/MEPlayer/VideoToolboxDecode.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Metal/DisplayModel.swift": {
+      "sha256": "afd5ae5a31f62caf51d14a9e0ff4143a35df6cb6bacffef8ce3b12caf597831f",
+      "bytes": 12253,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Metal/DisplayModel.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Metal/MetalRender.swift": {
+      "sha256": "0acb3715ef9495c55be98cd02716faf4a80a1c036ff7262b404d9475ada7699f",
+      "bytes": 10795,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Metal/MetalRender.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Metal/MotionSensor.swift": {
+      "sha256": "cbd61adcabbe1cf9af537e3657935bcfef65ed70c0d4c4ebbcf1f15ef08edf12",
+      "bytes": 2813,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Metal/MotionSensor.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Metal/PixelBufferProtocol.swift": {
+      "sha256": "08982e9f25b67e7c2df20b5b6537a4608c3271c96f386f889a1de74f70153b57",
+      "bytes": 10376,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Metal/PixelBufferProtocol.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Metal/Shaders.metal": {
+      "sha256": "3263ac1ab7ce93e9fbd4cf66b12fe1862346dc5eb61f9461bbbe9e1bca5197f8",
+      "bytes": 4585,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Metal/Shaders.metal"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Metal/Transforms.swift": {
+      "sha256": "f7172c8e4f3ed6b33f660e5240f0a72ca44b1346c013f58c6aaa892808ce2624",
+      "bytes": 3264,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Metal/Transforms.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Subtitle/AudioRecognize.swift": {
+      "sha256": "622467c9621610ea7d4c82ca5dd3ae52185c1045948acd2c597cd1d7f902138e",
+      "bytes": 187,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Subtitle/AudioRecognize.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Subtitle/KSParseProtocol.swift": {
+      "sha256": "0b0dbf41ad54d205f1482402ee7030ababe45ec2bb90145d742da87daa4ffc93",
+      "bytes": 16579,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Subtitle/KSParseProtocol.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Subtitle/KSSubtitle.swift": {
+      "sha256": "e5a596428eea8ddc2835cfba4614a626ddeca3382e09c83f1e498e8fdfe7bd6b",
+      "bytes": 13003,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Subtitle/KSSubtitle.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Subtitle/SubtitleDataSouce.swift": {
+      "sha256": "68858be05f95105e3aa258bea9968d068f6f6170c390232fdf5d4eba859d7e5a",
+      "bytes": 15210,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Subtitle/SubtitleDataSouce.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/SwiftUI/AirPlayView.swift": {
+      "sha256": "46b9b0a92df7913ec32ca0c3b4e18a847e8b963ab7a2d964375e158fc7a4386d",
+      "bytes": 2126,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/SwiftUI/AirPlayView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/SwiftUI/KSVideoPlayerView.swift": {
+      "sha256": "62269128b53a90a8546638865d87b6612b8a31f36151c2e461b65e8e8dba41a6",
+      "bytes": 27804,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/SwiftUI/KSVideoPlayerView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/SwiftUI/KSVideoPlayerViewBuilder.swift": {
+      "sha256": "61fdc88eadb32316e817f8cb98dca28c847e810b00f446b109c7c628f106dfa2",
+      "bytes": 5989,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/SwiftUI/KSVideoPlayerViewBuilder.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/SwiftUI/LiveTextImage.swift": {
+      "sha256": "339b31586afd95e61254501ca591d42e40558767a478aabb5212c4f88868093d",
+      "bytes": 2623,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/SwiftUI/LiveTextImage.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/SwiftUI/Slider.swift": {
+      "sha256": "c6f5a766e86d3400b355d949e90a1a8b0fa17dc140f34c427ca1e7f2c03a5c1f",
+      "bytes": 6351,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/SwiftUI/Slider.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/BrightnessVolume.swift": {
+      "sha256": "9102ee5b461149eaa2b527c03fcdb7cb53fbb6570c85a491bfeebf96c909c271",
+      "bytes": 9262,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/BrightnessVolume.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/IOSVideoPlayerView.swift": {
+      "sha256": "3509ac390a39d73e5804bbe16bd9df058cf5008da1d91006c8078ae31d4f07bd",
+      "bytes": 19592,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/IOSVideoPlayerView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/KSMenu.swift": {
+      "sha256": "c1a133523b268ac186e9c80e8f0b9ffe47d99349436abcb9f4fbb155e1a4c573",
+      "bytes": 2654,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/KSMenu.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/KSPlayerItem.swift": {
+      "sha256": "b4adc48edd28a075f5d43c80e50c12578e66f38691bd14212c12eae9cf7b37db",
+      "bytes": 5257,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/KSPlayerItem.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/MacVideoPlayerView.swift": {
+      "sha256": "04d1bc6b3880f3f551713a5fb457450704503a7cc652a54511c838923e891ab0",
+      "bytes": 7749,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/MacVideoPlayerView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/PlayerFullScreenViewController.swift": {
+      "sha256": "d354754b30925ae341bceb0cda02a5113843159a8790f24316b433cafd84ccbd",
+      "bytes": 1719,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/PlayerFullScreenViewController.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/PlayerTransitionAnimator.swift": {
+      "sha256": "09c5f441363cca724b6c648296f3a9d31e5505453533110f23dc05abf4ac0e87",
+      "bytes": 3165,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/PlayerTransitionAnimator.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/SeekView.swift": {
+      "sha256": "d99647a4f03fc5780bad585d457ad6e5155feb5da0ea3610d79f52dbd854b5e4",
+      "bytes": 2614,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/SeekView.swift"
+    },
+    "Packages/KSPlayer/Sources/KSPlayer/Video/VideoPlayerView.swift": {
+      "sha256": "2f1f5110eb18865082d04903dd9de65c18def62dc575417350c3323d311c66f0",
+      "bytes": 44791,
+      "mode": 420,
+      "category": "film",
+      "reason": "Vendored KSPlayer pinned bdfa2da + reviewed instance subtitle patch",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/ks-evidence/KSPlayer-bdfa2da39bb18865b317c4ffd08cdef5f8efc043/Sources/KSPlayer/Video/VideoPlayerView.swift"
+    },
+    "Packages/QuickJS/LICENSE-quickjs-ng.txt": {
+      "sha256": "98de27cc1e8c21a61cb242021aeb5b3711d694fab59fd75ad5b84c36b2c86b7e",
+      "bytes": 1212,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Package.swift": {
+      "sha256": "14b8014e5bc391097cc6f5a634dedbe3dbf814b7276413177971d5cc1a7dd1a4",
+      "bytes": 819,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/README.md": {
+      "sha256": "47d19618eb67a795fa3774c5cd5b55a5d2e6243e2c88a988d8ac7db00b98e86d",
+      "bytes": 1163,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/builtin-array-fromasync.h": {
+      "sha256": "f2034633cb7ea13b1d52eac50776d14dcc37c50fd46bfaa2efad44904b957520",
+      "bytes": 5260,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/cutils.c": {
+      "sha256": "7d9f51469daeba039562a48e134a00403be51ea858d0bd98a5b0e7f64f3ed3d4",
+      "bytes": 42476,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/cutils.h": {
+      "sha256": "5f2cbc57b1c7a734a13b4007df840d99a9b4fb0f16ecb245c8ff497d392076f8",
+      "bytes": 16218,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/dirent_compat.h": {
+      "sha256": "1df2a28f2d830c6840c41f19a4aed96ec082e45f7ceb89dc9c497c0ef92699c5",
+      "bytes": 26912,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/idj_sandbox.c": {
+      "sha256": "9307e8767890a94015ef6b9054337aa14803ce8268fcdfdc7f96ccc5449b6b39",
+      "bytes": 23562,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/include/idj_sandbox.h": {
+      "sha256": "5da1c8537d8e2b6da945cce22d0b25b081ea02e88183effc55fd8a064d2521e8",
+      "bytes": 3871,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libregexp-opcode.h": {
+      "sha256": "c5ee518885eb6e720537b6df5565ddc2bcaadbda512f3fc072adc96fb24a7648",
+      "bytes": 2287,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libregexp.c": {
+      "sha256": "6a9e9fbd27e98900937ef1334380d416bc00e6deed49156540d79c7b20247f28",
+      "bytes": 86880,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libregexp.h": {
+      "sha256": "d71f4fef315669351e3b66d06d326d1df1d4c46cc10bb10370219e74cd5f9015",
+      "bytes": 3386,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libunicode-table.h": {
+      "sha256": "edf404e2092c680b6bc88835db79a5834f688be6b6c5d1c1b91da9ecf29deba9",
+      "bytes": 226662,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libunicode.c": {
+      "sha256": "97eb7dff52a8984e68636b103e0f0238b889931681b8beb9e7b152a5a1633a02",
+      "bytes": 51154,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/libunicode.h": {
+      "sha256": "70f9f38b1cd10186d22e30d5f604465f4747662701f3310e089e5749060f4d4f",
+      "bytes": 3776,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/list.h": {
+      "sha256": "cb6e24e8ee54bccdd66234fe54cd702d1160b9841db2b9b9adeb5003afe301d5",
+      "bytes": 3177,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs-atom.h": {
+      "sha256": "fb19582f01f30983511591058f0075634dfea70125edbb28ce80ba16deaa1f9a",
+      "bytes": 7695,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs-c-atomics.h": {
+      "sha256": "29883c742a5c512278fce54d19b1b9af949006e1d7dfc9ffa2e0946b184d8c5c",
+      "bytes": 2305,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs-opcode.h": {
+      "sha256": "c246039c7b0db92fe37f5eac3764368d4e9d51cae35ccc0c611e175952966375",
+      "bytes": 15663,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs.c": {
+      "sha256": "c9dcb1de0f977c329fe69fd716d49df30552958d4abb8289faa1df37d8dc8378",
+      "bytes": 1885714,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/quickjs.h": {
+      "sha256": "fef1e155a7e9bbdda23c2ec911f2336885a399b381702b51a8863b3a24bc6bc3",
+      "bytes": 55258,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/xsum.c": {
+      "sha256": "cb53ef5bc45bbf3d9eb11b5eb61c23b5a915c0f2f8b6f35570272678cdbf8ab7",
+      "bytes": 33853,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Packages/QuickJS/Sources/CQuickJS/xsum.h": {
+      "sha256": "1f846ed3065c4f712d14e687fb0823606661da68db7cd58bfc561902cf187bb6",
+      "bytes": 5291,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Tests/iOS/yuedu appTests/AddedFilmRemovalTests.swift": {
+      "sha256": "e6ebce84bec4b079bc8632abbc59b07a6b6c84b76441140c6af98192805643d9",
+      "bytes": 1293,
+      "mode": 420,
+      "category": "test",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "Tests/iOS/yuedu appTests/FilmPlaybackOwnershipTests.swift": {
+      "sha256": "a352c4aba606980c316a89a4592aadf91d632bd4f089c2b94f6aae1f2345d342",
+      "bytes": 3665,
+      "mode": 420,
+      "category": "test",
+      "reason": "Main-reviewed unified distribution/provenance and explicit film ownership regression; no native PASS inference",
+      "owner": "CF4F20EF",
+      "origin": "Main source edits and exact evidence ledger"
+    },
+    "Tests/iOS/yuedu appTests/MediaTabMenuTests.swift": {
+      "sha256": "c79ae1953a0da4875ac8cb32d9e53bc5d8e78a3077a73cb511f6f01d7cef6947",
+      "bytes": 2085,
+      "mode": 420,
+      "category": "test",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "Tests/iOS/yuedu appTests/ReadccCodaLXBridgeCompletionTests.swift": {
+      "sha256": "af750504e8cccdcd79ed2ca6428654a6e96105ef3191e4efa9c5c08957c5c2b8",
+      "bytes": 10530,
+      "mode": 420,
+      "category": "music86",
+      "reason": "Exact original installed Music path; protected bytes and mode.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "Tests/iOS/yuedu appTests/RemovedVideoUIBoundaryTests.swift": {
+      "sha256": "c4dda15c3557f94df94aaad9f2b16f092357d5edd8cc0394df2ceabea4fc6c6b",
+      "bytes": 1669,
+      "mode": 420,
+      "category": "test",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "Yuedu-Reader.xcodeproj/project.pbxproj": {
+      "sha256": "7eb435249b86fd2c27b416ea43bb6a1be2c763be7d3b98060da290dedb3f8b61",
+      "bytes": 65947,
+      "mode": 420,
+      "category": "integration",
+      "reason": "Local KS package/product and actual Node CopyFiles phase; strict signing settings preserved; build 52",
+      "owner": "A47F4C8A",
+      "origin": "Existing unified Xcode project"
+    },
+    "Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
+      "sha256": "3e70a3f07b55971fdda321fafa8bddf1c84959cfa0689617261b7b3a202425a1",
+      "bytes": 7526,
+      "mode": 420,
+      "category": "film",
+      "reason": "Retain all unified pins; add exact existing FFmpegKit pin; local KS has no remote pin",
+      "owner": "A47F4C8A",
+      "origin": "/var/minis/shared/readcc-build51/worktree/Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    },
+    "scripts/build_trollstore_test.sh": {
+      "sha256": "30c32c1f4da49c9976d3b819b18c3d8428fe0711b0d6dd09eca185a26b84c4d9",
+      "bytes": 3491,
+      "mode": 420,
+      "category": "build",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "scripts/native_test_evidence.py": {
+      "sha256": "25a986ece52bba0709d616c765fc527e3f3f0507e11bed897b741713a24c849e",
+      "bytes": 6321,
+      "mode": 420,
+      "category": "build",
+      "reason": "Separate compiler skipped diagnostics from actual XCTest skipped result records; retain strict native summary, identity, log and xcresult verification",
+      "owner": "skip-gate-fix-main",
+      "origin": "Actual run48012092167 false-positive diagnosis and offline raw-log replay"
+    },
+    "scripts/prepare_trollstore_test.py": {
+      "sha256": "9de083862a217f89578482b3a891c3720bb8f98d44c05e72e8de271a49bd6875",
+      "bytes": 26714,
+      "mode": 420,
+      "category": "build",
+      "reason": "Strict unsigned policy, actual fixture tests and mandatory pre-build/native-test gates.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "scripts/test_native_test_evidence.py": {
+      "category": "test",
+      "owner": "skip-gate-fix-main",
+      "origin": "Main-authored portable parser regression 2026-12-08",
+      "reason": "20 portable parser regressions, never native pass evidence",
+      "sha256": "28519c0a08547497fa313e0c4d42c9d0b867d0fbcfc129fd5a91341409bfd0fd",
+      "bytes": 5335,
+      "mode": 420
+    },
+    "scripts/test_short_drama.sh": {
+      "sha256": "4ec8bf1a9ec020c9d417afea9a8ca3d4241881143788275631feabb609d42e5a",
+      "bytes": 2275,
+      "mode": 493,
+      "category": "build",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    },
+    "scripts/test_trollstore_packaging.py": {
+      "sha256": "bed23b6874abde17132b47a24283c104b1dbc278f306f19b7d42883a96601a9b",
+      "bytes": 11546,
+      "mode": 420,
+      "category": "build",
+      "reason": "Strict unsigned policy, actual fixture tests and mandatory pre-build/native-test gates.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "scripts/test_unsigned_policy.py": {
+      "sha256": "5188f9ae8eadae04c9c3303bd9bda92dbb8c91a65b22eb630ddc647f1afee664",
+      "bytes": 4588,
+      "mode": 420,
+      "category": "build",
+      "reason": "Strict unsigned policy, actual fixture tests and mandatory pre-build/native-test gates.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "scripts/unsigned_policy.py": {
+      "sha256": "ec1d1fffef53d507650a53b10e0ff08a4c68b91fc4d524fa7106ffb4122dfa2c",
+      "bytes": 6191,
+      "mode": 420,
+      "category": "build",
+      "reason": "Strict unsigned policy, actual fixture tests and mandatory pre-build/native-test gates.",
+      "owner": "historical-combined-reviewed",
+      "origin": "preserved original combined snapshot"
+    },
+    "scripts/verify_combined_manifest.py": {
+      "sha256": "f5ad286210365af0d72920ad4dd16bf2b1cd0af844d6ebbc5296fe003447b6ac",
+      "bytes": 4903,
+      "mode": 420,
+      "category": "build",
+      "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
+      "owner": "B2219B72",
+      "origin": "CI_WRITER_RESULT.json"
+    }
+  }
+}
