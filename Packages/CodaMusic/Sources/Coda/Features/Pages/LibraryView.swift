@@ -219,17 +219,13 @@ struct LibraryView: View {
                     }.buttonStyle(.plain).accessibilityLabel("新建本机歌单")
                 }
             }
-            NavigationLink {
-                CodaLocalPlaylistDetailView(collection: .favorites, library: localLibrary)
-            } label: {
+            NavigationLink(value: Destination.localCollection(.favorites)) {
                 CodaCollectionCard(title: "我喜欢", subtitle: "\(localLibrary.favorites.count) 首歌曲 · 本机",
                     artwork: localLibrary.favorites.first?.providerSong.coverURL, symbol: "heart.fill")
             }
             .buttonStyle(.plain).accessibilityIdentifier("coda.localLibrary.favorites")
             ForEach(orderedLocalPlaylists) { playlist in
-                NavigationLink {
-                    CodaLocalPlaylistDetailView(collection: .playlist(playlist.id), library: localLibrary)
-                } label: {
+                NavigationLink(value: Destination.localCollection(.playlist(playlist.id))) {
                     CodaCollectionCard(title: playlist.name, subtitle: "\(playlist.songs.count) 首歌曲 · 本机",
                         artwork: playlist.songs.first?.providerSong.coverURL)
                 }
@@ -239,6 +235,42 @@ struct LibraryView: View {
                     Button("删除本机歌单", role: .destructive) {
                         do { try localLibrary.deletePlaylist(playlist.id) }
                         catch { ToastCenter.shared.show(error.localizedDescription) }
+                    }
+                }
+            }
+            if !localLibrary.favoritePlaylists.isEmpty {
+                Text("本机收藏歌单").font(.headline).foregroundStyle(.secondary)
+                ForEach(localLibrary.favoritePlaylists) { saved in
+                    let playlist = saved.providerPlaylist
+                    HStack(spacing: Theme.Spacing.small) {
+                        NavigationLink(value: Destination.savedPlaylist(playlist)) {
+                            CodaCollectionCard(title: playlist.name,
+                                subtitle: "\(playlist.source.name) · \(playlist.trackCount) 首歌曲",
+                                artwork: playlist.coverURL)
+                        }
+                        .buttonStyle(.plain)
+                        LocalEntityFavoriteButton(entity: .playlist(playlist))
+                    }
+                }
+            }
+            if !localLibrary.favoriteArtists.isEmpty {
+                Text("本机收藏歌手").font(.headline).foregroundStyle(.secondary)
+                ForEach(localLibrary.favoriteArtists) { saved in
+                    let artist = saved.providerArtist
+                    HStack(spacing: Theme.Spacing.small) {
+                        NavigationLink(value: Destination.savedArtist(artist)) {
+                            HStack(spacing: Theme.Spacing.small) {
+                                CachedAsyncImage(url: artist.coverURL?.absoluteString.resizedImageURL(256))
+                                    .frame(width: 56, height: 56)
+                                    .clipShape(Circle())
+                                VStack(alignment: .leading) {
+                                    Text(artist.name).font(.headline).foregroundStyle(.primary)
+                                    Text(artist.source.name).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        LocalEntityFavoriteButton(entity: .artist(artist))
                     }
                 }
             }

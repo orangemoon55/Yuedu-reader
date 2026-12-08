@@ -2,13 +2,16 @@ import Foundation
 import Testing
 @testable import yuedu_app
 
-@Suite("Music survives removal of the added film feature")
+@Suite("Music remains independent when explicitly approved film is restored")
 @MainActor
 struct AddedFilmRemovalTests {
-    @Test func menuContainsMusicOnly() {
-        #expect(MediaHubKind.allCases == [.music])
-        #expect(MediaHubKind.discoveryMenuKinds == [.music])
-        #expect(MediaHubKind.libraryMenuKinds == [.music])
+    @Test func menuContainsOnlyExplicitlyApprovedModules() {
+        #expect(Set(MediaHubKind.allCases) == Set([.music, .shortDrama, .film]))
+        #expect(MediaHubKind.discoveryMenuKinds == [.music, .shortDrama, .film])
+        #expect(MediaHubKind.libraryMenuKinds == [.music, .film])
+        #expect(MediaHubSelection.route(.shortDrama, isLibrary: true) == nil)
+        #expect(MediaHubSelection.route(.film, isLibrary: false)?.id == "film.hub")
+        #expect(MediaHubSelection.route(.film, isLibrary: true)?.id == "film.library")
     }
 
     @Test func retiredKindsCannotDecodeBackIntoTheMenu() {

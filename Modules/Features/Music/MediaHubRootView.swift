@@ -1,4 +1,5 @@
 import SwiftUI
+import IDJShortDrama
 
 /// Music destination; the root tab keeps ownership of its original reading stack.
 struct MediaHubRootView: View {
@@ -24,10 +25,17 @@ struct MediaHubRootView: View {
         self.embedsNavigationStack = embedsNavigationStack
     }
 
-    var body: some View {
-        // Coda owns its navigation stacks and theme. Do not wrap it in the legacy JS layout.
-        CodaMusicDestination(isLibrary: isLibrary, onClose: onClose,
-                             onReturnToBookshelf: onReturnToBookshelf,
-                             tabBarIconSize: tabBarIconSize, tabBarHidesLabels: tabBarHidesLabels)
+    @ViewBuilder var body: some View {
+        switch kind {
+        case .music:
+            // Preserve Coda's existing navigation owner and the exact Music installation.
+            CodaMusicDestination(isLibrary: isLibrary, onClose: onClose,
+                                 onReturnToBookshelf: onReturnToBookshelf,
+                                 tabBarIconSize: tabBarIconSize, tabBarHidesLabels: tabBarHidesLabels)
+        case .film:
+            FilmHubRootView(isLibrary: isLibrary, onClose: onClose)
+        case .shortDrama:
+            IDJShortDramaView(onClose: onClose)
+        }
     }
 }
