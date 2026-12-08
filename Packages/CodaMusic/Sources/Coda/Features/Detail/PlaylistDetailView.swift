@@ -312,20 +312,36 @@ struct PlaylistDetailView: View {
     }
 
     private func detailActions(_ detail: PlaylistDetail, horizontalPadding: CGFloat? = nil) -> some View {
-        PlaylistPrimaryActions(
-            isSaved: detail.subscribed || isOwnPlaylist,
-            canSave: canSubscribe(detail),
-            canPlay: !playable.isEmpty,
-            isSaving: isSubscribing,
-            onToggleSaved: { toggleSubscribe(detail) },
-            onPlayAll: {
-                player.play(tracks: playable, source: detail.playSource,
-                            context: .playlist(id: playlistID, name: detail.name))
-            },
-            horizontalPadding: horizontalPadding
-        ) {
-            playlistMoreMenu(detail)
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            PlaylistPrimaryActions(
+                isSaved: detail.subscribed || isOwnPlaylist,
+                canSave: canSubscribe(detail),
+                canPlay: !playable.isEmpty,
+                isSaving: isSubscribing,
+                onToggleSaved: { toggleSubscribe(detail) },
+                onPlayAll: {
+                    player.play(tracks: playable, source: detail.playSource,
+                                context: .playlist(id: playlistID, name: detail.name))
+                },
+                horizontalPadding: horizontalPadding
+            ) {
+                playlistMoreMenu(detail)
+            }
+            HStack(spacing: Theme.Spacing.small) {
+                Image(systemName: "iphone").foregroundStyle(.secondary)
+                Text("本机收藏歌单").font(Theme.Typography.caption).foregroundStyle(.secondary)
+                LocalEntityFavoriteButton(entity: .playlist(localPlaylistReference(detail)))
+            }
+            .padding(.horizontal, horizontalPadding ?? (isCompact ? phoneLayout.contentInset : 0))
         }
+    }
+
+    private func localPlaylistReference(_ detail: PlaylistDetail) -> ProviderPlaylist {
+        PlatformMusicAPI.shared.providerPlaylist(id: playlistID)
+            ?? ProviderPlaylist(id: playlistID, name: detail.name,
+                                coverURL: detail.coverURL.flatMap(URL.init(string:)),
+                                trackCount: detail.trackCount,
+                                source: ProviderSongSource(rawValue: account.provider.rawValue) ?? .netease)
     }
     private func playlistMoreMenu(_ detail: PlaylistDetail) -> some View {
         Menu {

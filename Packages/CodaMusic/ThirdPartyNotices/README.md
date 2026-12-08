@@ -74,3 +74,7 @@ Coda 整体以 AGPL-3.0-or-later 发布（[LICENSE](../LICENSE)）。各来源�
 - MIT、ISC、Apache-2.0 代码均可并入 AGPL-3.0 项目，保留各自的版权与许可声明。
 
 GPL / AGPL 应用无法上架 App Store；如需上架，须先移除 MeloX 与 libresoda 的改编代码。汽水听歌模式图标来自 SodaM，其声明仅称“受各自许可和来源条款约束”，再分发授权尚未确认。
+
+## iDuanJu music/LX source integration
+
+Pinned `my-name-is-alan/iDuanJu@8c7bea88f4dc6c8352c81f448fd6e86efa079bd5`; actual QuickJS/LX runtime and adapted source settings. See `iDuanJu-8c7bea88/README.md` and retained original license/notices. This adoption does not replace existing license obligations or certify distribution.

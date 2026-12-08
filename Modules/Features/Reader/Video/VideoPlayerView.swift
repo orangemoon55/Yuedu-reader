@@ -14,6 +14,7 @@ import SwiftUI
 struct VideoPlayerView: View {
     enum Content {
         /// A shelf book: its position is saved to the shelf.
+        case session(VideoPlaybackController)
         case shelf(UUID)
         /// A book played from its detail page without being shelved: position in memory only.
         case transient(ReadingBook)
@@ -47,10 +48,18 @@ struct VideoPlayerView: View {
         ZStack {
             DSColor.videoPlayerBackground.ignoresSafeArea()
             if let controller {
-                VideoPlayerLayerView(player: controller.player, fillsScreen: fillsScreen,
-                                     onLayer: controller.attachPictureInPicture(to:))
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
+                Group {
+                    if controller.usesKSPlayer {
+                        KSVideoSurface(renderView: controller.ksKernel.view, fillsScreen: fillsScreen)
+                    } else {
+                        VideoPlayerLayerView(player: controller.player, fillsScreen: fillsScreen,
+                                             onLayer: controller.attachPictureInPicture(to:))
+                    }
+                }
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+                FilmSubtitleOverlay(parts: controller.ksKernel.subtitleParts).id(controller.subtitleClock)
+                    .allowsHitTesting(false)
                 gestureSurface(controller)
                 if showsControls {
                     controls(controller)
@@ -120,6 +129,8 @@ struct VideoPlayerView: View {
 
     private func makeController() -> VideoPlaybackController? {
         switch content {
+        case .session(let controller):
+            controller
         case .shelf(let id):
             store.readingBook(id: id).map { VideoPlaybackController(book: $0, store: store, persists: true) }
         case .transient(let book):
@@ -259,7 +270,7 @@ struct VideoPlayerView: View {
                 Text(controller.book.title)
                     .font(DSFont.headline)
                     .lineLimit(1)
-                Text(subtitle(controller))
+                Text(subtitle(controller) + " · " + controller.kernelName)
                     .font(DSFont.caption)
                     .opacity(DSLayout.cardSecondaryTextOpacity)
                     .lineLimit(1)

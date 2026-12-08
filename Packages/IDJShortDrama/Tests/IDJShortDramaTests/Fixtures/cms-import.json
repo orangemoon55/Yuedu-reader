@@ -1,0 +1,21 @@
+{
+  "name": "Public synthetic CMS",
+  "cms": [
+    {
+      "name": "Synthetic Video",
+      "api": "https://api.example.com/api.php/provide/vod/",
+      "permissions": {
+        "http": [
+          "api.example.com"
+        ],
+        "media": [
+          "media.example.com",
+          "img.example.com"
+        ]
+      },
+      "headers": {
+        "Referer": "https://api.example.com/"
+      }
+    }
+  ]
+}

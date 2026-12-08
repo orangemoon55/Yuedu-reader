@@ -29,10 +29,29 @@ enum CustomSourceStore {
         }
     }
     static let maximumClipboardSize = 32 * 1024 * 1024
+    /// Canonical public script address only; never download here. Queries are not
+    /// persisted because they may contain a bearer credential or signed URL.
+    static func scriptURL(_ address: String) throws -> URL {
+        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.utf8.count <= 2048, var parts = URLComponents(string: text),
+              let original = parts.url, CodaSourceNetworkPolicy.allowedURL(original) else { throw ImportError.invalidURL }
+        if parts.host?.lowercased() == "github.com" {
+            let path = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+            guard path.count >= 6, path[0].isEmpty, path[3] == "blob",
+                  !path[1].isEmpty, !path[2].isEmpty, !path[4].isEmpty,
+                  parts.query == nil || parts.query == "raw=true" else { throw ImportError.invalidURL }
+            parts.host = "raw.githubusercontent.com"
+            parts.percentEncodedPath = "/" + ([path[1], path[2]] + Array(path.dropFirst(4))).joined(separator: "/")
+            parts.query = nil
+        }
+        guard parts.query == nil, let url = parts.url, CodaSourceNetworkPolicy.allowedURL(url),
+              url.pathExtension.lowercased() == "js" else { throw ImportError.invalidURL }
+        return url
+    }
     /// Only the leading comment is metadata; never evaluates a script.
     nonisolated static func header(of script: String) -> [String: String] {
         guard let start = script.range(of: "/*"), let end = script.range(of: "*/", range: start.upperBound..<script.endIndex),
-              script[script.startIndex..<start.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              script[script.startIndex..<start.lowerBound].trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))).isEmpty
         else { return [:] }
         var fields: [String: String] = [:]
         for line in script[start.upperBound..<end.lowerBound].split(whereSeparator: \.isNewline) {
