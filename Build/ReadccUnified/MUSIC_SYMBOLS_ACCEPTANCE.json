@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "amendment": "music-symbols-20261208",
+  "status": "ACCEPTED_FOR_ONE_NATIVE_CI",
+  "reviewer": "Minis main, explicit current-turn user approval and final code review",
+  "previous_commit": "3647804bbabdaf9d9df18cdae4e5f619a4121543",
+  "previous_run": 48051722360,
+  "literal_errors": [
+    "cannot find acquireHighest in scope",
+    "AudioQualityOption has no member selectableTiers"
+  ],
+  "approved_production_paths": [
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaLibrary.swift"
+  ],
+  "reviewed_production_code_sha256": {
+    "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaLibrary.swift": "c4b30932a607db06f6efbcc4f09c126e8a310b6638a44f6f6ddd94757602d789"
+  },
+  "original_music_manifest_sha256": "c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2",
+  "approved_current_music_manifest_sha256": "f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06",
+  "unchanged_other_music_paths": 85,
+  "original_parent_and_candidate": "UNMODIFIED",
+  "signature_policy": "UNSIGNED_NO_TEAM_UNCHANGED",
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "no_claim": "Portable checks are not Swift compile, device tests or playback acceptance"
+}

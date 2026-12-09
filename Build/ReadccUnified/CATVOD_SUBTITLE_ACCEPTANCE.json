@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "amendment": "catvod-subtitle-20261209",
+  "status": "ACCEPTED_FOR_ONE_NATIVE_CI",
+  "reviewer": "Minis main, explicitly approved minimal subtitle compile correction",
+  "previous_commit": "a34be24a3ae9396b59ff10f3785449cdb441e283",
+  "previous_run": 48184090264,
+  "literal_error": "CatVodContent.swift:447:84: nil is not compatible with closure result type CatVodExternalSubtitle",
+  "approved_production_paths": [
+    "Modules/Services/CatVod/CatVodContent.swift"
+  ],
+  "reviewed_production_code_sha256": {
+    "Modules/Services/CatVod/CatVodContent.swift": "5f30b949a937cd537d04f27eac7b98bfc2f3a0c1543ba6ea1493b804828f5ff6"
+  },
+  "before": {
+    "sha256": "faf8806b62c0dec8cdf6366524143831ef95ef05b9331f3b66ef75fe9549ab77",
+    "bytes": 22880,
+    "mode": 420
+  },
+  "after": {
+    "sha256": "5f30b949a937cd537d04f27eac7b98bfc2f3a0c1543ba6ea1493b804828f5ff6",
+    "bytes": 22945,
+    "mode": 420
+  },
+  "edits": [
+    "Explicit compactMap return CatVodExternalSubtitle?",
+    "NSString pathExtension on decoded URLComponents.path",
+    "NSString lastPathComponent on decoded URLComponents.path"
+  ],
+  "unchanged_policy": "prefix16, exact host/scheme guards, blocked host set, allowed extensions, deduplication, source metadata and no network fetch remain byte-identical",
+  "original_music86_current_manifest_sha256": "f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06",
+  "prior_native_result": "24/24 PASS on previous commit; not a PASS for new source",
+  "signature_policy": "UNSIGNED_NO_TEAM_UNCHANGED",
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "historical_film_provenance": "Build/ReadccUnified/Film/PROVENANCE.json preserved; this amendment supersedes only the local three-line CatVodContent adaptation",
+  "no_claim": "Local source probes are not Swift typechecking, installation, or network playback"
+}
