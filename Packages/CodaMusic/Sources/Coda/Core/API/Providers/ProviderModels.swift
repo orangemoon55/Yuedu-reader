@@ -218,6 +218,8 @@ struct ProviderAlbum: Identifiable, Hashable, Codable, Sendable {
 }
 
 struct ProviderPlaylist: Identifiable, Hashable, Codable, Sendable {
+    /// Optional for backward-compatible device collection and catalog decoding.
+    var isChart: Bool? = nil
     var qqDirectoryID: Int? = nil
     var isQQRadio: Bool? = nil
     var qishui: QishuiPlaylistReference? = nil

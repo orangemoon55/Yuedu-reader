@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// Hit regions belong to the label, not to a frame outside the Button.
+/// Keep desktop sizing unchanged; iOS controls include transparent padding.
+extension View {
+    @ViewBuilder
+    func codaTouchTarget() -> some View {
+        #if os(iOS)
+        self.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        #else
+        self.contentShape(Rectangle())
+        #endif
+    }
+}
+
 /// Cards that scale up on hover, scale down on press, with a soft shadow.
 struct InteractiveCardStyle: ButtonStyle {
     var showShadow = true
@@ -25,6 +38,7 @@ struct InteractiveCardStyle: ButtonStyle {
             .scrollAwareHover { isHovering = $0 }
         #else
         configuration.label
+            .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.8 : 1.0)
         #endif
     }
@@ -52,6 +66,7 @@ struct InteractiveRowStyle: ButtonStyle {
             .scrollAwareHover { isHovering = $0 }
         #else
         configuration.label
+            .contentShape(Rectangle())
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(configuration.isPressed ? hoverColor : .clear)
@@ -69,6 +84,7 @@ struct PressableButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .codaTouchTarget()
             .scaleEffect(configuration.isPressed && !reduceMotion ? pressScale : 1.0)
             .opacity(configuration.isPressed ? 0.7 : 1.0)
             .animation(reduceMotion ? nil : AppAnimation.quick, value: configuration.isPressed)
@@ -103,6 +119,7 @@ struct ChipButtonStyle: ButtonStyle {
             .scrollAwareHover { isHovering = $0 }
         #else
         configuration.label
+            .contentShape(Rectangle())
             .font(Theme.Typography.secondary.weight(isSelected ? .semibold : .medium))
             .padding(.horizontal, Theme.Spacing.control)
             .padding(.vertical, Theme.Spacing.small)
@@ -114,6 +131,7 @@ struct ChipButtonStyle: ButtonStyle {
                 )
             )
             .foregroundStyle(isSelected ? .white : .primary)
+            .codaTouchTarget()
             .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
             .animation(AppAnimation.spring, value: configuration.isPressed)
         #endif
@@ -198,6 +216,7 @@ struct PlayerTransportButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .codaTouchTarget()
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.9 : 1)
             .background {
                 Circle()
