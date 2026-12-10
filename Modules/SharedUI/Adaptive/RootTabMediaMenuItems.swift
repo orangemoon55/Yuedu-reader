@@ -25,9 +25,10 @@ struct RootTabMediaMenuItems: View {
     let tab: RootTabItem
     let onSelect: (MediaHubKind, Bool) -> Void
     var onDefault: ((Bool) -> Void)? = nil
+    var currentKind: MediaHubKind? = nil
 
     var body: some View {
-        ForEach(MediaHubKind.quickActionKinds(for: tab)) { kind in
+        ForEach(MediaHubKind.quickActionKinds(for: tab, excluding: currentKind)) { kind in
             Button {
                 onSelect(kind, tab == .bookshelf)
             } label: {
@@ -38,12 +39,12 @@ struct RootTabMediaMenuItems: View {
             }
             .accessibilityIdentifier("rootTabMedia.\(tab.rawValue).\(kind.rawValue)")
         }
-        if !MediaHubKind.quickActionKinds(for: tab).isEmpty, let onDefault {
+        if currentKind != nil, !MediaHubKind.quickActionKinds(for: tab).isEmpty, let onDefault {
             Divider()
             Button { onDefault(tab == .bookshelf) } label: {
-                Label(localized(tab == .bookshelf ? "阅读书架" : "阅读首页"), systemImage: "book")
+                Label(localized(tab == .bookshelf ? "书架" : "阅读"), systemImage: "book")
             }
-            .accessibilityIdentifier("rootTabMedia.\(tab.rawValue).reading")
+            .accessibilityIdentifier(currentKind == .music ? "codaTab.reading" : "rootTabMedia.\(tab.rawValue).reading")
         }
     }
 }

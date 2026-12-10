@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "status": "ACCEPTED_FOR_ONE_NATIVE_CI",
+  "amendment": "shaderc-bundle-id-20261209",
+  "previous_commit": "1014423ae9413547e9ad7f77db32c3cabecd9064",
+  "previous_run": 48195162640,
+  "approved_production_paths": [
+    "Yuedu-Reader.xcodeproj/project.pbxproj",
+    "scripts/normalize_shaderc_bundle_id.py"
+  ],
+  "approved_test_paths": [
+    "scripts/test_shaderc_bundle_id.py",
+    ".github/workflows/trollstore-test.yml"
+  ],
+  "fixed_old_identifier": "com.kintan.ksplayer.libshaderc_combined",
+  "fixed_new_identifier": "com.kintan.ksplayer.libshaderc-combined",
+  "framework_binary_policy": "PRESERVE_COPY_OUTPUT_BYTES",
+  "plist_policy": "ONLY_CFBundleIdentifier_SEMANTIC_VALUE_MAY_CHANGE",
+  "signature_policy": "UNSIGNED_NO_TEAM_UNCHANGED",
+  "validation_policy": "KEEP_XCODE_VALIDATION_ENABLED",
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "paid_runner": false,
+  "dispatch_limit": 1,
+  "failure_redispatch": false
+}

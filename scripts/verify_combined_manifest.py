@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Exact BASE28+approved full UI/Node24/native15 gate. No network or source writes."""
+import hashlib,json,pathlib,re,stat,subprocess,sys,os,importlib.util
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+BASE='28d590a6813d2df7f8cc78389ec9f5e710349381'
+MUSIC_CURRENT_SHA='f6b9079aba974f2770aa2c949cb8b565917c72093bfce2b7f2ea36a72f3973e7'
+HISTORICAL={'MUSIC86_ORIGINAL.json':'c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2','MUSIC86.json':'f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06','MUSIC86_AMENDMENT.json':'f807746b5083e944ab764f0d0ad780fe6da52cae1b94af21279d1d109d04eb68','PREREQUISITES17.json':'84467022cc467730c4abb0dcefb604977497f02e705f4fd32f53cb0107bc3e7d'}
+def need(b,s):
+ if not b:raise ValueError(s)
+def sha(b):return hashlib.sha256(b).hexdigest()
+def read(n):return json.loads((ROOT/n).read_bytes())
+def safe(n):
+ p=pathlib.PurePosixPath(n);need(n and not p.is_absolute() and '..' not in p.parts and p.as_posix()==n and p.parts[0]!='.git' and '\\' not in n and not any(ord(x)<32 for x in n),'unsafe path');return p
+
+def native(n):
+ p=ROOT
+ for part in safe(n).parts:
+  p=p/part;need(not p.is_symlink(),'symlink: '+n)
+ need(p.is_file(),'missing native file: '+n);return p
+
+def record(n):
+ p=native(n);b=p.read_bytes();mode=493 if p.stat().st_mode & 0o111 else 420
+ return {'sha256':sha(b),'bytes':len(b),'mode':mode}
+def node_transport(paths):
+ n='Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile'
+ r=read('Build/ReadccUnified/NODE24_TRANSPORT.json')
+ need(r['path']==n and r['transport']['encoding']=='gzip' and r['transport']['bytes']<100000000,'Node transport identity')
+ t=r['transport']; raw=r['restored']; actual=record(n)
+ expected={k:t[k] for k in ('sha256','bytes')};expected['mode']=493
+ if actual==expected:return n,expected,'gzip-transport'
+ restored={k:raw[k] for k in ('sha256','bytes')};restored['mode']=493
+ need(actual==restored,'Node is neither pinned gzip transport nor pinned real binary')
+ receipt=os.environ.get('READCC_NODE24_RECEIPT','')
+ need(receipt,'Restored Node requires external receipt')
+ spec=importlib.util.spec_from_file_location('readcc_node24_restore',native('scripts/restore_node24_payload.py'));helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
+ need(helper.EXPECTED['transport']==expected and helper.EXPECTED['restored']==restored,'Node helper/manifest identity drift')
+ helper.run('check',ROOT,pathlib.Path(receipt).absolute())
+ return n,expected,'restored-device-Mach-O'
+def main():
+ raw=native('COMBINED_SOURCE_MANIFEST.json').read_bytes();m=json.loads(raw)
+ need(m.get('schema')==1 and m.get('base_commit')==BASE and m.get('verified_remote')=='https://github.com/orangemoon55/Yuedu-reader.git','manifest identity')
+ need(m.get('distribution')=='UNSIGNED_NO_TEAM' and m.get('build_context')=='readcc-unified-20261207-2218','distribution/context')
+ a=m['acceptance'];need(a.get('source_ready_for_single_build') is True and a.get('blockers')==[],'source not ready')
+ need(a.get('native_validation')=='PENDING_REQUIRED_IN_WORKFLOW','native evidence must remain pending')
+ r=a['source_review'];need(r.get('status')=='ACCEPTED' and r.get('reviewer') and r.get('evidence_paths') and all(n in m['paths'] for n in r['evidence_paths']),'owned source review evidence required')
+ scope=m['scope'];need(scope.get('private_data_included') is False and scope.get('unowned_wip_included')==[] and scope.get('features')==['music','shortDrama','film'] and set(scope.get('excluded_iDuanJu_roles',[]))=={'Manga','Novel','Telegram'},'scope')
+ paths=m['paths'];need(paths and 'COMBINED_SOURCE_MANIFEST.json' not in paths,'allowlist')
+ node,node_expected,node_state=node_transport(paths)
+ categories={'music86','short-drama-gpl','film','film-license','integration','required-music-prerequisite','required-navigation-fix','license','build','test','provenance'}
+ for n,e in paths.items():
+  need(e.get('category') in categories and e.get('reason'),'ownership missing: '+n);need(not n.startswith('.music-restore-backup/') and not n.lower().endswith(('.p12','.pfx','.key','.mobileprovision','.provisionprofile')),'excluded/private file')
+  actual=node_expected if n==node and node_state=='restored-device-Mach-O' else record(n);need(e.get('mode') in (420,493) and all(actual[k]==e[k] for k in ('sha256','bytes','mode')),'source digest/mode drift: '+n)
+ for n,s in HISTORICAL.items():need(sha(native('Build/ReadccCombined/'+n).read_bytes())==s,'preserved music/prerequisite baseline drift')
+ music_raw=native('Build/ReadccCombined/MUSIC_CURRENT.json').read_bytes();need(sha(music_raw)==MUSIC_CURRENT_SHA,'reviewed Music_CURRENT hash drift');music=json.loads(music_raw);original=read('Build/ReadccCombined/MUSIC86_ORIGINAL.json')
+ need(len(original)==86 and music.get('original86')==original,'original86 provenance/membership')
+ need(music.get('reference_commit')=='9e55c5ed11c2664cdce939964c05569fa40dc633' and music.get('reference_tree')=='460374b24ccafbe4889a026417148ca3ff67d8fa','music reference identity')
+ need({n for n,e in paths.items() if e['category']=='music86'}==set(original),'Music86 ownership changed')
+ current=music['current'];exceptions=music['documented_exceptions'];need(set(original)<=set(current) and set(exceptions)=={n for n in original if original[n]!=current[n]},'music exceptions not exact')
+ for n,e in current.items():
+  need(record(n)==e,'approved music/UI/lease/routing drift: '+n)
+  if n in paths:need(all(paths[n][k]==e[k] for k in ('sha256','bytes','mode')),'manifest music digest drift')
+ for n,e in exceptions.items():need(e.get('original')==original[n] and e.get('current')==current[n] and e.get('reason'),'music exception provenance')
+ build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='builds/readcc-full-ui-node24-native15-20261210-once' and build.get('version')=='1.0.1' and build.get('build')=='53','fixed build identity')
+ project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'53'},'project build drift')
+ env=dict(__import__('os').environ,GIT_OPTIONAL_LOCKS='0',GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0')
+ def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args],env=env).decode().split('\0')
+ changed={n for n in git('diff','--name-only','-z',BASE,'--')+git('ls-files','--others','--exclude-standard','-z') if n}
+ expected=set(paths)|{'COMBINED_SOURCE_MANIFEST.json'};need(changed==expected,'exact BASE28 delta mismatch extra='+repr(sorted(changed-expected))+' missing='+repr(sorted(expected-changed)))
+ print(json.dumps({'result':'EXACT_COMBINED_SOURCE_GATE_PASS','base_commit':BASE,'manifest_sha256':sha(raw),'included_paths':len(paths),'music86':86,'music_exceptions':len(exceptions),'music_current_sha256':sha(music_raw),'native_tests':'REQUIRED_NEXT_NOT_CLAIMED_BY_THIS_GATE','network_calls':0,'node24_state':node_state},indent=2))
+if __name__=='__main__':
+ try:main()
+ except (ValueError,KeyError,OSError,subprocess.CalledProcessError) as e:print('COMBINATION_GATE_REJECTED: '+str(e),file=sys.stderr);sys.exit(1)

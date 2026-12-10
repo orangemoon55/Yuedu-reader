@@ -1,0 +1,27 @@
+{
+  "repository": "https://github.com/fei256/yingxiaios",
+  "commit": "a30d60100d11b64599e9086f888f051239ae3593",
+  "url": "https://codeload.github.com/fei256/yingxiaios/zip/a30d60100d11b64599e9086f888f051239ae3593",
+  "name": "yingxiaios-a30d60100d11b64599e9086f888f051239ae3593.zip",
+  "bytes": 9934893,
+  "sha256": "bd40ba1557f058530b4d08dee1fd41f25f2493bf811a12764f8cfadd27de8929",
+  "root": "yingxiaios-a30d60100d11b64599e9086f888f051239ae3593",
+  "trees": [
+    "Scripts",
+    "Vendor",
+    "Runtime",
+    "Config",
+    "Sources/TVMedia",
+    "Sources/TVDisc"
+  ],
+  "files": [
+    "LICENSE",
+    "Package.resolved"
+  ],
+  "python_config": {
+    "stage/YingxiaNative/Config/Python/PrivacyInfo.xcprivacy": {
+      "sha256": "521eb6ef8430773e5c010e1838fe9dd8fa5d62b7b76d1cea8d7d8daadcb144e2",
+      "mode": "0o0"
+    }
+  }
+}

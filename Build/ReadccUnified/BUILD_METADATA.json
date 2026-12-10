@@ -1,0 +1,10 @@
+{
+  "base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "branch": "builds/readcc-full-ui-node24-native15-20261210-once",
+  "build": "53",
+  "distribution": "UNSIGNED_NO_TEAM",
+  "goal_id": "readcc-full-ui-node24-native15-20261210-once",
+  "music_reference_commit": "9e55c5ed11c2664cdce939964c05569fa40dc633",
+  "music_reference_tree": "460374b24ccafbe4889a026417148ca3ff67d8fa",
+  "version": "1.0.1"
+}

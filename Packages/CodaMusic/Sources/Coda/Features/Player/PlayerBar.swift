@@ -529,6 +529,7 @@ struct PlayerTransportButton: View {
     var tint: Color = PlayerControlAppearance.tint
     var height: CGFloat = 64
     var active = false
+    var showsActiveBackground = true
     var disabled = false
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -542,7 +543,7 @@ struct PlayerTransportButton: View {
                 .frame(width: width, height: height)
                 .background {
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(tint.opacity(active ? 0.14 : 0))
+                        .fill(tint.opacity(active && showsActiveBackground ? 0.14 : 0))
                         .frame(width: min(width, size + 16), height: min(height, size + 12))
                 }
                 .contentShape(Rectangle())

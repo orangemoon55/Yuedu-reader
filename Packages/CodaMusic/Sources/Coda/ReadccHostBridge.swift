@@ -17,8 +17,14 @@ public enum ReadccHostBridge {
         private var transitioning = false
         private var stopReadcc: @MainActor () -> Void = {}
         private var stopCoda: @MainActor () -> Void = {}
+        private var authorizeCoda: @MainActor () -> Bool = { true }
 
         public init() {}
+        /// The app-wide four-media broker runs before Coda activates system media.
+        /// No app/package import, credentials or playback URLs cross this hook.
+        public func installCodaAuthorization(_ authorize: @escaping @MainActor () -> Bool) {
+            authorizeCoda = authorize
+        }
         public func installReadccStop(_ stop: @escaping @MainActor () -> Void) { stopReadcc = stop }
         public func installCodaStop(_ stop: @escaping @MainActor () -> Void) { stopCoda = stop }
 
@@ -26,7 +32,9 @@ public enum ReadccHostBridge {
         /// Same-owner and reentrant requests cannot invoke the outgoing callback twice.
         @discardableResult
         public func claim(_ next: Owner) -> Bool {
-            guard !transitioning, owner != next else { return false }
+            guard !transitioning else { return false }
+            if next == .coda, !authorizeCoda() { return false }
+            guard owner != next else { return false }
             transitioning = true
             let previous = owner
             owner = next

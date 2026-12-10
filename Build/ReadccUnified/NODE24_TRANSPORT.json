@@ -1,0 +1,24 @@
+{
+  "frozen_input_commit": "2f020ef2b2ebdd97453f230773020c7c5da3d7d4",
+  "frozen_input_manifest_sha256": "9fa37d86518555bcba56c7a45679110dd1381b80da57eafd4871ca65c99accd7",
+  "path": "Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile",
+  "restored": {
+    "bytes": 130933168,
+    "encoding": "Mach-O",
+    "git_blob_sha1": "baeaedb7fe688406ebadd7829b09104df0dee430",
+    "git_mode": "100755",
+    "mode": "0755",
+    "sha256": "fd0a3dd226c09effae9bef257167233c14f4b276f2f9763d2c3cf09b9f0477f4"
+  },
+  "schema": 1,
+  "transport": {
+    "bytes": 39253672,
+    "encoding": "gzip",
+    "git_blob_sha1": "cae5301ebf8b219f0d55741cff691932dc42b604",
+    "git_mode": "100755",
+    "level": 9,
+    "mode": "0755",
+    "mtime": 0,
+    "sha256": "00df9f47f03fc16870b0355eeb27c14684b07d28ba3d9209342d49a81bc2e12e"
+  }
+}

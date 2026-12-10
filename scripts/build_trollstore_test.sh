@@ -38,13 +38,19 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
+# Enforce the same run/head/manifest native result even if this script is invoked directly.
+python3 -B scripts/native_test_evidence.py verify --root "$ROOT"
 printf '%s\n' '开始准备Readcc身份、用户指定read图标及保留的本地配置。' >&3
-python3 scripts/prepare_trollstore_test.py prepare
+READCC_FIREBASE_INPUT="${GOOGLE_SERVICE_INFO_BASE64:-}"
 # 防止 Xcode 子进程或 Build Settings 输出继承原始 secret。
 unset GOOGLE_SERVICE_INFO_BASE64
 export DEVELOPER_DIR="$(python3 scripts/prepare_trollstore_test.py select-xcode)"
 xcodebuild -version
 bash scripts/ensure_metal_toolchain.sh
+# Build actual pinned frameworks and shared CPython before Xcode resolves binary targets.
+python3 -B scripts/readcc_runtime_build.py build
+GOOGLE_SERVICE_INFO_BASE64="$READCC_FIREBASE_INPUT" python3 scripts/prepare_trollstore_test.py prepare
+unset READCC_FIREBASE_INPUT
 printf '源码提交：%s\n' "$(git rev-parse HEAD)"
 ARGS=(
   -project Yuedu-Reader.xcodeproj
@@ -54,6 +60,10 @@ ARGS=(
   -derivedDataPath "$PRIVATE/DerivedData"
   CODE_SIGNING_ALLOWED=NO
   CODE_SIGNING_REQUIRED=NO
+  CODE_SIGN_STYLE=Manual
+  CODE_SIGN_IDENTITY=
+  DEVELOPMENT_TEAM=
+  PROVISIONING_PROFILE_SPECIFIER=
   ONLY_ACTIVE_ARCH=NO
   ENABLE_DEBUG_DYLIB=NO
   # 保留 Debug 条件及 Crashlytics 的跳过逻辑，只优化机器码和调试信息。

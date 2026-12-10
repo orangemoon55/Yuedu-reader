@@ -212,8 +212,9 @@ final class RSSAppNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        // The idiom of the window asking; without one, the iPhone mask, which iPad's contains.
-        ReaderOrientationController.shared.supportedMask(for: window?.traitCollection.userInterfaceIdiom ?? .phone)
+        // Native video policies use this same delegate; no second delegate or swizzle.
+        ReadccMediaLifecycleHost.supportedOrientations
+            ?? ReaderOrientationController.shared.supportedMask(for: window?.traitCollection.userInterfaceIdiom ?? .phone)
     }
 
     func application(_ application: UIApplication,

@@ -61,6 +61,69 @@ struct CustomUnblockSource: UnblockSource {
         if let lastError { throw lastError }
         return nil
     }
+    /// Bind only this playable catalog item to the chosen approved source.
+    /// The native metadata gate enforces copyright eligibility and provider-scoped IDs.
+    @MainActor
+    static func referencesForPlayback(_ track: Track, sourceID: String) throws -> [CodaCustomTrackReference] {
+        guard track.localAudioID == nil, !track.isCloud, !track.noCopyright,
+              track.fee == 0, (track.embeddedPrivilege?.fee ?? 0) == 0,
+              track.embeddedPrivilege?.st.map({ $0 >= 0 }) ?? true else { throw CodaDeviceMediaError.unavailable }
+        let library = CodaDeviceMediaLibrary.shared
+        guard let source = library.sources.first(where: { $0.id == sourceID && $0.isEnabled && $0.isApproved }) else {
+            throw CodaDeviceMediaError.unavailable
+        }
+        let refs = source.providers.filter { $0.actions.contains("musicUrl") }.compactMap { provider -> CodaCustomTrackReference? in
+            let json: String
+            if let bound = track.customSource {
+                // A validated binding can move between scripts for the SAME provider only.
+                // Never relabel an opaque identifier as another provider's catalog ID.
+                guard (try? bound.validate()) != nil, bound.stableSongID != nil,
+                      provider.id == bound.provider, (try? library.lease(for: bound)) != nil else { return nil }
+                json = bound.musicInfoJSON
+            } else {
+                guard let native = try? CodaDeviceMediaLibrary.nativeLXMetadata(for: track, targetProvider: provider.id) else { return nil }
+                json = native
+            }
+            let ref = CodaCustomTrackReference(sourceID: source.id, provider: provider.id, musicInfoJSON: json)
+            guard (try? ref.validate()) != nil else { return nil }
+            return ref
+        }
+        guard !refs.isEmpty else { throw CodaDeviceMediaError.unavailable }
+        return refs
+    }
+
+    @MainActor
+    static func acquireForPlayback(_ track: Track, quality: AudioQuality,
+                                   alwaysHighest: Bool, sourceID: String) async throws -> CodaSourceAcquisition? {
+        let library = CodaDeviceMediaLibrary.shared
+        let refs = try referencesForPlayback(track, sourceID: sourceID)
+        let baseLease = try track.customSource.map { try library.lease(for: $0) }
+        let session = track.customSource == nil ? PlaybackProviderSession(track.musicProvider) : nil
+        let validate: @MainActor () throws -> Void = {
+            try Task.checkCancellation()
+            try session?.check()
+            if let baseLease { try library.checkLease(baseLease) }
+            guard library.sources.contains(where: { $0.id == sourceID && $0.isEnabled && $0.isApproved }) else {
+                throw CodaDeviceMediaError.unavailable
+            }
+        }
+        if alwaysHighest {
+            return try await library.acquireHighest(refs, durationMS: track.durationMS, validate: validate)
+        }
+        var lastError: Error?
+        for ref in refs {
+            try validate()
+            do {
+                let acquisition = try await library.acquire(ref, preferredQuality: quality,
+                    alwaysHighest: false, durationMS: track.durationMS, routingValidation: validate)
+                try validate(); try acquisition.check()
+                return acquisition
+            } catch is CancellationError { throw CancellationError() }
+            catch { lastError = error }
+        }
+        if let lastError { throw lastError }
+        throw CodaDeviceMediaError.unavailable
+    }
     static func platform(_ origin: MusicProvider) -> String? {
         switch origin { case .netease: return "wy"; case .qq: return "tx"; case .kugou: return "kg"; case .qishui: return nil }
     }

@@ -1,0 +1,50 @@
+{
+  "redistributionCleared": false,
+  "components": [
+    {
+      "component": "QuickJS-ng 0.10.1 / 0.17.0",
+      "license": "MIT",
+      "obligations": "Preserve both original notices; no ABI sharing; v0.10 untouched."
+    },
+    {
+      "component": "Yingxia a30d601",
+      "license": "GPL-3.0 family (root LICENSE)",
+      "obligations": "Full source/patches/notices required; final combination review remains."
+    },
+    {
+      "component": "FFmpeg8 + davs2/uavs3d",
+      "license": "GPL + nonfree AV3A",
+      "obligations": "--enable-nonfree combined binary NOT redistributable as LGPL/GPL FFmpeg."
+    },
+    {
+      "component": "AV3A b44b532",
+      "license": "UWA Code Sharing Policy; Huawei 2023",
+      "obligations": "Policy arts2/6/7 require membership/application/license, conditional downstream object delivery only; art8 excludes patent grant; static AND dynamic linking count as secondary code. Public URL is not public redistribution permission."
+    },
+    {
+      "component": "libbluray1.3.4 + libudfread",
+      "license": "LGPL-2.1-or-later family",
+      "obligations": "Retain source/license and relinking obligations; original route no Java/menu/encrypted discs."
+    },
+    {
+      "component": "sherpa1.13.4 / ONNX1.27",
+      "license": "Apache-2.0 / MIT",
+      "obligations": "Retain notices; OpenFst Apache-2.0, kaldifst Apache-2.0, Eigen MPL-2.0 notices. Models remain separately licensed and are not downloaded."
+    },
+    {
+      "component": "Node24 mobile",
+      "license": "Node MIT + bundled third-party LICENSE",
+      "obligations": "Official LICENSE hash verified in archive, retain full bundled notices."
+    },
+    {
+      "component": "BeeWare CPython3.14-b13",
+      "license": "PSF + BeeWare build-support and bundled extension notices",
+      "obligations": "Retain actual bundle LICENSEs; single interpreter only."
+    },
+    {
+      "component": "MPVKit1.0.0 complete graph",
+      "license": "Mixed LGPL/GPL options + MIT/BSD/Apache/OpenSSL notices",
+      "obligations": "Selected non-GPL product is NOT a blanket app license grant. Preserve each libmpv/FFmpeg/libass/freetype/fribidi/harfbuzz/placebo/dovi/gnutls/GMP/Nettle/SSL/bluray notice and corresponding source as required; capsule changes do not erase licensing."
+    }
+  ]
+}

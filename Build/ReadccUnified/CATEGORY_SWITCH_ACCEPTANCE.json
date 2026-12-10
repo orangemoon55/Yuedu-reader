@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "amendment": "all-category-long-press-20261209",
+  "parent_commit": "29b0e2c6b199f0591a9401be51490a4ca4e135ed",
+  "parent_run": 48247937996,
+  "categories": [
+    "reading",
+    "music",
+    "shortDrama",
+    "film"
+  ],
+  "request": "每个分类长按可以切换到另外的所有分类",
+  "music_overrides": {
+    "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
+      "before": {
+        "sha256": "ca14001fa8266f3d30b39e9ef50828c7f0f1b5665aea2ddb7ddcfb646fff0158",
+        "bytes": 15192,
+        "mode": 420
+      },
+      "after": {
+        "sha256": "8b2a3707be2ba31cce4a1e79885ed33444f09b247afdd8fbdbc310d0e2e2ff14",
+        "bytes": 15845,
+        "mode": 420
+      }
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/SidebarView.swift": {
+      "before": {
+        "sha256": "66f9d192c2be1b33eb7fe962c549ccbc79c439b26ae80d7eeb0edeff6348d402",
+        "bytes": 47368,
+        "mode": 420
+      },
+      "after": {
+        "sha256": "d8134c7fb29afe3eec3ba94bbdca5dbd9669ff6b7d176f6390fcdb0d4e576aca",
+        "bytes": 47634,
+        "mode": 420
+      }
+    }
+  },
+  "music_original_and_storage_provenance_preserved": true,
+  "source_paths": [
+    "COMBINED_SOURCE_SCOPE.md",
+    "Modules/Features/CatVod/FilmHubRootView.swift",
+    "Modules/Features/Music/MediaHubKind.swift",
+    "Modules/Features/Music/MediaHubRootView.swift",
+    "Modules/SharedUI/Adaptive/RootTabMediaMenuItems.swift",
+    "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift",
+    "Packages/CodaMusic/Sources/Coda/Features/SidebarView.swift",
+    "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/IDJShortDramaView.swift",
+    "Tests/iOS/yuedu appTests/AddedFilmRemovalTests.swift",
+    "Tests/iOS/yuedu appTests/MediaTabMenuTests.swift",
+    "Tests/iOS/yuedu appTests/RemovedVideoUIBoundaryTests.swift"
+  ],
+  "native_validation": "PENDING_NOT_RUN",
+  "new_ci_authorized": false,
+  "new_ipa": null,
+  "latest_request": "2026-12-09 18:14 继续改动三合一：书架、影视库、短剧库同逻辑切换",
+  "library_titles": [
+    "书架",
+    "音乐库",
+    "短剧库",
+    "影视库"
+  ],
+  "library_context_preserved": true,
+  "short_drama_library_scope": "Same existing short-drama content/source UI with library-context title; no separate favorites/history/storage capability is added or claimed."
+}

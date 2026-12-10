@@ -22,6 +22,15 @@ extension EnvironmentValues {
         get { self[CompactWindowLayoutKey.self] }
         set { self[CompactWindowLayoutKey.self] = newValue }
     }
+    /// Host-supplied menu content keeps cross-category routing outside the music package.
+    public var readccCategoryMenu: AnyView? {
+        get { self[ReadccCategoryMenuKey.self] }
+        set { self[ReadccCategoryMenuKey.self] = newValue }
+    }
+}
+
+private struct ReadccCategoryMenuKey: EnvironmentKey {
+    static var defaultValue: AnyView? { nil }
 }
 
 /// Item rectangles partition the allocated bar, including its visual padding.
@@ -79,6 +88,7 @@ struct GlassTabBar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.returnToBookshelf) private var returnToBookshelf
+    @Environment(\.readccCategoryMenu) private var categoryMenu
     @Environment(\.readccTabBarMetrics) private var embeddedMetrics
 
     private var hostMetrics: ReadccTabBarMetrics? {
@@ -139,7 +149,11 @@ struct GlassTabBar: View {
 
     @ViewBuilder
     private func tabControl(_ item: Item, hitSize: CGSize) -> some View {
-        if CodaEmbeddedUIPolicy.showsReadingContextMenu(embedded: ReadccHostBridge.isEmbedded,
+        if ReadccHostBridge.isEmbedded, let categoryMenu {
+            tabButton(item, hitSize: hitSize)
+                .contextMenu { categoryMenu }
+                .accessibilityHint("长按切换阅读、短剧或影视")
+        } else if CodaEmbeddedUIPolicy.showsReadingContextMenu(embedded: ReadccHostBridge.isEmbedded,
                                                        recommendation: item.tab == .home,
                                                        hasAction: returnToBookshelf != nil) {
             tabButton(item, hitSize: hitSize)

@@ -1,0 +1,491 @@
+[
+  {
+    "package": "beautifulsoup4",
+    "version": "4.15.0",
+    "metadata_url": "https://pypi.org/pypi/beautifulsoup4/4.15.0/json",
+    "license": "MIT License",
+    "artifacts": [
+      {
+        "name": "beautifulsoup4-4.15.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl",
+        "sha256": "d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9",
+        "kind": "python-package",
+        "package": "beautifulsoup4",
+        "version": "4.15.0",
+        "status": "PREPARED",
+        "observed_sha256": "d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9",
+        "bytes": 109924,
+        "local_path": "downloads/beautifulsoup4-4.15.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.3
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "certifi",
+    "version": "2026.7.22",
+    "metadata_url": "https://pypi.org/pypi/certifi/2026.7.22/json",
+    "license": "MPL-2.0",
+    "artifacts": [
+      {
+        "name": "certifi-2026.7.22-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/0b/a7/71ac2cff56fec219ed242bb11b8efb69fcc4bec75db06fb7bfe35de520e6/certifi-2026.7.22-py3-none-any.whl",
+        "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
+        "kind": "python-package",
+        "package": "certifi",
+        "version": "2026.7.22",
+        "status": "PREPARED",
+        "observed_sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
+        "bytes": 136983,
+        "local_path": "downloads/certifi-2026.7.22-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.7
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "cffi",
+    "version": "2.1.1",
+    "metadata_url": "https://pypi.org/pypi/cffi/2.1.1/json",
+    "license": "MIT-0",
+    "artifacts": [
+      {
+        "name": "cffi-2.1.1.tar.gz",
+        "url": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
+        "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be",
+        "kind": "python-package",
+        "package": "cffi",
+        "version": "2.1.1",
+        "status": "PREPARED",
+        "observed_sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be",
+        "bytes": 530807,
+        "local_path": "downloads/cffi-2.1.1.tar.gz",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 2.9
+      },
+      {
+        "name": "cffi-2.1.1-cp314-cp314-ios_13_0_arm64_iphoneos.whl",
+        "url": "https://files.pythonhosted.org/packages/d3/7b/d6bbf82b8b96e7391438898c42f5bd96dd02030fd5b64937d248220003e2/cffi-2.1.1-cp314-cp314-ios_13_0_arm64_iphoneos.whl",
+        "sha256": "7dbb61fe3a7699468030f71bbe5f8a0e326a151daa91beb11a6fc1f980c55e1c",
+        "kind": "python-package",
+        "package": "cffi",
+        "version": "2.1.1",
+        "status": "PREPARED",
+        "observed_sha256": "7dbb61fe3a7699468030f71bbe5f8a0e326a151daa91beb11a6fc1f980c55e1c",
+        "bytes": 194064,
+        "local_path": "downloads/cffi-2.1.1-cp314-cp314-ios_13_0_arm64_iphoneos.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.3
+      }
+    ],
+    "cffiIOSWheelFound": true
+  },
+  {
+    "package": "charset-normalizer",
+    "version": "3.5.2",
+    "metadata_url": "https://pypi.org/pypi/charset-normalizer/3.5.2/json",
+    "license": "MIT",
+    "artifacts": [
+      {
+        "name": "charset_normalizer-3.5.2-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+        "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+        "kind": "python-package",
+        "package": "charset-normalizer",
+        "version": "3.5.2",
+        "status": "PREPARED",
+        "observed_sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+        "bytes": 68872,
+        "local_path": "downloads/charset_normalizer-3.5.2-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 3.6
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "cryptography",
+    "version": "48.0.1",
+    "metadata_url": "https://pypi.org/pypi/cryptography/48.0.1/json",
+    "license": "Apache-2.0 OR BSD-3-Clause",
+    "artifacts": [
+      {
+        "name": "cryptography-48.0.1.tar.gz",
+        "url": "https://files.pythonhosted.org/packages/12/45/870e7f4bef50e5f53b9f51d4428aee5290eedf58ba443f16b1ebb7ab8e66/cryptography-48.0.1.tar.gz",
+        "sha256": "266f4ee051abb2f725b74ef8072b521ce1feacf685a3364fa6a6b45548db791a",
+        "kind": "python-package",
+        "package": "cryptography",
+        "version": "48.0.1",
+        "status": "PREPARED",
+        "observed_sha256": "266f4ee051abb2f725b74ef8072b521ce1feacf685a3364fa6a6b45548db791a",
+        "bytes": 832989,
+        "local_path": "downloads/cryptography-48.0.1.tar.gz",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.8
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "cssselect",
+    "version": "1.5.0",
+    "metadata_url": "https://pypi.org/pypi/cssselect/1.5.0/json",
+    "license": "BSD-3-Clause",
+    "artifacts": [
+      {
+        "name": "cssselect-1.5.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/60/e9/6734502f67533a752ea8b1c8f7f227c94eecf300252ba8bf23e3e59d8a36/cssselect-1.5.0-py3-none-any.whl",
+        "sha256": "1d1aded98e82bdde447ded990a191fd6916177c4f0c914fb62eccd58e2ffcdcc",
+        "kind": "python-package",
+        "package": "cssselect",
+        "version": "1.5.0",
+        "status": "PREPARED",
+        "observed_sha256": "1d1aded98e82bdde447ded990a191fd6916177c4f0c914fb62eccd58e2ffcdcc",
+        "bytes": 20797,
+        "local_path": "downloads/cssselect-1.5.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 2.5
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "idna",
+    "version": "3.20",
+    "metadata_url": "https://pypi.org/pypi/idna/3.20/json",
+    "license": "BSD-3-Clause",
+    "artifacts": [
+      {
+        "name": "idna-3.20-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+        "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+        "kind": "python-package",
+        "package": "idna",
+        "version": "3.20",
+        "status": "PREPARED",
+        "observed_sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+        "bytes": 69583,
+        "local_path": "downloads/idna-3.20-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.8
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "metadata_url": "https://pypi.org/pypi/lxml/6.1.3/json",
+    "license": "BSD-3-Clause",
+    "artifacts": [
+      {
+        "name": "lxml-6.1.3.tar.gz",
+        "url": "https://files.pythonhosted.org/packages/23/ad/28ecd7cb894d172f3c9c80a075eeeb2017ac62e3632cee05a5f9493547eb/lxml-6.1.3.tar.gz",
+        "sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "kind": "python-package",
+        "package": "lxml",
+        "version": "6.1.3",
+        "status": "PREPARED",
+        "observed_sha256": "45222d94ddd511536f3b2f7d9deae3b2339b4ce0f075f1ca25703b07cad9dd21",
+        "bytes": 4211198,
+        "local_path": "downloads/lxml-6.1.3.tar.gz",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 147.9
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "pycparser",
+    "version": "3.0",
+    "metadata_url": "https://pypi.org/pypi/pycparser/3.0/json",
+    "license": "BSD-3-Clause",
+    "artifacts": [
+      {
+        "name": "pycparser-3.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl",
+        "sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
+        "kind": "python-package",
+        "package": "pycparser",
+        "version": "3.0",
+        "status": "PREPARED",
+        "observed_sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
+        "bytes": 48172,
+        "local_path": "downloads/pycparser-3.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.3
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "pycryptodome",
+    "version": "3.24.0",
+    "metadata_url": "https://pypi.org/pypi/pycryptodome/3.24.0/json",
+    "license": "BSD, Public Domain",
+    "artifacts": [
+      {
+        "name": "pycryptodome-3.24.0.tar.gz",
+        "url": "https://files.pythonhosted.org/packages/34/e0/0d0bd5b1089a4bf5ef48164459289ddf02a9110ca1db854edaad25127e64/pycryptodome-3.24.0.tar.gz",
+        "sha256": "9140779b40405476a799305b9ac1bcaab4ee6791dc3d38b12a9aa84ffbd6aabf",
+        "kind": "python-package",
+        "package": "pycryptodome",
+        "version": "3.24.0",
+        "status": "PREPARED",
+        "observed_sha256": "9140779b40405476a799305b9ac1bcaab4ee6791dc3d38b12a9aa84ffbd6aabf",
+        "bytes": 4930687,
+        "local_path": "downloads/pycryptodome-3.24.0.tar.gz",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 112.0
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "pyquery",
+    "version": "2.1.0",
+    "metadata_url": "https://pypi.org/pypi/pyquery/2.1.0/json",
+    "license": "BSD",
+    "artifacts": [
+      {
+        "name": "pyquery-2.1.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/2f/d2/5eab7f15bdb63c5281f625a003e999ef3f843c35972c936b07ea868cb854/pyquery-2.1.0-py3-none-any.whl",
+        "sha256": "74c9e65ea0cfbcf644a8c3fd438a3dedbcbbd497b9cb366a4f360dba72f8aebb",
+        "kind": "python-package",
+        "package": "pyquery",
+        "version": "2.1.0",
+        "status": "PREPARED",
+        "observed_sha256": "74c9e65ea0cfbcf644a8c3fd438a3dedbcbbd497b9cb366a4f360dba72f8aebb",
+        "bytes": 22907,
+        "local_path": "downloads/pyquery-2.1.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.5
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "requests",
+    "version": "2.34.2",
+    "metadata_url": "https://pypi.org/pypi/requests/2.34.2/json",
+    "license": "Apache-2.0",
+    "artifacts": [
+      {
+        "name": "requests-2.34.2-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+        "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+        "kind": "python-package",
+        "package": "requests",
+        "version": "2.34.2",
+        "status": "PREPARED",
+        "observed_sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+        "bytes": 73075,
+        "local_path": "downloads/requests-2.34.2-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 2.0
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "soupsieve",
+    "version": "2.10",
+    "metadata_url": "https://pypi.org/pypi/soupsieve/2.10/json",
+    "license": "MIT",
+    "artifacts": [
+      {
+        "name": "soupsieve-2.10-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/66/87/5ed59e1d0290564e2027ed066c52b059892c4637741337fc0967183c8d4d/soupsieve-2.10-py3-none-any.whl",
+        "sha256": "8596eb8967d744174820280fa62b4542a2e955bfaccca73ed8a13c6eb8e9b502",
+        "kind": "python-package",
+        "package": "soupsieve",
+        "version": "2.10",
+        "status": "PREPARED",
+        "observed_sha256": "8596eb8967d744174820280fa62b4542a2e955bfaccca73ed8a13c6eb8e9b502",
+        "bytes": 38019,
+        "local_path": "downloads/soupsieve-2.10-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.6
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "typing-extensions",
+    "version": "4.16.0",
+    "metadata_url": "https://pypi.org/pypi/typing-extensions/4.16.0/json",
+    "license": "PSF-2.0",
+    "artifacts": [
+      {
+        "name": "typing_extensions-4.16.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+        "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+        "kind": "python-package",
+        "package": "typing-extensions",
+        "version": "4.16.0",
+        "status": "PREPARED",
+        "observed_sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+        "bytes": 45571,
+        "local_path": "downloads/typing_extensions-4.16.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.5
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "urllib3",
+    "version": "2.8.0",
+    "metadata_url": "https://pypi.org/pypi/urllib3/2.8.0/json",
+    "license": "MIT",
+    "artifacts": [
+      {
+        "name": "urllib3-2.8.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+        "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+        "kind": "python-package",
+        "package": "urllib3",
+        "version": "2.8.0",
+        "status": "PREPARED",
+        "observed_sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+        "bytes": 135717,
+        "local_path": "downloads/urllib3-2.8.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 1.8
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "maturin",
+    "version": "1.12.6",
+    "metadata_url": "https://pypi.org/pypi/maturin/1.12.6/json",
+    "license": "MIT OR Apache-2.0",
+    "artifacts": [
+      {
+        "name": "maturin-1.12.6.tar.gz",
+        "url": "https://files.pythonhosted.org/packages/0c/18/8b2eebd3ea086a5ec73d7081f95ec64918ceda1900075902fc296ea3ad55/maturin-1.12.6.tar.gz",
+        "sha256": "d37be3a811a7f2ee28a0fa0964187efa50e90f21da0c6135c27787fa0b6a89db",
+        "kind": "python-package",
+        "package": "maturin",
+        "version": "1.12.6",
+        "status": "PREPARED",
+        "observed_sha256": "d37be3a811a7f2ee28a0fa0964187efa50e90f21da0c6135c27787fa0b6a89db",
+        "bytes": 269165,
+        "local_path": "downloads/maturin-1.12.6.tar.gz",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 2.1
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "setuptools",
+    "version": "80.9.0",
+    "metadata_url": "https://pypi.org/pypi/setuptools/80.9.0/json",
+    "license": "MIT",
+    "artifacts": [
+      {
+        "name": "setuptools-80.9.0-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/a3/dc/17031897dae0efacfea57dfd3a82fdd2a2aeb58e0ff71b77b87e44edc772/setuptools-80.9.0-py3-none-any.whl",
+        "sha256": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922",
+        "kind": "python-package",
+        "package": "setuptools",
+        "version": "80.9.0",
+        "status": "PREPARED",
+        "observed_sha256": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922",
+        "bytes": 1201486,
+        "local_path": "downloads/setuptools-80.9.0-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 6.5
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "meson",
+    "version": "1.9.1",
+    "metadata_url": "https://pypi.org/pypi/meson/1.9.1/json",
+    "license": "Apache License, Version 2.0",
+    "artifacts": [
+      {
+        "name": "meson-1.9.1-py3-none-any.whl",
+        "url": "https://files.pythonhosted.org/packages/9c/07/b48592d325cb86682829f05216e4efb2dc881762b8f1bafb48b57442307a/meson-1.9.1-py3-none-any.whl",
+        "sha256": "f824ab770c041a202f532f69e114c971918ed2daff7ea56583d80642564598d0",
+        "kind": "python-package",
+        "package": "meson",
+        "version": "1.9.1",
+        "status": "PREPARED",
+        "observed_sha256": "f824ab770c041a202f532f69e114c971918ed2daff7ea56583d80642564598d0",
+        "bytes": 1030356,
+        "local_path": "downloads/meson-1.9.1-py3-none-any.whl",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 2.8
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "package": "ninja",
+    "version": "1.13.2",
+    "metadata_url": "https://pypi.org/pypi/ninja/1.13.2/json",
+    "license": "Apache-2.0",
+    "artifacts": [
+      {
+        "name": "ninja-1.13.2.tar.gz",
+        "url": "https://files.pythonhosted.org/packages/ac/92/410b7917d16ab54c04b05cc32b9284803671d91cf79d33be6009c28d4ea8/ninja-1.13.2.tar.gz",
+        "sha256": "525bfa3fc88aa30a4467df270fd5be6f9fcae8061d54d4df74ea1dc5abd5a975",
+        "kind": "python-package",
+        "package": "ninja",
+        "version": "1.13.2",
+        "status": "PREPARED",
+        "observed_sha256": "525bfa3fc88aa30a4467df270fd5be6f9fcae8061d54d4df74ea1dc5abd5a975",
+        "bytes": 243739,
+        "local_path": "downloads/ninja-1.13.2.tar.gz",
+        "hash_authority": "pinned-upstream",
+        "elapsed_seconds": 2.6
+      }
+    ],
+    "cffiIOSWheelFound": null
+  },
+  {
+    "nativeSource": {
+      "name": "libxml2-2.14.6.tar.xz",
+      "url": "https://download.gnome.org/sources/libxml2/2.14/libxml2-2.14.6.tar.xz",
+      "sha256": "7ce458a0affeb83f0b55f1f4f9e0e55735dbfc1a9de124ee86fb4a66b597203a",
+      "kind": "python-native-source",
+      "status": "PREPARED",
+      "observed_sha256": "7ce458a0affeb83f0b55f1f4f9e0e55735dbfc1a9de124ee86fb4a66b597203a",
+      "bytes": 2327580,
+      "local_path": "downloads/libxml2-2.14.6.tar.xz",
+      "hash_authority": "pinned-upstream",
+      "elapsed_seconds": 4.1
+    }
+  },
+  {
+    "nativeSource": {
+      "name": "libxslt-1.1.43.tar.xz",
+      "url": "https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.43.tar.xz",
+      "sha256": "5a3d6b383ca5afc235b171118e90f5ff6aa27e9fea3303065231a6d403f0183a",
+      "kind": "python-native-source",
+      "download_error": "  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current\n                                 Dload  Upload   Total   Spent    Left  Speed\n\n  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0\n  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0\n  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0\ncurl: (35) Recv failure: Connection reset by peer\n",
+      "status": "UNAVAILABLE",
+      "error": "curl exit 35",
+      "elapsed_seconds": 1.0
+    }
+  },
+  {
+    "nativeSource": {
+      "name": "openssl-3.5.9.tar.gz",
+      "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+      "sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+      "kind": "python-native-source",
+      "download_error": "  0:05:28  230k\n 32 50.8M   32 16.3M    0     0   108k      0  0:07:57  0:02:33  0:05:24  242k\n 32 50.8M   32 16.5M    0     0   109k      0  0:07:53  0:02:34  0:05:19  247k\n 32 50.8M   32 16.6M    0     0   110k      0  0:07:52  0:02:35  0:05:17  227k\n 33 50.8M   33 16.8M    0     0   110k      0  0:07:50  0:02:36  0:05:14  204k\n 33 50.8M   33 16.9M    0     0   110k      0  0:07:49  0:02:37  0:05:12  182k\n 33 50.8M   33 17.0M    0     0   110k      0  0:07:50  0:02:38  0:05:12  162k\n 33 50.8M   33 17.1M    0     0   110k      0  0:07:51  0:02:39  0:05:12  130k\n 34 50.8M   34 17.2M    0     0   110k      0  0:07:51  0:02:40  0:05:11  121k\n 34 50.8M   34 17.3M    0     0   110k      0  0:07:51  0:02:41  0:05:10  102k\n 34 50.8M   34 17.4M    0     0   110k      0  0:07:52  0:02:42  0:05:10 95160\n 34 50.8M   34 17.5M    0     0   110k      0  0:07:52  0:02:43  0:05:09 97407\n 34 50.8M   34 17.6M    0     0   110k      0  0:07:51  0:02:44  0:05:07  104k\n 35 50.8M   35 17.8M    0     0   110k      0  0:07:51  0:02:45  0:05:06  108k\n 35 50.8M   35 17.9M    0     0   110k      0  0:07:49  0:02:46  0:05:03  124k\n 35 50.8M   35 18.1M    0     0   111k      0  0:07:47  0:02:47  0:05:00  144k",
+      "status": "UNAVAILABLE",
+      "error": "curl exit -15",
+      "elapsed_seconds": 167.6
+    }
+  }
+]

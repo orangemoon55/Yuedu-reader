@@ -10,6 +10,7 @@ enum SidebarLayout {
 
 struct SidebarView: View {
     @Environment(\.returnToBookshelf) private var returnToBookshelf
+    @Environment(\.readccCategoryMenu) private var categoryMenu
     @Binding var selection: SidebarItem
     var onSearchSelected: () -> Void = {}
 
@@ -399,7 +400,10 @@ struct SidebarView: View {
                 .foregroundStyle(Theme.accent)
         }
         return Group {
-            if CodaEmbeddedUIPolicy.showsReadingContextMenu(embedded: ReadccHostBridge.isEmbedded,
+            if ReadccHostBridge.isEmbedded, let categoryMenu {
+                content.contextMenu { categoryMenu }
+                    .accessibilityHint("长按切换阅读、短剧或影视")
+            } else if CodaEmbeddedUIPolicy.showsReadingContextMenu(embedded: ReadccHostBridge.isEmbedded,
                                                              recommendation: item == .home,
                                                              hasAction: returnToBookshelf != nil) {
                 content.contextMenu {

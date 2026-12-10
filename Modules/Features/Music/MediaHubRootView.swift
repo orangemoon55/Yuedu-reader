@@ -1,8 +1,16 @@
 import SwiftUI
+import IDJNativeUI
+import YingxiaFilmUI
+import ReadccMediaChrome
+@preconcurrency import CodaCore
 
-/// Music destination; the root tab keeps ownership of its original reading stack.
+/// Content switches stay inside the existing full-screen host; the reading stack remains mounted.
+@MainActor
 struct MediaHubRootView: View {
     let kind: MediaHubKind
+    @State private var selectedKind: MediaHubKind
+    @Bindable private var settings = GlobalSettings.shared
+    private let categoryActionCoordinator = RootTabMediaActionCoordinator()
     let isLibrary: Bool
     let onClose: () -> Void
     let onReturnToBookshelf: (() -> Void)?
@@ -16,6 +24,7 @@ struct MediaHubRootView: View {
          tabBarIconSize: CGFloat = 24, tabBarHidesLabels: Bool = false,
          embedsNavigationStack: Bool = true) {
         self.kind = kind
+        _selectedKind = State(initialValue: kind)
         self.isLibrary = isLibrary
         self.onClose = onClose
         self.onReturnToBookshelf = onReturnToBookshelf
@@ -24,10 +33,44 @@ struct MediaHubRootView: View {
         self.embedsNavigationStack = embedsNavigationStack
     }
 
-    var body: some View {
-        // Coda owns its navigation stacks and theme. Do not wrap it in the legacy JS layout.
-        CodaMusicDestination(isLibrary: isLibrary, onClose: onClose,
-                             onReturnToBookshelf: onReturnToBookshelf,
-                             tabBarIconSize: tabBarIconSize, tabBarHidesLabels: tabBarHidesLabels)
+    @ViewBuilder var body: some View {
+        switch selectedKind {
+        case .music:
+            // Coda keeps its own navigation and tap actions; the host supplies only menu content.
+            CodaMusicDestination(isLibrary: isLibrary, onClose: onClose,
+                                 onReturnToBookshelf: onReturnToBookshelf,
+                                 tabBarIconSize: tabBarIconSize, tabBarHidesLabels: tabBarHidesLabels)
+                .environment(\.readccCategoryMenu, AnyView(categoryMenu))
+                .onAppear { ReadccMediaLifecycleHost.show(.music) }
+                .onDisappear { ReadccMediaLifecycleHost.hide(.music) }
+        case .film:
+            YingxiaFilmDestination(isLibrary: isLibrary, onClose: onClose, categoryMenu: AnyView(categoryMenu))
+                .environment(\.readccMediaGlassEnabled, settings.interfaceFrostedGlass)
+                .onAppear { ReadccMediaLifecycleHost.show(.film) }
+                .onDisappear { ReadccMediaLifecycleHost.hide(.film) }
+        case .shortDrama:
+            IDJNativeDestination(isLibrary: isLibrary, onClose: onClose, categoryMenu: AnyView(categoryMenu))
+                .environment(\.readccMediaGlassEnabled, settings.interfaceFrostedGlass)
+                .onAppear { ReadccMediaLifecycleHost.show(.shortDrama) }
+                .onDisappear { ReadccMediaLifecycleHost.hide(.shortDrama) }
+        }
+    }
+
+    private var categoryMenu: some View {
+        RootTabMediaMenuItems(
+            tab: isLibrary ? .bookshelf : .explore,
+            onSelect: { next, _ in
+                // Do not dismiss/re-present the fullScreenCover or the reading NavigationStack.
+                categoryActionCoordinator.perform { selectedKind = next }
+            },
+            onDefault: { _ in
+                if selectedKind == .music, let onReturnToBookshelf {
+                    onReturnToBookshelf()
+                } else {
+                    onClose()
+                }
+            },
+            currentKind: selectedKind
+        )
     }
 }

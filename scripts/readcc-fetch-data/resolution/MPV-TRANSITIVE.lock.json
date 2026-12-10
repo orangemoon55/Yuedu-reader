@@ -1,0 +1,288 @@
+{
+  "version": "1.0.0",
+  "revision": "288527dffbc6d3e63cce147fc7b520c64a791603",
+  "product": "MPVKit",
+  "platform": "iOS",
+  "artifacts": [
+    {
+      "target": "Libavcodec",
+      "name": "mpv-1.0.0-Libavcodec.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libavcodec.xcframework.zip",
+      "sha256": "136e432919a8a7b5b80155c68e9dc91b0ef3ae6623970b87bb8bd96a452543cf",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "136e432919a8a7b5b80155c68e9dc91b0ef3ae6623970b87bb8bd96a452543cf",
+      "bytes": 55701317
+    },
+    {
+      "target": "Libavdevice",
+      "name": "mpv-1.0.0-Libavdevice.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libavdevice.xcframework.zip",
+      "sha256": "65713615f53352b37baffb38c5b88d88bab647d050d999bcc4684344ab636bdf",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "65713615f53352b37baffb38c5b88d88bab647d050d999bcc4684344ab636bdf",
+      "bytes": 112746
+    },
+    {
+      "target": "Libavfilter",
+      "name": "mpv-1.0.0-Libavfilter.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libavfilter.xcframework.zip",
+      "sha256": "3e71af8633d99d365f14b88064bceafd57acb23fc64db90e55b715a9c0dca328",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "3e71af8633d99d365f14b88064bceafd57acb23fc64db90e55b715a9c0dca328",
+      "bytes": 5824368
+    },
+    {
+      "target": "Libavformat",
+      "name": "mpv-1.0.0-Libavformat.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libavformat.xcframework.zip",
+      "sha256": "2afb601375929640e743e7bdaa6c4a88e2b582a07e1c5f2dc95cc7f5b26a0810",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "2afb601375929640e743e7bdaa6c4a88e2b582a07e1c5f2dc95cc7f5b26a0810",
+      "bytes": 13695240
+    },
+    {
+      "target": "Libavutil",
+      "name": "mpv-1.0.0-Libavutil.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libavutil.xcframework.zip",
+      "sha256": "5dc251c8807c501982edfb0bc9bddfee4148733142d6ebb947738c60fb3bf8d8",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "5dc251c8807c501982edfb0bc9bddfee4148733142d6ebb947738c60fb3bf8d8",
+      "bytes": 8049817
+    },
+    {
+      "target": "Libmpv",
+      "name": "mpv-1.0.0-Libmpv.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libmpv.xcframework.zip",
+      "sha256": "c381ceb4c1504efac12da95293e56585bbeb691634aa64e3a729f517169933ba",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "c381ceb4c1504efac12da95293e56585bbeb691634aa64e3a729f517169933ba",
+      "bytes": 19184048
+    },
+    {
+      "target": "Libswresample",
+      "name": "mpv-1.0.0-Libswresample.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libswresample.xcframework.zip",
+      "sha256": "d5c36acf2ff944e15706f4b7bfbf18bb1993ffc5b446c9f67f1aa79de5441f15",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "d5c36acf2ff944e15706f4b7bfbf18bb1993ffc5b446c9f67f1aa79de5441f15",
+      "bytes": 819211
+    },
+    {
+      "target": "Libswscale",
+      "name": "mpv-1.0.0-Libswscale.xcframework.zip",
+      "url": "https://github.com/mpvkit/MPVKit/releases/download/1.0.0/Libswscale.xcframework.zip",
+      "sha256": "4fc00de6a7a8cddcdfe0eeb73b4f919cfaf9a0fd5a442f42a43e0f56e157d7c5",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "4fc00de6a7a8cddcdfe0eeb73b4f919cfaf9a0fd5a442f42a43e0f56e157d7c5",
+      "bytes": 6855223
+    },
+    {
+      "target": "Libcrypto",
+      "name": "mpv-1.0.0-Libcrypto.xcframework.zip",
+      "url": "https://github.com/mpvkit/openssl-build/releases/download/3.3.5/Libcrypto.xcframework.zip",
+      "sha256": "593283be2a90f7fd66f6e6ed331b2f099cf403e0926fe3b4ac09a7062b793965",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "593283be2a90f7fd66f6e6ed331b2f099cf403e0926fe3b4ac09a7062b793965",
+      "bytes": 40086699
+    },
+    {
+      "target": "Libssl",
+      "name": "mpv-1.0.0-Libssl.xcframework.zip",
+      "url": "https://github.com/mpvkit/openssl-build/releases/download/3.3.5/Libssl.xcframework.zip",
+      "sha256": "ff5ffd43d015d7285fd37e4a3145b25cbd8d2842740bd629a711c299a20e226a",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "ff5ffd43d015d7285fd37e4a3145b25cbd8d2842740bd629a711c299a20e226a",
+      "bytes": 11094420
+    },
+    {
+      "target": "gmp",
+      "name": "mpv-1.0.0-gmp.xcframework.zip",
+      "url": "https://github.com/mpvkit/gnutls-build/releases/download/3.8.11/gmp.xcframework.zip",
+      "sha256": "ad33c7a08f4cdcb9924c8f0e6d9a054dad33d7794b97667bf8b6fb2b236ae585",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "ad33c7a08f4cdcb9924c8f0e6d9a054dad33d7794b97667bf8b6fb2b236ae585",
+      "bytes": 4710938
+    },
+    {
+      "target": "nettle",
+      "name": "mpv-1.0.0-nettle.xcframework.zip",
+      "url": "https://github.com/mpvkit/gnutls-build/releases/download/3.8.11/nettle.xcframework.zip",
+      "sha256": "0fdf3ebf8bd7b8bc8eee837cf27261cb4c52ae520b6576a2f468656aa1691e02",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "0fdf3ebf8bd7b8bc8eee837cf27261cb4c52ae520b6576a2f468656aa1691e02",
+      "bytes": 4974407
+    },
+    {
+      "target": "hogweed",
+      "name": "mpv-1.0.0-hogweed.xcframework.zip",
+      "url": "https://github.com/mpvkit/gnutls-build/releases/download/3.8.11/hogweed.xcframework.zip",
+      "sha256": "25727c9fa67287fa0a4f4722f88bb8be669b23cd7e837e2d00870eb8a25d3f27",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "25727c9fa67287fa0a4f4722f88bb8be669b23cd7e837e2d00870eb8a25d3f27",
+      "bytes": 5186076
+    },
+    {
+      "target": "gnutls",
+      "name": "mpv-1.0.0-gnutls.xcframework.zip",
+      "url": "https://github.com/mpvkit/gnutls-build/releases/download/3.8.11/gnutls.xcframework.zip",
+      "sha256": "3dbec5809339189bf9679e218c6cff387ebf8fb72745927835afc2678f5c9f4d",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "3dbec5809339189bf9679e218c6cff387ebf8fb72745927835afc2678f5c9f4d",
+      "bytes": 19332880
+    },
+    {
+      "target": "Libunibreak",
+      "name": "mpv-1.0.0-Libunibreak.xcframework.zip",
+      "url": "https://github.com/mpvkit/libass-build/releases/download/0.17.5/Libunibreak.xcframework.zip",
+      "sha256": "940d9833cf4477d0a260d9f2b4066125bc0ff7bbc111ac3c90e774765b77a559",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "940d9833cf4477d0a260d9f2b4066125bc0ff7bbc111ac3c90e774765b77a559",
+      "bytes": 470232
+    },
+    {
+      "target": "Libfreetype",
+      "name": "mpv-1.0.0-Libfreetype.xcframework.zip",
+      "url": "https://github.com/mpvkit/libass-build/releases/download/0.17.5/Libfreetype.xcframework.zip",
+      "sha256": "496ca62488530e14b1e4624d20ee2b237c0bd675cd70c19da578a5768302d02d",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "496ca62488530e14b1e4624d20ee2b237c0bd675cd70c19da578a5768302d02d",
+      "bytes": 7551740
+    },
+    {
+      "target": "Libfribidi",
+      "name": "mpv-1.0.0-Libfribidi.xcframework.zip",
+      "url": "https://github.com/mpvkit/libass-build/releases/download/0.17.5/Libfribidi.xcframework.zip",
+      "sha256": "bc15e097b892f2f90424e4a27ba287070cc2f98a74a4da10e6d2481d15cf5ff9",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "bc15e097b892f2f90424e4a27ba287070cc2f98a74a4da10e6d2481d15cf5ff9",
+      "bytes": 653635
+    },
+    {
+      "target": "Libharfbuzz",
+      "name": "mpv-1.0.0-Libharfbuzz.xcframework.zip",
+      "url": "https://github.com/mpvkit/libass-build/releases/download/0.17.5/Libharfbuzz.xcframework.zip",
+      "sha256": "aa8e0b9ca0387dac74e3e93c86e34d11982bb013b28022d0e6966a8427a35b2e",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "aa8e0b9ca0387dac74e3e93c86e34d11982bb013b28022d0e6966a8427a35b2e",
+      "bytes": 11161356
+    },
+    {
+      "target": "Libass",
+      "name": "mpv-1.0.0-Libass.xcframework.zip",
+      "url": "https://github.com/mpvkit/libass-build/releases/download/0.17.5/Libass.xcframework.zip",
+      "sha256": "3f4c576d2818ceb4544aa2a20e1f55846511c5e706fd19adc3ea9fd842270498",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "3f4c576d2818ceb4544aa2a20e1f55846511c5e706fd19adc3ea9fd842270498",
+      "bytes": 1888338
+    },
+    {
+      "target": "Libbluray",
+      "name": "mpv-1.0.0-Libbluray.xcframework.zip",
+      "url": "https://github.com/mpvkit/libbluray-build/releases/download/1.4.0/Libbluray.xcframework.zip",
+      "sha256": "bc037d34e2b0b5ab7f202fb371f5fb298136cc66fdf406c2172185d06f53f18d",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "bc037d34e2b0b5ab7f202fb371f5fb298136cc66fdf406c2172185d06f53f18d",
+      "bytes": 2804042
+    },
+    {
+      "target": "Libuavs3d",
+      "name": "mpv-1.0.0-Libuavs3d.xcframework.zip",
+      "url": "https://github.com/mpvkit/libuavs3d-build/releases/download/1.2.1-fix/Libuavs3d.xcframework.zip",
+      "sha256": "bd5256081486d16c51c868d755bf70266c424b54c895269580de44ec6707f789",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "bd5256081486d16c51c868d755bf70266c424b54c895269580de44ec6707f789",
+      "bytes": 4603492
+    },
+    {
+      "target": "Libdovi",
+      "name": "mpv-1.0.0-Libdovi.xcframework.zip",
+      "url": "https://github.com/mpvkit/libdovi-build/releases/download/3.3.2/Libdovi.xcframework.zip",
+      "sha256": "e693e239808350868e79c5448ef9f02e2716bc822dd8632a41a368a1eae5ca7d",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "e693e239808350868e79c5448ef9f02e2716bc822dd8632a41a368a1eae5ca7d",
+      "bytes": 11443744
+    },
+    {
+      "target": "MoltenVK",
+      "name": "mpv-1.0.0-MoltenVK.xcframework.zip",
+      "url": "https://github.com/mpvkit/moltenvk-build/releases/download/1.4.2/MoltenVK.xcframework.zip",
+      "sha256": "aee189c54ad7c62bf734a3dc51eb4cfad5685d1d63b0ec519ecd1b437c332418",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "aee189c54ad7c62bf734a3dc51eb4cfad5685d1d63b0ec519ecd1b437c332418",
+      "bytes": 27062830
+    },
+    {
+      "target": "Libshaderc_combined",
+      "name": "mpv-1.0.0-Libshaderc_combined.xcframework.zip",
+      "url": "https://github.com/mpvkit/libshaderc-build/releases/download/2025.5.0/Libshaderc_combined.xcframework.zip",
+      "sha256": "758047b615708575b580eb960a2d083f760a29dc462d6eaa360416c946ce433b",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "758047b615708575b580eb960a2d083f760a29dc462d6eaa360416c946ce433b",
+      "bytes": 60556126
+    },
+    {
+      "target": "lcms2",
+      "name": "mpv-1.0.0-lcms2.xcframework.zip",
+      "url": "https://github.com/mpvkit/lcms2-build/releases/download/2.17.0/lcms2.xcframework.zip",
+      "sha256": "dc0dce0606f6ab6841a8ec5a6bd4448e2f3ef00661a050460f806c9393dc6982",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "dc0dce0606f6ab6841a8ec5a6bd4448e2f3ef00661a050460f806c9393dc6982",
+      "bytes": 3205713
+    },
+    {
+      "target": "Libplacebo",
+      "name": "mpv-1.0.0-Libplacebo.xcframework.zip",
+      "url": "https://github.com/mpvkit/libplacebo-build/releases/download/7.360.1/Libplacebo.xcframework.zip",
+      "sha256": "2fa3d54cb81f302d6f11c7b2f509af30944381c3b11ee9d35096eb4637a6e2dd",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "2fa3d54cb81f302d6f11c7b2f509af30944381c3b11ee9d35096eb4637a6e2dd",
+      "bytes": 9904454
+    },
+    {
+      "target": "Libdav1d",
+      "name": "mpv-1.0.0-Libdav1d.xcframework.zip",
+      "url": "https://github.com/mpvkit/libdav1d-build/releases/download/1.5.3/Libdav1d.xcframework.zip",
+      "sha256": "d1a32ae6a1f0193e9f05c44c9176844af7f6d2a58cb33843f6f1b8dfd9224083",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "d1a32ae6a1f0193e9f05c44c9176844af7f6d2a58cb33843f6f1b8dfd9224083",
+      "bytes": 5322442
+    },
+    {
+      "target": "Libuchardet",
+      "name": "mpv-1.0.0-Libuchardet.xcframework.zip",
+      "url": "https://github.com/mpvkit/libuchardet-build/releases/download/0.0.8/Libuchardet.xcframework.zip",
+      "sha256": "ea4f548a230a755e059144657cc9e2ff563c1cdeae03974c38f8b6e1a40303fb",
+      "kind": "mpv-transitive",
+      "status": "VERIFIED",
+      "observed_sha256": "ea4f548a230a755e059144657cc9e2ff563c1cdeae03974c38f8b6e1a40303fb",
+      "bytes": 1253254
+    }
+  ]
+}

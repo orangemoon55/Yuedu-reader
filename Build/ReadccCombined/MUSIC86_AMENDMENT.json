@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "amendment": "approved-music-two-symbols-20261208",
+  "previous_commit": "3647804bbabdaf9d9df18cdae4e5f619a4121543",
+  "original_manifest_sha256": "c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2",
+  "allowed_path": "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaDeviceMediaLibrary.swift",
+  "old": {
+    "sha256": "4d3281e799d4fe3435de6479b6d25c00761b1948c228d0d978bd7e3e78986afa",
+    "bytes": 35157,
+    "mode": 420
+  },
+  "new": {
+    "sha256": "c4b30932a607db06f6efbcc4f09c126e8a310b6638a44f6f6ddd94757602d789",
+    "bytes": 35283,
+    "mode": 420
+  },
+  "other_music_paths_unchanged": 85,
+  "approval": "current user_ask confirm approved independent two-symbol fix and exactly one new CI",
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW"
+}

@@ -412,13 +412,8 @@ final class NowPlayingHub: ObservableObject {
         releaseHeldNarration()
         source = .none
         isVisible = false
-        // Existing Readcc engines register these six shared commands. The outgoing engine
-        // has stopped; remove its dormant targets before Coda installs its own token set.
-        let c = MPRemoteCommandCenter.shared()
-        [c.playCommand, c.pauseCommand, c.togglePlayPauseCommand, c.stopCommand,
-         c.nextTrackCommand, c.previousTrackCommand, c.changePlaybackPositionCommand,
-         c.skipForwardCommand, c.skipBackwardCommand]
-            .forEach { $0.removeTarget(nil) }
+        // Each outgoing engine removes only its stored remote tokens.
+
     }
 
     // MARK: - Audiobook source (app-global)
@@ -561,6 +556,7 @@ final class NowPlayingHub: ObservableObject {
 // promise — `performRemoteCommand` hops those explicitly.
 @MainActor
 final class TTSCoordinator: ObservableObject {
+    private let remoteCommandTargets = ReadccRemoteCommandTargets()
 
     // MARK: - Published State (bound to TTSPanelView)
     /// Also a Crashlytics key: the field's "no instrumented span" stalls repeat every few
@@ -981,6 +977,8 @@ final class TTSCoordinator: ObservableObject {
     private func finishStopped(reason: String) {
         hasAudiblePlaybackStarted = false
         let ownsSystemMedia = Self.activeSystemMediaCoordinator === self
+            && ReadccCodaAudioHost.readingOwnsAudio
+        remoteCommandTargets.removeAll()
         isPlaying = false
         playbackState = .stopped
         // Only this coordinator's own hold: 自動閱讀 or an open reader may still want the
@@ -1021,6 +1019,10 @@ final class TTSCoordinator: ObservableObject {
             if Self.activeSystemMediaCoordinator === self {
                 Self.activeSystemMediaCoordinator = nil
             }
+        }
+        if Self.activeSystemMediaCoordinator === self {
+            Self.activeSystemMediaCoordinator = nil
+            audioSessionActive = false
         }
         ttsLog("[TTS][Coordinator] stop done reason=\(reason)")
     }
@@ -1162,6 +1164,10 @@ final class TTSCoordinator: ObservableObject {
             return
         }
         ttsLog("[TTS][Coordinator] deactivating audio session")
+        guard ReadccCodaAudioHost.readingOwnsAudio else {
+            audioSessionActive = false
+            return
+        }
         UIApplication.shared.endReceivingRemoteControlEvents()
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         audioSessionActive = false
@@ -1187,6 +1193,7 @@ final class TTSCoordinator: ObservableObject {
     private func setupRemoteCommands() {
         ttsLog("[TTS][Coordinator] configuring remote commands owner=\(ObjectIdentifier(self))")
 
+        remoteCommandTargets.removeAll()
         let c = MPRemoteCommandCenter.shared()
         c.playCommand.isEnabled  = true
         c.pauseCommand.isEnabled = true
@@ -1196,35 +1203,28 @@ final class TTSCoordinator: ObservableObject {
         c.previousTrackCommand.isEnabled = true
         c.changePlaybackPositionCommand.isEnabled = true
 
-        c.playCommand.removeTarget(nil)
-        c.pauseCommand.removeTarget(nil)
-        c.togglePlayPauseCommand.removeTarget(nil)
-        c.stopCommand.removeTarget(nil)
-        c.nextTrackCommand.removeTarget(nil)
-        c.previousTrackCommand.removeTarget(nil)
-        c.changePlaybackPositionCommand.removeTarget(nil)
 
-        c.playCommand.addTarget { @Sendable [weak self] _ in
+        remoteCommandTargets.add(c.playCommand) { @Sendable [weak self] _ in
             ttsLog("[TTS][Remote] playCommand")
             return self?.performRemoteCommand(requiresActiveSession: true) { $0.resume() } ?? .commandFailed
         }
-        c.pauseCommand.addTarget { @Sendable [weak self] _ in
+        remoteCommandTargets.add(c.pauseCommand) { @Sendable [weak self] _ in
             ttsLog("[TTS][Remote] pauseCommand")
             return self?.performRemoteCommand(requiresActiveSession: true) { $0.pause() } ?? .commandFailed
         }
-        c.togglePlayPauseCommand.addTarget { @Sendable [weak self] _ in
+        remoteCommandTargets.add(c.togglePlayPauseCommand) { @Sendable [weak self] _ in
             ttsLog("[TTS][Remote] togglePlayPauseCommand")
             return self?.performRemoteCommand(requiresActiveSession: true) { $0.toggle() } ?? .commandFailed
         }
-        c.nextTrackCommand.addTarget { @Sendable [weak self] _ in
+        remoteCommandTargets.add(c.nextTrackCommand) { @Sendable [weak self] _ in
             ttsLog("[TTS][Remote] nextTrackCommand")
             return self?.performRemoteCommand(requiresActiveSession: true) { $0.skipForward() } ?? .commandFailed
         }
-        c.previousTrackCommand.addTarget { @Sendable [weak self] _ in
+        remoteCommandTargets.add(c.previousTrackCommand) { @Sendable [weak self] _ in
             ttsLog("[TTS][Remote] previousTrackCommand")
             return self?.performRemoteCommand(requiresActiveSession: true) { $0.skipBackward() } ?? .commandFailed
         }
-        c.changePlaybackPositionCommand.addTarget { @Sendable [weak self] event in
+        remoteCommandTargets.add(c.changePlaybackPositionCommand) { @Sendable [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
@@ -1363,6 +1363,9 @@ final class TTSCoordinator: ObservableObject {
         _ action: @escaping @MainActor @Sendable (TTSCoordinator) -> Void
     ) -> MPRemoteCommandHandlerStatus {
         let perform: @MainActor () -> MPRemoteCommandHandlerStatus = {
+            guard ReadccCodaAudioHost.readingOwnsAudio, Self.activeSystemMediaCoordinator === self else {
+                return .noActionableNowPlayingItem
+            }
             if requiresActiveSession && !self.hasActivePlaybackSession {
                 ttsLog("[TTS][Remote] ignored no active playback session")
                 return .noActionableNowPlayingItem
@@ -1437,7 +1440,7 @@ final class TTSCoordinator: ObservableObject {
     }
 
     private func updateNowPlaying() {
-        guard Self.activeSystemMediaCoordinator === self else {
+        guard ReadccCodaAudioHost.readingOwnsAudio, Self.activeSystemMediaCoordinator === self else {
             ttsLog("[TTS][NowPlaying] update skipped because coordinator is not active owner")
             return
         }
@@ -1465,7 +1468,7 @@ final class TTSCoordinator: ObservableObject {
     }
 
     private func handleEnginePlaybackStarted(duration _: TimeInterval) {
-        guard Self.activeSystemMediaCoordinator === self else {
+        guard ReadccCodaAudioHost.readingOwnsAudio, Self.activeSystemMediaCoordinator === self else {
             ttsLog("[TTS][NowPlaying] playback started ignored because coordinator is not active owner")
             return
         }

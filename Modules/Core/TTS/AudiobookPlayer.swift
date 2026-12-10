@@ -228,6 +228,7 @@ final class AudiobookPlayer: NSObject, ObservableObject {
     // MARK: - Remote commands
 
     private var remoteCommandsConfigured = false
+    private let remoteCommandTargets = ReadccRemoteCommandTargets()
 
     // MARK: - Audio session interruptions
 
@@ -440,10 +441,13 @@ final class AudiobookPlayer: NSObject, ObservableObject {
 
     func stopForCodaTakeover() {
         stop(deactivateSession: false)
-        remoteCommandsConfigured = false // Coda removes the outgoing host command targets.
+        remoteCommandTargets.removeAll()
+        remoteCommandsConfigured = false
     }
 
     private func stop(deactivateSession: Bool) {
+        remoteCommandTargets.removeAll()
+        remoteCommandsConfigured = false
         persistPosition(force: true)
         stopInternal()
         if deactivateSession { deactivateAudioSession() }
@@ -464,8 +468,10 @@ final class AudiobookPlayer: NSObject, ObservableObject {
         openingCreditsSeconds = 0
         closingCreditsSeconds = 0
         cancelSleepTimer()
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        MPNowPlayingInfoCenter.default().playbackState = .stopped
+        if ReadccCodaAudioHost.readingOwnsAudio {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            MPNowPlayingInfoCenter.default().playbackState = .stopped
+        }
     }
 
     // MARK: - Seeking
@@ -1568,7 +1574,9 @@ final class AudiobookPlayer: NSObject, ObservableObject {
 
     private func deactivateAudioSession() {
         UIApplication.shared.endReceivingRemoteControlEvents()
-        AudioSessionActivator.setActive(false, options: [.notifyOthersOnDeactivation])
+        if ReadccCodaAudioHost.readingOwnsAudio {
+            AudioSessionActivator.setActive(false, options: [.notifyOthersOnDeactivation])
+        }
     }
 
     // MARK: - Interruptions
@@ -1658,41 +1666,65 @@ final class AudiobookPlayer: NSObject, ObservableObject {
         // `@Sendable` keeps these handlers nonisolated: MPRemoteCommandCenter does not say which
         // thread runs them, and a main-actor closure traps under Swift 6 when it runs off main.
         // Each only hands its command to the main actor.
-        c.playCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.play() }
+        remoteCommandTargets.add(c.playCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.play()
+            }
             return .success
         }
-        c.pauseCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.pause() }
+        remoteCommandTargets.add(c.pauseCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.pause()
+            }
             return .success
         }
-        c.togglePlayPauseCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.togglePlayPause() }
+        remoteCommandTargets.add(c.togglePlayPauseCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.togglePlayPause()
+            }
             return .success
         }
-        c.nextTrackCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.nextChapter() }
+        remoteCommandTargets.add(c.nextTrackCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.nextChapter()
+            }
             return .success
         }
-        c.previousTrackCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.previousChapter() }
+        remoteCommandTargets.add(c.previousTrackCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.previousChapter()
+            }
             return .success
         }
-        c.skipForwardCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.skipForward() }
+        remoteCommandTargets.add(c.skipForwardCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.skipForward()
+            }
             return .success
         }
-        c.skipBackwardCommand.addTarget { @Sendable [weak self] _ in
-            Task { @MainActor in self?.skipBackward() }
+        remoteCommandTargets.add(c.skipBackwardCommand) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.skipBackward()
+            }
             return .success
         }
-        c.changePlaybackPositionCommand.addTarget { @Sendable [weak self] event in
+        remoteCommandTargets.add(c.changePlaybackPositionCommand) { @Sendable [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
             let positionTime = event.positionTime
             audiobookLog("remote seek t=\(positionTime)")
-            Task { @MainActor in self?.seek(to: positionTime) }
+            Task { @MainActor in
+                guard ReadccCodaAudioHost.readingOwnsAudio else { return }
+                self?.seek(to: positionTime)
+            }
             return .success
         }
     }
@@ -1706,7 +1738,7 @@ final class AudiobookPlayer: NSObject, ObservableObject {
     }
 
     private func updateNowPlaying() {
-        guard !ReadccCodaAudioHost.codaOwnsAudio else { return }
+        guard ReadccCodaAudioHost.readingOwnsAudio else { return }
         var info: [String: Any] = [:]
         info[MPMediaItemPropertyTitle] = currentChapterTitle.isEmpty ? bookTitle : currentChapterTitle
         info[MPMediaItemPropertyArtist] = bookTitle
