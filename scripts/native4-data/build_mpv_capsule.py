@@ -48,7 +48,14 @@ def main():
   else:libs.append(thin)
   input_records.append({'target':e['target'],'archiveSha256':e['sha256'],'thinSha256':hashlib.sha256(thin.read_bytes()).hexdigest(),'architectures':archs})
  assert mpv and headers
- symbols=run(['xcrun','nm','-gjU',mpv]).splitlines();exports=sorted({s for s in symbols if re.fullmatch(r'_mpv_[A-Za-z0-9_]+',s)})
+ symbols=run(['xcrun','nm','-gjU',mpv]).splitlines();defined={s for s in symbols if re.fullmatch(r'_mpv_[A-Za-z0-9_]+',s)}
+ # nm -gU includes N_PEXT private externs; only public Mach-O definitions are exportable API.
+ from inspect_native import scan
+ native=scan(mpv.read_bytes())
+ if native['unscannableMembers']:raise RuntimeError('Unscannable mpv archive members: '+str(native['unscannableMembers']))
+ scanned={s for s in native['defined'] if re.fullmatch(r'_mpv_[A-Za-z0-9_]+',s)}
+ if scanned!=defined:raise RuntimeError('mpv nm/Mach-O definition mismatch: missing='+str(sorted(scanned-defined))+' unexpected='+str(sorted(defined-scanned)))
+ exports=sorted(s for s in native['externallyVisible'] if re.fullmatch(r'_mpv_[A-Za-z0-9_]+',s))
  if not {'_mpv_create','_mpv_initialize','_mpv_terminate_destroy','_mpv_render_context_create'}<=set(exports):raise RuntimeError('Required mpv APIs missing')
  exportfile=B/'exports.txt';exportfile.write_text('\n'.join(exports)+'\n')
  framework=B/'Libmpv.framework';shutil.rmtree(framework,ignore_errors=True);(framework/'Modules').mkdir(parents=True)
@@ -62,7 +69,7 @@ def main():
  args+=['-lbz2','-liconv','-lexpat','-lresolv','-lxml2','-lz','-lc++']
  run(args)
  actual=set(run(['xcrun','nm','-gjU',binary]).splitlines())
- if actual!=set(exports):raise RuntimeError('Unexpected exported native symbols: '+str(sorted(actual-set(exports))))
+ if actual!=set(exports):raise RuntimeError('Unexpected exported native symbols: expected='+str(len(exports))+' actual='+str(len(actual))+' missing='+str(sorted(set(exports)-actual))+' unexpected='+str(sorted(actual-set(exports))))
  load=run(['otool','-L',binary]);(B/'load-dependencies.txt').write_text(load)
  for dep in load.splitlines()[1:]:
   name=dep.strip().split(' ')[0]
