@@ -53,6 +53,8 @@ GOOGLE_SERVICE_INFO_BASE64="$READCC_FIREBASE_INPUT" python3 scripts/prepare_trol
 unset READCC_FIREBASE_INPUT
 printf '源码提交：%s\n' "$(git rev-parse HEAD)"
 ARGS=(
+  # CI 执行已核对的锁定宏依赖；两次调用共用，保留包插件及未签名产物校验。
+  -skipMacroValidation
   -project Yuedu-Reader.xcodeproj
   -scheme Yuedu-Reader
   -configuration Debug
@@ -79,6 +81,17 @@ ARGS=(
   STRIP_STYLE=debugging
   STRIP_SWIFT_SYMBOLS=NO
 )
+# 先解析且不跳过宏校验；核对实际生成的提交/checkout 后才允许宏编译。
+RESOLVE_ARGS=()
+for arg in "${ARGS[@]}"; do
+  if [[ "$arg" != '-skipMacroValidation' ]]; then RESOLVE_ARGS+=("$arg"); fi
+done
+xcodebuild "${RESOLVE_ARGS[@]}" -resolvePackageDependencies
+python3 scripts/verify_macro_inputs.py \
+  "$ROOT/Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved" \
+  "$PRIVATE/DerivedData/SourcePackages/checkouts"
+# 已核对的解析结果不可在后两次调用中自动漂移。
+ARGS+=(-disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile)
 printf '%s\n' '正在解析依赖及读取构建设置；此步骤尚未完成编译。' >&3
 xcodebuild "${ARGS[@]}" -showBuildSettings -json >"$PRIVATE/settings.json"
 python3 scripts/prepare_trollstore_test.py locate "$PRIVATE/settings.json" "$PRIVATE/app-path.txt"

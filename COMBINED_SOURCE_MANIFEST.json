@@ -16394,11 +16394,11 @@
       "sha256": "5d4f993d0165e8c1adcad2a8bd7a191a7b9f2e83b863e5f67ef1684340171fdb"
     },
     "scripts/build_trollstore_test.sh": {
-      "bytes": 3766,
+      "bytes": 4515,
       "category": "build",
       "mode": 420,
       "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
-      "sha256": "a2a5057d3c0a3e3c1a69907ad44f5ade8431aa8090556a5282fa93b7fdef7037"
+      "sha256": "755a05597f84f42f00c65a1573cb48b716b8e8916e07200dfa839cd73082ae72"
     },
     "scripts/embed-python-runtime.sh": {
       "bytes": 494,
@@ -16616,6 +16616,13 @@
       "mode": 420,
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
       "sha256": "70488a0defdea80a80bca77a6027668ac52d9d316e84ce472f8b6af81733c87f"
+    },
+    "scripts/verify_macro_inputs.py": {
+      "bytes": 3255,
+      "category": "build",
+      "mode": 420,
+      "reason": "Exact audited macro revisions and clean real checkouts required before CI macro validation bypass",
+      "sha256": "e79c450ac0247335a92d7cbd7676cf73867c2462eaebd9b6a009ec896c72543b"
     }
   },
   "schema": 1,
