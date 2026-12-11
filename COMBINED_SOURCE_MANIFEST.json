@@ -35,11 +35,11 @@
   },
   "paths": {
     ".github/workflows/trollstore-test.yml": {
-      "bytes": 4266,
+      "bytes": 4355,
       "category": "build",
       "mode": 420,
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
-      "sha256": "9ce6648c7fb5730b3445e5744621753529080ee0fd4d2c462cbf9bfbee4bf6c3"
+      "sha256": "3f6f23ed11a5accdff13ce9d68942cae778284861a4bd29a6bd71fc278098f4e"
     },
     "Build/ReadccCombined/MUSIC86.json": {
       "bytes": 16822,
@@ -16436,11 +16436,11 @@
       "sha256": "c13732cc6dbe8dd6fb1a2f5f648da73b89264fdf72879e3b59199eab29688f96"
     },
     "scripts/native4.py": {
-      "bytes": 7609,
+      "bytes": 8455,
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "48ef3f266cef0aa106dcae603751da4c39eff949ed85832b0b298312398bd0dc"
+      "sha256": "d3722056bfc2320e73cecd92f126090193ab8766e7f429cc2f85de93dfc3a634"
     },
     "scripts/native_test_evidence.py": {
       "bytes": 6321,

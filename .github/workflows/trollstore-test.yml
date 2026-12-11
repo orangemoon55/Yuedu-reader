@@ -91,6 +91,8 @@ jobs:
             trollstore-output/short-drama-evidence.json
             trollstore-output/short-drama.xcresult
             build/Native4/work/BUILD_RECEIPT.json
+            build/Native4/work/builder-*.log
+            build/Native4/work/diagnostics/
             build/READCC_RUNTIME_RECEIPT.json
             ${{ runner.temp }}/readcc-node24-restore.json
           if-no-files-found: warn

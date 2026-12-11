@@ -120,7 +120,20 @@ def main():
   p=block/name;p.write_text('#!/bin/sh\necho OFFLINE_NATIVE4_BLOCKED >&2\nexit 79\n');p.chmod(0o755)
  env['PATH']=str(block)+os.pathsep+env['PATH']
  for i,cmd in enumerate(commands(n,w)):
-  with (w/('builder-'+str(i)+'.log')).open('w') as log:subprocess.run(cmd,cwd=n,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
+  log_path=w/('builder-'+str(i)+'.log')
+  try:
+   with log_path.open('w') as log:subprocess.run(cmd,cwd=n,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
+  except subprocess.CalledProcessError as e:
+   diagnostics=w/'diagnostics';diagnostics.mkdir(parents=True,exist_ok=True)
+   shutil.copy2(log_path,diagnostics/log_path.name)
+   for pattern in ['config.log','meson-log.txt']:
+    for j,p in enumerate(sorted((n/'build').rglob(pattern))):
+     if p.is_file() and not p.is_symlink():shutil.copy2(p,diagnostics/(str(i)+'-'+str(j)+'-'+p.name))
+   print('NATIVE4_BUILDER_FAILED '+json.dumps({'index':i,'command':cmd,'exit_status':e.returncode,'full_log':str(log_path),'diagnostics':str(diagnostics)}),file=sys.stderr,flush=True)
+   with log_path.open('rb') as log:
+    log.seek(0,2);log.seek(max(0,log.tell()-32768));tail=log.read().decode('utf8','replace')
+   print('NATIVE4_BUILDER_LOG_TAIL_BEGIN\n'+tail+'\nNATIVE4_BUILDER_LOG_TAIL_END',file=sys.stderr,flush=True)
+   raise
  report={k:validate(p) for k,p in products(n,w).items()}
  out=w/'BUILD_RECEIPT.json';out.write_text(json.dumps({'status':'BUILT_NATIVE_BINARIES_VERIFIED','products':report,'inputs_sha256':sha(data/'INPUTS.lock.json'),'license_receipt_sha256':sha(x.receipt) if x.receipt else None,'internal_build_acknowledged':True,'redistributable':False,'device_tested':False,'signed':False},indent=2)+'\n')
  print(str(out));return 0
