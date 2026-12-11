@@ -47,8 +47,13 @@ struct InvalidFixtureURL: Error { let value: String }
 do {
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let strings = try JSONDecoder().decode([String].self, from: input)
-    let results = try strings.map { raw -> Bool in
-        guard let url = URL(string: raw) else { throw InvalidFixtureURL(value: raw) }
+    let results = try strings.map { raw -> Bool? in
+        guard let url = URL(string: raw) else {
+            // Some Foundation versions reject only the empty input fixture.
+            // Do not call or change the production policy for a non-URL.
+            if raw.isEmpty { return nil }
+            throw InvalidFixtureURL(value: raw)
+        }
         return IDJPluginLoginRedirectPolicy.shouldBlock(url: url)
     }
     let output = try JSONEncoder().encode(results)
@@ -335,15 +340,25 @@ class LoginRedirectPolicyTests(unittest.TestCase):
                           % (error, completed.stdout))
             self.assertIs(type(actual), list, "fixture must emit JSON array")
             self.assertEqual(len(actual), len(cases), "fixture result count mismatch")
+            invalid_empty = 0
             for (label, raw, expected), result in zip(cases, actual):
                 with self.subTest(label=label, url=raw):
-                    self.assertIs(type(result), bool, "fixture must emit actual JSON booleans")
-                    self.assertIs(result, expected)
+                    if result is None:
+                        self.assertEqual(raw, "", "only the empty fixture may be an invalid URL")
+                        self.assertEqual(label, "no-scheme:")
+                        self.assertIs(expected, False)
+                        invalid_empty += 1
+                    else:
+                        self.assertIs(type(result), bool, "fixture must emit actual JSON booleans")
+                        self.assertIs(result, expected)
+            self.assertLessEqual(invalid_empty, 1)
             self.assert_unchanged()
-            if (all(type(value) is bool for value in actual)
-                    and actual == [expected for _, _, expected in cases]):
-                print("REAL_SWIFT_POLICY_COMPILE_AND_VECTORS_PASS vectors=%d compile_count=1"
-                      % len(cases), flush=True)
+            if all((result is None and raw == "" and label == "no-scheme:" and expected is False)
+                   or (type(result) is bool and result is expected)
+                   for (label, raw, expected), result in zip(cases, actual)):
+                print("REAL_SWIFT_POLICY_COMPILE_AND_VECTORS_PASS vectors=%d compile_count=1 "
+                      "policy_executed=%d invalid_empty=%d"
+                      % (len(cases), len(cases) - invalid_empty, invalid_empty), flush=True)
 
 
 def main():
