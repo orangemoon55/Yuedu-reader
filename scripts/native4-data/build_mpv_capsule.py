@@ -58,7 +58,7 @@ def main():
  (framework/'Modules/module.modulemap').write_text('framework module Libmpv { umbrella header "Libmpv.h" export * module * { export * } }\n')
  sdk=run(['xcrun','--sdk','iphoneos','--show-sdk-path']).strip();binary=framework/'Libmpv'
  args=['xcrun','--sdk','iphoneos','clang++','-dynamiclib','-target','arm64-apple-ios17.0','-isysroot',sdk,'-Wl,-twolevel_namespace','-Wl,-undefined,error','-Wl,-exported_symbols_list,'+str(exportfile),'-Wl,-force_load,'+str(mpv),*libs,'-install_name','@rpath/Libmpv.framework/Libmpv','-o',binary]
- for f in ['AVFoundation','CoreAudio','AudioToolbox','CoreVideo','CoreFoundation','CoreMedia','Metal','VideoToolbox','Foundation','QuartzCore','IOSurface','Security','SystemConfiguration','IOKit']:args+=['-framework',f]
+ for f in ['AVFoundation','CoreAudio','AudioToolbox','CoreVideo','CoreFoundation','CoreMedia','Metal','VideoToolbox','Foundation','QuartzCore','IOSurface','Security','SystemConfiguration','IOKit','CoreGraphics','CoreText','UIKit','OpenGLES']:args+=['-framework',f]
  args+=['-lbz2','-liconv','-lexpat','-lresolv','-lxml2','-lz','-lc++']
  run(args)
  actual=set(run(['xcrun','nm','-gjU',binary]).splitlines())

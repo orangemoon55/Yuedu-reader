@@ -1,6 +1,6 @@
 {
   "adapter": {
-    "build_mpv_capsule.py": "9f9ee9e517b60dc9f53cc778ee822bd71a7f25d4e285ce61022794b8d653e124",
+    "build_mpv_capsule.py": "cdf2b3fe9b1fcb7ebf7bf233640cbd4f62624010413c8d60114ebf09a96afa82",
     "inspect_native.py": "8dd7539dd4e68a97440fe55d746becee8ab4826f3603219972604d01997c37d9",
     "namespace_mpv_objc.py": "c13732cc6dbe8dd6fb1a2f5f648da73b89264fdf72879e3b59199eab29688f96"
   },

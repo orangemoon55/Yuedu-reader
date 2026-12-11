@@ -16412,14 +16412,14 @@
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "c156e611df98e5f060624a503a44bb4c4e3e86f3848fcde9ac3a154c3724cff4"
+      "sha256": "34620995d8d107cf856ffdf8ec8ca4508f8ca48dbc82a4971c2b92e13f49dfb1"
     },
     "scripts/native4-data/build_mpv_capsule.py": {
-      "bytes": 6812,
+      "bytes": 6857,
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "9f9ee9e517b60dc9f53cc778ee822bd71a7f25d4e285ce61022794b8d653e124"
+      "sha256": "cdf2b3fe9b1fcb7ebf7bf233640cbd4f62624010413c8d60114ebf09a96afa82"
     },
     "scripts/native4-data/inspect_native.py": {
       "bytes": 4989,
