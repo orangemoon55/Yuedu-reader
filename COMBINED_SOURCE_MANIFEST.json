@@ -35,11 +35,11 @@
   },
   "paths": {
     ".github/workflows/trollstore-test.yml": {
-      "bytes": 4152,
+      "bytes": 4266,
       "category": "build",
       "mode": 420,
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
-      "sha256": "7102ecb9a503886aedc1045a3455586d979ef53b4c2f7f39c572efdd577c2740"
+      "sha256": "9ce6648c7fb5730b3445e5744621753529080ee0fd4d2c462cbf9bfbee4bf6c3"
     },
     "Build/ReadccCombined/MUSIC86.json": {
       "bytes": 16822,

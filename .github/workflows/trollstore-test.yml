@@ -63,6 +63,8 @@ jobs:
       - name: Run real native Short Drama package tests before packaging
         run: bash scripts/test_short_drama.sh
       - name: Compile the unified application and enforce strictly unsigned output
+        env:
+          READCC_NATIVE_CACHE: ${{ runner.temp }}/ReadccInputCache
         run: bash scripts/build_trollstore_test.sh
       - name: Save only the new combined unsigned IPA and signature report
         if: success()
