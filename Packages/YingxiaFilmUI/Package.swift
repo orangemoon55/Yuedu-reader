@@ -9,7 +9,7 @@ import PackageDescription
 let package = Package(
     name: "YingxiaFilmUI",
     defaultLocalization: "zh-Hans",
-    platforms: [.iOS("16.2")],
+    platforms: [.iOS("17.0")],
     products: [
         .library(name: "YingxiaFilmUI", targets: ["YingxiaFilmUI"]),
         .library(name: "KSPlayer", targets: ["KSPlayer"])
