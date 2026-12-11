@@ -16436,11 +16436,11 @@
       "sha256": "c13732cc6dbe8dd6fb1a2f5f648da73b89264fdf72879e3b59199eab29688f96"
     },
     "scripts/native4.py": {
-      "bytes": 7395,
+      "bytes": 7609,
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "6406d89267b130474fcecef9dc327483541e2aaf6bb2b89593cdd6f2bdd6ad94"
+      "sha256": "48ef3f266cef0aa106dcae603751da4c39eff949ed85832b0b298312398bd0dc"
     },
     "scripts/native_test_evidence.py": {
       "bytes": 6321,

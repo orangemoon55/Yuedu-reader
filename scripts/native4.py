@@ -85,7 +85,10 @@ def main():
  for tool in tools:
   if not shutil.which(tool):fail('REQUIRES_TOOL '+tool)
  for tool,version in [('meson','1.9.1'),('ninja','1.13.2')]:
-  if subprocess.check_output([tool,'--version'],text=True).strip()!=version:fail('PINNED_TOOL_VERSION '+tool+' '+version)
+  actual=subprocess.check_output([tool,'--version'],text=True).strip()
+  allowed=(version,'1.13.2.git.kitware.jobserver-pipe-1') if tool=='ninja' else (version,)
+  if actual not in allowed:fail('PINNED_TOOL_VERSION '+tool+' expected='+repr(allowed)+' actual='+repr(actual))
+  print('PINNED_TOOL_VERSION_OK '+tool+' '+actual,flush=True)
  if w.exists():fail('Work already exists; use a fresh checkout or remove only build/Native4/work')
  if w.resolve().is_relative_to(cache) or cache.is_relative_to(w.resolve()):fail('CACHE_WORK_OVERLAP')
  # Copy only verified members, not the cache tree or original read-only project.
