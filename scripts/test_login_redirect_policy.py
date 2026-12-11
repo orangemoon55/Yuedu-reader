@@ -304,14 +304,23 @@ class LoginRedirectPolicyTests(unittest.TestCase):
         # Compile the EXACT production file, never a patched/generated policy.
         # Do this before contract validation so the broken baseline also exposes
         # Swift's real 'cannot find allowedSchemes' diagnostic when run on macOS.
-        tool = run_checked(["xcrun", "--find", "swiftc"]).stdout.strip()
+        tool = run_checked(["xcrun", "--sdk", "macosx", "--find", "swiftc"]).stdout.strip()
         if not tool or not Path(tool).is_absolute() or not Path(tool).is_file():
-            self.fail("xcrun --find swiftc did not return an existing absolute executable")
+            self.fail("xcrun --sdk macosx --find swiftc did not return an existing absolute executable")
+        sdk = run_checked(["xcrun", "--sdk", "macosx", "--show-sdk-path"]).stdout.strip()
+        if not sdk or not Path(sdk).is_absolute() or not Path(sdk).is_dir():
+            self.fail("xcrun --sdk macosx --show-sdk-path did not return an existing absolute SDK")
+        target_info = json.loads(run_checked([tool, "-print-target-info", "-sdk", sdk]).stdout)
+        target = target_info.get("target", {}).get("triple")
+        if not isinstance(target, str) or re.fullmatch(
+                r"(?:arm64|x86_64)-apple-macosx[0-9]+(?:\.[0-9]+){0,2}", target) is None:
+            self.fail("selected Swift compiler did not report a supported macOS host target")
         with tempfile.TemporaryDirectory(prefix="readcc-login-policy-") as temp:
             main = Path(temp) / "main.swift"
             fixture = Path(temp) / "fixture"
             main.write_text(SWIFT_MAIN, encoding="utf-8")
-            run_checked([tool, str(self.policy), str(main), "-o", str(fixture)])
+            run_checked([tool, "-sdk", sdk, "-target", target,
+                         str(self.policy), str(main), "-o", str(fixture)])
             self.assert_unchanged()
             verified_contract(self.source)
             cases = input_vectors()

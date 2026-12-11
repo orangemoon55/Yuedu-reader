@@ -16569,11 +16569,11 @@
       "sha256": "fe82e596bb1f630260ceb7bfa8dc17ffa500e59200fdc8c00bf696ae8aa92348"
     },
     "scripts/test_login_redirect_policy.py": {
-      "bytes": 18649,
+      "bytes": 19402,
       "category": "test",
       "mode": 420,
       "reason": "Verify exact original login redirect guard and fixed URL vectors; compile and execute exact production Swift policy on macOS; Linux source/model checks are not Swift execution.",
-      "sha256": "0a4daf58bda0c2d3b158388ed69d6a7e90ac0f8d7dd505d245bab1b628652fae"
+      "sha256": "be4ca2d80aa30ea492a5321dc62187d20089f5026407703cb8def18e60422d83"
     },
     "scripts/test_native_test_evidence.py": {
       "bytes": 5335,
