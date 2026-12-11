@@ -25,10 +25,8 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       READCC_DISTRIBUTION: UNSIGNED_NO_TEAM
-      READCC_NATIVE_CACHE: ${{ runner.temp }}/ReadccInputCache
       READCC_ACK_AV3A_NONREDISTRIBUTABLE: '1'
       READCC_ALLOW_BUILD_NETWORK: '1'
-      READCC_NODE24_RECEIPT: ${{ runner.temp }}/readcc-node24-restore.json
       TEST_BUNDLE_ID: ${{ inputs.bundle_id }}
       TEST_DISPLAY_NAME: ${{ inputs.display_name }}
     steps:
@@ -40,11 +38,15 @@ jobs:
       - name: Verify exact source allowlist and unchanged Music 86 paths
         run: python3 scripts/verify_combined_manifest.py
       - name: Restore and verify the exact Node24 device binary before any build
+        env:
+          READCC_NODE24_RECEIPT: ${{ runner.temp }}/readcc-node24-restore.json
         run: |
           python3 -B scripts/restore_node24_payload.py restore --root "$GITHUB_WORKSPACE" --receipt "$READCC_NODE24_RECEIPT"
           python3 -B scripts/restore_node24_payload.py check --root "$GITHUB_WORKSPACE" --receipt "$READCC_NODE24_RECEIPT"
           python3 -B scripts/verify_combined_manifest.py
       - name: Prepare native build tools and exact cached inputs
+        env:
+          READCC_NATIVE_CACHE: ${{ runner.temp }}/ReadccInputCache
         run: |
           brew install ripgrep pkg-config rsync autoconf automake libtool nasm cmake
           python3 -m venv "$RUNNER_TEMP/readcc-build-tools"
