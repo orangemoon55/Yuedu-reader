@@ -60,6 +60,7 @@ jobs:
           python3 -m unittest discover -s scripts -p test_trollstore_packaging.py -v
           python3 -m unittest discover -s scripts -p test_native_test_evidence.py -v
           python3 -m unittest discover -s scripts -p test_shaderc_bundle_id.py -v
+          python3 -m unittest discover -s scripts -p test_login_redirect_policy.py -v
       - name: Run real native Short Drama package tests before packaging
         run: bash scripts/test_short_drama.sh
       - name: Compile the unified application and enforce strictly unsigned output

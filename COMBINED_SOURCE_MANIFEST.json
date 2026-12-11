@@ -35,11 +35,11 @@
   },
   "paths": {
     ".github/workflows/trollstore-test.yml": {
-      "bytes": 4355,
+      "bytes": 4441,
       "category": "build",
       "mode": 420,
-      "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
-      "sha256": "3f6f23ed11a5accdff13ce9d68942cae778284861a4bd29a6bd71fc278098f4e"
+      "reason": "Preserve existing workflow stages and gates; run exact production Swift redirect policy regression within existing portable-test step.",
+      "sha256": "9feb3638eb1be0a3961d03d7db2bf5c66e140d44e2960cdb195ea993b2bc3871"
     },
     "Build/ReadccCombined/MUSIC86.json": {
       "bytes": 16822,
@@ -423,14 +423,14 @@
       "bytes": 90729,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u5386\u53f2Collections/PlaylistDetail\u4f9d\u8d56providerArtist/providerPlaylist/restore/routeID",
+      "reason": "历史Collections/PlaylistDetail依赖providerArtist/providerPlaylist/restore/routeID",
       "sha256": "9173e087abfc4895bafeb043b632869ad4d7aa5551951449cba9d56afb179cff"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/Providers/ProviderModels.swift": {
       "bytes": 13806,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u5386\u53f2PlatformMusicAPI\u53caCollections\u4f9d\u8d56ProviderPlaylist.isChart",
+      "reason": "历史PlatformMusicAPI及Collections依赖ProviderPlaylist.isChart",
       "sha256": "a3af2bd3688122e3f787f16188aebe500ce04467246c4784ba4ff5136537da39"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Player/PlayerServiceIOS.swift": {
@@ -458,7 +458,7 @@
       "bytes": 5324,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u539f86\u5a92\u4f53\u5e93:207/221\u8c03\u7528scriptURL\uff1bHEAD\u672a\u5b9a\u4e49",
+      "reason": "原86媒体库:207/221调用scriptURL；HEAD未定义",
       "sha256": "ff026efcc6ad3d87f54e1896e0053bc5dd25bbc265400764e5d3441230a999b0"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Player/Unblock/CustomSource/CustomUnblockSource.swift": {
@@ -486,28 +486,28 @@
       "bytes": 31604,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u539f86\u5a92\u4f53\u5e93:200/213/222\u9700\u8981remoteScriptDownloadLimit\u3001bindSourceURL\u3001refreshSource",
+      "reason": "原86媒体库:200/213/222需要remoteScriptDownloadLimit、bindSourceURL、refreshSource",
       "sha256": "67a68e891634c3350211157e84532f8430b92ac81ba6ad63709dbf4f00b22c00"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaLXImportValidation.swift": {
       "bytes": 6310,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u4e0a\u8ff0\u5386\u53f2DeviceMediaStore.validateScript\u8c03\u7528\u65b0\u9a8c\u8bc1\u5668",
+      "reason": "上述历史DeviceMediaStore.validateScript调用新验证器",
       "sha256": "66ef25bf013e98b9062f3de0382b6895b9f9c8a10c2c503f6816f769636e9704"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaPinnedHTTP.swift": {
       "bytes": 9122,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u539f86Runtime:55\u9700\u8981perform(...timeout:)\uff1bHEAD\u65e0timeout\u53c2\u6570",
+      "reason": "原86Runtime:55需要perform(...timeout:)；HEAD无timeout参数",
       "sha256": "9abc0e59a266bf7e61f1773c81b9312823cccec7bd783a6fd69eb8d6578d6fb1"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaScriptHTTPResponse.swift": {
       "bytes": 9130,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u5386\u53f2PinnedHTTP\u4f7f\u7528CodaScriptHTTPResponse.Stream",
+      "reason": "历史PinnedHTTP使用CodaScriptHTTPResponse.Stream",
       "sha256": "84b0c040e896a46066bdaa6af0890f88c89bbd4f0756fc0e6bd409fb1010e0f4"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Storage/CodaSourceCryptoBudget.swift": {
@@ -521,42 +521,42 @@
       "bytes": 6991,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u5386\u53f2PinnedHTTP\u9700allowedRequestURL/allowedRequestMethod/requestMethodAllowsBody/validateRequestHeaders",
+      "reason": "历史PinnedHTTP需allowedRequestURL/allowedRequestMethod/requestMethodAllowsBody/validateRequestHeaders",
       "sha256": "6b87673b349b939498de62aa9d66a4c4704796c7c794d63bdf68edd26182712d"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Storage/LocalMusicLibrary.swift": {
       "bytes": 29199,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u5386\u53f2LibraryView/Collections\u4f9d\u8d56favoriteArtists/favoritePlaylists\u53ca\u6536\u85cf\u5b9e\u4f53\u65b9\u6cd5",
+      "reason": "历史LibraryView/Collections依赖favoriteArtists/favoritePlaylists及收藏实体方法",
       "sha256": "b6591d1d3cfa92981104833c68922417fb77e4c375467ea89642f97b8b9c0f46"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Storage/SettingsManager.swift": {
       "bytes": 15874,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u539f86\u5a92\u4f53\u5e93:32\u8c03\u7528\u8fc1\u79fb\u65b9\u6cd5\uff1bHEAD\u65e0\u6b64\u65b9\u6cd5",
+      "reason": "原86媒体库:32调用迁移方法；HEAD无此方法",
       "sha256": "57a373b1ea1af87070da0c7a24acdb56bf9b6bb0d48a392559347fd0ba79cb98"
     },
     "Packages/CodaMusic/Sources/Coda/DesignSystem/ButtonStyles.swift": {
       "bytes": 8793,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u5386\u53f2\u672c\u673a\u8be6\u60c5\u8c03\u7528codaTouchTarget\uff1bHEAD\u672a\u5b9a\u4e49",
+      "reason": "历史本机详情调用codaTouchTarget；HEAD未定义",
       "sha256": "0430b81995b24896ac8f40b9b417f46f8fcd935db0bd1e23ccecb1fada583a8e"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalPlaylistDetailView.swift": {
       "bytes": 17983,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u786e\u8ba4\u8fc7\u7684\u7cfb\u7edf\u8fd4\u56de\u53ca\u56fa\u5b9a\u5de5\u5177\u6761\uff0c\u53d6\u6d88\u81ea\u5b9a\u4e49pop\u6302\u8f7d",
+      "reason": "确认过的系统返回及固定工具条，取消自定义pop挂载",
       "sha256": "b8d69f7b9bf181a16acadc8d194af164d1dc8db2f4c4f996daa85f036ec51ad6"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Detail/PlaylistDetailView.swift": {
       "bytes": 19845,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u786e\u8ba4\u8fc7\u7684\u5728\u7ebf\u6b4c\u5355\u53d6\u6d88\u81ea\u5b9a\u4e49pop\u6302\u8f7d",
+      "reason": "确认过的在线歌单取消自定义pop挂载",
       "sha256": "8ebbc9cbedc5360d3d9bea977b89a0496359294559cdef27fad072e7ecc4e467"
     },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
@@ -570,7 +570,7 @@
       "bytes": 20651,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u786e\u8ba4\u8fc7\u7684\u7ed1\u5b9apath/localCollection\u53ca\u7cfb\u7edfBack\u8def\u7531",
+      "reason": "确认过的绑定path/localCollection及系统Back路由",
       "sha256": "c3ec11eacd7cc020416b9946864fb3078ab3f5fa87b5a4a2df62a9ce4687598d"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/CodaCustomSourceSection.swift": {
@@ -584,7 +584,7 @@
       "bytes": 6326,
       "category": "required-music-prerequisite",
       "mode": 420,
-      "reason": "\u539f86\u8bbe\u7f6eSection:45/99/104\u9700\u8981beginLinkImport\u3001beginBinding\u3001refresh",
+      "reason": "原86设置Section:45/99/104需要beginLinkImport、beginBinding、refresh",
       "sha256": "2feed5784fd503b7d6f4fa989eef39c28480bded361db88bb40d9344543e2758"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/IDJMusicSourcesSettingsView.swift": {
@@ -598,14 +598,14 @@
       "bytes": 29566,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "\u786e\u8ba4\u8fc7\u7684NavigationLink(value:)\u672c\u673a\u6536\u85cf\u8def\u5f84",
+      "reason": "确认过的NavigationLink(value:)本机收藏路径",
       "sha256": "65d187b3a741faff2f769819964e47ae53a5f198e5a832001429d674eab42776"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift": {
       "bytes": 8499,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "Navigation/LibraryView/PlaylistDetail\u4f9d\u8d56ProviderSaved*\u3001LocalEntityFavoriteButton\u53ca\u672c\u673a\u5b9e\u4f53\u7c7b\u578b",
+      "reason": "Navigation/LibraryView/PlaylistDetail依赖ProviderSaved*、LocalEntityFavoriteButton及本机实体类型",
       "sha256": "4bea6af186ece28e6305d86f358196ed282861087b18126dd0a125f513ada339"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
@@ -1176,11 +1176,11 @@
       "sha256": "7de52ebde814ea65619eeeacdf5a87af3fec3a6ffb5073c49be0e6e83722ec0d"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Adapters/IDJPluginLoginRedirectPolicy.swift": {
-      "bytes": 1510,
+      "bytes": 1621,
       "category": "film",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "4e1e6545fbac7926bf566ae8694dc9d88ddfd2d0768448ce40e05f368a27cee4"
+      "reason": "Restore exact original six allowedSchemes from verified upstream; redirect predicates and blocklists unchanged.",
+      "sha256": "43ef1525aa1660fcab819758c6bb26bb5db157b1a0cafc0ed0bd88a67ac1e2e0"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Adapters/IDJRouter.swift": {
       "bytes": 227,
@@ -1448,7 +1448,7 @@
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
       "sha256": "cee6c69013a825e63a3232b4dc9da88107b1b6b5320da2370cb7b19420f6f774"
     },
-    "Packages/IDJNativeUI/Sources/IDJNativeUI/Resources/tvbox/js/lib/\u6a21\u677f.js": {
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Resources/tvbox/js/lib/模板.js": {
       "bytes": 5534,
       "category": "film",
       "mode": 420,
@@ -3531,7 +3531,7 @@
       "bytes": 8953,
       "category": "test",
       "mode": 420,
-      "reason": "HLS VOD \u5b50 URI\u91cd\u5199\u548cRange\u8fb9\u754c\u7b56\u7565\u3002",
+      "reason": "HLS VOD 子 URI重写和Range边界策略。",
       "sha256": "eae9102f6d9a0ad2e8542216320e44c31e6733e550a2edf6d118f9127dbd7984"
     },
     "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDCoverView.swift": {
@@ -3552,14 +3552,14 @@
       "bytes": 14493,
       "category": "test",
       "mode": 420,
-      "reason": "\u72ec\u7acb AVAssetResourceLoader\uff0c\u4ee5 session bound local URL \u963b\u65ad direct remote media\u3002",
+      "reason": "独立 AVAssetResourceLoader，以 session bound local URL 阻断 direct remote media。",
       "sha256": "6097a92d5649d1f69dc8a371fbcd18b8e7ab1a56c85936e236cdf847a3f945e1"
     },
     "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDPlayback.swift": {
       "bytes": 15628,
       "category": "short-drama-gpl",
       "mode": 420,
-      "reason": "\u64ad\u653e\u5668\u6539\u7528\u53d7\u63a7\u8d44\u6e90Session\uff0cstop/revoke \u540c\u6b65\u53d6\u6d88\u52a0\u8f7d\u5668\u3002",
+      "reason": "播放器改用受控资源Session，stop/revoke 同步取消加载器。",
       "sha256": "8a42e364044adb0369192ec88119bb9c4825ec389b33bd3f13d854488b751a2b"
     },
     "Packages/IDJShortDrama/Sources/IDJShortDrama/UI/SDSourceViews.swift": {
@@ -3629,7 +3629,7 @@
       "bytes": 5049,
       "category": "test",
       "mode": 420,
-      "reason": "\u516c\u5171\u5408\u6210HLS/key/range fail-closed XCTest \u6e90\uff0c\u4e0d\u542b\u771f\u5b9e\u5a92\u4f53\u3002",
+      "reason": "公共合成HLS/key/range fail-closed XCTest 源，不含真实媒体。",
       "sha256": "a5f5be20f61dc93bfa7f67428a568e8daab140b6982b8894c86cd9a847bef2bd"
     },
     "Packages/IDJShortDrama/Tests/IDJShortDramaTests/SDPolicyTests.swift": {
@@ -8812,7 +8812,7 @@
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
       "sha256": "921218b6b6c6794714c284975ba9f87220c57b40fc4f4c78e21741dc96b747be"
     },
-    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/ScriptAssets/js/lib/\u6a21\u677f.js": {
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/ScriptAssets/js/lib/模板.js": {
       "bytes": 15300,
       "category": "film",
       "mode": 420,
@@ -16567,6 +16567,13 @@
       "mode": 493,
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
       "sha256": "fe82e596bb1f630260ceb7bfa8dc17ffa500e59200fdc8c00bf696ae8aa92348"
+    },
+    "scripts/test_login_redirect_policy.py": {
+      "bytes": 18649,
+      "category": "test",
+      "mode": 420,
+      "reason": "Verify exact original login redirect guard and fixed URL vectors; compile and execute exact production Swift policy on macOS; Linux source/model checks are not Swift execution.",
+      "sha256": "0a4daf58bda0c2d3b158388ed69d6a7e90ac0f8d7dd505d245bab1b628652fae"
     },
     "scripts/test_native_test_evidence.py": {
       "bytes": 5335,

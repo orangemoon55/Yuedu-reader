@@ -1,6 +1,8 @@
 import Foundation
 // Exact shared redirect guard from STV/Music/MusicLoginViews.swift; no music UI/runtime.
 enum IDJPluginLoginRedirectPolicy {
+    private static let allowedSchemes: Set<String> = ["http", "https", "about", "data", "blob", "javascript"]
+
     private static let blockedHosts: Set<String> = [
         "a.app.qq.com",
         "apps.apple.com",
