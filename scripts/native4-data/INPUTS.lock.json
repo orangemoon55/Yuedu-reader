@@ -163,6 +163,6 @@
     "Packages/YingxiaFilmUI/UpstreamBuildScripts/build_validation.py": "768764719619c4d67d3c62d0b5aa8365bc55d38492249870c554ffc7902743c3",
     "Packages/YingxiaFilmUI/UpstreamBuildScripts/prepare-ffmpeg-av3a.py": "2e03893f1158fe07fb25d7c36deded21261246547b8894944d7ee4ab6799107a",
     "Packages/YingxiaFilmUI/UpstreamBuildScripts/prepare-ios-asr.py": "77b52e35eeb4fdf655babbafb779eb93ad4c893cdf9031bb59cc88359f4757d9",
-    "Packages/YingxiaFilmUI/UpstreamBuildScripts/write-player-capabilities.py": "3d665a0cf02ec71465815ab9b56579983250924c501ed3af38a6bd835044f802"
+    "Packages/YingxiaFilmUI/UpstreamBuildScripts/write-player-capabilities.py": "032a99cb1ada672987bbd085cbe7663aae956724b9dcf997cf2d2e73edf641ba"
   }
 }

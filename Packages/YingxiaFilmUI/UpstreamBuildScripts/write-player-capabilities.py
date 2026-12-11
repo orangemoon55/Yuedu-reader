@@ -7,6 +7,14 @@ import json
 import re
 import subprocess
 
+def physical_relative_to(path, root):
+    """Relate resolved paths by directory identity, not spelling or case folding."""
+    for parent in path.parents:
+        if parent.samefile(root):
+            return path.relative_to(parent)
+    raise ValueError(f'{path!s} is not physically below {root!s}')
+
+
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--config', type=Path, required=True)
@@ -42,7 +50,7 @@ manifest = {
     'ffmpeg_version': '8.1.3',
     'ffmpeg_commit': '1041abdc962f4cc4f394aa8de9dc5236c0c3b9e7',
     'architecture': 'arm64', 'platform': 'iOS', 'minimum_os': '16.2',
-    'archive': str(archive.relative_to(ROOT)),
+    'archive': str(physical_relative_to(archive, ROOT)),
     'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
     'config_sha256': hashlib.sha256(config.read_bytes()).hexdigest(),
     'ksplayer_commit': 'be7f60d3b94a0941c643fe8699113cfce4f08e83',

@@ -15253,11 +15253,11 @@
       "sha256": "309712b23b932abe9bc2e39f939e673868faf9e1b574c2833c835f8874e7f216"
     },
     "Packages/YingxiaFilmUI/UpstreamBuildScripts/write-player-capabilities.py": {
-      "bytes": 3827,
+      "bytes": 4139,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "3d665a0cf02ec71465815ab9b56579983250924c501ed3af38a6bd835044f802"
+      "sha256": "032a99cb1ada672987bbd085cbe7663aae956724b9dcf997cf2d2e73edf641ba"
     },
     "Packages/YingxiaFilmUI/Vendor/AV3A/SOURCE-INVENTORY.json": {
       "bytes": 10234,
@@ -16412,7 +16412,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "6611b4f1ad17196f49344e1aa383f5fa9313baf6ed608cc2ab959d60006791e7"
+      "sha256": "c7b3df2ca366d289f4705b7115dc5ab38747524492894db452100abca4b7b5a6"
     },
     "scripts/native4-data/build_mpv_capsule.py": {
       "bytes": 6560,
