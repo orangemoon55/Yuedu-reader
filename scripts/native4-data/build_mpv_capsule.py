@@ -31,7 +31,10 @@ def main():
   if lib.suffix=='.framework':lib=lib/lib.stem
   thin=B/'thin'/(e['target']+'.a');thin.parent.mkdir(exist_ok=True)
   archs=run(['xcrun','lipo','-archs',lib]).split()
-  if archs==['arm64']:shutil.copyfile(lib,thin)
+  # A universal archive can contain just arm64; lipo -archs does not imply a thin file.
+  with lib.open('rb') as f:magic=f.read(4)
+  fat_magic=(b'\xca\xfe\xba\xbe',b'\xbe\xba\xfe\xca',b'\xca\xfe\xba\xbf',b'\xbf\xba\xfe\xca')
+  if archs==['arm64'] and magic not in fat_magic:shutil.copyfile(lib,thin)
   else:run(['xcrun','lipo',lib,'-thin','arm64','-output',thin])
   if thin.read_bytes()[:8]!=b'!<arch>\n':raise RuntimeError('Capsule requires static input, not an external dynamic framework: '+e['target'])
   # Actual 1.0.0 input defines AVObserver. Export hiding alone cannot isolate ObjC class names.
