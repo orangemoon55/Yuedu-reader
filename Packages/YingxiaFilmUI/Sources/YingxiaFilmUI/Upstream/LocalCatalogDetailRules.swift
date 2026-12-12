@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(TVCore)
+#if canImport(YingxiaFilmCore)
 import YingxiaFilmCore
 #endif
 
