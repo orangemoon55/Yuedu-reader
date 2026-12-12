@@ -6363,11 +6363,11 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     "Packages/YingxiaFilmUI/Package.swift": {
-      "bytes": 4042,
+      "bytes": 4092,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "801020b979071e3b47554be037325d6612a7ca8ac05a8eb1b649462b1f222632"
+      "sha256": "962354b7eb13b444531c2e49bc75af5ccd8f3d75ba87b2657d4371f8f4cf165f"
     },
     "Packages/YingxiaFilmUI/Package.upstream.swift.txt": {
       "bytes": 3041,
