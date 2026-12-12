@@ -1150,7 +1150,7 @@ struct SiteView: View {
     /// A drive source's folder: the page lists it in place of the source's home.
     var folder: Video? = nil
     /// The source's home as another page already has it (Watch Now's recommendations): shown at once, then refreshed.
-    var preview: (videos: [Video], categories: [TVCore.Category])? = nil
+    var preview: (videos: [Video], categories: [YingxiaFilmCore.Category])? = nil
     private var canLoad: Bool { site.canBrowse(jarURL: jarURL) }
     private var isIndex: Bool { (site.raw["indexs"]?.int ?? 0) == 1 }
     #if os(iOS)
@@ -1171,7 +1171,7 @@ struct SiteView: View {
     @State private var paginationVisible = false
     @State private var paginationVisibleRequest: CatalogBrowser.Request?
     private var posterStyleKey: String { "local.site.landscapePosters." + site.origin(or: origin).absoluteString + "|" + site.sourceKey }
-    private var currentCategory: TVCore.Category? {
+    private var currentCategory: YingxiaFilmCore.Category? {
         browser.query.isEmpty ? browser.categories.first { $0.id == browser.category } : nil
     }
     #endif

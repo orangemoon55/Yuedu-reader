@@ -1,3 +1,4 @@
+import YingxiaFilmCore
 import Foundation
 
 /// Merge keys can change when another subscription is enabled. Keep the original source key and owner.

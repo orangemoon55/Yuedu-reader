@@ -1,10 +1,6 @@
 import SwiftUI
 import Perception
 
-// iOS still runs on 16.2. The other app targets require native Observation, where
-// Perception.Bindable is marked obsolete; keep the system wrapper on those platforms.
-#if os(iOS)
-typealias AppBindable<Value> = Perception.Bindable<Value>
-#else
+// All imported Film targets now require iOS 17, which provides native Observation.
+// Use the system wrapper with the current Perception compatibility layer.
 typealias AppBindable<Value> = SwiftUI.Bindable<Value>
-#endif

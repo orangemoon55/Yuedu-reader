@@ -4,7 +4,7 @@ import Perception
 import YingxiaFilmCore
 
 /// AVFoundation brings AudioToolbox's `MusicTrack` (a sequencer track) into scope too; in this app the name means the song.
-typealias MusicTrack = TVCore.MusicTrack
+typealias MusicTrack = YingxiaFilmCore.MusicTrack
 
 /// Plays a queue of songs, apart from the video player and its history, skipping and danmaku.
 /// Each song's channel comes from `MusicResolver`; when playback fails the channel is resolved

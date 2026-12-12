@@ -14140,11 +14140,11 @@
       "sha256": "726c9c941b05bcb5151ff840db1259217c48e9f93ef82072dccee9fcd3353e9e"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalHomeSourceSelection.swift": {
-      "bytes": 2117,
+      "bytes": 2140,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "5ef7eb39d5c8c6f550287655123eecd3706fe832f48344a9d34516dbfcd6fff1"
+      "sha256": "61dfae59607837292eb887d90c1b227f497a8d60810f230e8a22af1e1bac6616"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalMediaBadgeSettingsView.swift": {
       "bytes": 5886,
@@ -14154,11 +14154,11 @@
       "sha256": "607d93797a629696653763adddac8510727e9b9c6e224cb47f9259767eefa1f1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalMediaBadgeStore.swift": {
-      "bytes": 4037,
+      "bytes": 4060,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "5cb2af971887162b7b27ef61f4e4cd4c6d87814061c7d8947f1ed97a925d9e4f"
+      "sha256": "9baa5962b2fdd574bab6ee563d9307ff35f19e9acf2dcf6857e9177f3fb14f6e"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalMediaEnhancements.swift": {
       "bytes": 33940,
@@ -14371,11 +14371,11 @@
       "sha256": "c8724905f0fc6901f3aea4cb78cbc610564209fc22c2c8c08a233a526bcbd671"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MusicPlaybackSession.swift": {
-      "bytes": 49141,
+      "bytes": 49150,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "ef43f94473560e57e46af9dadb6ab4785435d405dbdadd5d1d5fb20bba333bff"
+      "sha256": "2c27b620a42b7c4ef794b73cbe4a78f76f3b7b9e5b9506895daa36b6dc2f1169"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MusicPlayerViews.swift": {
       "bytes": 57849,
@@ -14490,11 +14490,11 @@
       "sha256": "2255ae64b4cb064f33ae3dd0ada325db3bd9ad616a6c39af964e691b27e62507"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/ObservationCompatibility.swift": {
-      "bytes": 342,
+      "bytes": 248,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "a721f51824bc92cada98a9182a67f4195f132d013d85cbfaaee5b7932a3a2b6b"
+      "sha256": "d7bfbb055f1132b516a1ff5ec25bf8133ebc32ba8395229868c9e8af98a56716"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PanSearchView.swift": {
       "bytes": 20292,
@@ -14882,11 +14882,11 @@
       "sha256": "c95c695c3880ac74c11b21fd3082103489c809098395f5261f4a2e133713044e"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift": {
-      "bytes": 190805,
+      "bytes": 190823,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "e1ae7624abbd4a86b490ba634e43577025130e4313e17f278598912076a1a856"
+      "sha256": "e3f117f5a71770a4a94e205700f4adf9bef8f51d3f60fa67cfdba3e69614cca6"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift": {
       "bytes": 89993,
