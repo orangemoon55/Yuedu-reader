@@ -1444,7 +1444,7 @@ struct RecommendationsView: View {
     /// The source's page, opening on the picks already shown here; it refreshes them and swaps in a different answer.
     private func sitePage(_ site: Site) -> Route {
         let config = config
-        var preview: (videos: [Video], categories: [TVCore.Category])?
+        var preview: (videos: [Video], categories: [YingxiaFilmCore.Category])?
         if model.site?.key == site.key, !model.busy {
             let videos = model.items.compactMap { item -> Video? in if case .detail(let video) = item.destination { video } else { nil } }
             if !videos.isEmpty, videos.count == model.items.count { preview = (videos, model.categories) }

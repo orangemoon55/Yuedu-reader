@@ -70,27 +70,9 @@ struct DiscoverBrowseView: View {
                                 TMDBArtwork(url: logo, maxPixels: 600, fill: false).frame(height: 48).padding(.top, 14).padding(.bottom, 14)
                             }
                             if layout == "grid" {
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: geometry.size.width < 600 ? 3 : 5), spacing: 14) {
-                                    WithPerceptionTracking {
-                                        ForEach(items, id: \.key) { item in
-                                            WithPerceptionTracking {
-                                                RouteLink { WithPerceptionTracking { DiscoverDetailView(item: item) } } label: { WithPerceptionTracking { tile(item) } }.buttonStyle(.plain)
-                                                    .accessibilityIdentifier("discover.browse.item.\(item.key)")
-                                            }
-                                        }
-                                    }
-                                }.padding(.horizontal, 14).padding(.top, 14)
+                                browseGrid(width: geometry.size.width)
                             } else {
-                                LazyVStack(spacing: 10) {
-                                    WithPerceptionTracking {
-                                        ForEach(items, id: \.key) { item in
-                                            WithPerceptionTracking {
-                                                RouteLink { WithPerceptionTracking { DiscoverDetailView(item: item) } } label: { WithPerceptionTracking { DiscoverSearchRow(item: item) } }.buttonStyle(.plain)
-                                                    .accessibilityIdentifier("discover.browse.item.\(item.key)")
-                                            }
-                                        }
-                                    }
-                                }.padding(14)
+                                browseList
                             }
                             if failed && items.isEmpty { loadFailed }
                             else if failed {
@@ -168,6 +150,46 @@ struct DiscoverBrowseView: View {
             .task(id: request) { await load(reset: true) }
             #endif
         }
+    }
+    private func browseGrid(width: CGFloat) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: width < 600 ? 3 : 5), spacing: 14) {
+            WithPerceptionTracking {
+                ForEach(items, id: \.key) { item in
+                    WithPerceptionTracking {
+                        browseGridLink(item)
+                    }
+                }
+            }
+        }.padding(.horizontal, 14).padding(.top, 14)
+    }
+    private var browseList: some View {
+        LazyVStack(spacing: 10) {
+            WithPerceptionTracking {
+                ForEach(items, id: \.key) { item in
+                    WithPerceptionTracking {
+                        browseListLink(item)
+                    }
+                }
+            }
+        }.padding(14)
+    }
+    private func browseGridLink(_ item: TMDBCatalog.Item) -> some View {
+        RouteLink {
+            WithPerceptionTracking { DiscoverDetailView(item: item) }
+        } label: {
+            WithPerceptionTracking { tile(item) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("discover.browse.item.\(item.key)")
+    }
+    private func browseListLink(_ item: TMDBCatalog.Item) -> some View {
+        RouteLink {
+            WithPerceptionTracking { DiscoverDetailView(item: item) }
+        } label: {
+            WithPerceptionTracking { DiscoverSearchRow(item: item) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("discover.browse.item.\(item.key)")
     }
     private static let sorts = [("popularity.desc", "Popularity ↓"), ("vote_average.desc", "Rating ↓"), ("vote_count.desc", "Most Votes"),
                                 ("date.desc", "Newest First"), ("date.asc", "Oldest First")]
