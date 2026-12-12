@@ -14252,11 +14252,11 @@
       "sha256": "5174376c25c65f47fbe77ff000ebd044181bf0388e30e1dcfaab14c6ea317487"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSourcePanelScrollPosition.swift": {
-      "bytes": 6965,
+      "bytes": 6988,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "923ec046b767db172ea489a71442a2b400baa0abf115fdc0b23c486a068163d6"
+      "sha256": "c013efd960dcb5a114a4b5be4f84fb07e8bf263119a78328f0a661173c731545"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSourceSettingsView.swift": {
       "bytes": 15254,

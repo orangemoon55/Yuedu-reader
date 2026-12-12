@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import UIKit
+import YingxiaFilmCore
 
 /// Saves the native viewport, including a partially visible row, on iOS 16 and later.
 /// Initial layout and programmatic restoration never replace the saved user position.
