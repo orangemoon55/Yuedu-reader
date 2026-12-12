@@ -353,81 +353,98 @@ struct MusicLyricLines: View {
     var body: some View {
         WithPerceptionTracking {
             ScrollViewReader { reader in
-                WithPerceptionTracking {
-                    ScrollView {
-                        WithPerceptionTracking {
-                            LazyVStack(alignment: .leading, spacing: size * 0.8) {
-                                WithPerceptionTracking {
-                                    ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { index, line in
-                                        WithPerceptionTracking {
-                                            let active = lyrics.synced && index == current
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                #if os(tvOS)
-                                                // As Music on Apple TV: every line bold and white, the others faded.
-                                                Text(line.text.isEmpty ? "♪" : line.text)
-                                                    .font(.system(size: size, weight: .bold))
-                                                    .foregroundStyle(.white.opacity(active || !lyrics.synced ? 1 : 0.32))
-                                                if let translation = line.translation {
-                                                    Text(translation).font(.system(size: translationSize, weight: .semibold)).foregroundStyle(.white.opacity(active ? 0.7 : 0.25))
-                                                }
-                                                if let romanization = line.romanization, !romanization.isEmpty,
-                                                   romanization != line.text, romanization != line.translation {
-                                                    Text(romanization).font(.system(size: translationSize)).foregroundStyle(.white.opacity(active ? 0.65 : 0.25))
-                                                }
-                                                #else
-                                                Text(line.text.isEmpty ? "♪" : line.text)
-                                                    .font(.system(size: size, weight: active ? .bold : .semibold))
-                                                    .foregroundStyle(active ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary.opacity(lyrics.synced ? 0.6 : 1)))
-                                                if let translation = line.translation {
-                                                    Text(translation).font(.system(size: translationSize)).foregroundStyle(active ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                                                }
-                                                if let romanization = line.romanization, !romanization.isEmpty,
-                                                   romanization != line.text, romanization != line.translation {
-                                                    Text(romanization).font(.system(size: translationSize)).foregroundStyle(active ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                                                }
-                                                #endif
-                                            }
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .scaleEffect(active ? 1.03 : 1, anchor: .leading)
-                                            .animation(.easeOut(duration: 0.25), value: active)
-                                            .contentShape(Rectangle())
-                                            #if !os(tvOS)
-                                            .onTapGesture {
-                                                guard lyrics.synced else { return }
-                                                store.music.seek(toLyric: line)
-                                                withAnimation(.appSmooth(duration: 0.45)) { reader.scrollTo(index, anchor: .center) }
-                                            }
-                                            #endif
-                                            .id(index)
-                                        }
-                                    }
-                                    Text(L10n.text("Lyrics from %@", lyrics.platform.name)).font(.caption).foregroundStyle(.tertiary).padding(.top, 12)
-                                }
-                            }
-                            .padding(.horizontal, Layout.gutter * 1.5).padding(.vertical, 40)
-                        }
-                    }
-                    #if !os(tvOS)
-                    .simultaneousGesture(DragGesture().updating($dragging) { _, dragging, _ in dragging = true })
-                    #endif
-                    // A new song or a reopened panel needs its first scroll after the lines are laid out.
-                    .task(id: lyrics) {
-                        try? await Task.sleep(for: .milliseconds(60))
-                        guard !Task.isCancelled, !dragging else { return }
-                        reader.scrollTo(store.music.currentLyric ?? 0, anchor: .center)
-                    }
-                    .appOnChange(of: current) { _, index in
-                        guard !dragging else { return }
-                        withAnimation(store.music.seekingTo == nil ? .appSmooth(duration: 0.45) : nil) {
-                            reader.scrollTo(index ?? 0, anchor: .center)
-                        }
-                    }
-                    .appOnChange(of: store.music.timelineRevision) { _, _ in
-                        guard !dragging else { return }
-                        reader.scrollTo(store.music.currentLyric ?? 0, anchor: .center)
-                    }
-                }
+                lyricScrollView(reader: reader)
             }
+        }
+    }
+
+    private func lyricScrollView(reader: ScrollViewProxy) -> some View {
+        WithPerceptionTracking {
+            ScrollView {
+                lyricStack(reader: reader)
+            }
+        #if !os(tvOS)
+        .simultaneousGesture(DragGesture().updating($dragging) { _, dragging, _ in dragging = true })
+        #endif
+        // A new song or a reopened panel needs its first scroll after the lines are laid out.
+        .task(id: lyrics) {
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled, !dragging else { return }
+            reader.scrollTo(store.music.currentLyric ?? 0, anchor: .center)
+        }
+        .appOnChange(of: current) { _, index in
+            guard !dragging else { return }
+            withAnimation(store.music.seekingTo == nil ? .appSmooth(duration: 0.45) : nil) {
+                reader.scrollTo(index ?? 0, anchor: .center)
+            }
+        }
+        .appOnChange(of: store.music.timelineRevision) { _, _ in
+            guard !dragging else { return }
+            reader.scrollTo(store.music.currentLyric ?? 0, anchor: .center)
+        }
+        }
+    }
+
+    private func lyricStack(reader: ScrollViewProxy) -> some View {
+        WithPerceptionTracking {
+            LazyVStack(alignment: .leading, spacing: size * 0.8) {
+                lyricRows(reader: reader)
+                Text(L10n.text("Lyrics from %@", lyrics.platform.name)).font(.caption).foregroundStyle(.tertiary).padding(.top, 12)
+            }
+            .padding(.horizontal, Layout.gutter * 1.5).padding(.vertical, 40)
+        }
+    }
+
+    private func lyricRows(reader: ScrollViewProxy) -> some View {
+        WithPerceptionTracking {
+            ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { index, _ in
+                lyricRow(index: index, reader: reader)
+            }
+        }
+    }
+
+    private func lyricRow(index: Int, reader: ScrollViewProxy) -> some View {
+        WithPerceptionTracking {
+            let line = lyrics.lines[index]
+        let active = lyrics.synced && index == current
+        VStack(alignment: .leading, spacing: 4) {
+            #if os(tvOS)
+            // As Music on Apple TV: every line bold and white, the others faded.
+            Text(line.text.isEmpty ? "♪" : line.text)
+                .font(.system(size: size, weight: .bold))
+                .foregroundStyle(.white.opacity(active || !lyrics.synced ? 1 : 0.32))
+            if let translation = line.translation {
+                Text(translation).font(.system(size: translationSize, weight: .semibold)).foregroundStyle(.white.opacity(active ? 0.7 : 0.25))
+            }
+            if let romanization = line.romanization, !romanization.isEmpty,
+               romanization != line.text, romanization != line.translation {
+                Text(romanization).font(.system(size: translationSize)).foregroundStyle(.white.opacity(active ? 0.65 : 0.25))
+            }
+            #else
+            Text(line.text.isEmpty ? "♪" : line.text)
+                .font(.system(size: size, weight: active ? .bold : .semibold))
+                .foregroundStyle(active ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary.opacity(lyrics.synced ? 0.6 : 1)))
+            if let translation = line.translation {
+                Text(translation).font(.system(size: translationSize)).foregroundStyle(active ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+            }
+            if let romanization = line.romanization, !romanization.isEmpty,
+               romanization != line.text, romanization != line.translation {
+                Text(romanization).font(.system(size: translationSize)).foregroundStyle(active ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+            }
+            #endif
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scaleEffect(active ? 1.03 : 1, anchor: .leading)
+        .animation(.easeOut(duration: 0.25), value: active)
+        .contentShape(Rectangle())
+        #if !os(tvOS)
+        .onTapGesture {
+            guard lyrics.synced else { return }
+            store.music.seek(toLyric: line)
+            withAnimation(.appSmooth(duration: 0.45)) { reader.scrollTo(index, anchor: .center) }
+        }
+        #endif
+        .id(index)
         }
     }
 }

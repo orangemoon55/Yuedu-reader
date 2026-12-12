@@ -14378,11 +14378,11 @@
       "sha256": "2c27b620a42b7c4ef794b73cbe4a78f76f3b7b9e5b9506895daa36b6dc2f1169"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MusicPlayerViews.swift": {
-      "bytes": 57849,
+      "bytes": 56467,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "918802441e64aa093181e5d800550a3ac9186bcdd6ec888469147d12255d2c23"
+      "sha256": "d0f3aefbf7985a6a370c431693c8471a2bec330b2f0e7049dc4d8827477303cc"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MusicRemoteControl.swift": {
       "bytes": 6301,
