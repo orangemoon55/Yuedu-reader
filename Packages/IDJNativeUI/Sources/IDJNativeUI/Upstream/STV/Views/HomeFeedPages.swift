@@ -182,6 +182,8 @@ struct HomePage: View {
     var body: some View {
         switch source {
         case .discoverEmpty: HomePluginsEmptyPage()
+        case .hongguo, .huangguo, .ai, .site:
+            HomeFeedPage(source: source, isPrimary: isPrimary, tab: $tab)
         }
     }
 }

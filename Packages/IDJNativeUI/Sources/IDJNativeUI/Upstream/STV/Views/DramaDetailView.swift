@@ -1861,6 +1861,18 @@ private struct StretchyTop: ViewModifier {
     }
 }
 
+extension HGSeriesDetail {
+    static let previewDetail = HGSeriesDetail(
+        seriesId: "7000001", title: "霸总的秘密助理", cover: "https://picsum.photos/seed/stv1/600/900",
+        desc: "闪婚第一天，他认出了我。", author: "示例出品", actors: ["演员甲", "演员乙"], onlineTime: 0, totalEps: 12,
+        episodes: (1...12).map { HGEpisode(ep: $0, vid: "v\($0)", duration: 90, title: "第\($0)集") },
+        relatedSeries: [
+            HGSeries(seriesId: "7000001", title: "霸总的秘密助理", cover: "https://picsum.photos/seed/stv1/600/900", episodeCount: 12),
+            HGSeries(seriesId: "7000002", title: "霸总的秘密助理 第二季", cover: "https://picsum.photos/seed/stv2/600/900", episodeCount: 16),
+            HGSeries(seriesId: "7000003", title: "霸总的秘密助理 第三季", cover: "https://picsum.photos/seed/stv3/600/900", episodeCount: 20)
+        ])
+}
+
 /// Simulator screenshot host for the related-seasons shelf (`STV_DETAIL_SHOT=1`).
 /// Set `STV_LIVE_SERIES=<seriesId>` to load a real franchise instead of mock data.
 struct DetailRelatedShotHost: View {
@@ -1878,7 +1890,7 @@ struct DetailRelatedShotHost: View {
                 } else if loading {
                     DSLoading(tint: .white).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    DramaDetailView(series: series, seededDetail: .previewDetail)
+                    DramaDetailView(series: series, seededDetail: HGSeriesDetail.previewDetail)
                 }
             }
         }
@@ -1890,7 +1902,7 @@ struct DetailRelatedShotHost: View {
                 series = HGSeries(seriesId: d.seriesId, title: d.title, cover: d.cover, episodeCount: max(d.totalEps, d.episodes.count))
                 seed = d
             } else {
-                seed = .previewDetail
+                seed = HGSeriesDetail.previewDetail
             }
             loading = false
         }
