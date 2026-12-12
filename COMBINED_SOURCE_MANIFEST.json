@@ -3220,11 +3220,11 @@
       "sha256": "444dcdde27113cd2e4ac4e3020832a50d257247d79628b500817b991d50764b3"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PluginDetailAndLoginViews.swift": {
-      "bytes": 53690,
+      "bytes": 53829,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "213daac32f130e6f90e3dacfa4eb3dd3442257a7b95b7fee2e555548b7bdc89b"
+      "sha256": "47c837960a7c782f4f046dc46f5fcafeded1e6187a4cd1da29df015a1fc64ac5"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PluginViews.swift": {
       "bytes": 69824,

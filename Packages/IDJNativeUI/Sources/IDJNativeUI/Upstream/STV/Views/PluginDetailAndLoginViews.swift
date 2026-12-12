@@ -752,6 +752,9 @@ struct PluginLoginSheet: View {
     @State private var generation = 0
 
     private var pluginName: String { PluginStore.snapshot(pluginID)?.manifest.name ?? "插件" }
+    private var supportsQr: Bool { accounts.supportsQrLogin(pluginID) }
+    private var webURL: URL? { accounts.loginURL(for: pluginID) }
+
     var body: some View {
         Group {
             if useManualCookie {
