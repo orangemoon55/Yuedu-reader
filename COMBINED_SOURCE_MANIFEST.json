@@ -315,11 +315,11 @@
       "sha256": "dc8a50667ab43a5e90daeefccf7a674de8e71a3c39ddb0addd6d126ace53e2b9"
     },
     "Modules/Features/Reader/Video/NativeKSVideoKernel.swift": {
-      "bytes": 8069,
+      "bytes": 8458,
       "category": "film",
       "mode": 420,
       "reason": "Minimal CatVod production dependency import; old source unchanged",
-      "sha256": "2cfba703e40035db0f2fa03046659861073416aa848da98718507b1609941872"
+      "sha256": "c92e581d624ac1c368dd0f398c3bcfbd65342dd5ff79b361121d20b8b2ed622c"
     },
     "Modules/Features/Reader/Video/VideoPlaybackController.swift": {
       "bytes": 29066,

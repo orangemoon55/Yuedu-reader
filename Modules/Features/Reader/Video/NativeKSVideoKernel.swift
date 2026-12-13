@@ -11,6 +11,7 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
     private var timer: Timer?
     private var timeoutTask: Task<Void, Never>?
     private var externalSubtitleInfos: [YingxiaReadccSubtitleInfo] = []
+    private var subtitleModel = SubtitleModel()
     private(set) var subtitleParts: [SubtitlePart] = []
     var onReady: (() -> Void)?
     var onTick: ((Double, Double, Bool, CGSize) -> Void)?
@@ -42,8 +43,8 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
         externalSubtitleInfos.removeAll { $0.subtitleID == info.subtitleID }
         externalSubtitleInfos.append(info)
         for track in engine.tracks(mediaType: .subtitle) { track.isEnabled = false }
-        engine.addExternalSubtitle(info)
-        engine.subtitleModel.selectedSubtitleInfo = info
+        subtitleModel.addSubtitle(info: info)
+        setSelectedSubtitle(info)
     }
 
     func selectEmbeddedTrack(kind: YingxiaPlayerTrackSnapshot.Kind, id: String?) {
@@ -52,7 +53,7 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
         let tracks = engine.tracks(mediaType: type)
         guard let id else {
             guard kind == .subtitle else { return }
-            engine.subtitleModel.selectedSubtitleInfo = nil
+            setSelectedSubtitle(nil)
             for track in engine.tracks(mediaType: .subtitle) { track.isEnabled = false }
             subtitleParts = []
             return
@@ -60,16 +61,24 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
         guard let track = tracks.first(where: { "\(kind.rawValue):\($0.trackID)" == id }) else { return }
         engine.select(track: track)
         if kind == .subtitle, let info = track as? any SubtitleInfo {
-            engine.subtitleModel.selectedSubtitleInfo = info
+            setSelectedSubtitle(info)
         }
     }
 
     func selectExternalSubtitle(id: String?) {
         guard let engine else { return }
         for track in engine.tracks(mediaType: .subtitle) { track.isEnabled = false }
-        engine.subtitleModel.selectedSubtitleInfo = id.flatMap { selected in
+        setSelectedSubtitle(id.flatMap { selected in
             externalSubtitleInfos.first { $0.subtitleID == selected }
-        }
+        })
+        subtitleParts = []
+    }
+
+    private func setSelectedSubtitle(_ info: (any SubtitleInfo)?) {
+        // Clear the previous cue cache before switching or hiding subtitles.
+        subtitleModel.selectedSubtitleInfo = nil
+        _ = subtitleModel.subtitle(currentTime: 0)
+        subtitleModel.selectedSubtitleInfo = info
         subtitleParts = []
     }
 
@@ -92,11 +101,10 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
         stop()
         externalSubtitleInfos = externalSubtitles
         let options = Self.options(headers: stream.headers)
-        options.playerSubtitleDataSources = []
         let next = KSMEPlayer(url: stream.url, options: options)
         engine = next
         next.delegate = self
-        for info in externalSubtitles { next.addExternalSubtitle(info) }
+        for info in externalSubtitles { subtitleModel.addSubtitle(info: info) }
         next.prepareToPlay()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.publishTimeline() }
@@ -134,6 +142,9 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
         timeoutTask = nil
         timer?.invalidate()
         timer = nil
+        // Disable a selected embedded track before shutdown frees its stream.
+        setSelectedSubtitle(nil)
+        subtitleModel = SubtitleModel()
         engine?.delegate = nil
         engine?.shutdown()
         engine = nil
@@ -148,8 +159,8 @@ final class NativeKSVideoKernel: NSObject, MediaPlayerDelegate {
     private func publishTimeline() {
         guard let engine, engine.isReadyToPlay else { return }
         let time = engine.currentPlaybackTime
-        _ = engine.subtitleModel.subtitle(currentTime: time)
-        subtitleParts = engine.subtitleModel.parts
+        _ = subtitleModel.subtitle(currentTime: time)
+        subtitleParts = subtitleModel.parts
         let duration = engine.duration
         onTick?(time.isFinite ? max(0, time) : 0,
                 duration.isFinite ? max(0, duration) : 0,
