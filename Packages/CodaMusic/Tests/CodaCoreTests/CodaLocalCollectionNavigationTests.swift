@@ -72,8 +72,13 @@ final class CodaLocalCollectionNavigationTests: XCTestCase {
         XCTAssertEqual(plan.omittedCount, 1)
         XCTAssertEqual(context.current, .netease)
         XCTAssertEqual(try MusicPlaybackRouting.validateQueue(plan.tracks, startAt: plan.start), .qq)
-        // The global queue safety rule remains strict, even though the library is mixed.
-        XCTAssertThrowsError(try MusicPlaybackRouting.validateQueue([netease.makeTrack(), qq.makeTrack()]))
+        // Favorites deliberately keep multiple public providers in insertion order.
+        let favorites = try CodaLocalPlaybackPlan.make(
+            songs: [netease, qq, qqSecond], startAt: netease.identity,
+            allowsMixedPublicProviders: true
+        )
+        XCTAssertEqual(favorites.tracks.map(\.musicIdentity), [netease.identity, qq.identity, qqSecond.identity])
+        XCTAssertNoThrow(try MusicPlaybackRouting.validateQueue(favorites.tracks, startAt: favorites.start))
     }
 
     @MainActor func testPlayAllUsesFirstVisibleProviderAndPreservesOrder() throws {

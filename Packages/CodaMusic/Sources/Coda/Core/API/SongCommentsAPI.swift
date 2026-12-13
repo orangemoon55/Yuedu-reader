@@ -1,18 +1,27 @@
 import Foundation
 
 extension NeteaseAPI {
-    static func songComments(id: Int, sort: SongCommentSort, offset: Int = 0,
+    static func songComments(id: Int, provider requestedProvider: MusicProvider? = nil,
+                             sort: SongCommentSort, offset: Int = 0,
                              before: Double = 0, limit: Int = 20,
                              using client: NeteaseClient = .shared) async throws -> SongCommentsPage {
-        if MusicProviderContext.shared.current != .netease {
-            return try await PlatformMusicAPI.shared.comments(id: id, sort: sort, offset: offset, limit: limit)
+        let context = MusicProviderContext.shared
+        let provider = requestedProvider ?? context.current
+        if provider != .netease {
+            return try await PlatformMusicAPI.shared.comments(
+                id: id, provider: provider, sort: sort, offset: offset, limit: limit
+            )
         }
-        try MusicProviderContext.shared.requireNetease()
+        let ticket = context.ticket
+        if requestedProvider == nil { try context.requireNetease() }
+        guard id > 0 else { throw MusicProviderError.missingTrack }
+        let transport = context.current == .netease ? client : NeteaseClient(persistsCookies: false)
         let resource = "R_SO_4_\(id)"
         let path = sort == .hot ? "/v1/resource/hotcomments/\(resource)" : "/v1/resource/comments/\(resource)"
-        let data = try await client.weapi(path, ["rid": id, "offset": offset,
+        let data = try await transport.weapi(path, ["rid": id, "offset": offset,
                                                 "limit": limit, "beforeTime": before])
-        return try client.decoded(SongCommentsPage.self, from: data)
+        try context.check(ticket)
+        return try transport.decoded(SongCommentsPage.self, from: data)
     }
 
     static func likeSongComment(trackID: Int, commentID: Int, like: Bool,

@@ -587,6 +587,29 @@ enum NeteaseAPI {
         return try await eapi(ToplistResponse.self, "/toplist").list
     }
 
+    // Both list and preview requests use a public guest session; rankings never
+    // depend on the selected account or mutate the active platform.
+    private static let chartGuest = NeteaseClient(persistsCookies: false)
+    static func aggregatedToplists() async throws -> [ToplistItem] {
+        let context = MusicProviderContext.shared
+        let ticket = context.ticket
+        let data = try await chartGuest.eapi("/toplist")
+        try context.check(ticket)
+        return try chartGuest.decoded(ToplistResponse.self, from: data).list
+    }
+
+    static func chartSongs(id: Int, limit: Int) async throws -> [Track] {
+        guard id > 0 else { throw MusicProviderError.missingTrack }
+        let context = MusicProviderContext.shared
+        let ticket = context.ticket
+        let data = try await chartGuest.eapi("/v6/playlist/detail", ["id": id, "n": limit, "s": 0])
+        try context.check(ticket)
+        let list = try chartGuest.decoded(PlaylistDetailResponse.self, from: data).playlist
+        let byID = Dictionary(list.tracks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let ordered = list.trackIds.prefix(limit).compactMap { byID[$0.id] }
+        return ordered.isEmpty ? Array(list.tracks.prefix(limit)) : ordered
+    }
+
     struct PlaylistCreateResponse: Decodable {
         let code: Int
         let id: Int?

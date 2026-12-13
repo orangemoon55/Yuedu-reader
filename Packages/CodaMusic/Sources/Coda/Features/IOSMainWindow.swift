@@ -1061,17 +1061,17 @@ public struct IOSMainWindow: View {
     @available(iOS 26.0, *)
     private var iOS26TabView: some View {
         TabView(selection: $selectedTab) {
-            Tab("推荐", systemImage: "house", value: .home) {
-                tabStack(.home) { HomeView() }
+            Tab("排行", systemImage: "chart.bar.fill", value: .home) {
+                tabStack(.home) { MusicDesk(tab: .home, selection: $selectedTab) }
             }
             // A regular tab: the search field lives in the page, not the bar,
             // and the 精选 playlist shelves sit under it.
-            Tab("探索", systemImage: "magnifyingglass", value: .search) {
-                tabStack(.search) { SearchView(query: "", isActive: selectedTab == .search)
+            Tab("发现", systemImage: "magnifyingglass", value: .search) {
+                tabStack(.search) { MusicDesk(tab: .search, selection: $selectedTab)
                     .id(searchLifecycle.presentationID(for: MusicAccountManager.shared.searchSessionIdentity)) }
             }
             Tab("我的", systemImage: "person.crop.circle", value: .library) {
-                tabStack(.library) { LibraryView(showLogin: $showLogin) }
+                tabStack(.library) { MusicDesk(tab: .library, selection: $selectedTab, showLogin: $showLogin) }
             }
         }
     }
@@ -1080,10 +1080,10 @@ public struct IOSMainWindow: View {
     private var customTabInterface: some View {
         ZStack(alignment: .bottom) {
             ZStack {
-                page(.home) { tabStack(.home) { HomeView() } }
-                page(.search) { tabStack(.search) { SearchView(query: "", isActive: selectedTab == .search)
+                page(.home) { tabStack(.home) { MusicDesk(tab: .home, selection: $selectedTab) } }
+                page(.search) { tabStack(.search) { MusicDesk(tab: .search, selection: $selectedTab)
                     .id(searchLifecycle.presentationID(for: MusicAccountManager.shared.searchSessionIdentity)) } }
-                page(.library) { tabStack(.library) { LibraryView(showLogin: $showLogin) } }
+                page(.library) { tabStack(.library) { MusicDesk(tab: .library, selection: $selectedTab, showLogin: $showLogin) } }
             }
 
             legacyBottomBar
@@ -1243,3 +1243,104 @@ extension View {
 }
 
 #endif
+
+#if os(iOS)
+/// The two roots keep their original, independent NavigationStacks and tab menus.
+private struct MusicDesk: View {
+    let tab: IOSTab
+    @Binding var selection: IOSTab
+    @Environment(\.openDestination) private var open
+    @State private var settings = false
+    @Binding var showLogin: Bool
+
+    init(tab: IOSTab, selection: Binding<IOSTab>, showLogin: Binding<Bool> = .constant(false)) {
+        self.tab = tab
+        _selection = selection
+        _showLogin = showLogin
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                link("发现", selected: tab == .search) { selection = .search }
+                link("排行", selected: tab == .home) { selection = .home }
+                link("曲藏") { open(.localCollection(.favorites)) }
+                link("曲库", selected: tab == .library) { selection = .library }
+                Spacer(minLength: 0)
+                Button { settings = true } label: {
+                    Image(systemName: "gearshape").font(.system(size: 17, weight: .semibold))
+                        .frame(width: 36, height: 36).background(.primary.opacity(0.06), in: Circle())
+                }.foregroundStyle(.secondary).accessibilityLabel("音乐设置")
+            }.buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 7)
+            if tab == .home {
+                ToplistsView(active: tab == selection)
+            } else if tab == .search {
+                SearchView(query: "", isActive: tab == selection, inDesk: true)
+            } else {
+                LibraryView(showLogin: $showLogin)
+            }
+        }
+        .background(MusicPaper())
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $settings) {
+            NavigationStack {
+                SettingsView().navigationTitle("设置").toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("完成") { settings = false } }
+                }
+            }.environment(\.openDestination, { destination in settings = false; open(destination) })
+        }
+    }
+    private func link(_ name: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name).font(.system(size: 15, weight: selected ? .bold : .semibold))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .frame(width: 49, height: 42).contentShape(Rectangle())
+                .overlay {
+                    if selected {
+                        Ellipse().stroke(.primary.opacity(0.68), lineWidth: 1).frame(height: 25).rotationEffect(.degrees(-4))
+                        Capsule().fill(Color(red: 0.35, green: 0.44, blue: 0.08)).frame(width: 27, height: 4)
+                            .rotationEffect(.degrees(-6)).offset(y: 19)
+                    }
+                }
+        }.accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+#endif
+
+struct MusicPaper: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        ZStack(alignment: .top) {
+            if scheme == .dark { Color(white: 0.08) }
+            else { Color(red: 0.967, green: 0.961, blue: 0.945) }
+            LinearGradient(colors: [.blue.opacity(0.115), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 370)
+            RadialGradient(colors: [.pink.opacity(0.09), .clear], center: .center, startRadius: 0, endRadius: 134)
+                .frame(height: 300)
+        }.ignoresSafeArea()
+    }
+}
+
+struct MusicSourceChips: View {
+    @Binding var scope: CodaSongSearchScope
+    @Environment(\.colorScheme) private var scheme
+    let items: [CodaSongSearchScope] = [.qq, .qishui, .netease, .kugou, .all]
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(items) { item in
+                        Button { scope = item } label: {
+                            Text(item.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                                .padding(.horizontal, 13).frame(height: 31)
+                                .foregroundStyle(scope == item ? (scheme == .dark ? Color.black : Color.white) : Color.secondary)
+                                .background(scope == item ? Color.primary : Color.primary.opacity(0.06), in: Capsule())
+                                .frame(minHeight: 40).contentShape(Rectangle())
+                        }.buttonStyle(.plain).id(item.id)
+                        .accessibilityIdentifier("codaSearch.scope.\(item.rawValue)")
+                        .accessibilityAddTraits(scope == item ? [.isSelected] : [])
+                    }
+                }.padding(.horizontal, 16)
+            }.onAppear { proxy.scrollTo(scope.id, anchor: .trailing) }
+        }
+    }
+}

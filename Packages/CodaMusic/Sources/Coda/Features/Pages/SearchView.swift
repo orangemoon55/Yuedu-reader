@@ -289,11 +289,8 @@ struct SearchView: View {
     @State private var cardSession: UUID?
     @State private var showSettings = false
     @ObservedObject private var musicAccounts = MusicAccountManager.shared
-    @State private var providerSwitchTask: Task<Void, Never>?
-    @State private var providerSwitchGeneration = UUID()
-    @State private var switchingProvider: MusicProvider?
-    @State private var switchFailureProvider: MusicProvider?
-    @State private var switchFailureMessage: String?
+    let inDesk: Bool
+    @State private var submission = 0
     @FocusState private var searchFocused: Bool
     @Binding private var focusRequested: Bool
     @EnvironmentObject private var account: AccountStore
@@ -301,7 +298,8 @@ struct SearchView: View {
 
     private let isActive: Bool
 
-    init(query: String, focusRequested: Binding<Bool> = .constant(false), isActive: Bool = true) {
+    init(query: String, focusRequested: Binding<Bool> = .constant(false), isActive: Bool = true, inDesk: Bool = false) {
+        self.inDesk = inDesk
         self.isActive = isActive
         _focusRequested = focusRequested
         let cards = SearchViewModel(query: query)
@@ -330,41 +328,30 @@ struct SearchView: View {
             searchHeader
             mixedResults
         }
-        .appRootNavigationTitle(String(localized: "搜索"))
+        .appRootNavigationTitle(inDesk ? "" : String(localized: "搜索"))
+        .background(MusicPaper())
         .onChange(of: searchText) {
-            cancelProviderSwitch()
             model.setQuery($0)
         }
         .onChange(of: scope) { _ in
-            cancelProviderSwitch()
             if !supportsCategory(model.tab) { model.tab = .songs }
         }
-        .onChange(of: model.tab) { _ in cancelProviderSwitch() }
         .onDisappear {
-            cancelProviderSwitch()
             songModel.cancelInFlight()
         }
         .onChange(of: isActive) { active in
             if !active {
-                cancelProviderSwitch()
                 songModel.cancelInFlight()
             }
         }
         .onChange(of: account.authenticationEpoch) { _ in
-            cancelProviderSwitch()
             songModel.cancelInFlight()
-        }
-        .onChange(of: musicAccounts.searchActivationGeneration) { _ in cancelProviderSwitch() }
-        .onChange(of: musicAccounts.searchSessionIdentity) { session in
-            if !musicAccounts.searchSessionLifecycle.owns(providerSwitchGeneration, session: session) {
-                cancelProviderSwitch()
-            }
         }
         .onChange(of: account.provider) { provider in
             model.setProvider(provider)
             if !supportsCategory(model.tab) { model.tab = .songs }
         }
-        .task(id: "\(resultKey):active=\(isActive)") { await loadResults() }
+        .task(id: "\(resultKey):active=\(isActive):submit=\(submission)") { await loadResults() }
         .task(id: "\(resultKey):keywords") {
             searchKeywords = []
             // Suggestions also belong to a single platform, not an aggregate.
@@ -430,7 +417,7 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             HStack(spacing: Theme.Spacing.small) {
                 inlineSearchField
-                if CodaEmbeddedUIPolicy.showsSearchSettingsShortcut(embedded: ReadccHostBridge.isEmbedded) {
+                if !inDesk, CodaEmbeddedUIPolicy.showsSearchSettingsShortcut(embedded: ReadccHostBridge.isEmbedded) {
                     Button {
                         searchFocused = false
                         showSettings = true
@@ -444,72 +431,28 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal, phoneLayout.contentInset)
-            providerMenu
-        }
-        .pageHeaderTopPadding(8)
-        .padding(.bottom, Theme.Spacing.control)
-        .accessibilityElement(children: .contain)
+            if !keyword.isEmpty || searchFocused || scope != .all {
+                MusicSourceChips(scope: $scope)
+                if categoryTabs.count > 1 && !keyword.isEmpty {
+                    Picker("搜索类型", selection: $model.tab) {
+                        ForEach(categoryTabs) { tab in Text(tab.rawValue).tag(tab) }
+                    }.pickerStyle(.segmented).padding(.horizontal, 16)
+                }
+            }
+        }.padding(.top, 3).padding(.bottom, 6)
         .accessibilityIdentifier("codaSearch.header")
     }
 
-    private var scopeExplanation: String {
-        if scope == .all {
-            return "全源聚合仅搜索单曲；其他分类仅搜索当前平台。"
-        }
-        if !isCurrentProviderScope {
-            return "单曲搜索 · 当前平台为\(account.provider.name)"
-        }
-        return "\(model.tab.rawValue) · 当前平台"
-    }
-
-    private var providerMenu: some View {
-        HStack(spacing: Theme.Spacing.small) {
-            Menu {
-                ForEach(CodaSongSearchScope.allCases) { item in
-                    Button {
-                        searchFocused = false
-                        scope = item
-                    } label: {
-                        if scope == item {
-                            Label(item.title, systemImage: "checkmark")
-                        } else {
-                            Text(item.title)
-                        }
-                    }
-                    .accessibilityIdentifier("codaSearch.scope.\(item.rawValue)")
-                }
-            } label: {
-                HStack(spacing: Theme.Spacing.tight) {
-                    Text(scope.title)
-                        .font(Theme.Typography.secondary.weight(.medium))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                }
-                .padding(.horizontal, Theme.Spacing.small)
-                .frame(minHeight: 34)
-            }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("搜索平台：\(scope.title)")
-            .accessibilityValue(scope.title)
-            .accessibilityIdentifier("codaSearch.scopeMenu")
-
-            Text(scopeExplanation)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .accessibilityIdentifier("codaSearch.scopeExplanation")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, phoneLayout.contentInset)
-        .accessibilityElement(children: .contain)
+    private func submitSearch() {
+        searchFocused = keyword.isEmpty
+        if !keyword.isEmpty && loadedSongRequest != resultKey { submission += 1 }
     }
 
     private var inlineSearchField: some View {
         HStack(spacing: Theme.Spacing.small) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("搜索歌曲、歌手、专辑、歌单", text: $searchText)
+            TextField(scope == .all ? "聚合搜歌（QQ 音乐 / 网易云音乐 / 酷狗音乐 / 汽水音乐）" : "搜索 · \(scope.title)", text: $searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 #if os(iOS)
@@ -517,20 +460,9 @@ struct SearchView: View {
                 .textInputAutocapitalization(.never)
                 #endif
                 .autocorrectionDisabled()
-                .onSubmit { searchFocused = false }
+                .onSubmit { submitSearch() }
                 .accessibilityLabel("搜索歌曲、歌手、专辑、歌单")
                 .accessibilityIdentifier("codaSearch.keyword")
-            Picker("搜索类型", selection: $model.tab) {
-                ForEach(categoryTabs) { tab in
-                    Text(LocalizedStringKey(tab.rawValue))
-                        .tag(tab)
-                        .disabled(!supportsCategory(tab))
-                }
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .accessibilityIdentifier("codaSearch.category")
-            .accessibilityValue(model.tab.rawValue)
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
@@ -543,11 +475,15 @@ struct SearchView: View {
                 .accessibilityLabel("清除搜索")
                 .accessibilityIdentifier("codaSearch.clear")
             }
+            Button(action: submitSearch) {
+                Text("搜索").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).frame(height: 29).background(Color.black, in: Capsule())
+            }.buttonStyle(.plain)
         }
-        .padding(.leading, Theme.Spacing.component)
-        .padding(.trailing, searchText.isEmpty ? 16 : 4)
-        .frame(minHeight: 48)
-        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .font(.system(size: 15, weight: .semibold))
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .background(.primary.opacity(0.06), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.26), style: StrokeStyle(lineWidth: 1, dash: [5,4])).allowsHitTesting(false))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("iPadSearchBar")
         .task(id: focusRequested) {
@@ -564,7 +500,7 @@ struct SearchView: View {
 
     private var mixedResults: some View {
         ScenePreservingScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.section) {
+            LazyVStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 if !searchKeywords.isEmpty, isCurrentProviderScope, !isUIFixture {
                     keywordChips
                         .accessibilityElement(children: .contain)
@@ -572,11 +508,9 @@ struct SearchView: View {
                         .accessibilityLabel(keyword.isEmpty ? "热搜" : "搜索建议")
                 }
                 if keyword.isEmpty {
-                    if scope == .all || isCurrentProviderScope {
-                        // Browse shelves remain Coda's native, current-platform
-                        // content. They are not presented as aggregate results.
-                        SectionHeader(title: LocalizedStringKey("\(account.provider.name) · 精选"))
-                            .padding(.horizontal, phoneLayout.contentInset)
+                    if scope == .all, !searchFocused {
+                        MusicHighlights(active: isActive).id(account.sessionRevision)
+                    } else if isCurrentProviderScope {
                         ExploreShelves()
                     } else {
                         EmptyStateView(icon: "magnifyingglass", title: "输入关键词搜索此平台的单曲")
@@ -652,130 +586,6 @@ struct SearchView: View {
         #endif
     }
 
-    private func trackProvider(_ track: Track) -> MusicProvider {
-        // Legacy raw NetEase tracks have no platformSong. Aggregate tracks
-        // carry the explicit source registered by the provider-search model.
-        track.platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease
-    }
-
-    private func matchesActiveProvider(_ provider: MusicProvider) -> Bool {
-        provider == account.provider && provider == MusicProviderContext.shared.current
-    }
-
-    private func canUseProviderPanel(_ provider: MusicProvider) -> Bool {
-        CodaSearchInteractionPolicy.canUseNativePanel(
-            source: provider, active: account.provider,
-            context: MusicProviderContext.shared.current, fixture: isUIFixture,
-            switching: musicAccounts.isSwitching || switchingProvider != nil)
-    }
-
-    private func providerPanelState(_ provider: MusicProvider) -> String {
-        if isUIFixture { return "本地测试禁止播放" }
-        if switchingProvider == provider || musicAccounts.isSwitching { return "切换并播放中" }
-        return matchesActiveProvider(provider) ? "当前平台" : "点按歌曲即可切换平台并播放"
-    }
-
-    private func cancelProviderSwitch() {
-        musicAccounts.searchSessionLifecycle.cancel(providerSwitchGeneration)
-        providerSwitchGeneration = UUID()
-        providerSwitchTask?.cancel()
-        providerSwitchTask = nil
-        switchingProvider = nil
-        switchFailureProvider = nil
-        switchFailureMessage = nil
-    }
-
-    private func playSearchTrack(_ track: Track, source provider: MusicProvider) {
-        guard isActive, !isUIFixture, loadedSongRequest == resultKey else { return }
-        guard !musicAccounts.isSwitching, switchingProvider == nil else {
-            switchFailureProvider = provider
-            switchFailureMessage = "平台正在切换，请稍后重试。"
-            return
-        }
-        let registeredTracks = songModel.tracks
-        guard CodaSearchInteractionPolicy.canPlaySearchTrack(
-            track, source: provider, registeredTracks: registeredTracks,
-            fixture: false, switching: false
-        ) else { return }
-
-        cancelProviderSwitch()
-        let request = UUID()
-        let query = keyword
-        let selectedScope = scope
-        let initialSession = account.sessionRevision
-        let initialActivationGeneration = musicAccounts.searchActivationGeneration
-        let initialAccountProvider = account.provider
-        let initialTicket = MusicProviderContext.shared.ticket
-        let initialAuthenticationKey = MusicProviderContext.shared.authenticationKey
-        providerSwitchGeneration = request
-        switchingProvider = provider
-        providerSwitchTask = Task { @MainActor in
-            defer {
-                if providerSwitchGeneration == request {
-                    providerSwitchTask = nil
-                    switchingProvider = nil
-                }
-            }
-            do {
-                _ = try await CodaSearchPlaybackCoordinator.play(
-                    track: track,
-                    source: provider,
-                    registeredTracks: registeredTracks,
-                    fixture: false,
-                    switching: false,
-                    isCurrent: {
-                        isActive && providerSwitchGeneration == request && keyword == query
-                            && scope == selectedScope && model.tab == .songs && !isUIFixture
-                    },
-                    initialContextIsCurrent: {
-                        account.sessionRevision == initialSession
-                            && musicAccounts.searchActivationGeneration == initialActivationGeneration
-                            && account.provider == initialAccountProvider
-                            && MusicProviderContext.shared.ticket == initialTicket
-                            && MusicProviderContext.shared.authenticationKey == initialAuthenticationKey
-                    },
-                    activeProvider: {
-                        guard !musicAccounts.isSwitching,
-                              account.provider == MusicProviderContext.shared.current else { return nil }
-                        return account.provider
-                    },
-                    contextTicket: { MusicProviderContext.shared.ticket },
-                    selectProvider: { target in
-                        try await musicAccounts.selectProviderForSearch(target, request: request)
-                    },
-                    startPlayback: { selectedTrack in
-                        // Use only the tapped source row; never create a mixed queue.
-                        // Keep the original NetEase Track untouched (platformSong == nil).
-                        PlayerService.shared.play(tracks: [selectedTrack], source: .none,
-                                                  startAt: selectedTrack)
-                    }
-                )
-            } catch is CancellationError {
-                // Account lifecycle may complete after cancellation; stale taps never play.
-            } catch {
-                guard !Task.isCancelled, providerSwitchGeneration == request else { return }
-                switchFailureProvider = provider
-                switchFailureMessage = "平台切换或播放失败，请重试。"
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func providerPlaybackStatus(_ provider: MusicProvider) -> some View {
-        if switchingProvider == provider {
-            ProgressView(matchesActiveProvider(provider) ? "正在播放…" : "正在切换平台并播放…")
-                .padding(.horizontal, phoneLayout.contentInset)
-                .accessibilityIdentifier("codaSearch.switchProgress.\(provider.rawValue)")
-        }
-        if switchFailureProvider == provider, let message = switchFailureMessage {
-            Text(message)
-                .font(Theme.Typography.secondary)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, phoneLayout.contentInset)
-                .accessibilityIdentifier("codaSearch.switchFailure.\(provider.rawValue)")
-        }
-    }
-
     @ViewBuilder
     private var providerSongResults: some View {
         if loadedSongRequest != resultKey || (songModel.isLoading && visibleSongTracks.isEmpty) {
@@ -803,33 +613,20 @@ struct SearchView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("codaSearch.failure")
             }
-            ForEach(scope.providers) { provider in
-                let tracks = visibleSongTracks.filter { trackProvider($0) == provider }
-                if !tracks.isEmpty {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                        Text(provider.name)
-                            .font(Theme.Typography.sectionTitle)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("codaSearch.providerLabel.\(provider.rawValue)")
-                            .padding(.horizontal, phoneLayout.contentInset)
-                        providerPlaybackStatus(provider)
-                        // Preserve the native Coda panel. Only foreign-source
-                        // write/detail actions are suppressed; tapping a genuine
-                        // search row enters the guarded switch-then-play path.
-                        MusicTrackPanel(
-                            tracks: tracks,
-                            allowsProviderActions: canUseProviderPanel(provider),
-                            onTrackPlay: { playSearchTrack($0, source: provider) },
-                            sourceBadgeText: provider.name
-                        )
-                        .disabled(isUIFixture)
-                        .allowsHitTesting(!isUIFixture)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityValue(providerPanelState(provider))
-                        .accessibilityIdentifier("codaSearch.results.\(provider.rawValue)")
+            let queue = visibleSongTracks
+            LazyVStack(spacing: 0) {
+                ForEach(Array(queue.enumerated()), id: \.element.musicIdentity) { i, track in
+                    TrackRow(track: track, index: i, showsDuration: false,
+                             allowsProviderActions: track.musicProvider == account.provider && !musicAccounts.isSwitching,
+                             sourceBadgeText: track.musicProvider.name) {
+                        guard isActive, !isUIFixture, loadedSongRequest == resultKey,
+                              !musicAccounts.isSwitching else { return }
+                        PlayerService.shared.play(tracks: queue, source: .none, startAt: track)
                     }
+                    .disabled(isUIFixture).allowsHitTesting(!isUIFixture)
+                    .accessibilityIdentifier("codaSearch.song.\(track.musicProvider.rawValue).\(track.id)")
                 }
-            }
+            }.padding(.horizontal, 8)
             if visibleSongTracks.isEmpty, songModel.failureMessage == nil {
                 EmptyStateView(icon: "magnifyingglass", title: "没有找到相关单曲")
                     .frame(minHeight: 260)
@@ -971,5 +768,142 @@ struct SearchView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+private struct MusicHighlights: View {
+    let active: Bool
+    @EnvironmentObject private var account: AccountStore
+    @Environment(\.openDestination) private var open
+    @Environment(\.colorScheme) private var scheme
+    @State private var tracks: [Track] = []
+    @State private var picks: [PlaylistSummary] = []
+    @State private var selected = 0
+    @State private var retry = 0
+    @State private var failed = false
+    private var green: Color { Color(red: 0.36, green: 0.45, blue: 0.05) }
+    private var tile: Color { scheme == .dark ? Color(white: 0.15) : .white }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if tracks.isEmpty {
+                if failed { Button("重新加载发现音乐") { retry += 1 }.padding() }
+                else { ProgressView().frame(maxWidth: .infinity, minHeight: 165) }
+            } else {
+                TabView(selection: $selected) {
+                    ForEach(Array(tracks.prefix(5).enumerated()), id: \.offset) { n, song in
+                        hero(song, at: n).tag(n)
+                    }
+                }.tabViewStyle(.page(indexDisplayMode: .never)).frame(height: 168)
+                    .clipShape(RoundedRectangle(cornerRadius: 23)).shadow(color: .black.opacity(0.14), radius: 12, y: 8)
+                if let pick = tracks.last { ticket(pick) }
+            }
+            HStack(spacing: 12) {
+                action(title: account.provider.supports(.dailySongs) ? "每日推荐" : "热门榜单", icon: "arrow.up.right", subtitle: account.provider.name) {
+                    if account.provider.supports(.dailySongs) { open(.daily) } else { open(.toplists) }
+                }
+                action(title: account.provider.supports(.personalFM) ? "私人 FM" : "随机听", icon: "play.fill", subtitle: tracks.first?.name ?? account.provider.name) {
+                    if account.provider.supports(.personalFM) { PlayerService.shared.startFM() }
+                    else if !tracks.isEmpty { PlayerService.shared.play(tracks: tracks.shuffled(), source: .none) }
+                }
+            }
+            if !picks.isEmpty {
+                HStack {
+                    Text("✦").foregroundStyle(green)
+                    Text("推荐歌单").font(.system(size: 19, weight: .bold))
+                        .overlay(alignment: .bottomLeading) { Capsule().fill(green).frame(width: 29, height: 2).rotationEffect(.degrees(-6)).offset(y: 6) }
+                    Spacer()
+                    Button { picks.shuffle() } label: { Label("换一批", systemImage: "arrow.clockwise") }.font(.subheadline).foregroundStyle(.secondary)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(picks.prefix(12)) { pick in
+                            Button { open(.playlist(pick.id)) } label: {
+                                VStack(alignment: .leading) {
+                                    CachedAsyncImage(url: pick.coverURL?.resizedImageURL(320)).frame(width: 135, height: 135).clipShape(RoundedRectangle(cornerRadius: 16))
+                                    Text(pick.name).font(.subheadline.bold()).lineLimit(2).multilineTextAlignment(.leading)
+                                }.frame(width: 135)
+                            }
+                        }
+                    }
+                }
+            }
+            if !tracks.isEmpty {
+                Text("✦  为你推荐").font(.headline)
+                TrackListView(tracks: tracks, sourceBadgeText: account.provider.name)
+            }
+        }.buttonStyle(.plain).padding(.horizontal, 16)
+        .task(id: "\(account.sessionRevision):\(active):\(retry)") {
+            guard active else { return }
+            failed = false
+            let ticket = MusicProviderContext.shared.ticket
+            async let playlists = try? NeteaseAPI.personalizedPlaylists(limit: 30)
+            let charts = try? await NeteaseAPI.toplists()
+            if let first = charts?.first, let preview = try? await NeteaseAPI.toplistPreviewTracks(id: first.id),
+               !Task.isCancelled, ticket == MusicProviderContext.shared.ticket {
+                tracks = preview.tracks.filter { $0.musicProvider == account.provider }
+                selected = 0
+            }
+            let list = await playlists
+            guard !Task.isCancelled, ticket == MusicProviderContext.shared.ticket else { return }
+            failed = tracks.isEmpty
+            picks = list ?? []
+        }
+    }
+    private func hero(_ song: Track, at position: Int) -> some View {
+        HStack(spacing: 24) {
+            CachedAsyncImage(url: song.album.picUrl?.resizedImageURL(340))
+                .frame(width: 106, height: 106).clipped()
+                .overlay(Rectangle().stroke(.white.opacity(0.46)).rotationEffect(.degrees(3)))
+                .overlay(Rectangle().stroke(.white.opacity(0.46)).rotationEffect(.degrees(-3)))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("✦  为你推荐 · \(song.musicProvider.name)").font(.caption.bold()).foregroundStyle(Color(red: 0.82, green: 0.97, blue: 0.24))
+                Text(song.name).font(.title3.bold())
+                Text(song.artistNames).font(.subheadline).foregroundStyle(.white.opacity(0.82))
+                Spacer(minLength: 6)
+                HStack(spacing: 4) {
+                    Button { PlayerService.shared.play(tracks: tracks, source: .none, startAt: song) } label: {
+                        Label("播放", systemImage: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
+                            .padding(.horizontal, 11).frame(height: 30).background(.white, in: Capsule())
+                    }
+                    Spacer(minLength: 2)
+                    ForEach(0..<min(5, tracks.count), id: \.self) { i in
+                        Capsule().fill(i == position ? Color.yellow : Color.white.opacity(0.42)).frame(width: i == position ? 14 : 5, height: 5)
+                    }
+                }
+            }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white)
+            .background(LinearGradient(colors: [.black, Color(red: 0.16, green: 0.21, blue: 0.2), Color(white: 0.19)], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+    private func ticket(_ song: Track) -> some View {
+        HStack(spacing: 12) {
+            VStack(spacing: 2) {
+                Text(Date.now.formatted(.dateTime.month(.twoDigits)) + "月").font(.caption.bold()).foregroundStyle(Color.purple)
+                Text(Date.now.formatted(.dateTime.day())).font(.system(size: 28, weight: .black, design: .rounded))
+                Text(Date.now.formatted(.dateTime.weekday(.abbreviated))).font(.caption).foregroundStyle(.secondary)
+            }.frame(width: 58)
+            Rectangle().fill(Color.secondary.opacity(0.25)).frame(width: 1, height: 58)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("今日乐签").font(.caption.bold()).foregroundStyle(Color.purple)
+                Text("「\(song.name)」").font(.headline).lineLimit(1)
+                Text(song.artistNames).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            CachedAsyncImage(url: song.album.picUrl?.resizedImageURL(160)).frame(width: 54, height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 7)).rotationEffect(.degrees(5))
+        }.foregroundStyle(Color.black).padding(14).frame(height: 96).background(Color(red: 0.97, green: 0.94, blue: 0.87), in: RoundedRectangle(cornerRadius: 20))
+    }
+    private func action(title: String, icon: String, subtitle: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack { Text(title).font(.headline.bold()).lineLimit(1); Spacer(minLength: 0)
+                    Image(systemName: icon).font(.system(size: 13, weight: .black)).foregroundStyle(.white)
+                        .frame(width: 32, height: 32).background(.black, in: Circle())
+                }
+                Spacer(minLength: 4)
+                Text(subtitle).font(.subheadline).lineLimit(1).foregroundStyle(.secondary)
+            }.padding(14).frame(maxWidth: .infinity, minHeight: 103, alignment: .leading)
+                .background(tile, in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [5,4])))
+        }.buttonStyle(.plain)
     }
 }

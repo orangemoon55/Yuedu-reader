@@ -318,8 +318,9 @@ final class PlatformMusicAPI {
         try MusicProviderContext.shared.check(ticket)
         return (try page.items.map { try playlist($0) }, page.exposureIDs, page.hasMore)
     }
-    func topLists() async throws -> [ToplistItem] {
-        guard provider.supports(.toplists) else { throw MusicProviderError.unsupported }
+    func topLists(provider requestedProvider: MusicProvider? = nil) async throws -> [ToplistItem] {
+        let provider = requestedProvider ?? self.provider
+        guard provider != .netease, provider.supports(.toplists) else { throw MusicProviderError.unsupported }
         let ticket = MusicProviderContext.shared.ticket
         let items: [ProviderPlaylist]
         if provider == .qishui {
@@ -385,7 +386,8 @@ final class PlatformMusicAPI {
         if item.source == .qq { return item.id == QQMusicAPI.qqLikedPlaylistID }
         return ["我喜欢", "我的喜欢", "我喜欢的音乐", "喜欢的音乐"].contains(item.name)
     }
-    func playlistDetail(id: Int) async throws -> NeteaseAPI.PlaylistDetailResponse {
+    func playlistDetail(id: Int, provider requestedProvider: MusicProvider? = nil) async throws -> NeteaseAPI.PlaylistDetailResponse {
+        let provider = requestedProvider ?? self.provider
         let ticket = MusicProviderContext.shared.ticket
         await prepareCatalog()
         try MusicProviderContext.shared.check(ticket)
@@ -460,7 +462,8 @@ final class PlatformMusicAPI {
         catalog.charts.contains(id) && catalog.playlists[id]?.source == .qishui
     }
 
-    func toplistPreviewTracks(id: Int) async throws -> (tracks: [Track], previousRanks: [Int: Int], growthRatios: [Int: Double]) {
+    func toplistPreviewTracks(id: Int, provider requestedProvider: MusicProvider? = nil) async throws -> (tracks: [Track], previousRanks: [Int: Int], growthRatios: [Int: Double]) {
+        let provider = requestedProvider ?? self.provider
         if provider == .qishui {
             guard isQishuiChart(id), let item = catalog.playlists[id] else { throw MusicProviderError.missingTrack }
             let ticket = MusicProviderContext.shared.ticket
@@ -476,7 +479,7 @@ final class PlatformMusicAPI {
             return (tracks, previousRanks, [:])
         }
         guard provider == .qq else {
-            return (Array(try await playlistDetail(id: id).playlist.tracks.prefix(10)), [:], [:])
+            return (Array(try await playlistDetail(id: id, provider: provider).playlist.tracks.prefix(10)), [:], [:])
         }
         let ticket = MusicProviderContext.shared.ticket
         guard let item = catalog.playlists[id], item.source == .qq, catalog.charts.contains(id) else {
@@ -1097,9 +1100,12 @@ extension PlatformMusicAPI {
             "artist": ["id": Self.identifier(provider: .kugou, kind: "artist", value: item.artistName), "name": item.artistName]])
         return .init(album: detail, songs: try tracks(songs))
     }
-    func comments(id: Int, sort: SongCommentSort, offset: Int, limit: Int) async throws -> SongCommentsPage {
+    func comments(id: Int, provider requestedProvider: MusicProvider? = nil,
+                  sort: SongCommentSort, offset: Int, limit: Int) async throws -> SongCommentsPage {
         let ticket = MusicProviderContext.shared.ticket
-        let item = try song(id)
+        let provider = requestedProvider ?? self.provider
+        guard provider != .netease else { throw MusicProviderError.missingTrack }
+        let item = try song(id, provider: provider)
         if provider == .qishui {
             guard let trackID = item.qishui?.trackID else { throw MusicProviderError.missingTrack }
             let page = try await QishuiMusicAPI.shared.comments(trackID: trackID, sort: sort, offset: offset, limit: limit)

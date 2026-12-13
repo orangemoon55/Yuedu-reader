@@ -19,6 +19,20 @@ struct SongCommentsColumn: View {
         self.model = model
     }
 
+    @AppStorage("music.browseProvider") private var browseProvider = ""
+    #if os(iOS)
+    @EnvironmentObject private var player: PlayerService
+    #endif
+
+    private var canWrite: Bool {
+        #if os(iOS)
+        guard player.activeCustomSourceReference == nil, player.currentUnblockSourceID != .custom else { return false }
+        #endif
+        return account.provider == .netease && track.musicProvider == .netease
+            && track.localAudioID == nil && track.customSource == nil
+            && model.trackID == track.id && model.canWrite
+    }
+
     var body: some View {
         GeometryReader { geometry in
             column
@@ -34,7 +48,10 @@ struct SongCommentsColumn: View {
             updateKeyboard($0, hiding: true)
         }
         #endif
-        .task(id: account.authenticatedAccountID) {
+        .task(id: "\(browseProvider):\(account.provider.rawValue):\(String(describing: account.authenticatedAccountID)):\(track.id):\(track.musicProvider.rawValue):\(track.musicIdentity.songID)") {
+            guard !Task.isCancelled else { return }
+            deleting = nil
+            model.bind(track)
             await model.open(accountID: account.authenticatedAccountID)
         }
         .alert("评论操作失败", isPresented: Binding(
@@ -46,9 +63,9 @@ struct SongCommentsColumn: View {
             Text(model.actionError ?? "")
         }
         .confirmationDialog("删除这条评论？", isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+            get: { canWrite && deleting != nil }, set: { if !$0 { deleting = nil } }
         ), titleVisibility: .visible) {
-            if let comment = deleting {
+            if canWrite, let comment = deleting, account.authenticatedAccountID == comment.user.userId {
                 Button("删除评论", role: .destructive) {
                     Task { await model.delete(comment) }
                     deleting = nil
@@ -62,7 +79,7 @@ struct SongCommentsColumn: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.component) {
             HStack(alignment: .center, spacing: Theme.Spacing.component) {
                 if !referenceReplica {
-                    Text("歌曲评论")
+                    Text("歌曲评论 · \(track.musicProvider.name)")
                         .font(Theme.Typography.sectionTitle.weight(.bold))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
@@ -83,7 +100,7 @@ struct SongCommentsColumn: View {
 
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if account.provider == .netease { composer }
+            if canWrite { composer }
         }
         .foregroundStyle(ink)
         .padding(.horizontal, flushPanelEdges ? 0 : Theme.Layout.contentInset)
@@ -123,14 +140,14 @@ struct SongCommentsColumn: View {
                             Text(error).foregroundStyle(ink.opacity(0.65))
                             Button("重新加载") { Task { await model.reload() } }
                                 .buttonStyle(.bordered)
-                            if account.authenticatedAccountID == nil {
+                            if canWrite && account.authenticatedAccountID == nil {
                                 Button("登录网易云音乐", action: openLogin)
                             }
                         }
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: 140)
                     } else {
-                        Text("还没有评论，来说说你的感受吧")
+                        Text(canWrite ? "还没有评论，来说说你的感受吧" : "还没有评论")
                             .font(Theme.Typography.body)
                             .foregroundStyle(ink.opacity(0.6))
                             .frame(maxWidth: .infinity, minHeight: 140)
@@ -186,23 +203,27 @@ struct SongCommentsColumn: View {
                             .foregroundStyle(ink.opacity(0.4))
                     }
                     Spacer(minLength: 4)
-                    Button {
-                        if requiresLogin() { return }
-                        Task { await model.toggleLike(comment) }
-                    } label: {
-                        HStack(spacing: Theme.Spacing.tight) {
-                            Text(comment.likedCount.formatted()).font(Theme.Typography.caption)
-                            Image(systemName: comment.liked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                                .font(.system(size: 14))
+                    if canWrite {
+                        Button {
+                            if requiresLogin() { return }
+                            Task { await model.toggleLike(comment) }
+                        } label: {
+                            HStack(spacing: Theme.Spacing.tight) {
+                                Text(comment.likedCount.formatted()).font(Theme.Typography.caption)
+                                Image(systemName: comment.liked ? "hand.thumbsup.fill" : "hand.thumbsup")
+                                    .font(.system(size: 14))
+                            }
+                            .foregroundStyle(ink.opacity(comment.liked ? 1 : 0.5))
+                            .frame(minWidth: 44, minHeight: 34)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(ink.opacity(comment.liked ? 1 : 0.5))
-                        .frame(minWidth: 44, minHeight: 34)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .disabled(model.busyCommentIDs.contains(comment.id))
+                        .accessibilityLabel(comment.liked ? "取消点赞" : "点赞评论")
+                    } else {
+                        Label(comment.likedCount.formatted(), systemImage: "hand.thumbsup")
+                            .font(Theme.Typography.caption).foregroundStyle(ink.opacity(0.5))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(model.busyCommentIDs.contains(comment.id))
-                    .accessibilityLabel(comment.liked ? "取消点赞" : "点赞评论")
-                    .disabled(account.provider != .netease)
                 }
                 Text(comment.content)
                     .font(Theme.Typography.body)
@@ -218,26 +239,28 @@ struct SongCommentsColumn: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 }
+                if canWrite {
+                    Button("回复") {
+                        if requiresLogin() { return }
+                        model.replyingTo = comment
+                        isComposing = true
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(ink.opacity(0.5))
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .contextMenu {
+            if canWrite {
                 Button("回复") {
                     if requiresLogin() { return }
                     model.replyingTo = comment
                     isComposing = true
                 }
-                .disabled(account.provider != .netease)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(ink.opacity(0.5))
-                .buttonStyle(.plain)
-            }
-        }
-        .contextMenu {
-            Button("回复") {
-                if requiresLogin() { return }
-                model.replyingTo = comment
-                isComposing = true
-            }
-            .disabled(account.provider != .netease)
-            if account.authenticatedAccountID == comment.user.userId {
-                Button("删除评论", role: .destructive) { deleting = comment }
+                if account.authenticatedAccountID == comment.user.userId {
+                    Button("删除评论", role: .destructive) { deleting = comment }
+                }
             }
         }
     }
@@ -301,6 +324,7 @@ struct SongCommentsColumn: View {
     }
 
     private func requiresLogin() -> Bool {
+        guard canWrite else { return true }
         guard account.authenticatedAccountID != nil else {
             openLogin()
             return true

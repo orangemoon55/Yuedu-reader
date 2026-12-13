@@ -74,7 +74,13 @@ struct ChangyishouExpandedPlayer: View {
         .modifier(MeteredDownloadAlert(enabled: player.showNowPlaying))
         .task(id: artworkIdentity) { await loadArtwork() }
         .task(id: player.currentTrack) { await player.loadCurrentLyricsIfNeeded() }
-        .onChange(of: player.currentTrack) { _ in resetPresentation() }
+        .onChange(of: player.currentTrack) { track in
+            if surface.panel == .comments, let track {
+                comments = commentStore(for: track)
+            } else {
+                resetPresentation()
+            }
+        }
         .onChange(of: player.showNowPlaying) { shown in
             if !shown { resetPresentation() }
         }
@@ -473,16 +479,22 @@ struct ChangyishouExpandedPlayer: View {
                         Text(player.currentTrack?.artistNames ?? "").font(.system(size: 9)).foregroundStyle(.secondary)
                     }
                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("歌曲评论").font(.system(size: 14, weight: .bold))
+                    Text(comments.map { "评论 · " + $0.provider.name } ?? "歌曲评论").font(.system(size: 14, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 12)
-                    Button { if let comments { Task { await comments.reload() } } } label: {
+                    Button {
+                        guard let track = player.currentTrack, let comments,
+                              comments.trackID == track.id, comments.provider == track.musicProvider else { return }
+                        Task { await comments.reload() }
+                    } label: {
                         Image(systemName: "arrow.clockwise").frame(width: 32, height: 44)
                     }
+                    .disabled(comments == nil)
                     Button("关闭") { surface.closePanel(); comments = nil }
                         .font(.system(size: 12))
                 }
                 .foregroundStyle(.primary).tint(.pink).padding(.horizontal, 12).frame(height: 44)
-                if let track = player.currentTrack, let comments, comments.trackID == track.id {
+                if let track = player.currentTrack, let comments,
+                   comments.trackID == track.id, comments.provider == track.musicProvider {
                     SongCommentsColumn(track: track, model: comments, referenceReplica: true)
                         .id(track).padding(.horizontal, 12)
                         .environment(\.nowPlayingFlushPanelEdges, true)
@@ -507,11 +519,18 @@ struct ChangyishouExpandedPlayer: View {
         }
     }
 
+    private func commentStore(for track: Track) -> SongCommentsStore? {
+        guard !track.isDeviceMedia, track.localAudioID == nil, track.customSource == nil else { return nil }
+        let store = SongCommentsStore(trackID: track.id, provider: track.musicProvider)
+        store.bind(track)
+        return store
+    }
+
     private func togglePanel(_ panel: ChangyishouPlayerPanel) {
         lyricSelection = nil
         surface.togglePanel(panel)
         if surface.panel == .comments {
-            comments = player.currentTrack.map { SongCommentsStore(trackID: $0.id) }
+            comments = player.currentTrack.flatMap { commentStore(for: $0) }
         } else {
             comments = nil
         }

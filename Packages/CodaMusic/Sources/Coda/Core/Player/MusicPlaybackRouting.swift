@@ -105,13 +105,19 @@ enum MusicPlaybackRouting {
         }
     }
 
-    /// Public queues remain homogeneous, but are validated by each row's source
-    /// rather than by the unrelated provider currently being browsed.
+    /// Device-owned media remains strictly scoped; public catalog tracks keep
+    /// their own provider identities and may coexist in Favorites queues.
     static func validateQueue(_ tracks: [Track], startAt: Track? = nil) throws -> MusicProvider {
         guard let first = tracks.first else { throw MusicProviderError.missingTrack }
         for track in tracks { try validate(track) }
-        let provider = first.musicProvider
-        guard tracks.allSatisfy({ $0.deviceQueueScope == first.deviceQueueScope }) else { throw MusicProviderError.unsupported }
+        let provider = (startAt ?? first).musicProvider
+        // `deviceQueueScope` deliberately includes the provider for every public
+        // track. Comparing that scope unconditionally rejects mixed-provider
+        // Favorites before per-track playback routing can run. Only enforce the
+        // scope boundary when a local/custom source is actually present.
+        if tracks.contains(where: \.isDeviceMedia) {
+            guard tracks.allSatisfy({ $0.deviceQueueScope == first.deviceQueueScope }) else { throw MusicProviderError.unsupported }
+        }
         if let startAt,
            !tracks.contains(where: { $0.musicIdentity == startAt.musicIdentity && $0.id == startAt.id }) {
             throw MusicProviderError.missingTrack

@@ -977,9 +977,6 @@ private struct DiscoverHeroCarousel: View {
                 #if os(tvOS)
                 DiscoverTVHeroPager(items: items, details: state.details, selection: Binding(get: { selectedID }, set: { state.id = $0 }), focus: tvFocus)
                     .frame(width: width, height: height)
-                #elseif os(iOS)
-                DiscoverNativeHeroPager(items: items, details: state.details, dark: state.paint?.isDark ?? true, selection: Binding(get: { selectedID }, set: { state.id = $0 }),
-                                        progress: { state.pageProgress = $0 }, dragging: { state.setDragging($0) })
                 #elseif os(macOS)
                 // One title at a time: in the split view's detail a horizontal scroll view takes the sidebar's width as
                 // a content inset, which shifted every page. The arrows and the dots move between titles.
@@ -1025,24 +1022,34 @@ private struct DiscoverHeroCarousel: View {
                     }
                 }
                 .scrollTargetBehavior(.paging)
-                .scrollPosition(id: Binding(get: { state.id ?? items.first?.key }, set: { state.id = $0 }))
+                .scrollPosition(id: Binding<String?>(get: { selectedID }, set: { key in
+                    guard let key, let index = state.items.firstIndex(where: { $0.key == key }) else { return }
+                    if state.id != key { state.id = key }
+                    if state.pageProgress != CGFloat(index) { state.pageProgress = CGFloat(index) }
+                }))
                 .scrollIndicators(.hidden)
-                #endif
                 #if os(iOS)
-                DiscoverPageControl(count: items.count, selection: Binding(get: {
-                    items.firstIndex { $0.key == (state.id ?? items.first?.key) } ?? 0
-                }, set: { index in
-                    guard items.indices.contains(index), items[index].key != selectedID else { return }
-                    state.setDragging(true)
-                    withAnimation(.easeInOut(duration: 0.35)) { state.id = items[index].key }
-                })).frame(height: 24).padding(.bottom, 0)
-                #elseif os(tvOS)
+                // SwiftUI owns the paging/data-source lifecycle; no collection-view cell can
+                // outlive a catalogue refresh or index into a newer item snapshot.
+                .simultaneousGesture(DragGesture(minimumDistance: 4)
+                    .onChanged { _ in state.setDragging(true) }
+                    .onEnded { _ in
+                        if let key = state.id, let index = items.firstIndex(where: { $0.key == key }) {
+                            state.pageProgress = CGFloat(index)
+                        }
+                        state.setDragging(false)
+                    })
+                .onDisappear { state.setDragging(false) }
+                #endif
+                #endif
+                #if os(tvOS)
                 // The tvOS pager supplies a focusable group of page dots.
                 #else
                 HStack(spacing: 8) {
                     ForEach(items, id: \.key) { item in
                         WithPerceptionTracking {
                             Button {
+                                state.pageProgress = CGFloat(items.firstIndex(where: { $0.key == item.key }) ?? 0)
                                 withAnimation(.easeInOut(duration: 0.35)) { state.id = item.key }
                             } label: {
                                 Circle().fill(Color.primary.opacity(item.key == (state.id ?? items.first?.key) ? 1 : 0.3))
@@ -1074,161 +1081,6 @@ private struct DiscoverHeroCarousel: View {
     }
     #endif
 }
-
-#if os(iOS)
-/// Native paging keeps touch tracking and deceleration in UIKit. Cells and destinations stay
-/// stable while the finger moves; SwiftUI receives only the final selection and backdrop progress.
-private struct DiscoverNativeHeroPager: UIViewRepresentable {
-    @Environment(\.openRoute) private var openRoute
-    let items: [TMDBCatalog.Item]
-    let details: [String: TMDBMatch.Details]
-    let dark: Bool
-    @Binding var selection: String?
-    let progress: (CGFloat) -> Void
-    let dragging: (Bool) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-    func makeUIView(context: Context) -> UICollectionView {
-        let layout = UICollectionViewFlowLayout()
-        layout.scrollDirection = .horizontal
-        layout.minimumLineSpacing = 0; layout.minimumInteritemSpacing = 0
-        let view = HeroPagerCollectionView(frame: .zero, collectionViewLayout: layout)
-        view.page = { [weak coordinator = context.coordinator] in coordinator?.selectedIndex ?? 0 }
-        view.backgroundColor = .clear; view.isPagingEnabled = true
-        view.isDirectionalLockEnabled = true; view.decelerationRate = .fast
-        view.showsHorizontalScrollIndicator = false
-        view.contentInsetAdjustmentBehavior = .never
-        view.dataSource = context.coordinator; view.delegate = context.coordinator
-        view.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "hero")
-        return view
-    }
-    func updateUIView(_ view: UICollectionView, context: Context) {
-        // UIKit may request another cell before the drag ends. Keep its data source paired
-        // with the cells already on screen until the deferred reload can be applied.
-        if view.isDragging || view.isDecelerating {
-            context.coordinator.pending = self
-            return
-        }
-        let previous = context.coordinator.parent
-        context.coordinator.pending = nil
-        context.coordinator.parent = self
-        if previous.items != items || previous.details != details || previous.dark != dark { context.coordinator.needsReload = true }
-        if context.coordinator.needsReload { context.coordinator.needsReload = false; view.reloadData() }
-        let index = selection.flatMap { key in items.firstIndex { $0.key == key } } ?? 0
-        if !items.isEmpty, view.bounds.width > 0 {
-            let target = CGFloat(index) * view.bounds.width
-            if abs(view.contentOffset.x - target) > 1 {
-                dragging(true)
-                view.setContentOffset(CGPoint(x: target, y: 0), animated: context.transaction.animation != nil)
-                if context.transaction.animation == nil { context.coordinator.finish(view) }
-            }
-        }
-    }
-    @MainActor final class Coordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
-        var parent: DiscoverNativeHeroPager
-        var pending: DiscoverNativeHeroPager?
-        var needsReload = false
-        init(_ parent: DiscoverNativeHeroPager) { self.parent = parent }
-        var selectedIndex: Int { parent.selection.flatMap { key in parent.items.firstIndex { $0.key == key } } ?? 0 }
-        func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int { parent.items.count }
-        func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize { collectionView.bounds.size }
-        func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "hero", for: indexPath)
-            guard parent.items.indices.contains(indexPath.item) else {
-                cell.contentConfiguration = nil
-                return cell
-            }
-            let item = parent.items[indexPath.item]
-            let details = parent.details[item.key]
-            let open = parent.openRoute
-            let dark = parent.dark
-            cell.backgroundColor = .clear
-            cell.contentConfiguration = UIHostingConfiguration {
-                WithPerceptionTracking {
-                    Button { open?(Route { AnyView(DiscoverDetailView(item: item)) }) } label: {
-                        DiscoverHero(item: item, details: details).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }.buttonStyle(.plain).foregroundStyle(dark ? Color.white : Color.black)
-                        .accessibilityIdentifier("discover.hero.\(item.key)")
-                }
-            }.margins(.all, 0)
-            return cell
-        }
-        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { parent.dragging(true) }
-        func scrollViewDidScroll(_ scrollView: UIScrollView) {
-            guard scrollView.bounds.width > 0 else { return }
-            let page = scrollView.contentOffset.x / scrollView.bounds.width
-            guard page.isFinite else { return }
-            parent.progress(page)
-        }
-        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { finish(scrollView) }
-        func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { finish(scrollView) }
-        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { finish(scrollView) } }
-        func finish(_ scrollView: UIScrollView) {
-            guard scrollView.bounds.width > 0, !parent.items.isEmpty else { parent.dragging(false); return }
-            let page = scrollView.contentOffset.x / scrollView.bounds.width
-            guard page.isFinite else { parent.dragging(false); return }
-            let index = Int(min(max(page.rounded(), 0), CGFloat(parent.items.count - 1)))
-            let selected = parent.items[index].key
-            if let next = pending {
-                pending = nil
-                needsReload = parent.items != next.items || parent.details != next.details || parent.dark != next.dark
-                parent = next
-            }
-            let current = parent.items.firstIndex { $0.key == selected } ?? 0
-            parent.selection = parent.items.indices.contains(current) ? parent.items[current].key : nil
-            if needsReload, let view = scrollView as? UICollectionView { needsReload = false; view.reloadData() }
-            let target = CGFloat(current) * scrollView.bounds.width
-            if abs(scrollView.contentOffset.x - target) > 1 {
-                scrollView.setContentOffset(CGPoint(x: target, y: 0), animated: false)
-            }
-            parent.progress(CGFloat(current))
-            parent.dragging(false)
-        }
-    }
-}
-
-/// Each page is as wide as the pager. When the pager changes size (an iPhone turned sideways, an iPad window resized),
-/// the flow layout kept the old page size and the old offset, so the titles slid out of line (#516). A new size lays
-/// the pages out again and goes back to the selected one.
-private final class HeroPagerCollectionView: UICollectionView {
-    var page: () -> Int = { 0 }
-    private var pageSize: CGSize = .zero
-    override func layoutSubviews() {
-        guard bounds.size != pageSize, bounds.width > 0 else { return super.layoutSubviews() }
-        pageSize = bounds.size
-        collectionViewLayout.invalidateLayout()
-        super.layoutSubviews()
-        guard !isDragging, !isDecelerating else { return }
-        let x = min(CGFloat(page()) * bounds.width, max(0, contentSize.width - bounds.width))
-        if abs(contentOffset.x - x) > 0.5 { contentOffset = CGPoint(x: x, y: 0) }
-    }
-}
-
-private struct DiscoverPageControl: UIViewRepresentable {
-    let count: Int
-    @Binding var selection: Int
-    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
-    func makeUIView(context: Context) -> UIPageControl {
-        let view = UIPageControl()
-        view.numberOfPages = count
-        view.pageIndicatorTintColor = UIColor.label.withAlphaComponent(0.3)
-        view.currentPageIndicatorTintColor = .label
-        view.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
-        view.accessibilityIdentifier = "discover.pageControl"
-        return view
-    }
-    func updateUIView(_ view: UIPageControl, context: Context) {
-        context.coordinator.selection = $selection
-        view.numberOfPages = count
-        view.currentPage = selection
-    }
-    @MainActor final class Coordinator: NSObject {
-        var selection: Binding<Int>
-        init(selection: Binding<Int>) { self.selection = selection }
-        @objc func changed(_ sender: UIPageControl) { selection.wrappedValue = sender.currentPage }
-    }
-}
-#endif
 
 struct DiscoverCanvas: View {
     let poster: URL?

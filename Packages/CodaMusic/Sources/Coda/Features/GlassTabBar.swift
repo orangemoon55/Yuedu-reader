@@ -7,8 +7,8 @@ enum IOSTab: Hashable {
 extension IOSTab {
     /// Bottom navigation order shared by iPhone and compact windows.
     static let barItems: [GlassTabBar.Item] = [
-        .init(tab: .home, title: "推荐", icon: "house"),
-        .init(tab: .search, title: "探索", icon: "magnifyingglass"),
+        .init(tab: .home, title: "排行", icon: "chart.bar.fill"),
+        .init(tab: .search, title: "发现", icon: "magnifyingglass"),
         .init(tab: .library, title: "我的", icon: "person.crop.circle"),
     ]
 }

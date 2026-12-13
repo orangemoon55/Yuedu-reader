@@ -237,7 +237,7 @@ struct CodaLocalPlaylistDetailView: View {
         do {
             let queueSongs = collection == .favorites ? songs : visibleSongs
             let plan = try CodaLocalPlaybackPlan.make(songs: queueSongs, startAt: identity,
-                allowsMixedPublicProviders: collection == .favorites)
+                allowsMixedPublicProviders: true)
             if plan.omittedCount > 0 {
                 ToastCenter.shared.show("已加入 \(plan.tracks.count) 首可播放歌曲；另有 \(plan.omittedCount) 首不可用或来源不兼容")
             }

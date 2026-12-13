@@ -217,26 +217,219 @@ struct ToplistGrid: View {
     }
 }
 
-struct ToplistsView: View {
-    @State private var toplists: [ToplistItem] = []
+// MARK: - Catalog (source + ID is the identity, never the selected account)
+private struct RankedChart: Identifiable {
+    let provider: MusicProvider
+    let chart: ToplistItem
+    var id: String { "\(provider.rawValue):\(chart.id)" }
 
-    var body: some View {
-        ScenePreservingScrollView {
-            VStack(spacing: 0) {
-                ToplistGrid(toplists: toplists)
-                    .padding(Theme.Layout.contentInset)
-                PlayerClearanceSpacer()
-            }
+    @MainActor func songs(preview: Bool) async throws -> [Track] {
+        let tracks: [Track]
+        if provider == .netease {
+            tracks = try await NeteaseAPI.chartSongs(id: chart.id, limit: preview ? 10 : 500)
+        } else if preview {
+            tracks = try await PlatformMusicAPI.shared.toplistPreviewTracks(id: chart.id, provider: provider).tracks
+        } else {
+            tracks = try await PlatformMusicAPI.shared.playlistDetail(id: chart.id, provider: provider).playlist.tracks
         }
-        .navigationTitle("排行榜")
-        .task {
-            if toplists.isEmpty {
-                toplists = (try? await NeteaseAPI.toplists()) ?? []
+        try Task.checkCancellation()
+        var seen = Set<MusicTrackIdentity>()
+        return tracks.filter { !$0.isDeviceMedia && $0.musicProvider == provider && seen.insert($0.musicIdentity).inserted }
+    }
+}
+
+@MainActor private final class ToplistsDiscoveryModel: ObservableObject {
+    @Published var charts: [RankedChart] = []
+    @Published var failures: [MusicProvider] = []
+    @Published var loading = false
+    private var request = UUID()
+    private var cache: [MusicProvider: [RankedChart]] = [:]
+    private var binding: UUID?
+
+    func load(_ scope: CodaSongSearchScope, refresh: Bool = false) async {
+        let token = UUID(), ticket = MusicProviderContext.shared.ticket
+        request = token
+        if binding != ticket { cache = [:]; binding = ticket }
+        loading = true
+        failures = []
+        defer { if request == token { loading = false } }
+        let order: [MusicProvider] = scope == .all ? [.qq, .qishui, .netease, .kugou] : scope.providers
+        func publish() {
+            let count = order.map { cache[$0]?.count ?? 0 }.max() ?? 0
+            var rows: [RankedChart] = []
+            for index in 0..<count {
+                for source in order {
+                    if let items = cache[source], items.indices.contains(index) { rows.append(items[index]) }
+                }
+            }
+            charts = rows
+        }
+        publish()
+        await withTaskGroup(of: (MusicProvider, [ToplistItem]?).self) { group in
+            for provider in order where refresh || cache[provider] == nil {
+                group.addTask { @MainActor in
+                    do {
+                        if provider == .netease { return (provider, try await NeteaseAPI.aggregatedToplists()) }
+                        return (provider, try await PlatformMusicAPI.shared.topLists(provider: provider))
+                    } catch { return (provider, nil) }
+                }
+            }
+            for await (provider, result) in group {
+                guard !Task.isCancelled, request == token, ticket == MusicProviderContext.shared.ticket else {
+                    group.cancelAll(); return
+                }
+                if let result, !result.isEmpty {
+                    var seen = Set<Int>()
+                    cache[provider] = result.filter { seen.insert($0.id).inserted }.map { RankedChart(provider: provider, chart: $0) }
+                    publish()
+                } else { failures.append(provider) }
             }
         }
     }
 }
 
+struct ToplistsView: View {
+    var active = true
+    @StateObject private var model = ToplistsDiscoveryModel()
+    @State private var scope: CodaSongSearchScope = .all
+    @EnvironmentObject private var account: AccountStore
+    var body: some View {
+        VStack(spacing: 0) {
+            MusicSourceChips(scope: $scope)
+            ScrollView {
+                LazyVStack(spacing: 14) {
+                    if model.loading && model.charts.isEmpty { ProgressView().padding(40) }
+                    if !model.failures.isEmpty {
+                        Button("重试 · " + model.failures.map(\.name).joined(separator: "、")) {
+                            Task { await model.load(scope) }
+                        }.font(.footnote).disabled(model.loading)
+                    }
+                    ForEach(model.charts) { item in
+                        NavigationLink { MusicRankDetail(item: item) } label: { MusicRankCard(item: item) }
+                            .buttonStyle(.plain)
+                    }
+                    PlayerClearanceSpacer()
+                }.padding(.horizontal, 16).padding(.top, 9)
+            }.id(scope).refreshable { await model.load(scope, refresh: true) }
+        }
+        .background(MusicPaper())
+        .navigationTitle("排行")
+        .task(id: "\(active):\(scope.rawValue):\(account.sessionRevision)") {
+            if active { await model.load(scope) }
+        }
+    }
+}
+
+private struct MusicRankCard: View {
+    let item: RankedChart
+    @State private var songs: [Track] = []
+    @State private var failed = false
+    private var covers: [URL] {
+        var seen = Set<URL>()
+        let raw: [String?] = [item.chart.coverImgUrl] + songs.map { $0.album.picUrl }
+        return raw.compactMap { $0?.resizedImageURL(240) }.filter { seen.insert($0).inserted }
+    }
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                if covers.isEmpty { Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(.secondary) }
+                ForEach(Array(covers.prefix(3).enumerated().reversed()), id: \.offset) { n, url in
+                    CachedAsyncImage(url: url).frame(width: 65, height: 65)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 1.4))
+                        .shadow(color: .black.opacity(0.2), radius: 5, y: 3)
+                        .rotationEffect(.degrees([0.0, 8.0, -8.0][n]))
+                        .offset(x: CGFloat([-9.0, 9, 0][n]), y: CGFloat([-8.0, 1, 11][n]))
+                }
+            }.frame(width: 96, height: 102).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 7) {
+                    Text(item.chart.name).font(.system(size: 17, weight: .bold)).lineLimit(1).truncationMode(.middle)
+                    Text(item.provider.name).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).fixedSize()
+                }
+                if songs.isEmpty && item.chart.tracks.isEmpty {
+                    if failed { Text("轻触查看榜单").font(.caption).foregroundStyle(.secondary) }
+                    else { ProgressView().frame(height: 60) }
+                } else {
+                    ForEach(0..<min(3, songs.isEmpty ? item.chart.tracks.count : songs.count), id: \.self) { n in
+                        HStack(spacing: 7) {
+                            MusicMedal(index: n)
+                            Text(title(n)).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                        }
+                    }
+                }
+                Text(item.chart.updateFrequency ?? item.provider.name + " · 排行榜")
+                    .font(.system(size: 11.5, weight: .medium)).foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: 145)
+        .background(scheme == .dark ? Color(white: 0.14) : .white, in: RoundedRectangle(cornerRadius: 19))
+        .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(Color.secondary.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+        .task(id: item.id) {
+            guard songs.isEmpty else { return }
+            do { songs = try await item.songs(preview: true); failed = songs.isEmpty }
+            catch { if !Task.isCancelled { failed = true } }
+        }
+    }
+    private func title(_ i: Int) -> String {
+        if songs.indices.contains(i) { return songs[i].name + " — " + songs[i].artistNames }
+        guard item.chart.tracks.indices.contains(i) else { return "" }
+        let x = item.chart.tracks[i]; return x.first + " — " + x.second
+    }
+}
+
+private struct MusicMedal: View {
+    let index: Int
+    var tint: Color {
+        switch index { case 0: return Color(red: 0.91, green: 0.69, blue: 0.03)
+        case 1: return Color(red: 0.56, green: 0.6, blue: 0.66)
+        default: return Color(red: 0.73, green: 0.42, blue: 0.17) }
+    }
+    var body: some View {
+        Text("\(index + 1)").font(.system(size: 11, weight: .black, design: .rounded))
+            .foregroundStyle(tint).frame(width: 19, height: 19).background(tint.opacity(0.12), in: Circle())
+            .overlay(Circle().stroke(tint, lineWidth: 1.2))
+            .overlay(alignment: .top) {
+                if index == 0 { Image(systemName: "crown").font(.system(size: 9, weight: .bold)).foregroundStyle(tint).offset(y: -8) }
+            }
+    }
+}
+
+private struct MusicRankDetail: View {
+    let item: RankedChart
+    @State private var tracks: [Track] = []
+    @State private var retry = 0
+    @State private var failed = false
+    @EnvironmentObject private var account: AccountStore
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6) {
+                if tracks.isEmpty {
+                    if failed { Button("加载失败，重试") { retry += 1 }.padding() }
+                    else { ProgressView().padding() }
+                } else {
+                    Button { PlayerService.shared.play(tracks: tracks, source: .none) } label: {
+                        Label("播放全部 · \(item.provider.name)", systemImage: "play.fill")
+                    }.buttonStyle(.borderedProminent).padding()
+                    ForEach(Array(tracks.enumerated()), id: \.element.musicIdentity) { index, track in
+                        TrackRow(track: track, index: index, showsDuration: false,
+                                 allowsProviderActions: account.provider == item.provider,
+                                 sourceBadgeText: item.provider.name) {
+                            PlayerService.shared.play(tracks: tracks, source: .none, startAt: track)
+                        }
+                    }
+                }
+                PlayerClearanceSpacer()
+            }.padding(.horizontal, 8)
+        }.navigationTitle(item.chart.name).toolbar(.visible, for: .navigationBar)
+        .task(id: retry) {
+            guard tracks.isEmpty else { return }; failed = false
+            tracks = (try? await item.songs(preview: false)) ?? []
+            failed = tracks.isEmpty
+        }
+    }
+}
 
 extension MusicProvider {
     var exploreCategories: [String] {

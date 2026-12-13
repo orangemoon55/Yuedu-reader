@@ -638,7 +638,7 @@ final class PlayerService: ObservableObject {
             reshuffle(keeping: startTrack)
             currentIndex = 0
         } else {
-            currentIndex = tracks.firstIndex(where: { $0.id == startTrack.id }) ?? 0
+            currentIndex = tracks.firstIndex(where: { $0.id == startTrack.id && $0.musicIdentity == startTrack.musicIdentity }) ?? 0
         }
         startPlaying(activeQueue[currentIndex])
         qishuiContinuation.reset()

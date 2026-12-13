@@ -67,7 +67,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "f6b9079aba974f2770aa2c949cb8b565917c72093bfce2b7f2ea36a72f3973e7"
+      "sha256": "aa723f2c59a710c545c1ae0057bacacc8b97ec5f80f15e70a90f529ba9a40627"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -419,12 +419,19 @@
       "reason": "Exact original installed Music path; protected bytes and mode.",
       "sha256": "7353ff4699de392b6dec97a182c0078d9fef97b947e1b4c7a60b0d14d6167f34"
     },
+    "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseAPI.swift": {
+      "bytes": 65374,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "b6c989480e9f2738c84b97f0b16b36d6626f45266954f5088011657db946e7c4"
+    },
     "Packages/CodaMusic/Sources/Coda/Core/API/PlatformMusicAPI.swift": {
-      "bytes": 90729,
+      "bytes": 91321,
       "category": "required-navigation-fix",
       "mode": 420,
       "reason": "历史Collections/PlaylistDetail依赖providerArtist/providerPlaylist/restore/routeID",
-      "sha256": "9173e087abfc4895bafeb043b632869ad4d7aa5551951449cba9d56afb179cff"
+      "sha256": "72f53bfff0c2f036edeef9ead08f42830ac544de8a04750d603c27af5e5f36c8"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/Providers/ProviderModels.swift": {
       "bytes": 13806,
@@ -433,12 +440,33 @@
       "reason": "历史PlatformMusicAPI及Collections依赖ProviderPlaylist.isChart",
       "sha256": "a3af2bd3688122e3f787f16188aebe500ce04467246c4784ba4ff5136537da39"
     },
+    "Packages/CodaMusic/Sources/Coda/Core/API/SongCommentsAPI.swift": {
+      "bytes": 3309,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "7132acb95deaec59f9c14b991af3f93eba2d75c8be414bcad9ff2236e618fc7c"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Player/MusicPlaybackRouting.swift": {
+      "bytes": 8181,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "5a96876696f0e8c762b7d5f44a51da8adda9173543a02ad74e9e8cb7a2bc341e"
+    },
     "Packages/CodaMusic/Sources/Coda/Core/Player/PlayerServiceIOS.swift": {
-      "bytes": 134239,
+      "bytes": 134287,
       "category": "integration",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "a272c2f9e4d2e7aa9167b8a14a15fa489b29f3e43b09bc90cb4071714892c21a"
+      "sha256": "e6726fbdb3f29349838ece8eda55983e19847e71097b99372cc48733a319e074"
+    },
+    "Packages/CodaMusic/Sources/Coda/Core/Player/SongCommentsStore.swift": {
+      "bytes": 8572,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "9f90fc23b1f0e374a2b942a0720630e80ae3c5a6c328639e992121c898c69f1a"
     },
     "Packages/CodaMusic/Sources/Coda/Core/Player/Streaming/AudioPlaybackDeck.swift": {
       "bytes": 8971,
@@ -546,11 +574,11 @@
       "sha256": "0430b81995b24896ac8f40b9b417f46f8fcd935db0bd1e23ccecb1fada583a8e"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalPlaylistDetailView.swift": {
-      "bytes": 17983,
+      "bytes": 17963,
       "category": "required-navigation-fix",
       "mode": 420,
       "reason": "确认过的系统返回及固定工具条，取消自定义pop挂载",
-      "sha256": "b8d69f7b9bf181a16acadc8d194af164d1dc8db2f4c4f996daa85f036ec51ad6"
+      "sha256": "d4a6eaf0a5ae361efed9270fa77a54a0c04e9db95ea0b27be2c0275e0b936c3e"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Detail/PlaylistDetailView.swift": {
       "bytes": 19845,
@@ -559,12 +587,40 @@
       "reason": "确认过的在线歌单取消自定义pop挂载",
       "sha256": "8ebbc9cbedc5360d3d9bea977b89a0496359294559cdef27fad072e7ecc4e467"
     },
+    "Packages/CodaMusic/Sources/Coda/Features/Explore/ExploreView.swift": {
+      "bytes": 21465,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "def2716fa304d134af783f647512b81e6c7f405f1b9c8eccd2a6e72e3cfa6dc2"
+    },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
-      "bytes": 15845,
+      "bytes": 15854,
       "category": "integration",
       "mode": 420,
       "reason": "Exact user-requested all-category menu amendment and matching source tests",
-      "sha256": "8b2a3707be2ba31cce4a1e79885ed33444f09b247afdd8fbdbc310d0e2e2ff14"
+      "sha256": "b71efa9f6b6ce1bd927929e2534fa9acd1c39476a8e465070ceac0530e8121e8"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Home/HomeView.swift": {
+      "bytes": 48857,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "8c06d5a9d35f462c540705449471389dce722d7eeee2962e0a8b8f8fbac88e39"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift": {
+      "bytes": 57186,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "7a91a2131410fd9b92fe524ce6e7a2261ab45338e667d47b9d1478a1048aa74d"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/MainWindow.swift": {
+      "bytes": 44468,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "70fd722e860826c6e84c34ad9baad0f731b1cf71fa5808a7e997614d1809306d"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Navigation.swift": {
       "bytes": 20651,
@@ -608,6 +664,13 @@
       "reason": "Navigation/LibraryView/PlaylistDetail依赖ProviderSaved*、LocalEntityFavoriteButton及本机实体类型",
       "sha256": "4bea6af186ece28e6305d86f358196ed282861087b18126dd0a125f513ada339"
     },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/SearchView.swift": {
+      "bytes": 44051,
+      "category": "integration",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "063b3d0f92ef8be2d9a8dd43af8dd464b6e8731a555f9e147645fcbbda3d63c2"
+    },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
       "bytes": 5314,
       "category": "music86",
@@ -616,11 +679,11 @@
       "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Player/ChangyishouExpandedPlayer.swift": {
-      "bytes": 40709,
+      "bytes": 41585,
       "category": "integration",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "69c5df528a69f71d0c709ff78774c3c5166756e3f7cee225537c2cedf3801781"
+      "sha256": "a0daf133efe22f3105f89ea33afa9ed06135e019a25cb2b40084283f4c530777"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Player/ChangyishouExpandedPlayerPolicy.swift": {
       "bytes": 3889,
@@ -700,18 +763,18 @@
       "sha256": "07867e174108730fdfb98c464731fb7a0450d7ce064e04aa8401e8687d7e7764"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Player/SongCommentsColumn.swift": {
-      "bytes": 15033,
+      "bytes": 16342,
       "category": "integration",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "4f15aed0780b39738f42c6dbbae4cb3645a701560e7d07b61edfd06a471de99f"
+      "sha256": "63bce581a56289cb64325e8308d59a4ab2fd5f48d7b5b8723385281b429c2406"
     },
     "Packages/CodaMusic/Sources/Coda/Features/SidebarView.swift": {
-      "bytes": 47634,
+      "bytes": 47638,
       "category": "integration",
       "mode": 420,
       "reason": "Exact user-requested all-category menu amendment and matching source tests",
-      "sha256": "d8134c7fb29afe3eec3ba94bbdca5dbd9669ff6b7d176f6390fcdb0d4e576aca"
+      "sha256": "82caae3b3143f249638100b34013d7dce8ce267651af1075068d775579fab226"
     },
     "Packages/CodaMusic/Sources/Coda/ReadccHostBridge.swift": {
       "bytes": 3315,
@@ -775,6 +838,13 @@
       "mode": 420,
       "reason": "Exact original installed Music path; protected bytes and mode.",
       "sha256": "5741d776d03db9d562ec3b3f2633b9551b95fdb85b2d1d3e11176bb99a5c68d6"
+    },
+    "Packages/CodaMusic/Tests/CodaCoreTests/CodaLocalCollectionNavigationTests.swift": {
+      "bytes": 8492,
+      "category": "test",
+      "mode": 420,
+      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
+      "sha256": "d19f440b7a0399e18d6d18e1c6fa13c3fd2e2a355af7badba21dd8f7ad6d408c"
     },
     "Packages/CodaMusic/ThirdPartyNotices/README.md": {
       "bytes": 9527,
@@ -3136,11 +3206,11 @@
       "sha256": "dc8a6be5f9cf5ae1adbfc30257080318d41729f0b5d230f5fd5b72af7ab05083"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeComponents.swift": {
-      "bytes": 45115,
+      "bytes": 45153,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "b06da2df58b91aad21fec684e3be29ec5f4fdc2f67c3756963e171a6d6a4ff6a"
+      "sha256": "d23fd5f3b1b1ecd7ce3c91547a03fe7c38b52c06aa4b887282054006c88e815b"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeFeedPages.swift": {
       "bytes": 40759,
@@ -3157,11 +3227,11 @@
       "sha256": "bc8630050e22bbd535a684f2e8cd4376c14722577f8874e63225622d8e971a34"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 79220,
+      "bytes": 79541,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "ec72f171212ef651aeaed67f6d8741218696058de50b159333972381455f9515"
+      "sha256": "c0b85ae90b3a862736146c7a4d2e536c1f00d3954a750499bc7fc77a45ec337d"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,
@@ -13839,11 +13909,11 @@
       "sha256": "cc972fd672982417cb38aa3ff8034594558562e4eec38d59a5d0a86c1975f739"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverView.swift": {
-      "bytes": 114500,
+      "bytes": 106042,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "4d3b77603f77f702aab27d89c33a22763fddb72d0fd6aac1e52a7e95629c6f6f"
+      "sha256": "096127f00dbd00b49048c83e70a12c44c235d9665dad73943dde1e2f55fb78de"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoveryView.swift": {
       "bytes": 111941,
@@ -16622,7 +16692,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
-      "sha256": "70488a0defdea80a80bca77a6027668ac52d9d316e84ce472f8b6af81733c87f"
+      "sha256": "81f2b52ee909fbce263a2097fd697b9d34d527f121523b8c5a92f8f531053129"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,

@@ -586,11 +586,6 @@ struct MainWindow: View {
         .toolbar {
             if embeddedIPadHostChrome {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if !compactLibraryVisible && selection == .home && path.isEmpty {
-                        HomeProviderQuickSwitch()
-                            .environmentObject(account)
-                    }
-
                     if account.provider == .netease, compactLibraryVisible && path.isEmpty {
                         Button { showEmbeddedHostSync = true } label: {
                             Image(systemName: "arrow.triangle.2.circlepath")

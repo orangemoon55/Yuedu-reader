@@ -358,9 +358,11 @@ struct HomeView: View {
                         } label: { Label("调整顶栏顺序", systemImage: "arrow.up.arrow.down") }
                     }
                 }
-                .frame(minHeight: 42)
+                .frame(height: 42)
                 .padding(.horizontal, layout.pagePadding)
                 topChannelBar
+                    .frame(height: 44)
+                    .clipped()
                     .padding(.top, 10)
                 if let activeFolderEntry {
                     folderMemberBar(folder: activeFolderEntry.folder, members: activeFolderEntry.members)
@@ -370,6 +372,9 @@ struct HomeView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 8)
+        // The floating overlay may receive a compressed vertical proposal. Keep both header rows
+        // at their intrinsic heights so the source strip cannot collapse into the search/filter row.
+        .fixedSize(horizontal: false, vertical: true)
         .background { LiquidEdgeFade(visible: pinned) }
         .background { SpanReader(span: $headerSpan) }
     }

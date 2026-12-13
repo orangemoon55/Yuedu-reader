@@ -5,7 +5,8 @@ import Foundation
 final class SongCommentsStore: ObservableObject {
     typealias Loader = @MainActor (Int, SongCommentSort, Int, Double) async throws -> SongCommentsPage
 
-    let trackID: Int
+    private(set) var trackID: Int
+    private(set) var provider: MusicProvider
     @Published private(set) var sort: SongCommentSort = .hot
     @Published private(set) var comments: [SongComment] = []
     @Published private(set) var isLoading = false
@@ -20,18 +21,51 @@ final class SongCommentsStore: ObservableObject {
     @Published var draft = ""
     @Published var replyingTo: SongComment?
 
-    private let loader: Loader
+    private let loader: Loader?
     private var generation = UUID()
     private var offset = 0
     private var before: Double = 0
     private var hasAccountContext = false
     private var accountContext: Int?
 
-    init(trackID: Int, loader: @escaping Loader = {
-        try await NeteaseAPI.songComments(id: $0, sort: $1, offset: $2, before: $3)
-    }) {
+    init(trackID: Int, provider: MusicProvider = MusicProviderContext.shared.current,
+         loader: Loader? = nil) {
         self.trackID = trackID
+        self.provider = provider
         self.loader = loader
+    }
+
+    private var boundIdentity: MusicTrackIdentity?
+
+    var canWrite: Bool {
+        guard let identity = boundIdentity, identity.deviceSourceID == nil,
+              identity.provider == .netease, provider == .netease,
+              MusicProviderContext.shared.current == .netease,
+              AccountStore.shared.provider == .netease, !Track.isDeviceMediaID(trackID) else { return false }
+        #if os(iOS)
+        let player = PlayerService.shared
+        guard let track = player.currentTrack, track.id == trackID, track.musicIdentity == identity,
+              track.localAudioID == nil, track.customSource == nil,
+              player.activeCustomSourceReference == nil, player.currentUnblockSourceID != .custom else { return false }
+        #endif
+        return true
+    }
+
+    func bind(_ track: Track) {
+        guard trackID != track.id || boundIdentity != track.musicIdentity else { return }
+        boundIdentity = track.musicIdentity
+        generation = UUID()
+        trackID = track.id
+        provider = track.musicProvider
+        resetComposer()
+        resetList()
+    }
+
+    private func loadPage(offset: Int, before: Double) async throws -> SongCommentsPage {
+        if let loader { return try await loader(trackID, sort, offset, before) }
+        return try await NeteaseAPI.songComments(
+            id: trackID, provider: provider, sort: sort, offset: offset, before: before
+        )
     }
 
     func select(_ sort: SongCommentSort) async {
@@ -68,7 +102,7 @@ final class SongCommentsStore: ObservableObject {
         isLoading = true
         defer { if generation == request { isLoading = false } }
         do {
-            let page = try await loader(trackID, sort, 0, 0)
+            let page = try await loadPage(offset: 0, before: 0)
             guard !Task.isCancelled, generation == request else { return }
             // Replace only after success. Clearing the mounted ScrollView's
             // data first can destroy its refresh task and leave an empty list.
@@ -96,7 +130,7 @@ final class SongCommentsStore: ObservableObject {
         loadMoreError = nil
         defer { if generation == request { isLoadingMore = false } }
         do {
-            let page = try await loader(trackID, sort, offset, before)
+            let page = try await loadPage(offset: offset, before: before)
             guard !Task.isCancelled, generation == request else { return }
             append(page)
         } catch {
@@ -117,7 +151,7 @@ final class SongCommentsStore: ObservableObject {
     }
 
     func toggleLike(_ comment: SongComment) async {
-        guard !Track.isDeviceMediaID(trackID) else { return }
+        guard canWrite else { return }
         guard !busyCommentIDs.contains(comment.id) else { return }
         let authentication = NeteaseClient.shared.authenticationFingerprint
         busyCommentIDs.insert(comment.id)
@@ -138,7 +172,7 @@ final class SongCommentsStore: ObservableObject {
 
     @discardableResult
     func send() async -> Bool {
-        guard !Track.isDeviceMediaID(trackID) else { return false }
+        guard canWrite else { return false }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isSubmitting else { return false }
         let authentication = NeteaseClient.shared.authenticationFingerprint
@@ -165,7 +199,7 @@ final class SongCommentsStore: ObservableObject {
     }
 
     func delete(_ comment: SongComment) async {
-        guard !Track.isDeviceMediaID(trackID) else { return }
+        guard canWrite else { return }
         guard !busyCommentIDs.contains(comment.id) else { return }
         let authentication = NeteaseClient.shared.authenticationFingerprint
         busyCommentIDs.insert(comment.id)

@@ -216,81 +216,7 @@ final class HomeViewModel: ObservableObject {
 }
 
 struct HomeView: View {
-    @EnvironmentObject private var account: AccountStore
-
-    private var usesIPadSidebarOwner: Bool {
-        #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad
-        #else
-        false
-        #endif
-    }
-
-    var body: some View {
-        Group {
-            if account.provider == .qishui {
-                QishuiHomeView()
-                    .id(account.offlineScope)
-            } else {
-                StandardHomeView()
-            }
-        }
-        .toolbar {
-            // Keep the recommendation header focused on a real platform switch.
-            if ReadccHostBridge.isEmbedded && !usesIPadSidebarOwner {
-                ToolbarItem(placement: .primaryAction) { HomeProviderQuickSwitch() }
-            }
-        }
-    }
-}
-
-/// A real account/provider activation, presented as a compact Coda glass control.
-struct HomeProviderQuickSwitch: View {
-    @EnvironmentObject private var account: AccountStore
-    @ObservedObject private var manager = MusicAccountManager.shared
-
-    var body: some View {
-        Menu {
-            ForEach(MusicProvider.allCases) { provider in
-                Button { select(provider) } label: {
-                    if provider == account.provider {
-                        Label(provider.name, systemImage: "checkmark")
-                    } else {
-                        Text(provider.name)
-                    }
-                }
-                .disabled(manager.isSwitching || provider == account.provider)
-                .accessibilityIdentifier("home.provider.\(provider.rawValue)")
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(account.provider.name)
-                    .font(Theme.Typography.secondary.weight(.semibold))
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .bold))
-            }
-            .padding(.horizontal, 13)
-            .frame(minHeight: 38)
-            .modifier(LegacyTabSurface())
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("切换音乐平台，当前\(account.provider.name)")
-        .accessibilityIdentifier("codaHost.providerSwitcher")
-        .disabled(manager.isSwitching)
-    }
-
-    private func select(_ provider: MusicProvider) {
-        guard provider != account.provider, !manager.isSwitching else { return }
-        Task { @MainActor in
-            do {
-                try await manager.selectProvider(provider)
-            } catch {
-                ToastCenter.shared.show(error.localizedDescription)
-            }
-        }
-    }
+    var body: some View { ToplistsView() }
 }
 
 private struct StandardHomeView: View {
@@ -349,7 +275,7 @@ private struct StandardHomeView: View {
         }
         .loadingCrossfade(model.loadingModules)
         .background(Theme.LikedMusic.background(colorScheme))
-        .appRootNavigationTitle(String(localized: "推荐"))
+        .appRootNavigationTitle(String(localized: "发现"))
         .task(id: likedCoverContext) {
             await loadLikedCovers(context: likedCoverContext)
         }

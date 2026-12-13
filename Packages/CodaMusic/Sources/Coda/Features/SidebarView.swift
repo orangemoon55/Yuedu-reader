@@ -30,9 +30,9 @@ struct SidebarView: View {
     private var sections: some View {
         Group {
             SidebarSection {
-                row(.home, title: "推荐", icon: "house.fill")
+                row(.home, title: "排行", icon: "chart.bar.fill")
                 // One 探索 entry, as in the tab bar: search with the 精选 shelves under it.
-                row(.search, title: "探索", icon: "magnifyingglass")
+                row(.search, title: "发现", icon: "magnifyingglass")
                 row(.account, title: "账户", icon: "person.crop.circle")
             } header: {
                 sectionTitle("音乐")

@@ -87,14 +87,14 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .lastTextBaseline, spacing: 20) {
+                HStack(alignment: .bottom, spacing: 20) {
                     ForEach(entries) { entry in
                         let on = entry.token == activeToken
                         switch entry {
                         case .source(let s):
                             Button { onSelectSource(s) } label: {
                                 UnderlineTabLabel(title: s.label, on: on, ink: STVTheme.text, inkOff: STVTheme.secondary, ns: ns)
-                                    .frame(minHeight: 40, alignment: .bottom)
+                                    .frame(height: 44, alignment: .center)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -118,7 +118,7 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                                         .background(on ? STVTheme.accent : STVTheme.glass, in: Capsule())
                                         .offset(y: -2)
                                 }
-                                .frame(minHeight: 40, alignment: .bottom)
+                                .frame(height: 44, alignment: .center)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -129,6 +129,7 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                         }
                     }
                 }
+                .frame(height: 44)
                 .padding(.horizontal, horizontalPadding)
                 .animation(DS.motion(DS.select, reduce: reduceMotion), value: activeToken)
                 .animation(DS.motion(DS.select, reduce: reduceMotion), value: entries)
@@ -144,7 +145,8 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                 if !activeToken.isEmpty { proxy.scrollTo(activeToken, anchor: .center) }
             }
         }
-        .frame(height: 40)
+        .frame(height: 44)
+        .clipped()
     }
 }
 
