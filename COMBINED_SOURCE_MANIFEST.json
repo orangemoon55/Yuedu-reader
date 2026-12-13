@@ -16373,11 +16373,11 @@
       "sha256": "282b10459bb24cda58a21b7ed6f651d4e018244f7069fa82faf19a4642afd3a9"
     },
     "Yuedu-Reader.xcodeproj/project.pbxproj": {
-      "bytes": 69597,
+      "bytes": 68726,
       "category": "integration",
       "mode": 420,
       "reason": "Add a narrowly scoped post-copy shaderc Info.plist identifier normalization phase",
-      "sha256": "bf35d0c834022f67d40915c486a81de48c24f5103a52b2d7384bb40dbcb3af36"
+      "sha256": "bb8f2e86801ce21e23fc7a99a43725a4ac7a92eac9b292ed86be1b7f202bf937"
     },
     "Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "bytes": 7526,

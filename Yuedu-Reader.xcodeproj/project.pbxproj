@@ -336,7 +336,6 @@
 				5FFE0D9ED24A85A7ACED161A /* Embed Foundation Extensions */,
 				46C7A511D5F0480000000001 /* Crashlytics Upload Symbols */,
 				46C7A512D5F0480000000002 /* Inject Git Commit SHA */,
-				46C7A513D5F0480000000003 /* Normalize copied shaderc bundle identifier */,
 			);
 			buildRules = (
 			);
@@ -627,23 +626,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ \"${CONFIGURATION}\" = \"Debug\" ]; then\n  GIT_SHA=$(git -C \"$SRCROOT\" rev-parse --short HEAD 2>/dev/null || echo unknown)\n  for PLIST in \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$BUILT_PRODUCTS_DIR/$INFOPLIST_FOLDER_PATH/Info.plist\"; do\n    if [ -f \"$PLIST\" ]; then\n      /usr/libexec/PlistBuddy -c \"Set :GitCommitSHA $GIT_SHA\" \"$PLIST\" 2>/dev/null || true\n    fi\n  done\nfi\n";
-		};
-		46C7A513D5F0480000000003 /* Normalize copied shaderc bundle identifier */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/libshaderc_combined.framework",
-				"$(SRCROOT)/scripts/normalize_shaderc_bundle_id.py",
-			);
-			name = "Normalize copied shaderc bundle identifier";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -eu\nif [ \"${GITHUB_ACTIONS:-}\" = \"true\" ] && [ \"${READCC_DISTRIBUTION:-}\" = \"UNSIGNED_NO_TEAM\" ]; then\n  python3 -B \"$SRCROOT/scripts/normalize_shaderc_bundle_id.py\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libshaderc_combined.framework\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
