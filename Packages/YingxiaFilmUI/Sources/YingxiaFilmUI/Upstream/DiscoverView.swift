@@ -906,7 +906,7 @@ private struct DiscoverHeroBackground: View {
     var body: some View {
         WithPerceptionTracking {
             Group {
-                if state.dragging, !items.isEmpty {
+                if state.dragging, state.pageProgress.isFinite, !items.isEmpty {
                     let position = min(max(state.pageProgress, 0), CGFloat(items.count - 1))
                     let first = Int(position.rounded(.down))
                     let next = min(first + 1, items.count - 1)
@@ -1134,6 +1134,10 @@ private struct DiscoverNativeHeroPager: UIViewRepresentable {
         func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize { collectionView.bounds.size }
         func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "hero", for: indexPath)
+            guard parent.items.indices.contains(indexPath.item) else {
+                cell.contentConfiguration = nil
+                return cell
+            }
             let item = parent.items[indexPath.item]
             let details = parent.details[item.key]
             let open = parent.openRoute
@@ -1152,14 +1156,18 @@ private struct DiscoverNativeHeroPager: UIViewRepresentable {
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { parent.dragging(true) }
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             guard scrollView.bounds.width > 0 else { return }
-            parent.progress(scrollView.contentOffset.x / scrollView.bounds.width)
+            let page = scrollView.contentOffset.x / scrollView.bounds.width
+            guard page.isFinite else { return }
+            parent.progress(page)
         }
         func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { finish(scrollView) }
         func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { finish(scrollView) }
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { finish(scrollView) } }
         func finish(_ scrollView: UIScrollView) {
             guard scrollView.bounds.width > 0, !parent.items.isEmpty else { parent.dragging(false); return }
-            let index = min(max(Int((scrollView.contentOffset.x / scrollView.bounds.width).rounded()), 0), parent.items.count - 1)
+            let page = scrollView.contentOffset.x / scrollView.bounds.width
+            guard page.isFinite else { parent.dragging(false); return }
+            let index = Int(min(max(page.rounded(), 0), CGFloat(parent.items.count - 1)))
             let selected = parent.items[index].key
             if let next = pending {
                 pending = nil

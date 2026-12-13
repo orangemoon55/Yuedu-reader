@@ -1,7 +1,7 @@
 import Combine
 import SwiftUI
 
-/// 发现页：玻璃搜索栏/筛选 + 来源分类条浮在内容上，下方按来源横滑翻页（红果 / 黄果 / AI剧 / 已开启的长视频站 / 频道 / 漫画 / 小说），
+/// 发现页：玻璃搜索栏/筛选 + 来源分类条浮在内容上，下方按来源横滑翻页（红果 / 黄果 / AI剧 / 已开启的长视频站 / 频道），
 /// 分类条联动（选中项自动滚到居中、指示条跟随）。每页：二级榜单选择 → 竖海报 hero → 真实榜单分段。
 /// 横滑冲突：hero 轮播区域内的横滑归轮播；其它区域横滑翻来源页；首页是根页面，没有系统侧滑返回。
 struct HomeView: View {
@@ -302,7 +302,7 @@ struct HomeView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "line.3.horizontal.decrease").font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(hasCustomChannels || !gate.homeFolders.isEmpty ? STVTheme.accent : STVTheme.secondary)
-                            Text(channelButtonLabel).font(.system(size: 13.5, weight: .semibold))
+                            Text(channelButtonLabel).font(.system(size: 13.5, weight: .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         }
                         .foregroundStyle(STVTheme.text)
                         .padding(.horizontal, 14).frame(height: 38).contentShape(Capsule())
@@ -337,7 +337,7 @@ struct HomeView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "line.3.horizontal.decrease").font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(hasCustomChannels || !gate.homeFolders.isEmpty ? STVTheme.accent : STVTheme.secondary)
-                            Text(channelButtonLabel).font(.system(size: 13.5, weight: .semibold))
+                            Text(channelButtonLabel).font(.system(size: 13.5, weight: .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         }
                         .foregroundStyle(STVTheme.text)
                         .padding(.horizontal, 14).frame(height: 42).contentShape(Capsule())
@@ -358,6 +358,7 @@ struct HomeView: View {
                         } label: { Label("调整顶栏顺序", systemImage: "arrow.up.arrow.down") }
                     }
                 }
+                .frame(minHeight: 42)
                 .padding(.horizontal, layout.pagePadding)
                 topChannelBar
                     .padding(.top, 10)
@@ -1311,9 +1312,9 @@ struct HomeView: View {
     private var onboardingSheet: some View {
         let features: [(icon: String, title: String, detail: String)] = [
             ("puzzlepiece.extension", "零内置纯净空壳", "不内置任何第三方源，支持导入 .idjplugin 沙箱插件、订阅链接与苹果 CMS 采集站。"),
-            ("arrow.triangle.2.circlepath", "与 PC / 手机 100% 备份互通", "支持导出或导入 .idjbackup 备份与 WebDAV 双向同步，一键迁移片源、观看进度与音乐库。"),
+            ("arrow.triangle.2.circlepath", "与 PC / 手机 100% 备份互通", "支持导出或导入 .idjbackup 备份与 WebDAV 双向同步，一键迁移片源与观看进度。"),
             ("line.3.horizontal", "顶部频道拖动排序与收起", "点击首页右上角「频道」，按住右侧 ≡ 即可直接拖动顺序或隐藏不常用片源。"),
-            ("slider.horizontal.3", "全局播放偏好与影音体验", "可在设置中固定默认倍速与弹幕外观，同时畅享漫画、小说与译梦聚合音乐。"),
+            ("slider.horizontal.3", "全局播放偏好与影音体验", "可在设置中固定默认倍速与弹幕外观。"),
         ]
         return VStack(spacing: 0) {
             HStack {

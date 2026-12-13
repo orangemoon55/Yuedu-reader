@@ -1,5 +1,13 @@
 import SwiftUI
 
+private struct DramaCategoryMenuKey: EnvironmentKey { static let defaultValue: AnyView? = nil }
+extension EnvironmentValues {
+    var dramaCategoryMenu: AnyView? {
+        get { self[DramaCategoryMenuKey.self] }
+        set { self[DramaCategoryMenuKey.self] = newValue }
+    }
+}
+
 private struct RootTabActiveKey: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues {
     var rootTabActive: Bool {
@@ -185,6 +193,7 @@ private struct NavBarItem: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appVisualTheme) private var visualTheme
 
+    @Environment(\.dramaCategoryMenu) private var categoryMenu
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
@@ -221,6 +230,7 @@ private struct NavBarItem: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressScale(scale: 0.94))
+        .contextMenu { if let categoryMenu { categoryMenu } }
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -231,6 +241,7 @@ private struct NavSearchButton: View {
     let size: CGFloat
     var accessibilityID: String = "tab.search"
     let action: () -> Void
+    @Environment(\.dramaCategoryMenu) private var categoryMenu
     var body: some View {
         Button(action: action) {
             YMTabIcon(glyph: .search, size: 20, active: on)
@@ -239,6 +250,7 @@ private struct NavSearchButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(PressScale(scale: 0.94))
+        .contextMenu { if let categoryMenu { categoryMenu } }
         .accessibilityLabel("搜索")
         .accessibilityIdentifier(accessibilityID)
         .accessibilityAddTraits(on ? .isSelected : [])

@@ -52,6 +52,12 @@ struct PluginSubscription: Codable, Hashable, Identifiable {
         var name: String
         var manifest: String
         var type: String?
+        var availableInDrama: Bool {
+            // Legacy feeds omit type. Always check the actual manifest before installation.
+            guard let type, !type.isEmpty else { return true }
+            let kind = type.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return PluginType(rawValue: kind)?.availableInDrama ?? false
+        }
         var adult: Bool?
         var version: String?
         var description: String?
@@ -65,6 +71,11 @@ struct PluginSubscription: Codable, Hashable, Identifiable {
     var url: String
     var name: String = ""
     var plugins: [Entry] = []
+    var dramaOnly: Self {
+        var copy = self
+        copy.plugins = plugins.filter { $0.availableInDrama }
+        return copy
+    }
     var cms: [CMSEntry] = []
     var fetchedAt: Date?
     var error: String?
@@ -124,12 +135,19 @@ final class PluginStore: ObservableObject {
     static let subsKey = "stv.plugins.subscriptions"
 
     private init() {
-        if let data = try? Data(contentsOf: indexURL), let list = try? JSONDecoder().decode([InstalledPlugin].self, from: data) { plugins = list }
-        subscriptions = d.data(forKey: Self.subsKey).flatMap { try? JSONDecoder().decode([PluginSubscription].self, from: $0) } ?? []
+        if let data = try? Data(contentsOf: indexURL), let list = try? JSONDecoder().decode([InstalledPlugin].self, from: data) { loadIndex(list) }
+        subscriptions = d.data(forKey: Self.subsKey).flatMap { try? JSONDecoder().decode([PluginSubscription].self, from: $0) }.map { $0.map { $0.dramaOnly } } ?? []
         publish()
         #if DEBUG
         DebugPlugins.seedIfRequested(self)
         #endif
+    }
+
+    // Preserve older installations on disk without exposing them to the runtime.
+    private var inactivePlugins: [InstalledPlugin] = []
+    private func loadIndex(_ list: [InstalledPlugin]) {
+        inactivePlugins = list.filter { !$0.manifest.type.availableInDrama }
+        plugins = list.filter { $0.manifest.type.availableInDrama }
     }
 
     private func publish() {
@@ -140,7 +158,7 @@ final class PluginStore: ObservableObject {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(plugins) { try? data.write(to: indexURL, options: .atomic) }
+        if let data = try? JSONEncoder().encode(plugins + inactivePlugins) { try? data.write(to: indexURL, options: .atomic) }
         publish()
     }
 
@@ -148,11 +166,11 @@ final class PluginStore: ObservableObject {
         PluginRuntime.unloadAll()
         if let data = try? Data(contentsOf: indexURL),
            let list = try? JSONDecoder().decode([InstalledPlugin].self, from: data) {
-            plugins = list
+            loadIndex(list)
         } else {
-            plugins = []
+            loadIndex([])
         }
-        subscriptions = d.data(forKey: Self.subsKey).flatMap { try? JSONDecoder().decode([PluginSubscription].self, from: $0) } ?? []
+        subscriptions = d.data(forKey: Self.subsKey).flatMap { try? JSONDecoder().decode([PluginSubscription].self, from: $0) }.map { $0.map { $0.dramaOnly } } ?? []
         publish()
         ActorRankStore.shared.invalidate()
     }
@@ -173,6 +191,8 @@ final class PluginStore: ObservableObject {
     // MARK: Install / update
 
     func commit(_ p: PendingInstall) throws {
+        guard p.manifest.type.availableInDrama else { throw PluginError.install("短剧仅支持短剧、视频和直播插件") }
+        guard !inactivePlugins.contains(where: { $0.id == p.manifest.id }) else { throw PluginError.install("插件标识与旧版插件冲突") }
         let dir = PluginPaths.dir(p.manifest.id)
         try Data(p.source.utf8).write(to: dir.appendingPathComponent(p.manifest.entry), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         try JSONEncoder().encode(p.manifest).write(to: dir.appendingPathComponent("manifest.json"), options: .atomic)
@@ -613,6 +633,7 @@ enum PluginInstaller {
 
     static func prepare(manifestData: Data, manifestURL: String, origin: String) async throws -> PendingInstall {
         let m = try PluginManifest.decode(manifestData)
+        guard m.type.availableInDrama else { throw PluginError.install("短剧仅支持短剧、视频和直播插件") }
         guard let base = URL(string: manifestURL), let entry = URL(string: m.entry, relativeTo: base) else { throw PluginError.install("entry 地址无效") }
         let js = try await download(entry.absoluteString, limit: 2 << 20)
         return try validate(manifest: m, source: js, origin: origin)
@@ -629,6 +650,7 @@ enum PluginInstaller {
         }
         let raw = try JSONSerialization.data(withJSONObject: (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["manifest"] ?? [:])
         let m = try PluginManifest.decode(raw)
+        guard m.type.availableInDrama else { throw PluginError.install("短剧仅支持短剧、视频和直播插件") }
         guard let js = b.files[m.entry] else { throw PluginError.install("包里缺少入口文件 \(m.entry)") }
         if b.files.count > 1 { throw PluginError.install("idj1 插件只能有一个脚本文件（不支持 import）") }
         return try validate(manifest: m, source: Data(js.utf8), origin: origin)
@@ -694,7 +716,7 @@ enum PluginInstaller {
             guard let api = e["api"] as? String, URL(string: api)?.host != nil else { return nil }
             return .init(name: e["name"] as? String ?? (URL(string: api)?.host ?? api), api: api, adult: e["adult"] as? Bool)
         }
-        sub.plugins = entries
+        sub.plugins = entries.filter { $0.availableInDrama }
         sub.cms = cms
         sub.fetchedAt = Date()
         sub.error = nil
@@ -708,7 +730,7 @@ enum PluginInstaller {
         return files.filter { $0.pathExtension == "idjplugin" }.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { f in
             guard let d = try? Data(contentsOf: f),
                   let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let mo = o["manifest"],
-                  let md = try? JSONSerialization.data(withJSONObject: mo), let m = try? PluginManifest.decode(md) else { return nil }
+                  let md = try? JSONSerialization.data(withJSONObject: mo), let m = try? PluginManifest.decode(md), m.type.availableInDrama else { return nil }
             return (f.deletingPathExtension().lastPathComponent, m, d)
         }
     }

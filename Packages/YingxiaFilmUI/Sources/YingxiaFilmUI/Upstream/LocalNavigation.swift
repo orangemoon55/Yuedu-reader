@@ -130,7 +130,6 @@ struct LocalAppNavigation: View {
                         WithPerceptionTracking {
                             if dockVisible {
                                 VStack(spacing: LocalDockLayout.musicSpacing) {
-                                    if let categoryMenu { categoryMenu.frame(minWidth: 44, minHeight: 44) }
                                     if store.music.showsStrip(videoPlaying: store.playing != nil) {
                                         MusicMiniPlayer().frame(height: LocalDockLayout.musicHeight)
                                             .localGlassSurface(cornerRadius: 28)
@@ -140,7 +139,7 @@ struct LocalAppNavigation: View {
                                 .padding(.horizontal, LocalDockLayout.horizontalPadding)
                                 .padding(.top, LocalDockLayout.topPadding).padding(.bottom, LocalDockLayout.bottomPadding)
                                 .localDockHitRegions(frames: LocalDockLayout.touchFrames(containerWidth: viewport.size.width,
-                                    showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil)).map { $0.offsetBy(dx: 0, dy: categoryMenu == nil ? 0 : 52) } + (categoryMenu == nil ? [] : [CGRect(x: 12, y: 8, width: max(44, viewport.size.width - 24), height: 44)]))
+                                    showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil)))
                                 .disabled(sourcePanelBlocksInput)
                                 .allowsHitTesting(!sourcePanelBlocksInput)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -307,7 +306,7 @@ struct LocalAppNavigation: View {
     }
 
     private var dockInset: CGFloat {
-        LocalDockLayout.inset(showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil)) + (categoryMenu == nil ? 0 : 52)
+        LocalDockLayout.inset(showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil))
     }
 
     private func scrolled(id: UUID, active: Bool) {
@@ -354,6 +353,7 @@ struct LocalAppNavigation: View {
             .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(entry.title)
             .accessibilityAddTraits(selected ? .isSelected : [])
+            .contextMenu { if let categoryMenu { categoryMenu } }
             .accessibilityIdentifier("local.dock." + (entry == .home ? "home" : entry == .history ? "history" : entry == .favorites ? "favorites" : "settings"))
     }
 
@@ -380,6 +380,7 @@ struct LocalAppNavigation: View {
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("搜索").accessibilityIdentifier("local.search")
             .accessibilityAddTraits(selected ? .isSelected : [])
+            .contextMenu { if let categoryMenu { categoryMenu } }
     }
 
     private func pushButton(width: CGFloat) -> some View {
@@ -395,6 +396,7 @@ struct LocalAppNavigation: View {
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("推送").accessibilityIdentifier("local.push")
             .accessibilityAddTraits(selected ? .isSelected : [])
+            .contextMenu { if let categoryMenu { categoryMenu } }
     }
 
     private func selectSection(_ section: AppSection) {

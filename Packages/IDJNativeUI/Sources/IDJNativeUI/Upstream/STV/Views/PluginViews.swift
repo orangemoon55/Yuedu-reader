@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import CoreImage.CIFilterBuiltins
 
 extension PluginType {
-    static let workbenchOrder: [PluginType] = [.shortdrama, .novel, .comic, .music, .video, .live]
+    static let workbenchOrder: [PluginType] = [.shortdrama, .video, .live]
 
     var iconName: String {
         switch self {

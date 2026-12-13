@@ -5,6 +5,7 @@ import CryptoKit
 /// FongMi/CatVod compatibility mode.
 enum PluginType: String, Codable, CaseIterable, Hashable {
     case video, shortdrama, comic, live, music, novel
+    var availableInDrama: Bool { self == .video || self == .shortdrama || self == .live }
     var label: String { switch self { case .video: "长视频"; case .shortdrama: "短剧"; case .comic: "漫画"; case .live: "直播"; case .music: "音乐"; case .novel: "小说" } }
     var requiredCapabilities: [String] {
         switch self {

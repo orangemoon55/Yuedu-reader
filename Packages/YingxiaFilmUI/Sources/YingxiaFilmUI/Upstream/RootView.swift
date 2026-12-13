@@ -758,7 +758,7 @@ private struct FilmHostCategoryTransfer: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("\(title)由宿主原模块提供").font(.headline)
-            if let categoryMenu { categoryMenu.frame(minWidth: 44, minHeight: 44) }
+            if let categoryMenu { Menu("切换分类") { categoryMenu } }
             else { Text("请关闭影视，返回宿主选择相应分类。").foregroundStyle(.secondary) }
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }

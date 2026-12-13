@@ -39,7 +39,7 @@ actor DiscoverPainter {
         if let result {
             cache[key] = result
             order.append(key)
-            if order.count > 12 { cache.removeValue(forKey: order.removeFirst()) }
+            if order.count > 4 { cache.removeValue(forKey: order.removeFirst()) }
         }
         return result
     }
@@ -60,19 +60,19 @@ actor DiscoverPainter {
         let image = CIImage(cgImage: decoded)
         let rect = image.extent
         let blurred = image.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: rect.width * (soft ? 0.09 : 0.055)]).cropped(to: rect)
-        let mask = CIFilter(name: "CILinearGradient", parameters: [
+        guard let mask = CIFilter(name: "CILinearGradient", parameters: [
             "inputPoint0": CIVector(x: 0, y: rect.height * 0.62),
             "inputPoint1": CIVector(x: 0, y: rect.height * 0.38),
             "inputColor0": CIColor.black, "inputColor1": CIColor.white,
-        ])!.outputImage!.cropped(to: rect)
+        ])?.outputImage?.cropped(to: rect) else { return nil }
         let progressive = soft ? blurred : blurred.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: mask])
         let tint = CIColor(red: rgb.0, green: rgb.1, blue: rgb.2)
-        let fade = CIFilter(name: "CILinearGradient", parameters: [
+        guard let fade = CIFilter(name: "CILinearGradient", parameters: [
             "inputPoint0": CIVector(x: 0, y: rect.height * 0.52),
             "inputPoint1": CIVector(x: 0, y: rect.height * 0.015),
             "inputColor0": CIColor(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 0),
             "inputColor1": tint,
-        ])!.outputImage!.cropped(to: rect)
+        ])?.outputImage?.cropped(to: rect) else { return nil }
         let composited = fade.composited(over: progressive)
         guard let result = context.createCGImage(composited, from: rect) else { return nil }
         return DiscoverPaint(image: result, red: rgb.0, green: rgb.1, blue: rgb.2)
@@ -80,12 +80,14 @@ actor DiscoverPainter {
 
     private func palette(_ image: CGImage) -> (Double, Double, Double) {
         let width = 24, height = 36
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        guard let bitmap = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        guard let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
             return (0.08, 0.08, 0.08)
         }
         bitmap.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // Let Core Graphics own the storage throughout the draw and sampling pass.
+        defer { withExtendedLifetime(bitmap) {} }
+        guard let pixels = bitmap.data?.assumingMemoryBound(to: UInt8.self) else { return (0.08, 0.08, 0.08) }
         struct Bin { var weight = 0.0; var r = 0.0; var g = 0.0; var b = 0.0 }
         var bins: [Int: Bin] = [:]
         // CGContext's first row is the image's bottom. Prefer the lower half; ignore printed

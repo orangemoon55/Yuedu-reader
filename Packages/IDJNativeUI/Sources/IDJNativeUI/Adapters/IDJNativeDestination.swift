@@ -29,22 +29,16 @@ public struct IDJNativeDestination: View {
                 if phase == .background { IDJNativeLifecycle.didEnterBackground() }
                 if phase == .active { IDJNativeLifecycle.didBecomeActive() }
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
+            .environment(\.dramaCategoryMenu, categoryMenu)
+            .overlay(alignment: .topLeading) {
+                if categoryMenu == nil {
                     Button(action: onClose) {
-                        Label("返回书架", systemImage: "chevron.left")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
+                        Image(systemName: "xmark").frame(width: 44, height: 44)
                             .readccMediaGlass(cornerRadius: 22)
                     }
-                    .buttonStyle(MediaGlassPressStyle(cornerRadius: 22))
+                    .accessibilityLabel("返回书架")
                     .accessibilityIdentifier("idj.host.close")
-                    Spacer(minLength: 8)
-                    if let categoryMenu { categoryMenu }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
             }
     }
 }
