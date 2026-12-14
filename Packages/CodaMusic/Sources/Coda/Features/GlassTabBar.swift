@@ -7,7 +7,7 @@ enum IOSTab: Hashable {
 extension IOSTab {
     /// Bottom navigation order shared by iPhone and compact windows.
     static let barItems: [GlassTabBar.Item] = [
-        .init(tab: .home, title: "排行", icon: "chart.bar.fill"),
+        .init(tab: .home, title: "排行", icon: "chart.bar"),
         .init(tab: .search, title: "发现", icon: "magnifyingglass"),
         .init(tab: .library, title: "我的", icon: "person.crop.circle"),
     ]
@@ -86,6 +86,7 @@ struct GlassTabBar: View {
     var onReselect: (IOSTab) -> Void = { _ in }
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.returnToBookshelf) private var returnToBookshelf
     @Environment(\.readccCategoryMenu) private var categoryMenu
@@ -102,7 +103,7 @@ struct GlassTabBar: View {
     private let innerInset: CGFloat = 4
     private var contentHeight: CGFloat { hostMetrics?.contentHeight ?? 56 }
     private var settle: Animation {
-        reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.82)
+        reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.30, dampingFraction: 0.88)
     }
 
     var body: some View {
@@ -117,7 +118,7 @@ struct GlassTabBar: View {
 
             let controls = ZStack(alignment: .leading) {
                 selectionPill
-                    .frame(width: cellW - 8, height: contentHeight)
+                    .frame(width: max(1, cellW - 2), height: contentHeight)
                     .position(x: pillX, y: geo.size.height / 2)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -145,6 +146,7 @@ struct GlassTabBar: View {
         .padding(innerInset)
         .blocksTouchPassThrough(in: Capsule())
         .modifier(LegacyTabSurface())
+        .frame(maxWidth: hostMetrics == nil ? .infinity : 3 * 82 + 2 * innerInset)
     }
 
     @ViewBuilder
@@ -201,11 +203,12 @@ struct GlassTabBar: View {
     }
 
     private func itemLabel(_ item: GlassTabBar.Item) -> some View {
-        let isSelected = selection == item.tab
+        let iconSize = hostMetrics?.iconSize ?? 23
         return VStack(spacing: hostMetrics == nil ? 3 : 2) {
             Image(systemName: item.icon)
-                .font(.system(size: hostMetrics?.iconSize ?? 23, weight: .semibold))
-                .symbolVariant(.fill)
+                .font(.system(size: iconSize, weight: .regular))
+                .frame(width: iconSize, height: iconSize)
+                .accessibilityHidden(true)
             if hostMetrics?.showsLabels != false {
                 Text(item.title)
                     .font(hostMetrics == nil ? .system(size: 10, weight: .semibold) : .caption.weight(.semibold))
@@ -214,19 +217,14 @@ struct GlassTabBar: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .foregroundStyle(isSelected
-                         ? AnyShapeStyle(Theme.accent)
-                         : AnyShapeStyle(Color.primary.opacity(0.8)))
+        .foregroundStyle(Color.primary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
 
-    /// The sliding indicator — a bar-height capsule with Telegram's faint tint.
     private var selectionPill: some View {
-        Capsule(style: .continuous)
-            .fill(colorScheme == .dark
-                  ? Color.white.opacity(0.10)
-                  : Color.black.opacity(0.075))
+        RoundedRectangle(cornerRadius: min(24, contentHeight / 2), style: .continuous)
+            .fill(Theme.accent.opacity(contrast == .increased ? 0.27 : (colorScheme == .dark ? 0.20 : 0.12)))
     }
 
     private func index(for x: CGFloat, cellW: CGFloat, count: Int) -> Int {

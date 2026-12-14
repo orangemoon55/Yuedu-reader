@@ -48,6 +48,12 @@ class SourceContracts(unittest.TestCase):
         self.assertIn('return 8 + 42 + 4 + 44', (base / 'HomeModels.swift').read_text())
         self.assertIn('compatOnChange(of: entries.map(\\.token))', (base / 'HomeComponents.swift').read_text())
 
+        strip = (base / 'HomeComponents.swift').read_text().split('struct HomeTopChannelBar')[1].split('struct HomeFolderEditorSheet')[0]
+        for item in ('siteTitle(s.label', 'siteTitle(f.name', '.contextMenu { sourceMenu(s) }', 'home.channels.empty'):
+            self.assertIn(item, strip)
+        self.assertNotIn('UnderlineTabLabel', strip)
+        self.assertNotIn('.mask(', strip)
+
 class NativeMD5Fixtures(unittest.TestCase):
     @unittest.skipUnless(shutil.which('swiftc'), 'Swift compiler unavailable; run on macOS before packaging')
     def test_exact_swift_parser(self):

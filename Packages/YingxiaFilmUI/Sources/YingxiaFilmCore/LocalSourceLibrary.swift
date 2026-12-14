@@ -158,6 +158,19 @@ public actor LocalSourceLibrary {
         try JSONEncoder().encode(saved).write(to: directory.appendingPathComponent("library.json"), options: .atomic)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(value.id))
     }
+    /// Import already resolved catConfig into a durable site list. Its index.js URL
+    /// includes both the owner and the content hash of the complete source bundle.
+    /// An unchanged copy can open Home without launching Node just to list sites.
+    public func canReuseBundle(_ copy: Subscription, address: String) -> Bool {
+        guard copy.origin.absoluteString == address, !copy.sites.isEmpty,
+              let records = try? self.records(),
+              let record = records.first(where: { $0.address.absoluteString == address }),
+              record.format == "bundle" else { return false }
+        let script = record.asset("index.js").absoluteString
+        guard copy.sites.allSatisfy({ $0.isCatPawOpen && $0.api == script && $0.raw["catPawOpen"]?.string?.hasPrefix("/spider/") == true }) else { return false }
+        return FileManager.default.isReadableFile(atPath: record.directory(in: directory).appendingPathComponent("index.js").path)
+    }
+
     /// Rebuild derived source entries from the verified, app-owned version after an adapter update.
     /// Restoring a source does not require access to its original document provider or remote URL.
     public func storedSubscription(address: String, http: HTTPClient) async throws -> Subscription {

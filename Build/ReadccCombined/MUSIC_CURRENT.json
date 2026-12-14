@@ -1871,9 +1871,9 @@
       "sha256": "b1a8a71252b5fc07c1fd75a3243cdcd1afe6516f3e8e114abafa2d71f16f8327"
     },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
-      "bytes": 15854,
+      "bytes": 15872,
       "mode": 420,
-      "sha256": "b71efa9f6b6ce1bd927929e2534fa9acd1c39476a8e465070ceac0530e8121e8"
+      "sha256": "2350b7e1ec16a23f0eee2b4a69ff4774f55a2a2198db1b00859e87ffce2ad8df"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeBrowseView.swift": {
       "bytes": 4421,
@@ -2401,9 +2401,9 @@
       "sha256": "eb5860502926040daba367afa6f4af9572202d350a96c0ece7ac9614c7439a57"
     },
     "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift": {
-      "bytes": 54285,
+      "bytes": 54650,
       "mode": 420,
-      "sha256": "0613656000d97c41059ff595fea11e9650ea468b74e477a9385a797d69123829"
+      "sha256": "46097ff6730a97f66cd918ed5863c86658634e706249e8b11d71a24dea26132b"
     },
     "Packages/CodaMusic/Sources/Coda/Features/MainWindow.swift": {
       "bytes": 44468,
@@ -2496,9 +2496,9 @@
       "sha256": "ba697f8c0a8b58e8f526f4fd4065479df1e114ef161217f8cff21d674c274cba"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift": {
-      "bytes": 29732,
+      "bytes": 32660,
       "mode": 420,
-      "sha256": "fd19aedd829dc0d0c7cb272898e27a5282766885e611acd77b317585eac34b44"
+      "sha256": "eb02767964fb86fe67f2f08f733f78b706143b0a026eca6beff54f573a34d43a"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift": {
       "bytes": 8499,
@@ -3806,9 +3806,9 @@
       "sha256": "595dc754f7ad3d28e02166619987ff62b0f0b7f177a5e3df940d9fb3a5a131b2"
     },
     "Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py": {
-      "bytes": 7501,
+      "bytes": 8659,
       "mode": 420,
-      "sha256": "c05569743704fdecada6df7556bf08e7ba4ec354b0dff2d09fe6e241e1b3767a"
+      "sha256": "520e32b45edae96cb6d55ee85655ec3aa77bc22cd3cf0e31ac15ee353e8b41e1"
     },
     "Packages/CodaMusic/Tests/PlayerRegression/test_now_playing_poster.py": {
       "bytes": 24045,

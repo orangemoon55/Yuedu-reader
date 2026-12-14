@@ -1271,26 +1271,40 @@ struct MusicPaper: View {
 struct MusicSourceChips: View {
     @Binding var scope: CodaSongSearchScope
     @Environment(\.colorScheme) private var scheme
-    let items: [CodaSongSearchScope] = [.qq, .qishui, .netease, .kugou, .all]
+    private let items: [CodaSongSearchScope] = [.qq, .qishui, .netease, .kugou, .all]
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(items) { item in
-                        Button { scope = item } label: {
-                            Text(item.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
-                                .padding(.horizontal, 13).frame(height: 31)
-                                .foregroundStyle(scope == item ? (scheme == .dark ? Color.black : Color.white) : Color.secondary)
-                                .background(scope == item ? Color.primary : Color.primary.opacity(0.06), in: Capsule())
-                                .frame(minHeight: 40).contentShape(Rectangle())
-                        }.buttonStyle(.plain).id(item.id)
-                        .accessibilityIdentifier("codaSearch.scope.\(item.rawValue)")
-                        .accessibilityAddTraits(scope == item ? [.isSelected] : [])
-                    }
-                }.padding(.horizontal, 16)
-            }
-            .onAppear { proxy.scrollTo(scope.id, anchor: .trailing) }
+        // Keep the selected source visible without a second scroll view above the list.
+        ViewThatFits(in: .horizontal) {
+            row(fontSize: 13.5, inset: 13, spacing: 8)
+            row(fontSize: 13, inset: 6, spacing: 4)
+            row(fontSize: 12, inset: 5, spacing: 4)
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .frame(height: 40)
+    }
+
+    private func row(fontSize: CGFloat, inset: CGFloat, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(items) { item in
+                Button { scope = item } label: {
+                    Text(item.title)
+                        .font(.system(size: fontSize, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, inset)
+                        .frame(height: 31)
+                        .foregroundStyle(scope == item ? (scheme == .dark ? Color.black : Color.white) : Color.secondary)
+                        .background(scope == item ? Color.primary : Color.primary.opacity(0.06), in: Capsule())
+                        .frame(height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("codaSearch.scope.\(item.rawValue)")
+                .accessibilityAddTraits(scope == item ? [.isSelected] : [])
+            }
+        }
     }
 }

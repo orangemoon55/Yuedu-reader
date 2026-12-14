@@ -1,6 +1,17 @@
 import SwiftUI
 import Perception
 import YingxiaFilmCore
+import OSLog
+
+/// Static event labels only. OSLog also covers exits before Diagnostics' delayed drain.
+enum FilmHomeTrace {
+    private static let logger = Logger(subsystem: "readcc.yingxia", category: "film.home")
+    static func event(_ stage: StaticString) {
+        let label = String(describing: stage)
+        logger.notice("\(label, privacy: .public)")
+        Diagnostics.shared.record(.info, "film.home", label)
+    }
+}
 
 /// Catalog browsing is independent of the subscription; opening a title can search the viewer's sources.
 @MainActor @Perceptible private final class DiscoverModel {
@@ -23,12 +34,25 @@ import YingxiaFilmCore
     /// This week's airing calendars (the Airing Today shelves). One that fails is just left out.
     private(set) var calendar: [TMDBCalendar.Kind: TMDBCalendar.Week] = [:]
     static let feeds: [TMDBCatalog.Feed] = [.featured, .trending, .nowPlaying, .onTheAir, .variety, .chinese, .animation, .topMovies, .topTelevision, .family, .kids, .netflix, .disney, .appleTV, .hbo, .warner, .universal, .paramount, .sony]
-    func items(_ feed: TMDBCatalog.Feed) -> [TMDBCatalog.Item] { pages[feed]?.items ?? [] }
+    // Keep the first occurrence, using the same media type + id as ForEach and
+    // scrollPosition. A movie and a series can share a numeric TMDB id.
+    private static func unique(_ items: [TMDBCatalog.Item]) -> [TMDBCatalog.Item] {
+        var seen = Set<String>()
+        return items.filter { seen.insert($0.key).inserted }
+    }
+    func items(_ feed: TMDBCatalog.Feed) -> [TMDBCatalog.Item] { Self.unique(pages[feed]?.items ?? []) }
+
+    private static func carouselItems(_ page: TMDBCatalog.Page) -> [TMDBCatalog.Item] {
+        let candidates = page.items.filter { $0.poster != nil }
+        let result = unique(candidates)
+        if result.count != candidates.count { FilmHomeTrace.event("hero.duplicate.filtered") }
+        return Array(result.prefix(10))
+    }
 
     init() {
         if let page = TMDBCatalog.cachedFeatured() {
             pages[.featured] = page
-            featured = Array(page.items.filter { $0.poster != nil }.prefix(10))
+            featured = Self.carouselItems(page)
             featuredSource = .featured
             refreshedAt[.featured] = page.fetchedAt
         }
@@ -81,9 +105,8 @@ import YingxiaFilmCore
                         }
                         received[feed] = page; refreshedAt[feed] = page.fetchedAt ?? now; failures.remove(feed)
                         if feed == .featured {
-                            let items = page.items.filter { $0.poster != nil }
-                            if !items.isEmpty {
-                                let snapshot = Array(items.prefix(10))
+                            let snapshot = Self.carouselItems(page)
+                            if !snapshot.isEmpty {
                                 if featured != snapshot { featured = snapshot }
                                 featuredSource = .featured
                             }
@@ -95,9 +118,9 @@ import YingxiaFilmCore
                        featured.isEmpty || featuredSource == .trending {
                         // Commit the fallback when both hero feeds have answered. Slow unrelated shelves
                         // must not leave an otherwise usable homepage blank.
-                        let fallback = (received[.trending] ?? pages[.trending])?.items.filter { $0.poster != nil } ?? []
-                        if !fallback.isEmpty {
-                            let snapshot = Array(fallback.prefix(10))
+                        if let fallback = received[.trending] ?? pages[.trending] {
+                            let snapshot = Self.carouselItems(fallback)
+                            guard !snapshot.isEmpty else { continue }
                             if featured != snapshot { featured = snapshot }
                             featuredSource = .trending
                         }
@@ -135,7 +158,10 @@ import YingxiaFilmCore
                 }
             }
             for await (feed, items) in group where !Task.isCancelled {
-                if let items, !items.isEmpty { douban[feed] = items }
+                if let items, !items.isEmpty, douban[feed] != items {
+                    if feed == .movies { FilmHomeTrace.event("douban.movies.publish") }
+                    douban[feed] = items
+                }
             }
         }
     }
@@ -949,6 +975,9 @@ private struct DiscoverHeroBackground: View {
                         for _ in 0..<2 { if let item = remaining.next() { enqueue(item) } }
                         for await (item, details, paint) in group {
                             guard !Task.isCancelled else { group.cancelAll(); break }
+                            if item.key == items.first?.key {
+                                FilmHomeTrace.event("hero.first.receive")
+                            }
                             state.receive(details, paint: paint, for: item, generation: generation)
                             if let next = remaining.next() { enqueue(next) }
                         }

@@ -66,8 +66,8 @@
       "bytes": 241253,
       "category": "build",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "4292f67978bd1551d008dac5046428055348024bbe294a9df2175e3efb0bcada"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "399f115f12628fbf6a1fade0851e6c312b3b09a4a177332092480717a1f777e5"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -84,11 +84,11 @@
       "sha256": "8ff034ac6ed37c6a11d3f65d2cacd01dc2316a55742385b55b854561e56127eb"
     },
     "Build/ReadccUnified/BUILD_METADATA.json": {
-      "bytes": 404,
+      "bytes": 368,
       "category": "build",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "56bfdde5f103af78dea79188d7ba3a92c46768e60077c531e42eab5cabfe09bb"
+      "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
+      "sha256": "798c1adb9cc32d7a3bea8df32e923916d32a18b43abd1efbfa9899a421fe4604"
     },
     "Build/ReadccUnified/CATEGORY_SWITCH_ACCEPTANCE.json": {
       "bytes": 2342,
@@ -595,11 +595,11 @@
       "sha256": "def2716fa304d134af783f647512b81e6c7f405f1b9c8eccd2a6e72e3cfa6dc2"
     },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
-      "bytes": 15854,
+      "bytes": 15872,
       "category": "integration",
       "mode": 420,
-      "reason": "Exact user-requested all-category menu amendment and matching source tests",
-      "sha256": "b71efa9f6b6ce1bd927929e2534fa9acd1c39476a8e465070ceac0530e8121e8"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "2350b7e1ec16a23f0eee2b4a69ff4774f55a2a2198db1b00859e87ffce2ad8df"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeView.swift": {
       "bytes": 48857,
@@ -609,11 +609,11 @@
       "sha256": "8c06d5a9d35f462c540705449471389dce722d7eeee2962e0a8b8f8fbac88e39"
     },
     "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift": {
-      "bytes": 54285,
+      "bytes": 54650,
       "category": "integration",
       "mode": 420,
-      "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
-      "sha256": "0613656000d97c41059ff595fea11e9650ea468b74e477a9385a797d69123829"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "46097ff6730a97f66cd918ed5863c86658634e706249e8b11d71a24dea26132b"
     },
     "Packages/CodaMusic/Sources/Coda/Features/MainWindow.swift": {
       "bytes": 44468,
@@ -651,11 +651,11 @@
       "sha256": "c337c2ea352437d17c762e950c4461c659af9776c676da6c67bcd921492b1419"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift": {
-      "bytes": 29732,
+      "bytes": 32660,
       "category": "required-navigation-fix",
       "mode": 420,
-      "reason": "确认过的NavigationLink(value:)本机收藏路径",
-      "sha256": "fd19aedd829dc0d0c7cb272898e27a5282766885e611acd77b317585eac34b44"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "eb02767964fb86fe67f2f08f733f78b706143b0a026eca6beff54f573a34d43a"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift": {
       "bytes": 8499,
@@ -847,11 +847,11 @@
       "sha256": "d19f440b7a0399e18d6d18e1c6fa13c3fd2e2a355af7badba21dd8f7ad6d408c"
     },
     "Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py": {
-      "bytes": 7501,
+      "bytes": 8659,
       "category": "test",
       "mode": 420,
-      "reason": "Focused Build 232 source import, music navigation and MD5 parser regression coverage.",
-      "sha256": "c05569743704fdecada6df7556bf08e7ba4ec354b0dff2d09fe6e241e1b3767a"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "520e32b45edae96cb6d55ee85655ec3aa77bc22cd3cf0e31ac15ee353e8b41e1"
     },
     "Packages/CodaMusic/ThirdPartyNotices/README.md": {
       "bytes": 9527,
@@ -3213,11 +3213,11 @@
       "sha256": "dc8a6be5f9cf5ae1adbfc30257080318d41729f0b5d230f5fd5b72af7ab05083"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeComponents.swift": {
-      "bytes": 45417,
+      "bytes": 45900,
       "category": "film",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "ab0cea92f0af068ac1313af3f7bfd29f247c3cb30d14a7f5f5522431fa82608c"
+      "reason": "Readcc 1.0.2 build 54: draw source titles without a hidden layer or mask",
+      "sha256": "9a96f999c7f4ce536bcaa6202d45758decda128519c5e4086cecec4eadf1456f"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeFeedPages.swift": {
       "bytes": 40759,
@@ -7630,11 +7630,11 @@
       "sha256": "6b2c33a20b732dbee1ab66449a59dec0c4437e3da68886caacbf52eca861dad2"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalSourceLibrary.swift": {
-      "bytes": 50518,
+      "bytes": 51487,
       "category": "film",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "134582a56d5b694a36776d17a7e8732608198f3a196d78fc5cc38ebb3cc648c9"
+      "reason": "Readcc 1.0.2 build 54: reuse unchanged CatPaw configuration and stabilize home shelf updates",
+      "sha256": "f1997107618acf8a38db26223d70aebb5d5d675c273171193755697519cb1622"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalSourcePolicy.swift": {
       "bytes": 2595,
@@ -13916,11 +13916,11 @@
       "sha256": "cc972fd672982417cb38aa3ff8034594558562e4eec38d59a5d0a86c1975f739"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverView.swift": {
-      "bytes": 106042,
+      "bytes": 107344,
       "category": "film",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "096127f00dbd00b49048c83e70a12c44c235d9665dad73943dde1e2f55fb78de"
+      "reason": "Readcc 1.0.2 build 54: reuse unchanged CatPaw configuration and stabilize home shelf updates",
+      "sha256": "211088ca809bb56ae175b9ee1ff2ba21c72f914d21d852aa713d44ad7cd649bd"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoveryView.swift": {
       "bytes": 111941,
@@ -14966,11 +14966,11 @@
       "sha256": "e3f117f5a71770a4a94e205700f4adf9bef8f51d3f60fa67cfdba3e69614cca6"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift": {
-      "bytes": 89993,
+      "bytes": 90693,
       "category": "film",
       "mode": 420,
-      "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "fb3f6e5b81d9a6dd5945525954d8b532c8715c5f125d07abd817c0640b36042f"
+      "reason": "Readcc 1.0.2 build 54: reuse unchanged CatPaw configuration and stabilize home shelf updates",
+      "sha256": "83435323ccb6b1a4682511d8ea562ee0609e39359755c094d246b6d8d738b638"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SubtitleOverlay.swift": {
       "bytes": 18176,
@@ -16415,11 +16415,11 @@
       "sha256": "872fca61dfb5ee14a81516949be54c547872759ededcbaa8d7faace4bcdfa258"
     },
     "Tests/iOS-UI/CodaProviderSearchUITests.swift": {
-      "bytes": 11318,
+      "bytes": 11818,
       "category": "test",
       "mode": 420,
-      "reason": "Focused Build 232 source import, music navigation and MD5 parser regression coverage.",
-      "sha256": "bdb8df2916fbdae3d813a92ce0dff61a8930eb3184f15451a4f4d5e4021637c9"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "e8b566a3877b20d2ba66b30068f8be7a4711c7520c5c825b8d06dc51ff70bd96"
     },
     "Tests/iOS/yuedu appTests/AddedFilmRemovalTests.swift": {
       "bytes": 1327,
@@ -16460,8 +16460,8 @@
       "bytes": 68726,
       "category": "integration",
       "mode": 420,
-      "reason": "Add a narrowly scoped post-copy shaderc Info.plist identifier normalization phase",
-      "sha256": "bb8f2e86801ce21e23fc7a99a43725a4ac7a92eac9b292ed86be1b7f202bf937"
+      "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
+      "sha256": "396665d41404d4678efa8e4dd200bb100e05b9d3746670a506bc99fc1bb9ebd9"
     },
     "Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "bytes": 7526,
@@ -16652,6 +16652,13 @@
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
       "sha256": "fe82e596bb1f630260ceb7bfa8dc17ffa500e59200fdc8c00bf696ae8aa92348"
     },
+    "scripts/test_coda_device_media_offline.py": {
+      "bytes": 14115,
+      "category": "test",
+      "mode": 420,
+      "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
+      "sha256": "182ca0388eb2e35766e4a36947a74ec829a502c68000420a61e98baf78ac4ba8"
+    },
     "scripts/test_login_redirect_policy.py": {
       "bytes": 20242,
       "category": "test",
@@ -16667,11 +16674,11 @@
       "sha256": "28519c0a08547497fa313e0c4d42c9d0b867d0fbcfc129fd5a91341409bfd0fd"
     },
     "scripts/test_readcc_232.py": {
-      "bytes": 4944,
+      "bytes": 5337,
       "category": "test",
       "mode": 420,
-      "reason": "Focused Build 232 source import, music navigation and MD5 parser regression coverage.",
-      "sha256": "0074387020c2c64f8347bbf7e10374d6acea67123cd4a5225e6a0c47cfd3c820"
+      "reason": "Readcc 1.0.2 build 54: music library, reader-style tabs and source row checks",
+      "sha256": "7792abc5b51aed38f7fde5b73ebacee09db4b41f6c92e876e855b8c7c2445471"
     },
     "scripts/test_shaderc_bundle_id.py": {
       "bytes": 7233,
@@ -16708,12 +16715,19 @@
       "reason": "Strict unsigned policy, actual fixture tests and mandatory pre-build/native-test gates.",
       "sha256": "ec1d1fffef53d507650a53b10e0ff08a4c68b91fc4d524fa7106ffb4122dfa2c"
     },
+    "scripts/verify_coda_integration.py": {
+      "bytes": 5894,
+      "category": "test",
+      "mode": 420,
+      "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
+      "sha256": "4ae063fa0194e2f3236d281f4180a5a4f981274de911f722bdcf637beabdfa1b"
+    },
     "scripts/verify_combined_manifest.py": {
-      "bytes": 7129,
+      "bytes": 7399,
       "category": "build",
       "mode": 420,
-      "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
-      "sha256": "155dc8b47a7154d15410b23b7e4fa28210bd33410060d7f3e21838a1323acf59"
+      "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
+      "sha256": "ea19d2993a0be791299e2eaf9cf6b62983de1541c0c299f492d4a01e7f353541"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -16721,6 +16735,13 @@
       "mode": 420,
       "reason": "Exact audited macro revisions and clean real checkouts required before CI macro validation bypass",
       "sha256": "e79c450ac0247335a92d7cbd7676cf73867c2462eaebd9b6a009ec896c72543b"
+    },
+    "xcconfig/Yuedu-reader_version.xcconfig": {
+      "bytes": 252,
+      "category": "build",
+      "mode": 420,
+      "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
+      "sha256": "b7078285c9943bc108813e8b9897a5687d83bf68a4a35b2fe7fc55c76a93352a"
     }
   },
   "schema": 1,

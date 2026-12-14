@@ -34,6 +34,18 @@ class LocalCollectionNavigationSourceTests(unittest.TestCase):
         chips = WINDOW.split('struct MusicSourceChips: View {')[1]
         self.assertIn('.fixedSize(horizontal: false, vertical: true)', chips)
 
+    def test_reading_style_and_compact_source_row(self):
+        tabs = (BASE / 'Features/GlassTabBar.swift').read_text()
+        self.assertIn('.font(.system(size: iconSize, weight: .regular))', tabs)
+        self.assertIn('hostMetrics?.showsLabels != false', tabs)
+        self.assertIn('.caption.weight(.semibold)', tabs)
+        self.assertIn('3 * 82 + 2 * innerInset', tabs)
+        self.assertNotIn('.symbolVariant(.fill)', tabs)
+        chips = WINDOW.split('struct MusicSourceChips: View {')[1].split('\n}')[0]
+        self.assertIn('ViewThatFits(in: .horizontal)', chips)
+        self.assertNotIn('ScrollView(', chips)
+        self.assertIn('.frame(height: 40)', chips)
+
     def test_one_stable_root_create_presentation(self):
         self.assertEqual(LIBRARY.count('.sheet(item: $localPresentation)'), 1)
         self.assertIn('@State private var localPresentation: CodaLibraryPresentation?', LIBRARY)
@@ -60,7 +72,14 @@ class LocalCollectionNavigationSourceTests(unittest.TestCase):
         self.assertIn('.buttonStyle(.plain).accessibilityIdentifier("coda.localLibrary.favorites")', LIBRARY)
 
     def test_reference_hierarchy_and_actions_are_present(self):
-        for label in ['收藏', '收藏的歌单', '我的歌单', '我喜欢']:
+        self.assertNotIn('Text("收藏").font(.largeTitle', LIBRARY)
+        self.assertNotIn('collectionControl(', LIBRARY)
+        self.assertIn('codaLibrary.more', LIBRARY)
+        self.assertIn('sectionTitle("收藏歌手")', LIBRARY)
+        phone = LIBRARY.split('private var phonePage:')[1].split('private var sectionBackground')[0]
+        self.assertLess(phone.index('localCollectionRows'), phone.index('platformSection'))
+        self.assertIn('PlayerClearanceSpacer()', phone)
+        for label in ['收藏的歌单', '我的歌单', '我喜欢']:
             self.assertIn('"' + label + '"', LIBRARY)
         for symbol in ['arrow.up.arrow.down', 'qrcode.viewfinder', 'square.and.arrow.down', 'plus']:
             self.assertIn('"' + symbol + '"', LIBRARY)

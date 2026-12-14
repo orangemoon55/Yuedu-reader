@@ -147,10 +147,19 @@ final class CodaProviderSearchUITests: XCTestCase {
                       "My keeps its settings gear")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "书")).count, 0,
                        "My must not expose the removed book entry")
-        let localImport = app.buttons["coda.localAudio.import"].firstMatch
-        for _ in 0..<6 where !localImport.exists { app.swipeUp() }
-        XCTAssertTrue(localImport.exists, "My exposes native local audio import")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let more = app.buttons["codaLibrary.more"].firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["coda.localPlaylist.new"].isHittable)
+            more.tap()
+            XCTAssertTrue(app.buttons["coda.localAudio.import"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["本机歌曲编号二维码"].exists)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.8)).tap()
+        }
         app.buttons["codaLibrary.settings"].tap()
+        let musicSources = app.buttons["settings.iduanjuMusicSources"].firstMatch
+        XCTAssertTrue(musicSources.waitForExistence(timeout: 5))
+        musicSources.tap()
         let sourceImport = app.buttons["coda.customSource.import"].firstMatch
         for _ in 0..<6 where !sourceImport.exists { app.swipeUp() }
         XCTAssertTrue(sourceImport.waitForExistence(timeout: 5), "Settings exposes native LX script import")

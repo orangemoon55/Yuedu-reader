@@ -16,7 +16,7 @@ for name in ['yuedu app','yuedu appTests']:
  t=next(t for t in targets if t['name']==name)
  check(name+' links CodaCore product and Frameworks', 'CodaCore' in t['products'] and 'CodaCore' in t['frameworks'])
 manifest=(V/'Package.swift').read_text()
-check('Swift5 isolated local module, no new network dependency', '.swiftLanguageMode(.v5)' in manifest and 'dependencies: []' in manifest)
+check('Swift5 isolated local module, no new network dependency', '.swiftLanguageMode(.v5)' in manifest and manifest.count('.package(')==1 and '.package(path: "../IDJMusicSources")' in manifest)
 check('329 original core files retained',len(list(C.rglob('*.swift')))>=329)
 for path in ['Resources/en.lproj','Resources/zh-Hans.lproj','Resources/PrivacyInfo.xcprivacy','Resources/CodaLegal','Features/Home/QishuiModeIcons','Core/API/QishuiVerificationAssets']:
  check('Module resource exists '+path,(C/path).exists() and '"'+path+'"' in manifest)
@@ -59,7 +59,9 @@ check('Coda native settings exposes source and local import contracts',
       'testMyKeepsSettingsGearWithoutBookEntry' in search_ui and
       'coda.localAudio.import' in search_ui and
       'coda.customSource.import' in search_ui and
-      'CodaCustomSourceSection(importing: $importingCustomSource)' in (C/'Features/Pages/SettingsView.swift').read_text() and
+      'IDJMusicSourcesSettingsView()' in (C/'Features/Pages/SettingsView.swift').read_text() and
+      'settings.iduanjuMusicSources' in search_ui and
+      'CodaCustomSourceSection(importing: $importing, presentation: presentation)' in (C/'Features/Pages/IDJMusicSourcesSettingsView.swift').read_text() and
       'CodaAudioFileImporter(presenting: $importingLocalAudio)' in (C/'Features/Pages/LibraryView.swift').read_text())
 check('Coda recommendation context menu returns to Reading without overlap',
       'readingAction(app)' in coda_ui and 'reading.tap()' in coda_ui and

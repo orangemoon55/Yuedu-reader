@@ -67,7 +67,6 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
     let onSelectFolder: (HomeFolder, [HomeSource]) -> Void
     @ViewBuilder let sourceMenu: (HomeSource) -> SourceMenu
     @ViewBuilder let folderMenu: (HomeFolder, [HomeSource]) -> FolderMenu
-    @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var activeToken: String {
@@ -84,16 +83,32 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
         return entries.first?.token ?? ""
     }
 
+    private func siteTitle(_ title: String, selected: Bool) -> some View {
+        Text(title)
+            .font(.system(size: selected ? 19 : 17, weight: selected ? .bold : .medium))
+            .foregroundStyle(selected ? STVTheme.text : STVTheme.secondary)
+            .lineLimit(1).fixedSize(horizontal: true, vertical: true)
+            .frame(height: 44)
+            .overlay(alignment: .bottom) {
+                if selected { Capsule().fill(STVTheme.accent).frame(width: 20, height: 3).padding(.bottom, 3) }
+            }
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .bottom, spacing: 20) {
+                    if entries.isEmpty {
+                        Text("暂无可用站点，请在频道中管理").font(.subheadline)
+                            .foregroundStyle(STVTheme.secondary).lineLimit(1).fixedSize()
+                            .frame(height: 44).accessibilityIdentifier("home.channels.empty")
+                    }
                     ForEach(entries) { entry in
                         let on = entry.token == activeToken
                         switch entry {
                         case .source(let s):
                             Button { onSelectSource(s) } label: {
-                                UnderlineTabLabel(title: s.label, on: on, ink: STVTheme.text, inkOff: STVTheme.secondary, ns: ns)
+                                siteTitle(s.label, selected: on)
                                     .frame(height: 44, alignment: .center)
                                     .contentShape(Rectangle())
                             }
@@ -110,7 +125,7 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                                     Image(systemName: HomeTopEntry.sfSymbol(for: f.icon, locked: lockedNow))
                                         .font(.system(size: on ? 14 : 12.5, weight: .semibold))
                                         .foregroundStyle(on ? STVTheme.accent : STVTheme.secondary)
-                                    UnderlineTabLabel(title: f.name, on: on, ink: STVTheme.text, inkOff: STVTheme.secondary, ns: ns)
+                                    siteTitle(f.name, selected: on)
                                     Text(lockedNow ? "锁" : "\(members.count)")
                                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                         .foregroundStyle(on ? STVTheme.onAccent : STVTheme.secondary)
@@ -135,8 +150,6 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                 .animation(DS.motion(DS.select, reduce: reduceMotion), value: entries)
             }
             .accessibilityIdentifier("home.channels")
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.93),
-                                         .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             .compatOnChange(of: activeToken) { tok in
                 guard !tok.isEmpty else { return }
                 withAnimation(DS.motion(DS.select, reduce: reduceMotion)) { proxy.scrollTo(tok, anchor: .center) }
