@@ -34,7 +34,13 @@ struct LibraryView: View {
         }
         .textCase(nil)
         .modifier(CodaAudioFileImporter(presenting: $importingLocalAudio))
+        #if os(iOS)
+        .background(MusicPaper())
+        .navigationTitle("我的")
+        .navigationBarTitleDisplayMode(.inline)
+        #else
         .appRootNavigationTitle(String(localized: "我的"))
+        #endif
         .panelRefresh(key: "ios-library:\(account.sessionRevision):\(account.libraryRevision):\(SidebarResources.playbackRevision)") { force in
             guard account.provider.supports(.profileStatistics), let uid = account.authenticatedAccountID else {
                 profileDetail.reset()

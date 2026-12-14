@@ -67,7 +67,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "aa723f2c59a710c545c1ae0057bacacc8b97ec5f80f15e70a90f529ba9a40627"
+      "sha256": "4292f67978bd1551d008dac5046428055348024bbe294a9df2175e3efb0bcada"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -301,11 +301,11 @@
       "sha256": "ceeec3e62ca4cedd7c233aefb95e1be56c10a1467ab21c1f32f403aac106808d"
     },
     "Modules/Features/Music/MediaHubRootView.swift": {
-      "bytes": 3380,
+      "bytes": 4116,
       "category": "integration",
       "mode": 420,
       "reason": "Existing navigation owner remains unchanged; approved all-category context-menu amendment 2026-12-09",
-      "sha256": "1f270bb7ec0a4e89945013dac16e6d62c7c49ec6d6b3fea7ce6f19f9f50e6295"
+      "sha256": "0bb2e16d4045a7d7786f92f1f4dc17cf056f85f453c4e590e92971de12133aa4"
     },
     "Modules/Features/Reader/Video/KSVideoSurface.swift": {
       "bytes": 1567,
@@ -609,11 +609,11 @@
       "sha256": "8c06d5a9d35f462c540705449471389dce722d7eeee2962e0a8b8f8fbac88e39"
     },
     "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift": {
-      "bytes": 57186,
+      "bytes": 54285,
       "category": "integration",
       "mode": 420,
       "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
-      "sha256": "7a91a2131410fd9b92fe524ce6e7a2261ab45338e667d47b9d1478a1048aa74d"
+      "sha256": "0613656000d97c41059ff595fea11e9650ea468b74e477a9385a797d69123829"
     },
     "Packages/CodaMusic/Sources/Coda/Features/MainWindow.swift": {
       "bytes": 44468,
@@ -651,11 +651,11 @@
       "sha256": "c337c2ea352437d17c762e950c4461c659af9776c676da6c67bcd921492b1419"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift": {
-      "bytes": 29566,
+      "bytes": 29732,
       "category": "required-navigation-fix",
       "mode": 420,
       "reason": "确认过的NavigationLink(value:)本机收藏路径",
-      "sha256": "65d187b3a741faff2f769819964e47ae53a5f198e5a832001429d674eab42776"
+      "sha256": "fd19aedd829dc0d0c7cb272898e27a5282766885e611acd77b317585eac34b44"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift": {
       "bytes": 8499,
@@ -665,11 +665,11 @@
       "sha256": "4bea6af186ece28e6305d86f358196ed282861087b18126dd0a125f513ada339"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SearchView.swift": {
-      "bytes": 44051,
+      "bytes": 44241,
       "category": "integration",
       "mode": 420,
       "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
-      "sha256": "063b3d0f92ef8be2d9a8dd43af8dd464b6e8731a555f9e147645fcbbda3d63c2"
+      "sha256": "037b60a484c37b7edc773e1a8decc37d08bd8bcdbbd58f54e2aac0f7e4d9b6cf"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
       "bytes": 5314,
@@ -845,6 +845,13 @@
       "mode": 420,
       "reason": "Music: cross-provider playback and comments, source-labelled search, discovery and chart UI; preserve Music86.",
       "sha256": "d19f440b7a0399e18d6d18e1c6fa13c3fd2e2a355af7badba21dd8f7ad6d408c"
+    },
+    "Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py": {
+      "bytes": 7501,
+      "category": "test",
+      "mode": 420,
+      "reason": "Focused Build 232 source import, music navigation and MD5 parser regression coverage.",
+      "sha256": "c05569743704fdecada6df7556bf08e7ba4ec354b0dff2d09fe6e241e1b3767a"
     },
     "Packages/CodaMusic/ThirdPartyNotices/README.md": {
       "bytes": 9527,
@@ -3206,11 +3213,11 @@
       "sha256": "dc8a6be5f9cf5ae1adbfc30257080318d41729f0b5d230f5fd5b72af7ab05083"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeComponents.swift": {
-      "bytes": 45153,
+      "bytes": 45417,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "d23fd5f3b1b1ecd7ce3c91547a03fe7c38b52c06aa4b887282054006c88e815b"
+      "sha256": "ab0cea92f0af068ac1313af3f7bfd29f247c3cb30d14a7f5f5522431fa82608c"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeFeedPages.swift": {
       "bytes": 40759,
@@ -3220,18 +3227,18 @@
       "sha256": "2bbe463ebe35c98d7fec5cc8ddb9ff54414f0183bffd57dc9f40112467d48a16"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeModels.swift": {
-      "bytes": 13374,
+      "bytes": 13466,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "bc8630050e22bbd535a684f2e8cd4376c14722577f8874e63225622d8e971a34"
+      "sha256": "9db46f527795e106575be9bfc199d8434f156c8411f45633c485256b8978acc6"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 79541,
+      "bytes": 79595,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "c0b85ae90b3a862736146c7a4d2e536c1f00d3954a750499bc7fc77a45ec337d"
+      "sha256": "00652baaf8bbcc905279c5cf0b978d69243e879f394995b47020197ceff59a0a"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,
@@ -7070,11 +7077,11 @@
       "sha256": "9a77554fa971c577f91ab95f8aa4c9f9715e73e7c0af8dbcc19c3f492c1351a6"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CatPawOpen.swift": {
-      "bytes": 13974,
+      "bytes": 13906,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "608a53b606afeb7602bf3dcbeadf3849efac957eb639cb864ba9dd6049fa3c56"
+      "sha256": "f5ab5d95955087d74dd0a0f3fe19b36577dc610fb6871c91c38e6e1585a59720"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Catalog.swift": {
       "bytes": 63742,
@@ -7329,18 +7336,18 @@
       "sha256": "b8587aed028de3a34fb443f1cf87e65626391b327e508e2c99ce2e5ddffcdedd"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/EmbeddedNodeHost.swift": {
-      "bytes": 22655,
+      "bytes": 23158,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "c974fcc67a825e10de758a564a4b747ba6a85000532fd8c4c1ca21747e474033"
+      "sha256": "36320a5e30d34724af5f04ec19e1a7b2896e1588fe2727fb763dfdde9c0d2f0a"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/EmbeddedPythonHost.swift": {
-      "bytes": 9842,
+      "bytes": 10128,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "f7a02ce46c1e6a72d8f96e742c9197d6cbf3891fe0c7e1178ff6b8e73eb61867"
+      "sha256": "48b1a9ddab5e0baa10e1f61bfa812407eed38c24713bda40409ef07d40273b5c"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Emby.swift": {
       "bytes": 12990,
@@ -7623,11 +7630,11 @@
       "sha256": "6b2c33a20b732dbee1ab66449a59dec0c4437e3da68886caacbf52eca861dad2"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalSourceLibrary.swift": {
-      "bytes": 49554,
+      "bytes": 50518,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "e1623644da94ac3394bd8e74d1e1c2039e055ea04d33315b361a2716b4a16d03"
+      "sha256": "134582a56d5b694a36776d17a7e8732608198f3a196d78fc5cc38ebb3cc648c9"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalSourcePolicy.swift": {
       "bytes": 2595,
@@ -16407,6 +16414,13 @@
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
       "sha256": "872fca61dfb5ee14a81516949be54c547872759ededcbaa8d7faace4bcdfa258"
     },
+    "Tests/iOS-UI/CodaProviderSearchUITests.swift": {
+      "bytes": 11318,
+      "category": "test",
+      "mode": 420,
+      "reason": "Focused Build 232 source import, music navigation and MD5 parser regression coverage.",
+      "sha256": "bdb8df2916fbdae3d813a92ce0dff61a8930eb3184f15451a4f4d5e4021637c9"
+    },
     "Tests/iOS/yuedu appTests/AddedFilmRemovalTests.swift": {
       "bytes": 1327,
       "category": "test",
@@ -16464,11 +16478,11 @@
       "sha256": "5d4f993d0165e8c1adcad2a8bd7a191a7b9f2e83b863e5f67ef1684340171fdb"
     },
     "scripts/build_trollstore_test.sh": {
-      "bytes": 4515,
+      "bytes": 4781,
       "category": "build",
       "mode": 420,
       "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
-      "sha256": "755a05597f84f42f00c65a1573cb48b716b8e8916e07200dfa839cd73082ae72"
+      "sha256": "af1bc22a3a3004050dffe5b5c01d9f3f6a98ed13f94b905d9c673606e4fb5053"
     },
     "scripts/embed-python-runtime.sh": {
       "bytes": 494,
@@ -16652,6 +16666,13 @@
       "reason": "20 portable parser regressions, never native pass evidence",
       "sha256": "28519c0a08547497fa313e0c4d42c9d0b867d0fbcfc129fd5a91341409bfd0fd"
     },
+    "scripts/test_readcc_232.py": {
+      "bytes": 4944,
+      "category": "test",
+      "mode": 420,
+      "reason": "Focused Build 232 source import, music navigation and MD5 parser regression coverage.",
+      "sha256": "0074387020c2c64f8347bbf7e10374d6acea67123cd4a5225e6a0c47cfd3c820"
+    },
     "scripts/test_shaderc_bundle_id.py": {
       "bytes": 7233,
       "category": "test",
@@ -16692,7 +16713,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Byte-exact Node24 compressed Git transport with mandatory verified restoration before any Apple build; original runtime and complete notices retained.",
-      "sha256": "81f2b52ee909fbce263a2097fd697b9d34d527f121523b8c5a92f8f531053129"
+      "sha256": "155dc8b47a7154d15410b23b7e4fa28210bd33410060d7f3e21838a1323acf59"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,

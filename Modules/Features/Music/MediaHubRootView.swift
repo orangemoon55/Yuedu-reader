@@ -19,10 +19,23 @@ struct MediaHubRootView: View {
     private let embedsNavigationStack: Bool
     @Environment(\.rootTabMediaMenuContext) private var mediaMenuContext
 
+    // Film and short drama both link the single ReadccPythonHost broker. Each
+    // validation, request and cancellation needs access to that same interpreter.
+    private static let installFilmPython: Void = {
+        YingxiaFilmLifecycle.installPythonOwnership {
+            guard let framework = Bundle.main.privateFrameworksURL,
+                  let root = Bundle.main.resourceURL else { return false }
+            let files = FileManager.default
+            return files.isReadableFile(atPath: framework.appendingPathComponent("Python.framework/Python").path)
+                && files.isReadableFile(atPath: root.appendingPathComponent("BundledPython/lib/python3.14").path)
+        }
+    }()
+
     init(kind: MediaHubKind, isLibrary: Bool, onClose: @escaping () -> Void,
          onReturnToBookshelf: (() -> Void)? = nil,
          tabBarIconSize: CGFloat = 24, tabBarHidesLabels: Bool = false,
          embedsNavigationStack: Bool = true) {
+        _ = Self.installFilmPython
         self.kind = kind
         _selectedKind = State(initialValue: kind)
         self.isLibrary = isLibrary

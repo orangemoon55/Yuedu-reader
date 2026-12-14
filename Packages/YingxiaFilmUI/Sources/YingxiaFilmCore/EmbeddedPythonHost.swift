@@ -2,9 +2,14 @@
 import Foundation
 import YingxiaApplePython
 
-private func pythonRequest(_ resources: UnsafePointer<CChar>, _ request: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
-    guard let appRoot = Bundle.main.resourcePath, YingxiaFilmRuntimeOwnership.claimPython() else { return nil }
-    return appRoot.withCString { YingxiaFilmPythonRequest(resources, $0, request) }
+private func pythonRequest(_ resources: UnsafePointer<CChar>, _ request: UnsafePointer<CChar>) throws -> UnsafeMutablePointer<CChar> {
+    guard let appRoot = Bundle.main.resourcePath, YingxiaFilmRuntimeOwnership.claimPython() else {
+        throw TVError.unsupported("影视模块无法接入共享 Python 环境，请检查安装包中的 Python.framework 和 BundledPython。")
+    }
+    guard let output = appRoot.withCString({ YingxiaFilmPythonRequest(resources, $0, request) }) else {
+        throw TVError.unsupported("Python 运行组件未返回数据，请检查运行日志。")
+    }
+    return output
 }
 
 /// Python sources on iOS and tvOS. One CPython embedded in the app (`ApplePython.c`) runs the same
@@ -24,17 +29,19 @@ public actor EmbeddedPythonHost {
         let command = "{\"command\":\"cancel\",\"request\":\"\(id)\"}"
         resources.withCString { resources in
             command.withCString { command in
-                if let output = pythonRequest(resources, command) { free(output) }
+                if let output = try? pythonRequest(resources, command) { free(output) }
             }
         }
     }) { resources, json in
         resources.withCString { resources in
             json.withCString { json in
-                guard let output = pythonRequest(resources, json) else {
-                    return .failure(TVError.unsupported("The Python runtime returned no response."))
+                do {
+                    let output = try pythonRequest(resources, json)
+                    defer { free(output) }
+                    return .success(String(cString: output))
+                } catch {
+                    return .failure(error)
                 }
-                defer { free(output) }
-                return .success(String(cString: output))
             }
         }
     }

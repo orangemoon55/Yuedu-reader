@@ -1062,16 +1062,15 @@ public struct IOSMainWindow: View {
     private var iOS26TabView: some View {
         TabView(selection: $selectedTab) {
             Tab("排行", systemImage: "chart.bar.fill", value: .home) {
-                tabStack(.home) { MusicDesk(tab: .home, selection: $selectedTab) }
+                tabStack(.home)
             }
             // A regular tab: the search field lives in the page, not the bar,
             // and the 精选 playlist shelves sit under it.
             Tab("发现", systemImage: "magnifyingglass", value: .search) {
-                tabStack(.search) { MusicDesk(tab: .search, selection: $selectedTab)
-                    .id(searchLifecycle.presentationID(for: MusicAccountManager.shared.searchSessionIdentity)) }
+                tabStack(.search)
             }
             Tab("我的", systemImage: "person.crop.circle", value: .library) {
-                tabStack(.library) { MusicDesk(tab: .library, selection: $selectedTab, showLogin: $showLogin) }
+                tabStack(.library)
             }
         }
     }
@@ -1080,10 +1079,9 @@ public struct IOSMainWindow: View {
     private var customTabInterface: some View {
         ZStack(alignment: .bottom) {
             ZStack {
-                page(.home) { tabStack(.home) { MusicDesk(tab: .home, selection: $selectedTab) } }
-                page(.search) { tabStack(.search) { MusicDesk(tab: .search, selection: $selectedTab)
-                    .id(searchLifecycle.presentationID(for: MusicAccountManager.shared.searchSessionIdentity)) } }
-                page(.library) { tabStack(.library) { MusicDesk(tab: .library, selection: $selectedTab, showLogin: $showLogin) } }
+                page(.home) { tabStack(.home) }
+                page(.search) { tabStack(.search) }
+                page(.library) { tabStack(.library) }
             }
 
             legacyBottomBar
@@ -1128,12 +1126,24 @@ public struct IOSMainWindow: View {
     }
 
     @ViewBuilder
-    private func tabStack<Content: View>(
-        _ tab: IOSTab,
-        @ViewBuilder _ content: () -> Content
-    ) -> some View {
+    private func tabRoot(_ tab: IOSTab) -> some View {
+        switch tab {
+        case .home:
+            ToplistsView(active: selectedTab == .home)
+        case .search:
+            SearchView(query: "", isActive: selectedTab == .search, isPhoneRoot: true)
+                .id(searchLifecycle.presentationID(for: MusicAccountManager.shared.searchSessionIdentity))
+        case .library:
+            LibraryView(showLogin: $showLogin)
+        }
+    }
+
+    private func tabStack(_ tab: IOSTab) -> some View {
         NavigationStack(path: binding(for: tab)) {
-            content().appDestinations()
+            // Pushed pages get their own native bar and Back via DestinationsModifier.
+            tabRoot(tab)
+                .modifier(DestinationsModifier())
+                .toolbar(tab == .library ? .visible : .hidden, for: .navigationBar)
                 .toolbar {
                     if tab != .home, ReadccHostBridge.isEmbedded,
                        CodaEmbeddedUIPolicy.showsReadingToolbarShortcut(embedded: ReadccHostBridge.isEmbedded),
@@ -1244,68 +1254,6 @@ extension View {
 
 #endif
 
-#if os(iOS)
-/// The two roots keep their original, independent NavigationStacks and tab menus.
-private struct MusicDesk: View {
-    let tab: IOSTab
-    @Binding var selection: IOSTab
-    @Environment(\.openDestination) private var open
-    @State private var settings = false
-    @Binding var showLogin: Bool
-
-    init(tab: IOSTab, selection: Binding<IOSTab>, showLogin: Binding<Bool> = .constant(false)) {
-        self.tab = tab
-        _selection = selection
-        _showLogin = showLogin
-    }
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                link("发现", selected: tab == .search) { selection = .search }
-                link("排行", selected: tab == .home) { selection = .home }
-                link("曲藏") { open(.localCollection(.favorites)) }
-                link("曲库", selected: tab == .library) { selection = .library }
-                Spacer(minLength: 0)
-                Button { settings = true } label: {
-                    Image(systemName: "gearshape").font(.system(size: 17, weight: .semibold))
-                        .frame(width: 36, height: 36).background(.primary.opacity(0.06), in: Circle())
-                }.foregroundStyle(.secondary).accessibilityLabel("音乐设置")
-            }.buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 7)
-            if tab == .home {
-                ToplistsView(active: tab == selection)
-            } else if tab == .search {
-                SearchView(query: "", isActive: tab == selection, inDesk: true)
-            } else {
-                LibraryView(showLogin: $showLogin)
-            }
-        }
-        .background(MusicPaper())
-        .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $settings) {
-            NavigationStack {
-                SettingsView().navigationTitle("设置").toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("完成") { settings = false } }
-                }
-            }.environment(\.openDestination, { destination in settings = false; open(destination) })
-        }
-    }
-    private func link(_ name: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(name).font(.system(size: 15, weight: selected ? .bold : .semibold))
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
-                .frame(width: 49, height: 42).contentShape(Rectangle())
-                .overlay {
-                    if selected {
-                        Ellipse().stroke(.primary.opacity(0.68), lineWidth: 1).frame(height: 25).rotationEffect(.degrees(-4))
-                        Capsule().fill(Color(red: 0.35, green: 0.44, blue: 0.08)).frame(width: 27, height: 4)
-                            .rotationEffect(.degrees(-6)).offset(y: 19)
-                    }
-                }
-        }.accessibilityAddTraits(selected ? [.isSelected] : [])
-    }
-}
-#endif
-
 struct MusicPaper: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
@@ -1340,7 +1288,9 @@ struct MusicSourceChips: View {
                         .accessibilityAddTraits(scope == item ? [.isSelected] : [])
                     }
                 }.padding(.horizontal, 16)
-            }.onAppear { proxy.scrollTo(scope.id, anchor: .trailing) }
+            }
+            .onAppear { proxy.scrollTo(scope.id, anchor: .trailing) }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

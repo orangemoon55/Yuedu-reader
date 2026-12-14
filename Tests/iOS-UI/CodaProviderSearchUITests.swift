@@ -19,7 +19,8 @@ final class CodaProviderSearchUITests: XCTestCase {
         let header = element("codaSearch.header", in: app)
         let results = element("codaSearch.resultsScroll", in: app)
         XCTAssertTrue(header.exists)
-        XCTAssertTrue(app.navigationBars["搜索"].exists)
+        XCTAssertFalse(app.navigationBars["搜索"].exists,
+                       "Phone discovery uses the fixed search header, not a second native title")
         XCTAssertFalse(app.buttons["codaSearch.settings"].exists,
                        "Embedded search has no settings-gear entry")
         XCTAssertFalse(app.buttons["codaSearch.book"].exists,

@@ -335,7 +335,8 @@ private struct HomePageInset: ViewModifier {
     /// A cell that is not on screen yet can report a frame of its own coordinate space: only believe plausible ones.
     private var placed: VSpan? { own.flatMap { abs($0.top - header.pagerTop) < 40 ? $0 : nil } }
     private var top: CGFloat {
-        guard let rest = header.rest else { return 114 }
+        // Match the compact header until SpanReader reports its actual bounds.
+        guard let rest = header.rest else { return 8 + 42 + 4 + 44 }
         return max(0, rest.top - (placed?.top ?? header.pagerTop))
     }
     private var bottom: CGFloat {

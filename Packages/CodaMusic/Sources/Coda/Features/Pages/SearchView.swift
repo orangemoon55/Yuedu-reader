@@ -289,7 +289,7 @@ struct SearchView: View {
     @State private var cardSession: UUID?
     @State private var showSettings = false
     @ObservedObject private var musicAccounts = MusicAccountManager.shared
-    let inDesk: Bool
+    private let isPhoneRoot: Bool
     @State private var submission = 0
     @FocusState private var searchFocused: Bool
     @Binding private var focusRequested: Bool
@@ -298,8 +298,8 @@ struct SearchView: View {
 
     private let isActive: Bool
 
-    init(query: String, focusRequested: Binding<Bool> = .constant(false), isActive: Bool = true, inDesk: Bool = false) {
-        self.inDesk = inDesk
+    init(query: String, focusRequested: Binding<Bool> = .constant(false), isActive: Bool = true, isPhoneRoot: Bool = false) {
+        self.isPhoneRoot = isPhoneRoot
         self.isActive = isActive
         _focusRequested = focusRequested
         let cards = SearchViewModel(query: query)
@@ -323,12 +323,21 @@ struct SearchView: View {
         tab == .songs || (isCurrentProviderScope && SearchViewModel.supports(tab, provider: account.provider))
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
+    @ViewBuilder
+    private var searchPage: some View {
+        let page = VStack(spacing: 0) {
             searchHeader
             mixedResults
         }
-        .appRootNavigationTitle(inDesk ? "" : String(localized: "搜索"))
+        if isPhoneRoot {
+            page
+        } else {
+            page.appRootNavigationTitle(String(localized: "搜索"))
+        }
+    }
+
+    var body: some View {
+        searchPage
         .background(MusicPaper())
         .onChange(of: searchText) {
             model.setQuery($0)
@@ -417,7 +426,7 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             HStack(spacing: Theme.Spacing.small) {
                 inlineSearchField
-                if !inDesk, CodaEmbeddedUIPolicy.showsSearchSettingsShortcut(embedded: ReadccHostBridge.isEmbedded) {
+                if !isPhoneRoot, CodaEmbeddedUIPolicy.showsSearchSettingsShortcut(embedded: ReadccHostBridge.isEmbedded) {
                     Button {
                         searchFocused = false
                         showSettings = true

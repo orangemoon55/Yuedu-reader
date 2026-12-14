@@ -141,6 +141,10 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                 guard !tok.isEmpty else { return }
                 withAnimation(DS.motion(DS.select, reduce: reduceMotion)) { proxy.scrollTo(tok, anchor: .center) }
             }
+            .compatOnChange(of: entries.map(\.token)) { _ in
+                // Reordering or hiding a site can move the current tab without changing its token.
+                if !activeToken.isEmpty { proxy.scrollTo(activeToken, anchor: .center) }
+            }
             .onAppear {
                 if !activeToken.isEmpty { proxy.scrollTo(activeToken, anchor: .center) }
             }

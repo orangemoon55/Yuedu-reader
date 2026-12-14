@@ -176,9 +176,9 @@
       "sha256": "ceeec3e62ca4cedd7c233aefb95e1be56c10a1467ab21c1f32f403aac106808d"
     },
     "Modules/Features/Music/MediaHubRootView.swift": {
-      "bytes": 3380,
+      "bytes": 4116,
       "mode": 420,
-      "sha256": "1f270bb7ec0a4e89945013dac16e6d62c7c49ec6d6b3fea7ce6f19f9f50e6295"
+      "sha256": "0bb2e16d4045a7d7786f92f1f4dc17cf056f85f453c4e590e92971de12133aa4"
     },
     "Modules/SharedUI/Adaptive/RootTabMediaMenuItems.swift": {
       "bytes": 2888,
@@ -2401,9 +2401,9 @@
       "sha256": "eb5860502926040daba367afa6f4af9572202d350a96c0ece7ac9614c7439a57"
     },
     "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift": {
-      "bytes": 57186,
+      "bytes": 54285,
       "mode": 420,
-      "sha256": "7a91a2131410fd9b92fe524ce6e7a2261ab45338e667d47b9d1478a1048aa74d"
+      "sha256": "0613656000d97c41059ff595fea11e9650ea468b74e477a9385a797d69123829"
     },
     "Packages/CodaMusic/Sources/Coda/Features/MainWindow.swift": {
       "bytes": 44468,
@@ -2496,9 +2496,9 @@
       "sha256": "ba697f8c0a8b58e8f526f4fd4065479df1e114ef161217f8cff21d674c274cba"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LibraryView.swift": {
-      "bytes": 29566,
+      "bytes": 29732,
       "mode": 420,
-      "sha256": "65d187b3a741faff2f769819964e47ae53a5f198e5a832001429d674eab42776"
+      "sha256": "fd19aedd829dc0d0c7cb272898e27a5282766885e611acd77b317585eac34b44"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/LocalMusicCollections.swift": {
       "bytes": 8499,
@@ -2536,9 +2536,9 @@
       "sha256": "d3eed1eef0cccf742d31c68ab95d16b3988dcfab0883fd120656bef1b5b8de0a"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SearchView.swift": {
-      "bytes": 44051,
+      "bytes": 44241,
       "mode": 420,
-      "sha256": "063b3d0f92ef8be2d9a8dd43af8dd464b6e8731a555f9e147645fcbbda3d63c2"
+      "sha256": "037b60a484c37b7edc773e1a8decc37d08bd8bcdbbd58f54e2aac0f7e4d9b6cf"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
       "bytes": 5314,
@@ -3806,9 +3806,9 @@
       "sha256": "595dc754f7ad3d28e02166619987ff62b0f0b7f177a5e3df940d9fb3a5a131b2"
     },
     "Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py": {
-      "bytes": 5257,
+      "bytes": 7501,
       "mode": 420,
-      "sha256": "d67b63c8d32f44c4fce8893e790805a0cae959a03db5ed720d1ae2639aef3d5b"
+      "sha256": "c05569743704fdecada6df7556bf08e7ba4ec354b0dff2d09fe6e241e1b3767a"
     },
     "Packages/CodaMusic/Tests/PlayerRegression/test_now_playing_poster.py": {
       "bytes": 24045,

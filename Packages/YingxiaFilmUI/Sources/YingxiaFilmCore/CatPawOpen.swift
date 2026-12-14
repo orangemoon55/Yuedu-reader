@@ -20,9 +20,9 @@ public enum CatPawOpen {
     static func bundle(_ data: Data, at url: URL) -> URL? {
         let path = url.path.lowercased()
         if path.hasSuffix(".js.md5") {
-            let checksum = String(decoding: data.prefix(64), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard checksum.count == 32, checksum.allSatisfy(\.isHexDigit) else { return nil }
-            return url.deletingPathExtension()
+            let script = url.deletingPathExtension()
+            guard (try? LocalSourceLibrary.parseMD5(data, name: script.lastPathComponent)) != nil else { return nil }
+            return script
         }
         if path.hasSuffix(".js"), data.range(of: Data("catServerFactory".utf8)) != nil { return url }
         return nil

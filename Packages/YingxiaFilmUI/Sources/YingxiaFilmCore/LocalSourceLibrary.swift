@@ -543,7 +543,20 @@ public actor LocalSourceLibrary {
         #endif
     }
     static func parseMD5(_ data: Data, name: String) throws -> String {
-        let text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\u{FEFF}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard data.count <= 4096 else { throw failure("\(name).md5 文件过大") }
+        var text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.first == "\u{FEFF}" { text.removeFirst() }
+        text = text.trimmingCharacters(in: .whitespaces)
+        guard !text.contains(where: { $0.isNewline }) else { throw failure("\(name).md5 需要单条校验记录") }
+        // Normalize BSD/OpenSSL output to the same digest + filename checks as md5sum.
+        if text.uppercased().hasPrefix("MD5"), let open = text.firstIndex(of: "("),
+           text[..<open].trimmingCharacters(in: .whitespaces).uppercased() == "MD5",
+           let close = text.lastIndex(of: ")"), open < close {
+            let filename = String(text[text.index(after: open)..<close])
+            let suffix = text[text.index(after: close)...].trimmingCharacters(in: .whitespaces)
+            guard suffix.first == "=", !filename.isEmpty else { throw failure("\(name).md5 无效") }
+            text = suffix.dropFirst().trimmingCharacters(in: .whitespaces) + "  " + filename
+        }
         let parts = text.split(maxSplits: 1, whereSeparator: { $0.isWhitespace })
         guard let hash = parts.first, hash.count == 32, hash.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { throw failure("\(name).md5 无效") }
         if parts.count > 1 {

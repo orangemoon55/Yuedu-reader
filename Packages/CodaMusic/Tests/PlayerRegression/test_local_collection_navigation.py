@@ -10,7 +10,30 @@ DETAIL_PATH = BASE / 'Features/Detail/CodaLocalPlaylistDetailView.swift'
 DETAIL = DETAIL_PATH.read_text() if DETAIL_PATH.exists() else ''
 
 
+NAVIGATION = (BASE / 'Features/Navigation.swift').read_text()
+WINDOW = (BASE / 'Features/IOSMainWindow.swift').read_text()
+
+
 class LocalCollectionNavigationSourceTests(unittest.TestCase):
+    def test_phone_root_navigation_is_bottom_only(self):
+        tabs = (BASE / 'Features/GlassTabBar.swift').read_text()
+        search = (BASE / 'Features/Pages/SearchView.swift').read_text()
+        self.assertIn('case home, search, library', tabs)
+        self.assertIn('GlassTabBar(items: IOSTab.barItems, selection: $selectedTab, onReselect: popToRoot)', WINDOW)
+        for tab in ('home', 'search', 'library'):
+            self.assertIn(f'page(.{tab}) {{ tabStack(.{tab}) }}', WINDOW)
+        self.assertNotIn('MusicDesk', WINDOW)
+        self.assertNotIn('曲藏', WINDOW)
+        self.assertNotIn('selection = .', WINDOW)
+        self.assertIn('.toolbar(tab == .library ? .visible : .hidden, for: .navigationBar)', WINDOW)
+        self.assertIn('isPhoneRoot: true', WINDOW)
+        self.assertIn('if isPhoneRoot {\n            page\n', search)
+        self.assertIn('.navigationBarTitleDisplayMode(.inline)', LIBRARY)
+        self.assertIn('.accessibilityIdentifier("codaLibrary.settings")', LIBRARY)
+        self.assertIn('.sheet(isPresented: $showSettings)', LIBRARY)
+        chips = WINDOW.split('struct MusicSourceChips: View {')[1]
+        self.assertIn('.fixedSize(horizontal: false, vertical: true)', chips)
+
     def test_one_stable_root_create_presentation(self):
         self.assertEqual(LIBRARY.count('.sheet(item: $localPresentation)'), 1)
         self.assertIn('@State private var localPresentation: CodaLibraryPresentation?', LIBRARY)
@@ -18,8 +41,14 @@ class LocalCollectionNavigationSourceTests(unittest.TestCase):
         self.assertNotIn('UUID()', DETAIL)
 
     def test_local_entries_have_real_unlogged_destinations(self):
-        self.assertIn('CodaLocalPlaylistDetailView(collection: .favorites, library: localLibrary)', LIBRARY)
-        self.assertIn('CodaLocalPlaylistDetailView(collection: .playlist(playlist.id), library: localLibrary)', LIBRARY)
+        self.assertIn('NavigationLink(value: Destination.localCollection(.favorites))', LIBRARY)
+        self.assertIn('NavigationLink(value: Destination.localCollection(.playlist(playlist.id)))', LIBRARY)
+        self.assertIn('NavigationStack(path: binding(for: tab))', WINDOW)
+        self.assertIn('.modifier(DestinationsModifier())', WINDOW)
+        self.assertIn('case .localCollection(let collection):', NAVIGATION)
+        self.assertIn('CodaLocalPlaylistDetailView(collection: collection)', NAVIGATION)
+        self.assertIn('.navigationBarBackButtonHidden(false)', DETAIL)
+        self.assertIn('.toolbar(.visible, for: .navigationBar)', DETAIL)
         self.assertNotIn('LocalMusicLibrarySection(importingAudio:', LIBRARY)
         self.assertNotIn('AccountStore', DETAIL)
         self.assertNotIn('showLogin', DETAIL)
@@ -51,13 +80,17 @@ class LocalCollectionNavigationSourceTests(unittest.TestCase):
         self.assertIn('$0.identity.provider == first.identity.provider', DETAIL)
         self.assertIn('MusicPlaybackRouting.validateQueue(tracks, startAt: start)', DETAIL)
         self.assertIn('startAt: plan.start', DETAIL)
-        self.assertIn('其他来源或当前不可用条目已略过', DETAIL)
+        self.assertIn('if plan.omittedCount > 0', DETAIL)
+        self.assertIn(r'另有 \(plan.omittedCount) 首不可用或来源不兼容', DETAIL)
+        self.assertIn('else if allowsMixedPublicProviders', DETAIL)
+        self.assertIn('compatibleSongs = songs.filter { $0.deviceReference == nil }', DETAIL)
+        self.assertIn('$0.queueScope == first.queueScope', DETAIL)
         # Only unavailable peers may be omitted. The explicitly selected row
         # still resolves first, propagates its error, and must retain identity.
         self.assertIn('let start = try resolver(first)', DETAIL)
         self.assertIn('guard start.musicIdentity == first.identity else { throw MusicProviderError.missingTrack }', DETAIL)
         self.assertLess(DETAIL.index('let start = try resolver(first)'),
-                        DETAIL.index('sameProvider.compactMap'))
+                        DETAIL.index('compatibleSongs.compactMap'))
         self.assertEqual(DETAIL.count('try?'), 1)
         self.assertIn('return try? resolver(item)', DETAIL)
         self.assertIn('(identity == nil ? songs.first : nil)', DETAIL)
@@ -75,7 +108,9 @@ class LocalCollectionNavigationSourceTests(unittest.TestCase):
 
     def test_real_app_chrome_not_reference_tab_or_player_replacements(self):
         self.assertIn('PlayerClearanceSpacer()', DETAIL)
-        self.assertIn('.playerContentInset()', DETAIL)
+        destinations = NAVIGATION.split('struct DestinationsModifier: ViewModifier')[1]
+        self.assertIn('.playerContentInset()', destinations)
+        self.assertIn('.appNavigationBarBackground()', destinations)
         self.assertNotIn('TabView', DETAIL)
         self.assertNotIn('NowPlayingView(', DETAIL)
         self.assertNotIn('阅读', DETAIL)

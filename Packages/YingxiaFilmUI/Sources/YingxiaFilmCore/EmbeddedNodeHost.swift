@@ -228,8 +228,19 @@ public actor EmbeddedNodeHost {
     }
 
     private func start() async throws -> Control {
-        if let data = try? Data(contentsOf: Self.storageRoot.appendingPathComponent("control.json")), let latest = try? JSONDecoder().decode(Control.self, from: data), latest.error != nil || (latest.ready == true && latest.schema == 1) { return latest }
-        if let control { return try await control.value }
+        // A previous app process may have left either a stopped marker or a
+        // working-looking port. Wait for THIS process's one launch before reading
+        // control.json, even when several imports start at the same time.
+        if let control {
+            let launched = try await control.value
+            if let data = try? Data(contentsOf: Self.storageRoot.appendingPathComponent("control.json")),
+               let latest = try? JSONDecoder().decode(Control.self, from: data),
+               latest.error != nil || (latest.ready == true && latest.schema == 1 && latest.port != nil && latest.token != nil),
+               launched.ready == true {
+                return latest
+            }
+            return launched
+        }
         let task = Task.detached { try await Self.launch() }
         control = task
         return try await task.value
@@ -296,9 +307,11 @@ public actor EmbeddedNodeHost {
         }
         let nodeStart = unsafeBitCast(symbol, to: NodeStart.self)
         let file = storageRoot.appendingPathComponent("control.json")
-        try? FileManager.default.removeItem(at: file)
-        // Node watches this file; it has to exist first.
-        FileManager.default.createFile(atPath: relistenFile.path, contents: nil)
+        // Never accept an old ready/error marker if cleanup fails.
+        if FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.removeItem(at: file)
+        }
+        try Data().write(to: relistenFile, options: .atomic)
         // Node 26 decrypts RSA PKCS#1 v1.5 (瓜子 signs in with it) through OpenSSL's implicit rejection, so it
         // needs no --security-revert, which it would refuse as an unknown CVE.
         let arguments = ["node", main.path, file.path, relistenFile.path]
