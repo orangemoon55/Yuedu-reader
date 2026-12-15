@@ -84,14 +84,54 @@ struct LocalAboutView: View {
                 SettingsGroup {
                     LabeledContent("版本", value: updates.current)
                     LabeledContent("构建", value: String(updates.build))
-                    Text("iOS 16.2 本地维护版").foregroundStyle(.secondary)
+                    Text("ReadCC · 55 R2 · iOS 17+").foregroundStyle(.secondary)
+                        .accessibilityIdentifier("film.about.revision.r2")
                 }
                 SettingsGroup {
                     SettingsLinkRow(symbol: "doc.plaintext", title: "开源许可") { LicensesView() }
                     SettingsLinkRow(symbol: "stethoscope", title: "诊断") { DiagnosticsView() }
+                    LocalLogExportRow()
                     SettingsLinkRow(symbol: "hand.raised", title: "数据与隐私") { LocalDataSettingsView() }
                 }
             }
+        }
+    }
+}
+
+/// Export directly from About even if the live diagnostics list cannot open.
+private struct LocalLogExportRow: View {
+    @State private var exporting = false
+    @State private var file: URL?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                guard !exporting else { return }
+                file = nil
+                failed = false
+                exporting = true
+            } label: {
+                Label(exporting ? "正在导出…" : "直接导出日志", systemImage: "doc.badge.arrow.up")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .disabled(exporting)
+            .accessibilityIdentifier("film.about.export")
+            if let file {
+                ShareLink(item: file) { Label("分享日志", systemImage: "square.and.arrow.up") }
+                Text("分享前请检查日志中的账号、网址等个人信息。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if failed { Text("日志导出失败，请检查可用存储空间后重试。").font(.footnote) }
+        }
+        .task(id: exporting) {
+            guard exporting else { return }
+            let result = try? await Diagnostics.shared.export()
+            guard !Task.isCancelled else { return }
+            file = result
+            failed = result == nil
+            exporting = false
         }
     }
 }

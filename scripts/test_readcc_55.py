@@ -61,6 +61,106 @@ class Presentation(unittest.TestCase):
                 self.assertLessEqual(len(indices), 3)
 
 
+class FilmReentry(unittest.TestCase):
+    def test_film_ui_isolated_from_producer(self):
+        home = (UI / 'DiscoverView.swift').read_text()
+        producer, observer = home.split('/// Catalog browsing is independent', 1)
+        self.assertIn('let producer = Task.detached', producer)
+        self.assertIn('continuation.onTermination', producer)
+        self.assertIn('producer.cancel()', producer)
+        self.assertNotIn('withTaskGroup(', observer)
+        self.assertEqual(observer.count('FilmHomeResults.stream('), 2)
+        self.assertIn('loadGeneration == generation else { break }', observer)
+        self.assertIn('doubanGeneration == generation else { break }', observer)
+        bridge = (UI / 'PlatformCompatibility.swift').read_text().split('// Explicit names')[0]
+        self.assertIn('struct WithPerceptionTracking<Content>', bridge)
+        self.assertIn('var body: Content { content }', bridge)
+        self.assertNotIn('.withValue(', bridge)
+        self.assertNotIn('Perception.WithPerceptionTracking', bridge)
+
+    def test_diagnostics_lifetime(self):
+        screen = (UI / 'SettingsView.swift').read_text().split('struct DiagnosticsView: View')[1].split('private extension LogLevel')[0]
+        self.assertIn('.task(id: refreshID)', screen)
+        self.assertIn('Button { refreshID = UUID() }', screen)
+        self.assertNotIn('Task { await refresh() }', screen)
+        self.assertIn('guard !Task.isCancelled', screen.split('await Diagnostics.shared.snapshot()')[1])
+        about = (UI / 'LocalSettingsView.swift').read_text()
+        self.assertIn('film.about.revision.r2', about)
+        self.assertIn('LocalLogExportRow()', about)
+        export = about.split('private struct LocalLogExportRow: View')[1].split('private struct LocalDataSettingsView')[0]
+        self.assertIn('await Diagnostics.shared.export()', export)
+        self.assertIn('ShareLink(item: file)', export)
+        self.assertNotIn('DiagnosticsView()', export)
+
+    @unittest.skipUnless(shutil.which('swiftc'), 'native Swift toolchain required')
+    def test_production_stream_with_tasklocal_and_cancellation(self):
+        home = (UI / 'DiscoverView.swift').read_text()
+        stream = home[home.index('private enum FilmHomeResults'):home.index('/// Catalog browsing is independent')]
+        harness = r'''
+import Foundation
+PRODUCTION_STREAM
+
+actor Counter {
+    var running = 0
+    var peak = 0
+    var cancelled = 0
+    var gate = false
+    func start() { running += 1; peak = max(peak, running) }
+    func end(_ stopped: Bool) { running -= 1; if stopped { cancelled += 1 } }
+    func unlock() { gate = true }
+}
+@main struct Check {
+    @TaskLocal static var tracking: Bool = false
+    @MainActor static func main() async {
+        let probe = Counter()
+        let results = FilmHomeResults.stream(Array(0..<19), limit: 6) { index in
+            await probe.start()
+            if index == 0 {
+                while !(await probe.gate) && !Task.isCancelled { await Task.yield() }
+            }
+            await probe.end(Task.isCancelled)
+            return index
+        }
+        var received: [Int] = []
+        for await value in results {
+            $tracking.withValue(true) {
+                precondition(tracking)
+                received.append(value)
+            }
+            precondition(!tracking)
+            if received.count == 1 { precondition(value != 0); await probe.unlock() }
+        }
+        let peak = await probe.peak
+        precondition(peak <= 6 && received.sorted() == Array(0..<19))
+        let old = Task { @MainActor in
+            let pages = FilmHomeResults.stream([1, 2, 3], limit: 1) { index in
+                await probe.start()
+                do { try await Task.sleep(for: .seconds(30)) } catch { }
+                await probe.end(Task.isCancelled)
+                return index
+            }
+            for await _ in pages { preconditionFailure("late result") }
+        }
+        while await probe.running == 0 { await Task.yield() }
+        old.cancel()
+        await old.value
+        let fresh = FilmHomeResults.stream([42], limit: 3) { value in value }
+        var next = [Int]()
+        for await value in fresh { next.append(value) }
+        precondition(next == [42])
+        while await probe.cancelled == 0 { await Task.yield() }
+        print("FILM_REENTRY_STREAM_PASS")
+    }
+}
+'''.replace('PRODUCTION_STREAM', stream)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp) / 'check.swift'
+            source.write_text(harness)
+            binary = source.with_suffix('')
+            subprocess.run(['swiftc', '-swift-version', '5', '-parse-as-library', source, '-o', binary], check=True, timeout=120)
+            subprocess.run([binary], check=True, timeout=15)
+
+
 class FoundationFixtures(unittest.TestCase):
     @unittest.skipUnless(shutil.which('swiftc'), 'native Swift toolchain required')
     def test_poster_and_year_boundary(self):

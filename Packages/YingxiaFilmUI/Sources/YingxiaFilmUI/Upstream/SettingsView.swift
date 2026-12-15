@@ -1316,6 +1316,7 @@ struct DiagnosticsView: View {
     @State private var exportURL: URL?
     @State private var exporting = false
     @State private var selected: LogEntry?
+    @State private var refreshID = UUID()
     private var filtered: [LogEntry] {
         entries.reversed().filter {
             (level == "all" || $0.level.rawValue == level) &&
@@ -1358,7 +1359,7 @@ struct DiagnosticsView: View {
             .screenBackdrop()
             .screenTitle(L10n.text("Diagnostic Logs"))
             .sheet(item: $selected) { entry in WithPerceptionTracking { DiagnosticDetail(entry: entry) } }
-            .task {
+            .task(id: refreshID) {
                 await refresh()
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(2)) } catch { break }
@@ -1385,7 +1386,7 @@ struct DiagnosticsView: View {
             Button { live.toggle() } label: {
                 Label(L10n.text(live ? "Pause Logs" : "Resume Logs"), systemImage: live ? "pause.fill" : "play.fill")
             }.controlButton()
-            Button { Task { await refresh() } } label: {
+            Button { refreshID = UUID() } label: {
                 Image(systemName: "arrow.clockwise").frame(width: 16, height: 16).iosTouchTarget()
             }.controlButton().accessibilityLabel(L10n.text("Refresh Logs")).help(L10n.text("Refresh Logs"))
             Menu {
@@ -1520,11 +1521,13 @@ struct DiagnosticsView: View {
             } catch { self.error = error.localizedDescription }
         }
     }
-    private func refresh() async {
+    @MainActor private func refresh() async {
+        guard !Task.isCancelled else { return }
         let snapshot = await Diagnostics.shared.snapshot()
+        guard !Task.isCancelled else { return }
         if entries.last?.id != snapshot.entries.last?.id { entries = snapshot.entries }
-        dropped = snapshot.dropped
-        error = snapshot.fileError
+        if dropped != snapshot.dropped { dropped = snapshot.dropped }
+        if error != snapshot.fileError { error = snapshot.fileError }
     }
 }
 

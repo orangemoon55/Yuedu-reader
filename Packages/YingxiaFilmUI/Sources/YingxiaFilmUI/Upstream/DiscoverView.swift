@@ -13,6 +13,37 @@ enum FilmHomeTrace {
     }
 }
 
+/// A separate task owns the group. SwiftUI may synchronously evaluate a view
+/// from willSet on iOS 17.0, so even MainActor.run inside the group is unsafe.
+/// The consumer publishes each completed response on its own task instead.
+private enum FilmHomeResults {
+    static func stream<Input: Sendable, Output: Sendable>(
+        _ inputs: [Input], limit: Int,
+        fetch: @escaping @Sendable (Input) async -> Output
+    ) -> AsyncStream<Output> {
+        AsyncStream<Output> { continuation in
+            let producer = Task.detached {
+                defer { continuation.finish() }
+                await withTaskGroup(of: Output.self) { group in
+                    var remaining = inputs.makeIterator()
+                    for _ in 0..<min(inputs.count, max(1, limit)) {
+                        guard !Task.isCancelled, let input = remaining.next() else { break }
+                        group.addTask { await fetch(input) }
+                    }
+                    for await output in group {
+                        guard !Task.isCancelled else { group.cancelAll(); break }
+                        if case .terminated = continuation.yield(output) { group.cancelAll(); break }
+                        if let input = remaining.next() {
+                            group.addTask { await fetch(input) }
+                        }
+                    }
+                }
+            }
+            continuation.onTermination = { @Sendable _ in producer.cancel() }
+        }
+    }
+}
+
 /// Catalog browsing is independent of the subscription; opening a title can search the viewer's sources.
 @MainActor @Perceptible private final class DiscoverModel {
     private(set) var pages: [TMDBCatalog.Feed: TMDBCatalog.Page] = [:]
@@ -89,45 +120,45 @@ enum FilmHomeTrace {
             async let metadata = try? TMDBCatalog.collections()
             async let anime = try? TMDBCalendar.week(.anime)
             async let series = try? TMDBCalendar.week(.tv)
-            await withTaskGroup(of: (TMDBCatalog.Feed, TMDBCatalog.Page?).self) { group in
-                for feed in pending {
-                    let reload = refresh || carousel.contains(feed) || (refreshedAt[feed] != nil && expired.contains(feed))
-                    group.addTask { (feed, try? await TMDBCatalog.page(feed, refresh: reload)) }
-                }
-                for await (feed, page) in group {
-                    guard !Task.isCancelled, loadGeneration == generation else { group.cancelAll(); continue }
-                    answered.insert(feed)
-                    if carousel.isSubset(of: answered) { carouselLoading = false }
-                    if let page {
-                        // Fetch time is bookkeeping, not visible content. Publishing an
-                        // identical page needlessly invalidates the entire Home view.
-                        if pages[feed]?.items != page.items || pages[feed]?.page != page.page || pages[feed]?.totalPages != page.totalPages {
-                            pages[feed] = page
-                        }
-                        received[feed] = page; refreshedAt[feed] = page.fetchedAt ?? now; failures.remove(feed)
-                        if feed == .featured {
-                            let snapshot = Self.carouselItems(page)
-                            if !snapshot.isEmpty {
-                                if featured != snapshot { featured = snapshot }
-                                featuredSource = .featured
-                            }
+            let requests = pending.map { feed in
+                (feed, refresh || carousel.contains(feed) || (refreshedAt[feed] != nil && expired.contains(feed)))
+            }
+            let updates = FilmHomeResults.stream(requests, limit: 6) { request in
+                (request.0, try? await TMDBCatalog.page(request.0, refresh: request.1))
+            }
+            for await (feed, page) in updates {
+                guard !Task.isCancelled, loadGeneration == generation else { break }
+                answered.insert(feed)
+                if carousel.isSubset(of: answered) { carouselLoading = false }
+                if let page {
+                    // A fetch timestamp alone should not invalidate the entire view.
+                    if pages[feed]?.items != page.items || pages[feed]?.page != page.page || pages[feed]?.totalPages != page.totalPages {
+                        pages[feed] = page
+                    }
+                    received[feed] = page
+                    refreshedAt[feed] = page.fetchedAt ?? now
+                    failures.remove(feed)
+                    if feed == .featured {
+                        let snapshot = Self.carouselItems(page)
+                        if !snapshot.isEmpty {
+                            if featured != snapshot { featured = snapshot }
+                            featuredSource = .featured
                         }
                     }
-                    else if feed != .featured { failures.insert(feed) }
-                    if answered.contains(.featured), received[.featured]?.items.contains(where: { $0.poster != nil }) != true,
-                       !pending.contains(.trending) || answered.contains(.trending),
-                       featured.isEmpty || featuredSource == .trending {
-                        // Commit the fallback when both hero feeds have answered. Slow unrelated shelves
-                        // must not leave an otherwise usable homepage blank.
-                        if let fallback = received[.trending] ?? pages[.trending] {
-                            let snapshot = Self.carouselItems(fallback)
-                            guard !snapshot.isEmpty else { continue }
-                            if featured != snapshot { featured = snapshot }
-                            featuredSource = .trending
-                        }
+                } else if feed != .featured { failures.insert(feed) }
+                if answered.contains(.featured), received[.featured]?.items.contains(where: { $0.poster != nil }) != true,
+                   !pending.contains(.trending) || answered.contains(.trending),
+                   featured.isEmpty || featuredSource == .trending {
+                    // Resolve the fallback independently of slow unrelated shelves.
+                    if let fallback = received[.trending] ?? pages[.trending] {
+                        let snapshot = Self.carouselItems(fallback)
+                        guard !snapshot.isEmpty else { continue }
+                        if featured != snapshot { featured = snapshot }
+                        featuredSource = .trending
                     }
                 }
             }
+            guard !Task.isCancelled, loadGeneration == generation else { return }
             let fresh = await metadata
             let weeks = (anime: await anime, series: await series)
             if !Task.isCancelled, loadGeneration == generation {
@@ -171,21 +202,20 @@ enum FilmHomeTrace {
 
     private func fetchDouban(_ pending: [DoubanCatalog.Feed], generation: UUID) async {
         guard !Task.isCancelled, doubanGeneration == generation else { return }
-        await withTaskGroup(of: (DoubanCatalog.Feed, [DoubanCatalog.Item]?).self) { group in
-            for feed in pending {
-                group.addTask {
-                    do { return (feed, try await DoubanCatalog.items(feed)) } catch {
-                        if !Task.isCancelled, !(error is CancellationError) { Diagnostics.shared.record(.warning, "douban", "list=\(feed.rawValue) failed=\(String(reflecting: error))") }
-                        return (feed, nil)
-                    }
+        let updates = FilmHomeResults.stream(pending, limit: 3) { feed -> (DoubanCatalog.Feed, [DoubanCatalog.Item]?) in
+            do { return (feed, try await DoubanCatalog.items(feed)) }
+            catch {
+                if !Task.isCancelled, !(error is CancellationError) {
+                    Diagnostics.shared.record(.warning, "douban", "list=\(feed.rawValue) failed=\(String(reflecting: error))")
                 }
+                return (feed, nil)
             }
-            for await (feed, items) in group {
-                guard !Task.isCancelled, doubanGeneration == generation else { group.cancelAll(); break }
-                if let items, !items.isEmpty, douban[feed] != items {
-                    if feed == .movies { FilmHomeTrace.event("douban.movies.publish") }
-                    douban[feed] = items
-                }
+        }
+        for await (feed, items) in updates {
+            guard !Task.isCancelled, doubanGeneration == generation else { break }
+            if let items, !items.isEmpty, douban[feed] != items {
+                if feed == .movies { FilmHomeTrace.event("douban.movies.publish") }
+                douban[feed] = items
             }
         }
     }

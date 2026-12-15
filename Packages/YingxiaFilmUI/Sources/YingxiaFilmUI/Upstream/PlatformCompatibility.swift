@@ -2,6 +2,26 @@ import SwiftUI
 import Perception
 import YingxiaFilmCore
 
+#if os(iOS)
+// ReadCC's deployment target is iOS 17. @Perceptible models already use
+// native Observation here. The debug Perception wrapper additionally binds a
+// TaskLocal when SwiftUI evaluates body, which iOS 17.0 can abort on during
+// synchronous invalidation inside a task group. Match its native direct path
+// in both configurations. This local type covers film views and toolbars.
+struct WithPerceptionTracking<Content> {
+    private let content: Content
+    var body: Content { content }
+}
+
+extension WithPerceptionTracking: View where Content: View {
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+}
+
+extension WithPerceptionTracking: ToolbarContent where Content: ToolbarContent {
+    init(@ToolbarContentBuilder content: () -> Content) { self.content = content() }
+}
+#endif
+
 // Explicit names keep these adapters distinct from native overloads. Runtime checks
 // preserve newer rendering while every fallback is available on the iOS 16.2 target.
 extension View {
