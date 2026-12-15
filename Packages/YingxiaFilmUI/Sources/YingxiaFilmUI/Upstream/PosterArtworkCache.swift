@@ -18,7 +18,13 @@ private final class PosterMemory: @unchecked Sendable {
     private let lock = NSLock()
     private let cache = NSCache<NSString, PosterBitmap>()
     private var revision = MediaCache.shared.revision
-    private init() { cache.countLimit = 96; cache.totalCostLimit = 48 * 1024 * 1024 }
+    private init() {
+        #if os(iOS)
+        cache.countLimit = 72; cache.totalCostLimit = 32 * 1024 * 1024
+        #else
+        cache.countLimit = 96; cache.totalCostLimit = 48 * 1024 * 1024
+        #endif
+    }
 
     func image(for resource: PosterResource) -> PosterBitmap? {
         return lock.withLock {
@@ -48,7 +54,13 @@ actor PosterLoader {
     private var pending: [PosterResource: Pending] = [:]
     private var queued: [(resource: PosterResource, id: UUID)] = []
     private var running = 0
+    #if os(iOS)
+    private let concurrentLimit = 3
+    private static let maxPixels = 576
+    #else
     private let concurrentLimit = 6
+    private static let maxPixels = 720
+    #endif
     private var revision = MediaCache.shared.revision
 
     nonisolated static func cached(_ resource: PosterResource) -> PosterBitmap? {
@@ -140,10 +152,11 @@ actor PosterLoader {
         try Task.checkCancellation()
         guard revision == disk.revision else { throw CancellationError() }
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0,
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 720,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
                 kCGImageSourceShouldCacheImmediately: true
               ] as CFDictionary) else {
             throw NSError(domain: "PosterLoader", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid poster image"])

@@ -409,9 +409,10 @@ import YingxiaFilmCore
         defer { importing = false }
         var rebuilt = false
         for entry in owned {
-            restoredLocalSources.insert(entry.address)
+            if Task.isCancelled { break }
             if let copy = documents[entry.address],
                await LocalSourceLibrary.shared.canReuseBundle(copy, address: entry.address) {
+                restoredLocalSources.insert(entry.address)
                 // Store.init has already merged this exact copy. The first real
                 // source request starts its worker through EmbeddedNodeHost.request.
                 FilmHomeTrace.event("bundle.cache.hit")
@@ -420,18 +421,21 @@ import YingxiaFilmCore
             FilmHomeTrace.event("local.restore.begin")
             do {
                 let value = try await LocalSourceLibrary.shared.storedSubscription(address: entry.address, http: http)
+                try Task.checkCancellation()
                 if subscriptions.contains(where: { $0.address == entry.address && $0.enabled }) {
                     keep(value, for: entry)
+                    restoredLocalSources.insert(entry.address)
                     rebuilt = true
                 }
                 FilmHomeTrace.event("local.restore.end")
             } catch {
+                if Task.isCancelled { break }
                 subscriptionErrors[entry.address] = error.localizedDescription
                 FilmHomeTrace.event("local.restore.failed")
             }
         }
         if rebuilt { rebuildSubscription() }
-        if !missing.isEmpty { await fetch(missing) }
+        if !Task.isCancelled && !missing.isEmpty { await fetch(missing) }
     }
     func managedSubscriptions(in group: LocalSourceGroup) -> [SubscriptionEntry] {
         subscriptions.filter { (localSourceGroups[$0.address] ?? .subscription) == group }

@@ -3,7 +3,7 @@
 import hashlib,json,pathlib,re,stat,subprocess,sys,os,importlib.util
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BASE='28d590a6813d2df7f8cc78389ec9f5e710349381'
-MUSIC_CURRENT_SHA='399f115f12628fbf6a1fade0851e6c312b3b09a4a177332092480717a1f777e5'
+MUSIC_CURRENT_SHA='ef4209ee078187952ee398dc107d6d58fea3ecba9acdb389964cdbd54d108adb'
 HISTORICAL={'MUSIC86_ORIGINAL.json':'c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2','MUSIC86.json':'f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06','MUSIC86_AMENDMENT.json':'f807746b5083e944ab764f0d0ad780fe6da52cae1b94af21279d1d109d04eb68','PREREQUISITES17.json':'84467022cc467730c4abb0dcefb604977497f02e705f4fd32f53cb0107bc3e7d'}
 def need(b,s):
  if not b:raise ValueError(s)
@@ -60,11 +60,11 @@ def main():
   need(record(n)==e,'approved music/UI/lease/routing drift: '+n)
   if n in paths:need(all(paths[n][k]==e[k] for k in ('sha256','bytes','mode')),'manifest music digest drift')
  for n,e in exceptions.items():need(e.get('original')==original[n] and e.get('current')==current[n] and e.get('reason'),'music exception provenance')
- build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='fixes/readcc-54' and build.get('version')=='1.0.2' and build.get('build')=='54','fixed build identity')
- project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'54'},'project build drift')
- need(set(re.findall(r'MARKETING_VERSION\s*=\s*([^;]+);',project))=={'1.0.2'},'project marketing version drift')
+ build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='fixes/readcc-55' and build.get('version')=='1.0.3' and build.get('build')=='55','fixed build identity')
+ project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'55'},'project build drift')
+ need(set(re.findall(r'MARKETING_VERSION\s*=\s*([^;]+);',project))=={'1.0.3'},'project marketing version drift')
  config=native('xcconfig/Yuedu-reader_version.xcconfig').read_text().splitlines()
- need('MARKETING_VERSION = 1.0.2' in config and 'CURRENT_PROJECT_VERSION = 54' in config,'base version drift')
+ need('MARKETING_VERSION = 1.0.3' in config and 'CURRENT_PROJECT_VERSION = 55' in config,'base version drift')
  env=dict(__import__('os').environ,GIT_OPTIONAL_LOCKS='0',GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0')
  def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args],env=env).decode().split('\0')
  changed={n for n in git('diff','--name-only','-z',BASE,'--')+git('ls-files','--others','--exclude-standard','-z') if n}

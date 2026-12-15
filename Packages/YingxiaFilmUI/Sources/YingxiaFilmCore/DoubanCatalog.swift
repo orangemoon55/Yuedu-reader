@@ -51,7 +51,8 @@ public enum DoubanCatalog {
             let address = (pic?["large"] as? String) ?? (pic?["normal"] as? String) ?? (cover?["url"] as? String)
             let score = ((row["rating"] as? [String: Any])?["value"] as? NSNumber)?.doubleValue
             let year = (row["year"] as? String).flatMap { Int($0) } ?? (row["year"] as? NSNumber)?.intValue
-            return Item(id: id, title: title, year: year, rating: score.flatMap { $0 > 0 ? $0 : nil },
+            return Item(id: id, title: title, year: year.flatMap { (1800...2200).contains($0) ? $0 : nil },
+                        rating: score.flatMap { $0.isFinite && $0 > 0 && $0 <= 10 ? $0 : nil },
                         cover: address.flatMap { URL(string: $0) }, mediaType: kind == "movie" ? .movie : .tv,
                         subtitle: row["card_subtitle"] as? String ?? "")
         }
@@ -69,6 +70,13 @@ public enum DoubanCatalog {
 
     /// The TMDB title for a Douban one: the same kind, then the same name, with a year at most one apart. A later
     /// season of a series keeps the series' first year on TMDB, so its year isn't compared. nil rather than a guess.
+    /// Public feeds may supply any Int, including Int.min. Check the difference
+    /// without trapping on overflow in either subtraction or abs().
+    static func nearbyYears(_ lhs: Int, _ rhs: Int) -> Bool {
+        let (delta, overflow) = lhs.subtractingReportingOverflow(rhs)
+        return !overflow && (-1...1).contains(delta)
+    }
+
     public static func match(_ item: Item, in results: [TMDBMatch.SearchResult]) -> TMDBMatch.SearchResult? {
         let name = searchTitle(item)
         let season = name != item.title
@@ -76,7 +84,7 @@ public enum DoubanCatalog {
         let kind = results.filter { $0.mediaType == item.mediaType }
         func yearFits(_ result: TMDBMatch.SearchResult) -> Bool {
             guard !season, let year = item.year, let other = result.year else { return true }
-            return abs(year - other) <= 1
+            return nearbyYears(year, other)
         }
         let named = kind.filter { CatalogDanmakuMatcher.normalized($0.name) == key || $0.originalName.map(CatalogDanmakuMatcher.normalized) == key }
         if let exact = named.first(where: yearFits) { return exact }

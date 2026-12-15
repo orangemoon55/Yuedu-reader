@@ -1445,12 +1445,19 @@ struct SiteView: View {
         }
         if browser.busy {
             LoadingCard { .source(site, origin: origin, title: L10n.text("Loading source content…")) }
+            if browser.waitingForCatalog {
+                Text("站点响应较慢，可继续等待或切换站点。")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("site.catalog.slow")
+            }
         }
         if initialLoading { PosterSkeletonGrid().loadingFocus { dismiss() } }
         if let error = browser.error {
+            let brief = String(error.prefix(180).prefix { !$0.isNewline })
             ErrorStateCard(
                 title: L10n.text("Unable to load this source"),
-                message: L10n.text("Try again, or choose another source to keep watching."),
+                message: site.isCatPawOpen && browser.query.isEmpty && brief.contains("猫源")
+                    ? brief : L10n.text("Try again, or choose another source to keep watching."),
                 details: error,
                 retry: { startRequest { await browser.load(browser.request, client: client) } },
                 goBack: { dismiss() },
@@ -1534,7 +1541,7 @@ struct SiteView: View {
                         WithPerceptionTracking {
                             Chip(title: item.name, selected: browser.query.isEmpty && browser.category == item.id) {
                                 query = ""
-                                let filters = browser.openingFilters(for: item)
+                                let filters = browser.openingFilters(for: item, catPawOpen: site.isCatPawOpen)
                                 startRequest { await browser.load(.list(category: item.id, query: "", page: 1, filters: filters), client: client) }
                             }
                         }

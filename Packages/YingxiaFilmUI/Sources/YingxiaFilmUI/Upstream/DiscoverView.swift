@@ -26,7 +26,8 @@ enum FilmHomeTrace {
     private var refreshedAt: [TMDBCatalog.Feed: Date] = [:]
     /// Douban's hot lists, only fetched while their section is shown. A list that fails is just left out.
     private(set) var douban: [DoubanCatalog.Feed: [DoubanCatalog.Item]] = [:]
-    private var doubanLoading = false
+    @PerceptionIgnored private var doubanGeneration = UUID()
+    @PerceptionIgnored private var doubanTask: Task<Void, Never>?
     private var loadGeneration = UUID()
     private var loadTask: Task<Void, Never>?
     private var carouselLoading = false
@@ -143,21 +144,44 @@ enum FilmHomeTrace {
         if loadGeneration == generation { loadTask = nil }
     }
 
+    func cancelCatalog() {
+        loadTask?.cancel()
+        cancelDouban()
+    }
+
+    func cancelDouban() {
+        doubanTask?.cancel()
+        doubanTask = nil
+        doubanGeneration = UUID()
+    }
+
     func loadDouban(refresh: Bool = false) async {
-        guard !doubanLoading else { return }
-        doubanLoading = true
-        defer { doubanLoading = false }
+        guard !Task.isCancelled else { return }
         let pending = DoubanCatalog.Feed.allCases.filter { refresh || douban[$0] == nil }
+        guard !pending.isEmpty else { return }
+        // A returning page can restart immediately, before the old task has unwound.
+        doubanTask?.cancel()
+        let generation = UUID()
+        doubanGeneration = generation
+        let task = Task { await self.fetchDouban(pending, generation: generation) }
+        doubanTask = task
+        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        if doubanGeneration == generation { doubanTask = nil }
+    }
+
+    private func fetchDouban(_ pending: [DoubanCatalog.Feed], generation: UUID) async {
+        guard !Task.isCancelled, doubanGeneration == generation else { return }
         await withTaskGroup(of: (DoubanCatalog.Feed, [DoubanCatalog.Item]?).self) { group in
             for feed in pending {
                 group.addTask {
                     do { return (feed, try await DoubanCatalog.items(feed)) } catch {
-                        if !(error is CancellationError) { Diagnostics.shared.record(.warning, "douban", "list=\(feed.rawValue) failed=\(String(reflecting: error))") }
+                        if !Task.isCancelled, !(error is CancellationError) { Diagnostics.shared.record(.warning, "douban", "list=\(feed.rawValue) failed=\(String(reflecting: error))") }
                         return (feed, nil)
                     }
                 }
             }
-            for await (feed, items) in group where !Task.isCancelled {
+            for await (feed, items) in group {
+                guard !Task.isCancelled, doubanGeneration == generation else { group.cancelAll(); break }
                 if let items, !items.isEmpty, douban[feed] != items {
                     if feed == .movies { FilmHomeTrace.event("douban.movies.publish") }
                     douban[feed] = items
@@ -204,13 +228,14 @@ struct DiscoverView: View {
         WithPerceptionTracking {
             // Turning Featured Titles off in Edit Layout also drops its backdrop, trailer and colours (#447).
             let heroShown = visible(.hero)
+            let canRefresh = catalogActive
             GeometryReader { proxy in
                 WithPerceptionTracking {
                     let heroHeight = DiscoverLayout.heroHeight(proxy.size.width)
                     ZStack(alignment: .top) {
                         if heroShown {
                             DiscoverHeroBackground(state: heroState, items: featured, width: proxy.size.width, height: heroHeight,
-                                                   active: previewActive)
+                                                   catalogActive: catalogActive, active: previewActive)
                         } else {
                             DiscoverBackdrop(paint: nil, width: proxy.size.width, heroHeight: heroHeight, scrollY: 0, trailer: nil, playsTrailer: false)
                         }
@@ -291,6 +316,7 @@ struct DiscoverView: View {
                         .modifier(DiscoverScrollObserver(offset: Binding(get: { heroState.scrollY }, set: { heroState.scrollY = $0 })))
                         .scrollIndicators(.hidden)
                         .refreshable {
+                            guard canRefresh, !Task.isCancelled else { return }
                             if doubanShown {
                                 async let douban: Void = model.loadDouban(refresh: true)
                                 await model.load(refresh: true)
@@ -366,13 +392,19 @@ struct DiscoverView: View {
             .ignoresSafeArea(edges: heroShown ? .top : [])
             #endif
             .onAppear { onScreen = true }
-            .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
-                Task { await model.load(refresh: true) }
+            .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed).receive(on: DispatchQueue.main)) { _ in
+                if catalogActive { Task { await model.load(refresh: true) } }
             }
-            .onDisappear { onScreen = false }
-            .task(id: model.featured) { _ = heroState.prepare(model.featured) }
-            .task(id: catalogActive) { if catalogActive { await model.load() } }
-            .task(id: doubanShown) { if doubanShown { await model.loadDouban() } }
+            .onDisappear { onScreen = false; suspendHome() }
+            .task(id: model.featured) { if !Task.isCancelled { _ = heroState.prepare(model.featured) } }
+            .task(id: catalogActive) {
+                guard !Task.isCancelled else { return }
+                if catalogActive { await model.load() } else { suspendHome() }
+            }
+            .task(id: catalogActive && doubanShown) {
+                guard !Task.isCancelled else { return }
+                if catalogActive && doubanShown { await model.loadDouban() } else { model.cancelDouban() }
+            }
             .sheet(isPresented: $editing) {
                 WithPerceptionTracking {
                     NavigationStack {
@@ -394,6 +426,11 @@ struct DiscoverView: View {
                 }
             }
         }
+    }
+
+    private func suspendHome() {
+        model.cancelCatalog()
+        heroState.suspend()
     }
 
     private var previewActive: Bool {
@@ -894,8 +931,82 @@ struct DiscoverView: View {
     }
 
     func setDragging(_ dragging: Bool) {
+        guard self.dragging != dragging else { return }
         self.dragging = dragging
         if !dragging, let pendingItems { _ = prepare(pendingItems) }
+    }
+
+    struct Window: Equatable {
+        let generation: UUID
+        let selection: String
+    }
+
+    var window: Window? {
+        guard let key = id ?? firstKey else { return nil }
+        return Window(generation: generation, selection: key)
+    }
+
+    func suspend() {
+        setDragging(false)
+        let selected = id ?? firstKey
+        if paints.count > 1 { paints = paints.filter { $0.key == selected } }
+    }
+
+    // Keep only the selected page and its direct neighbours. The selected image
+    // starts immediately and need not wait for either metadata or adjacent covers.
+    func warm(_ request: Window) async {
+        guard !Task.isCancelled, window == request,
+              let index = items.firstIndex(where: { $0.key == request.selection }) else { return }
+        let selected = items[index]
+        let neighbours = [index + 1, index - 1].compactMap { items.indices.contains($0) ? items[$0] : nil }
+        let keep = Set([selected.key] + neighbours.map(\.key))
+        if !paints.keys.allSatisfy(keep.contains) { paints = paints.filter { keep.contains($0.key) } }
+        async let primary: Void = warmItem(selected, request: request)
+        for neighbour in neighbours {
+            guard !Task.isCancelled, window == request else { break }
+            await warmItem(neighbour, request: request)
+        }
+        await primary
+    }
+
+    private func metadata(for item: TMDBCatalog.Item) async -> TMDBMatch.Details? {
+        if let cached = details[item.key] { return cached }
+        guard !Task.isCancelled,
+              let response = try? await TMDBMatch.details(item.mediaType, id: item.id, season: nil),
+              response.id == item.id, response.mediaType == item.mediaType else { return nil }
+        return response
+    }
+
+    private func warmItem(_ item: TMDBCatalog.Item, request: Window) async {
+        guard !Task.isCancelled, window == request else { return }
+        if paints[item.key] != nil, details[item.key] != nil { return }
+        #if os(tvOS)
+        let fallback = item.backdrop ?? item.poster
+        #else
+        let fallback = item.poster
+        #endif
+        async let response = metadata(for: item)
+        let showEarly = item.key == request.selection && paints[item.key] == nil && details[item.key] == nil
+        if showEarly, let fallback, let cover = await DiscoverPainter.shared.paint(fallback) {
+            guard !Task.isCancelled, window == request else { return }
+            paints[item.key] = cover
+        }
+        let info = await response
+        guard !Task.isCancelled, window == request else { return }
+        #if os(tvOS)
+        let preferred = info?.backdrop
+        #else
+        let preferred = info?.heroPoster
+        #endif
+        var paint: DiscoverPaint?
+        if let preferred, preferred != fallback { paint = await DiscoverPainter.shared.paint(preferred) }
+        guard !Task.isCancelled, window == request else { return }
+        if paint == nil, paints[item.key] == nil, !showEarly, let fallback {
+            paint = await DiscoverPainter.shared.paint(fallback)
+        }
+        guard !Task.isCancelled, window == request else { return }
+        if item.key == firstKey { FilmHomeTrace.event("hero.first.receive") }
+        receive(info, paint: paint, for: item, generation: request.generation)
     }
 
     func receive(_ details: TMDBMatch.Details?, paint: DiscoverPaint?, for item: TMDBCatalog.Item, generation: UUID) {
@@ -927,11 +1038,14 @@ private struct DiscoverHeroBackground: View {
     let items: [TMDBCatalog.Item]
     let width: CGFloat
     let height: CGFloat
+    let catalogActive: Bool
     let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         WithPerceptionTracking {
-            Group {
+            let request = catalogActive ? state.window : nil
+            // Keep the task on a stable container as drag and idle layers swap.
+            ZStack(alignment: .top) {
                 if state.dragging, state.pageProgress.isFinite, !items.isEmpty {
                     let position = min(max(state.pageProgress, 0), CGFloat(items.count - 1))
                     let first = Int(position.rounded(.down))
@@ -953,36 +1067,9 @@ private struct DiscoverHeroBackground: View {
                     #endif
                 }
             }
-                .task(id: items) {
-                    let generation = state.generation
-                    // A small bounded warm-up runs outside the main actor. Cache logos and processed
-                    // covers before a swipe so the drag itself performs no image decode or network work.
-                    await withTaskGroup(of: (TMDBCatalog.Item, TMDBMatch.Details?, DiscoverPaint?).self) { group in
-                        var remaining = items.makeIterator()
-                        func enqueue(_ item: TMDBCatalog.Item) {
-                            group.addTask {
-                                let response = try? await TMDBMatch.details(item.mediaType, id: item.id, season: nil)
-                                let details = response.flatMap { $0.id == item.id && $0.mediaType == item.mediaType ? $0 : nil }
-                                #if os(tvOS)
-                                let url = details?.backdrop ?? item.backdrop ?? item.poster
-                                #else
-                                let url = details?.heroPoster ?? item.poster
-                                #endif
-                                let paint = if let url { await DiscoverPainter.shared.paint(url) } else { nil as DiscoverPaint? }
-                                return (item, details, paint)
-                            }
-                        }
-                        for _ in 0..<2 { if let item = remaining.next() { enqueue(item) } }
-                        for await (item, details, paint) in group {
-                            guard !Task.isCancelled else { group.cancelAll(); break }
-                            if item.key == items.first?.key {
-                                FilmHomeTrace.event("hero.first.receive")
-                            }
-                            state.receive(details, paint: paint, for: item, generation: generation)
-                            if let next = remaining.next() { enqueue(next) }
-                        }
-                    }
-                }
+            .task(id: request) {
+                if let request { await state.warm(request) }
+            }
         }
     }
 }

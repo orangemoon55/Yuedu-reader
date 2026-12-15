@@ -313,19 +313,84 @@ async function sendFresh(send, route, body) {
         return send(route, body);
     }
 }
+// Apply these checks only to source catalogs. Login, config, push and playback use
+// different status codes and may legitimately contain their own `data` fields.
+function catalogError(message) {
+    return Object.assign(new Error(message), { code: 'ERR_CAT_CATALOG' });
+}
+function checkCatalogStatus(value) {
+    const flag = item => String(item ?? '').trim().toLowerCase();
+    const error = value.error;
+    const failed = error && typeof error === 'object' ? Object.keys(error).length !== 0
+        : !['', '0', 'false', 'null'].includes(flag(error));
+    const field = ['status', 'code', 'status_code', 'statusCode', 'error_code', 'errno'].find(key => {
+        const status = flag(value[key]);
+        // Several TVBox-style sites use code=1 for a successful list.
+        if (status === '1' && (key === 'code' || key === 'status')) return false;
+        return !['', '0', '200', 'ok', 'success', 'true'].includes(status);
+    });
+    if (!failed && !field && !['false', '0', 'no'].includes(flag(value.success))) return;
+    const code = field && /^-?\d{1,8}$/.test(flag(value[field])) ? `（${flag(value[field])}）` : '';
+    const reason = [value.msg, value.message, error?.message, error].find(v => typeof v === 'string' && v.trim());
+    // Avoid sending raw request URLs, credentials or multiline stacks to the UI.
+    const brief = reason?.split(/[\r\n]/, 1)[0].trim().slice(0, 120);
+    const detail = brief && !/https?:|cookie|token|authorization|password|secret|api[_-]?key/i.test(brief) ? brief : '请稍后重试或切换站点';
+    throw catalogError(`猫源返回错误${code}：${detail}`);
+}
+function catalogResult(text, route) {
+    const invalid = () => catalogError('猫源返回的影片列表格式异常，请重试或切换站点。');
+    const parse = input => {
+        try { return JSON.parse(input); } catch { throw invalid(); }
+    };
+    // One `data` envelope and one JSON-encoded string, in either order. Keep
+    // pagination, classes and filters that may live outside the envelope.
+    let value = parse(text);
+    const quoted = typeof value === 'string';
+    if (quoted) value = parse(value);
+    if (Array.isArray(value)) value = { list: value };
+    if (!value || typeof value !== 'object') throw invalid();
+    checkCatalogStatus(value);
+    if (value.data != null && !Array.isArray(value.list) && !Array.isArray(value.videos)) {
+        const { data, ...outer } = value;
+        const inner = !quoted && typeof data === 'string' ? parse(data) : data;
+        if (!inner || typeof inner !== 'object') throw invalid();
+        if (Array.isArray(inner)) value = { ...outer, list: inner };
+        else {
+            checkCatalogStatus(inner);
+            value = { ...outer, ...inner };
+        }
+    }
+    if (!Array.isArray(value.list) && Array.isArray(value.videos)) {
+        value.list = value.videos;
+        delete value.videos;
+    }
+    if (!Array.isArray(value.class) && Array.isArray(value.type)) value.class = value.type;
+    if (!Array.isArray(value.list) && !Array.isArray(value.dirs) &&
+        !(route === '/home' && Array.isArray(value.class))) throw invalid();
+    value.pagecount ??= value.page_count ?? value.pages;
+    return JSON.stringify(value);
+}
 async function call(instance, params, signal, searchOperation) {
     bindDanmaku(instance.context, params);
     if (params.catDanmakuOwner && params.catDanmakuPending !== '1' && instance.danmakuOwner !== params.catDanmakuOwner) {
         instance.danmakuOwner = params.catDanmakuOwner;
         await instance.update({ danmakuOwner: params.catDanmakuOwner });
     }
+    let catalogDeadline;
     const send = async (route, body) => {
         const headers = 'wd' in params ? { 'x-yingxia-search': '1', 'x-yingxia-search-operation': searchOperation } : {};
         if (params.catDanmakuOwner) headers['x-wincat-play-session'] = params.catDanmakuOwner;
         const init = body === undefined ? { headers } : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) };
+        const maximumBytes = catalogDeadline || 'wd' in params ? 8 * 1024 * 1024 : route === '/config' ? 16 * 1024 * 1024 : Infinity;
+        const requestSignal = signal ? AbortSignal.any([signal, instance.controller.signal]) : instance.controller.signal;
         const ask = () => instance.alive(request(`http://127.0.0.1:${instance.port}${route}`, { ...init,
-            maximumBytes: 'wd' in params ? 8 * 1024 * 1024 : Infinity,
-            signal: signal ? AbortSignal.any([signal, instance.controller.signal]) : instance.controller.signal }));
+            maximumBytes, signal: requestSignal })).catch(error => {
+            if (catalogDeadline?.aborted && requestSignal.reason === catalogDeadline.reason)
+                throw catalogError('猫源目录响应超时，请重试或切换站点。');
+            if ((catalogDeadline || route === '/config') && error.code === 'ERR_RESPONSE_TOO_LARGE')
+                throw catalogError(`猫源返回的数据超过 ${maximumBytes / 1024 / 1024} MB，请切换站点。`);
+            throw error;
+        });
         // A refused connection means iOS took the bundle's socket back while the app was suspended.
         const { status, text } = await ask().catch(async error => {
             if (error.code !== 'ECONNREFUSED') throw error;
@@ -397,6 +462,12 @@ async function call(instance, params, signal, searchOperation) {
     }
     const api = String(params.catPawOpen || '');
     if (!/^\/spider\/[^?#]+$/.test(api)) throw new Error('Invalid CatPawOpen source');
+    // Share the time budget across catalog initialization, a socket retry and
+    // the listing itself. Keep caller cancellation and worker shutdown intact.
+    if (!('pushSupport' in params || 'play' in params || 'ids' in params || 'wd' in params)) {
+        catalogDeadline = AbortSignal.timeout(15_000);
+        signal = signal ? AbortSignal.any([signal, catalogDeadline]) : catalogDeadline;
+    }
     // A site without an init route is ready as it is: the xiaosage.361123.xyz bundle's drive sites (玩偶, 花卷, 原盘…)
     // answer its POST with HTTP 404 "站点或接口不存在" and serve everything else (#446). Keep in step with host.mjs.
     if (!instance.started.has(api)) {
@@ -408,8 +479,12 @@ async function call(instance, params, signal, searchOperation) {
     else if ('play' in params) { route = '/play'; body = pushPlayBody(params); startedPlaying(instance.context, body.flag, body.id, params); }
     else if ('ids' in params) { route = '/detail'; body = { id: params.ids }; }
     else if ('wd' in params) { route = '/search'; body = { wd: params.wd, page: Number(params.pg || 1), quick: params.quick === 'true' }; }
-    else if ('t' in params) { route = '/category'; body = { id: params.t, page: Number(params.pg || 1), filter: true, filters: params.filters ? JSON.parse(params.filters) : {} }; }
-    else { route = '/home'; body = {}; }
+    else if ('t' in params) {
+        const id = params.t, page = Number(params.pg || 1);
+        const filters = params.filters ? JSON.parse(params.filters) : {};
+        route = '/category';
+        body = { id, tid: id, page, pg: page, filter: true, filters, extend: filters };
+    } else { route = '/home'; body = { filter: true }; }
     // A search that finds nothing answers HTTP 404 in some bundles: the 9280.kstore.vip sites (木偶, 虎斑, 蜡笔…) pass on
     // their site's 404 for a search without matches, and a source without search has no route. Sources whose search
     // returns nothing at all (its 少儿 and 体育 sites) answer 200 with an empty body. None of these is a failure.
@@ -426,7 +501,8 @@ async function call(instance, params, signal, searchOperation) {
     // but the server is on loopback.
     const ports = instance.ports.join('|');
     const local = address => address.replace(new RegExp(`http://\\d+\\.\\d+\\.\\d+\\.\\d+:(?:${ports})/`, 'g'), `http://127.0.0.1:${instance.port}/`);
-    const result = local(text), shown = loopbackPage(page && local(page));
+    const answer = route === '/home' || route === '/category' ? catalogResult(text, route) : text;
+    const result = local(answer), shown = loopbackPage(page && local(page));
     if (shown) instance.pageUntil = Date.now() + 120_000;
     if (route === '/play') {
         try {
@@ -523,8 +599,12 @@ const control = http.createServer(async (req, res) => {
             await lease?.release();
         }
     } catch (error) {
-        log(thrownText(error));
-        reply({ error: thrownText(error), errorCode: 'script_error' });
+        if (error?.code === 'ERR_CAT_CATALOG') {
+            reply({ error: error.message, errorCode: 'plugin_message', message: error.message });
+        } else {
+            log(thrownText(error));
+            reply({ error: thrownText(error), errorCode: 'script_error' });
+        }
     } finally { finishSource?.(); }
 });
 function announce() {

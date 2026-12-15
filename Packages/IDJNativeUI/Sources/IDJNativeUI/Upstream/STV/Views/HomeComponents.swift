@@ -84,20 +84,29 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
     }
 
     private func siteTitle(_ title: String, selected: Bool) -> some View {
-        Text(title)
-            .font(.system(size: selected ? 19 : 17, weight: selected ? .bold : .medium))
+        Text(verbatim: title)
+            .font(.system(size: selected ? 23 : 17, weight: selected ? .heavy : .medium))
             .foregroundStyle(selected ? STVTheme.text : STVTheme.secondary)
             .lineLimit(1).fixedSize(horizontal: true, vertical: true)
             .frame(height: 44)
-            .overlay(alignment: .bottom) {
-                if selected { Capsule().fill(STVTheme.accent).frame(width: 20, height: 3).padding(.bottom, 3) }
+            .background {
+                if selected {
+                    YMScribbleCircle().stroke(STVTheme.accent.opacity(0.32), lineWidth: 1.5)
+                        .padding(.horizontal, -9).frame(height: 37).allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if selected {
+                    YMScribbleUnderline().stroke(STVTheme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                        .frame(width: 35, height: 5).padding(.bottom, 1).allowsHitTesting(false)
+                }
             }
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 20) {
+                LazyHStack(alignment: .center, spacing: 22) {
                     if entries.isEmpty {
                         Text("暂无可用站点，请在频道中管理").font(.subheadline)
                             .foregroundStyle(STVTheme.secondary).lineLimit(1).fixedSize()
@@ -149,6 +158,8 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                 .animation(DS.motion(DS.select, reduce: reduceMotion), value: activeToken)
                 .animation(DS.motion(DS.select, reduce: reduceMotion), value: entries)
             }
+            .contentMargins(.vertical, 0, for: .scrollContent)
+            .frame(height: 44)
             .accessibilityIdentifier("home.channels")
             .compatOnChange(of: activeToken) { tok in
                 guard !tok.isEmpty else { return }

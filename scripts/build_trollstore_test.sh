@@ -49,6 +49,7 @@ xcodebuild -version
 # Run the iOS import and music regressions with the selected Xcode toolchain.
 test -x "$(command -v swiftc)"
 python3 -B -m unittest discover -s scripts -p test_readcc_232.py -v
+python3 -B -m unittest discover -s scripts -p test_readcc_55.py -v
 python3 -B Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py
 bash scripts/ensure_metal_toolchain.sh
 # Build actual pinned frameworks and shared CPython before Xcode resolves binary targets.

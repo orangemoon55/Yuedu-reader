@@ -721,6 +721,28 @@ struct HomeView: View {
         .buttonStyle(PressScale(scale: 0.98))
     }
 
+    /// Keep the field and its FocusState mounted while the keyboard resizes the results
+    /// and filtering replaces the lazy rows. Only the results should scroll.
+    private struct ChannelPanelScrollView<Content: View>: View {
+        @Binding var query: String
+        let isDragging: Bool
+        @ViewBuilder var content: Content
+
+        var body: some View {
+            VStack(spacing: 0) {
+                DSTextField("搜索频道、片源或分组…", text: $query, icon: "magnifyingglass", id: "home.channelPanel.search")
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
+
+                ScrollView { content }
+                    .scrollDisabled(isDragging)
+                    .scrollDismissesKeyboard(.never)
+            }
+        }
+    }
+
     private var channelPanel: some View {
         let allItems = HomeSource.allManageable
         let visibleItems = sources
@@ -757,7 +779,7 @@ struct HomeView: View {
         let multiSubBuiltins = visibleItems.filter { $0.subs.count > 1 && matches($0) }
 
         return DSSheet("频道管理", subtitle: "首页显示 \(visibleItems.count) 个 · 已收起 \(hiddenItems.count) 个（搜索均可用）") {
-            ScrollView {
+            ChannelPanelScrollView(query: $channelQuery, isDragging: draggingSourceRow) {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     // 1. 3-Card Health Overview Strip
                     HStack(spacing: 8) {
@@ -799,11 +821,6 @@ struct HomeView: View {
                         label: { $0 ? "顶栏排序 (\(visibleItems.count))" : "频道工作台 (\(allItems.count))" }
                     )
                     .accessibilityIdentifier("home.order.toggle")
-
-                    // 3. Search field
-                    DSTextField("搜索频道、片源或分组…", text: $channelQuery, icon: "magnifyingglass")
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
 
                     if !reorderingSources {
                         // Status filter chips + expand/collapse all
@@ -1292,7 +1309,6 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 28)
             }
-            .scrollDisabled(draggingSourceRow)
             .onAppear {
                 guard !didInitChannelBuckets else { return }
                 didInitChannelBuckets = true
@@ -1310,7 +1326,7 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.channelPanel")
-        .dsSheetChrome([.medium, .large])
+        .dsSheetChrome([.large])
     }
 
     private var onboardingSheet: some View {

@@ -37,10 +37,12 @@ import Perception
     private let usesInitialFilters: Bool
     public init(usesInitialFilters: Bool = true) { self.usesInitialFilters = usesInitialFilters }
 
-    /// Local iOS browsing leaves every filter to the viewer, including a source's explicit `init`.
-    public func openingFilters(for category: Category) -> [String: String] {
-        usesInitialFilters ? CategoryFilter.initialChoices(category.filters) : [:]
+    /// iOS leaves non-Cat sources unfiltered. Cat catalogs can require their
+    /// opening choices even for page 1. Manual reset and pagination pass through.
+    public func openingFilters(for category: Category, catPawOpen: Bool = false) -> [String: String] {
+        (usesInitialFilters || catPawOpen) ? CategoryFilter.initialChoices(category.filters) : [:]
     }
+    public private(set) var waitingForCatalog = false
 
     /// Release this page's work without discarding already displayed content.
     public func cancel() {
@@ -51,10 +53,11 @@ import Perception
         loadingMore = false; moreError = nil
         if busy { loaded = false }
         busy = false
+        waitingForCatalog = false
     }
 
     public func load(_ request: Request, client: CatalogClient) async {
-        await load(request, context: client.reportContext) { request in
+        await load(request, context: client.reportContext, catPawOpen: client.site.isCatPawOpen) { request in
             switch request {
             case .home: return try await client.home()
             case let .list(category, query, page, filters): return try await client.list(category: category, query: query, page: page, filters: filters)
@@ -96,7 +99,8 @@ import Perception
         categories = home.categories
     }
 
-    public func load(_ request: Request, context: String = "-", fetch: @escaping @Sendable (Request) async throws -> CatalogPage) async {
+    public func load(_ request: Request, context: String = "-", catPawOpen: Bool = false,
+                     fetch: @escaping @Sendable (Request) async throws -> CatalogPage) async {
         guard !Task.isCancelled else { return }
         pending?.cancel()
         pendingCategories?.cancel(); pendingCategories = nil
@@ -114,7 +118,22 @@ import Perception
             self.category = category ?? ""; self.query = query; self.page = page; self.filters = filters
         }
         if !refreshing { videos = []; pageCount = 1 }
-        defer { if generation == current { pending = nil; busy = false; if !Task.isCancelled { loaded = true } } }
+        waitingForCatalog = false
+        var waitHint: Task<Void, Never>?
+        if catPawOpen && query.isEmpty && busy {
+            waitHint = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(7)) } catch { return }
+                guard let self, self.generation == current, self.busy, !Task.isCancelled else { return }
+                self.waitingForCatalog = true
+            }
+        }
+        defer {
+            waitHint?.cancel()
+            if generation == current {
+                pending = nil; busy = false; waitingForCatalog = false
+                if !Task.isCancelled { loaded = true }
+            }
+        }
         func perform(_ request: Request) async throws -> CatalogPage {
             let task = Task { try await fetch(request) }
             pending = task
@@ -128,7 +147,7 @@ import Perception
                 if !refreshing || !result.categories.isEmpty { categories = result.categories }
                 if result.videos.isEmpty, let first = categories.first {
                     category = first.id
-                    filters = openingFilters(for: first)
+                    filters = openingFilters(for: first, catPawOpen: catPawOpen)
                     self.request = .list(category: first.id, query: "", page: 1, filters: filters)
                     result = try await perform(self.request)
                 }

@@ -191,9 +191,13 @@ enum FeaturedCatalog {
         }
         let title = searchTitle(entry), season = title != entry.title
         let names = Set(([title] + [entry.originalTitle].compactMap { $0 }).map(normalized))
+        func yearFits(_ result: TMDBMatch.SearchResult) -> Bool {
+            guard !season, let year = entry.year, let other = result.year else { return true }
+            return DoubanCatalog.nearbyYears(year, other)
+        }
         return results.first { result in
             result.mediaType == entry.type && (names.contains(normalized(result.name)) || result.originalName.map { names.contains(normalized($0)) } == true)
-                && (season || entry.year == nil || result.year == nil || abs(entry.year! - result.year!) <= 1)
+                && yearFits(result)
         }
     }
 

@@ -20,52 +20,108 @@ actor DiscoverPainter {
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var cache: [String: DiscoverPaint] = [:]
     private var order: [String] = []
-    private var pending: [String: Task<DiscoverPaint?, Never>] = [:]
+    private struct Pending {
+        let id: UUID
+        let task: Task<DiscoverPaint?, Never>
+        var waiters: Set<UUID>
+    }
+    private var pending: [String: Pending] = [:]
+    #if os(iOS)
+    private let maxPixels = 1152
+    #else
+    private let maxPixels = 1600
+    #endif
 
     /// `headers` for a source's poster; `soft` blurs the whole cover, for a poster standing in for a backdrop (Watch Now's
     /// Up Next), whose sharp half would show its low resolution at the size of the screen.
     func paint(_ source: URL, headers: [String: String] = [:], soft: Bool = false) async -> DiscoverPaint? {
-        let source = TMDBServiceSettings.artworkURL(source)
-        let key = (soft ? "soft|" : "") + source.absoluteString
+        guard !Task.isCancelled else { return nil }
+        // Keep the supplied rendition: forcing all portrait posters to w1280 can
+        // replace a valid address with an unavailable size on an image service.
+        let resource = PosterResource(url: TMDBServiceSettings.artworkURL(source), headers: headers)
+        let key = (soft ? "soft|" : "") + resource.cacheKey
         if let cached = cache[key] { return cached }
-        if let task = pending[key] { return await task.value }
-        // The rails use w500; the full-width cover needs enough pixels for the phone's display.
-        let url = ["images.tmdb.org", "image.tmdb.org"].contains(source.host ?? "")
-            ? URL(string: source.absoluteString.replacingOccurrences(of: "/w500/", with: "/w1280/").replacingOccurrences(of: "/w780/", with: "/w1280/")) ?? source : source
-        let task = Task { await self.render(url, headers: headers, soft: soft) }
-        pending[key] = task
-        let result = await task.value
-        pending[key] = nil
-        if let result {
-            cache[key] = result
-            order.append(key)
-            if order.count > 4 { cache.removeValue(forKey: order.removeFirst()) }
+        let waiter = UUID()
+        let request: Pending
+        if var existing = pending[key] {
+            existing.waiters.insert(waiter)
+            request = existing
+        } else {
+            let task = Task { await self.render(resource.url, headers: resource.headers, soft: soft) }
+            request = Pending(id: UUID(), task: task, waiters: [waiter])
         }
-        return result
+        pending[key] = request
+        let result = await withTaskCancellationHandler {
+            await request.task.value
+        } onCancel: {
+            Task { await self.cancel(key, id: request.id, waiter: waiter) }
+        }
+        if pending[key]?.id == request.id {
+            pending[key] = nil
+            if let result, !request.task.isCancelled {
+                cache[key] = result
+                order.append(key)
+                if order.count > 3 { cache.removeValue(forKey: order.removeFirst()) }
+            }
+        }
+        return Task.isCancelled ? nil : result
+    }
+
+    private func cancel(_ key: String, id: UUID, waiter: UUID) {
+        guard var request = pending[key], request.id == id else { return }
+        request.waiters.remove(waiter)
+        if request.waiters.isEmpty {
+            pending[key] = nil
+            request.task.cancel()
+        } else {
+            pending[key] = request
+        }
     }
 
     private func render(_ url: URL, headers: [String: String], soft: Bool) async -> DiscoverPaint? {
-        var request = URLRequest(url: url)
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
+        guard !Task.isCancelled,
+              let data = try? await TMDBServiceSettings.artworkData(for: url, headers: headers),
+              !Task.isCancelled else { return nil }
+        return autoreleasepool { makePaint(data, soft: soft) }
+    }
+
+    private func makePaint(_ data: Data, soft: Bool) -> DiscoverPaint? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0,
               let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1600,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
                 kCGImageSourceShouldCacheImmediately: true,
-              ] as CFDictionary) else { return nil }
+              ] as CFDictionary), decoded.width > 0, decoded.height > 0, !Task.isCancelled else { return nil }
         let rgb = palette(decoded)
+        let output = composite(decoded, rgb: rgb, soft: soft) ?? decoded
+        guard !Task.isCancelled else { return nil }
+        return DiscoverPaint(image: output, red: rgb.0, green: rgb.1, blue: rgb.2)
+    }
+
+    // A failed filter/render must still leave the user with a usable cover.
+    private func composite(_ decoded: CGImage, rgb: (Double, Double, Double), soft: Bool) -> CGImage? {
         let image = CIImage(cgImage: decoded)
         let rect = image.extent
-        let blurred = image.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: rect.width * (soft ? 0.09 : 0.055)]).cropped(to: rect)
+        guard !rect.isEmpty, !rect.isInfinite, !Task.isCancelled,
+              let blurred = CIFilter(name: "CIGaussianBlur", parameters: [
+                kCIInputImageKey: image.clampedToExtent(), kCIInputRadiusKey: rect.width * (soft ? 0.09 : 0.055)
+              ])?.outputImage?.cropped(to: rect) else { return nil }
         guard let mask = CIFilter(name: "CILinearGradient", parameters: [
             "inputPoint0": CIVector(x: 0, y: rect.height * 0.62),
             "inputPoint1": CIVector(x: 0, y: rect.height * 0.38),
             "inputColor0": CIColor.black, "inputColor1": CIColor.white,
         ])?.outputImage?.cropped(to: rect) else { return nil }
-        let progressive = soft ? blurred : blurred.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: mask])
+        let progressive: CIImage
+        if soft {
+            progressive = blurred
+        } else {
+            guard let blend = CIFilter(name: "CIBlendWithMask", parameters: [
+                kCIInputImageKey: blurred, kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: mask
+            ])?.outputImage else { return nil }
+            progressive = blend
+        }
         let tint = CIColor(red: rgb.0, green: rgb.1, blue: rgb.2)
         guard let fade = CIFilter(name: "CILinearGradient", parameters: [
             "inputPoint0": CIVector(x: 0, y: rect.height * 0.52),
@@ -74,8 +130,8 @@ actor DiscoverPainter {
             "inputColor1": tint,
         ])?.outputImage?.cropped(to: rect) else { return nil }
         let composited = fade.composited(over: progressive)
-        guard let result = context.createCGImage(composited, from: rect) else { return nil }
-        return DiscoverPaint(image: result, red: rgb.0, green: rgb.1, blue: rgb.2)
+        guard !Task.isCancelled else { return nil }
+        return context.createCGImage(composited, from: rect)
     }
 
     private func palette(_ image: CGImage) -> (Double, Double, Double) {
@@ -150,7 +206,7 @@ struct DiscoverBackdrop: View {
             #endif
             .discoverFullBleed()
             .accessibilityHidden(true)
-            .appOnChange(of: trailer?.key) { _, _ in videoReady = false }
+            .appOnChange(of: trailer) { _, _ in videoReady = false }
             .appOnChange(of: playsTrailer) { _, plays in if !plays { videoReady = false } }
             #endif
         }

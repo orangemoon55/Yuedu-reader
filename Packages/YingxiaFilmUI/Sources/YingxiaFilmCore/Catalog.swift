@@ -133,17 +133,30 @@ public struct Video: Identifiable, Hashable, Sendable, Codable {
         var transportHeaders: [String: String] = [:]
         var endpoint = address
         if let address, let pipe = address.lastIndex(of: "|") {
-            var parameters = URLComponents()
-            parameters.percentEncodedQuery = String(address[address.index(after: pipe)...])
-            transportHeaders = Dictionary((parameters.queryItems ?? []).compactMap { item in item.value.map { (item.name, $0) } }, uniquingKeysWith: { _, new in new })
-            if !transportHeaders.isEmpty { endpoint = String(address[..<pipe]) }
+            // The suffix may mix literal spaces and escaped bytes. A raw assignment
+            // to URLComponents.percentEncodedQuery can abort before throwing.
+            let suffix = address[address.index(after: pipe)...]
+            if suffix.contains("=") {
+                endpoint = String(address[..<pipe])
+                for pair in suffix.split(separator: "&").prefix(64) {
+                    let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                    guard parts.count == 2, let key = String(parts[0]).removingPercentEncoding,
+                          let value = String(parts[1]).removingPercentEncoding else { continue }
+                    transportHeaders[key] = value
+                }
+            }
         }
         let artwork = endpoint.flatMap { PosterResource(address: $0, origin: origin) }
         poster = artwork?.url
         var headers = artwork?.headers ?? [:]
         headers.merge(transportHeaders) { _, new in new }
         headers.merge((fields?["headers"] ?? fields?["header"])?.object?.compactMapValues(\.string) ?? [:]) { _, new in new }
-        posterHeaders = headers
+        posterHeaders = headers.filter { key, value in
+            !key.isEmpty && key.utf8.allSatisfy { byte in
+                (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
+                    || "!#$%&'*+-.^_`|~".utf8.contains(byte)
+            } && value.rangeOfCharacter(from: .controlCharacters) == nil
+        }
         remarks = HTMLText.plain(json["vod_remarks"]?.string ?? "")
         synopsis = HTMLText.synopsis(json["vod_content"]?.string ?? "")
         let labels = ["type_name", "vod_class", "vod_tag"].compactMap { json[$0]?.string.map(HTMLText.name) }.filter { !$0.isEmpty }
@@ -328,6 +341,21 @@ public struct CatalogClient: Sendable {
         let started = ContinuousClock.now
         do {
             let json = try await perform(params)
+            try Task.checkCancellation()
+            if site.isCatPawOpen, params["t"] != nil || params.isEmpty || params.keys.allSatisfy({ $0 == "filter" }) {
+                // Empty catalogs are valid. Do not report a successful empty page
+                // if every entry was actually discarded for a missing identifier.
+                let list = json["list"]?.array ?? []
+                let dirs = json["dirs"]?.array ?? []
+                func hasID(_ item: JSONValue) -> Bool {
+                    guard let fields = item.object else { return false }
+                    let id = fields["vod_id"]?.string ?? fields["id"]?.string ?? fields["type_id"]?.string
+                    return id?.isEmpty == false
+                }
+                if (!list.isEmpty || !dirs.isEmpty) && !list.contains(where: hasID) && !dirs.contains(where: hasID) {
+                    throw TVError.unsupported("猫源返回了影片，但没有可用的影片编号。请检查站点或切换来源。")
+                }
+            }
             await SourceHealth.shared.record(site, origin: origin, seconds: started.duration(to: .now).seconds, error: nil)
             return json
         } catch {

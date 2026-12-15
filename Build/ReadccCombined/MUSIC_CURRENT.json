@@ -176,9 +176,9 @@
       "sha256": "ceeec3e62ca4cedd7c233aefb95e1be56c10a1467ab21c1f32f403aac106808d"
     },
     "Modules/Features/Music/MediaHubRootView.swift": {
-      "bytes": 4116,
+      "bytes": 5605,
       "mode": 420,
-      "sha256": "0bb2e16d4045a7d7786f92f1f4dc17cf056f85f453c4e590e92971de12133aa4"
+      "sha256": "b607c80709279e11a7138b05200b4c80b0475f14edb870c792b099180dd31f1d"
     },
     "Modules/SharedUI/Adaptive/RootTabMediaMenuItems.swift": {
       "bytes": 2888,

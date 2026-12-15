@@ -34,19 +34,28 @@ extension EnvironmentValues {
 
     public var body: some View {
         WithPerceptionTracking {
-            RootView()
-                .environment(store).environment(updates).environment(announcements)
+            ZStack {
+                // Store survives the presentation. Select the destination before
+                // constructing its first NavigationStack or starting site tasks.
+                if started { RootView() }
+                else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            }
+            .environment(store).environment(updates).environment(announcements)
                 .defaultAppStorage(YingxiaFilmStorage.defaults)
                 .environment(\.filmCategoryMenu, categoryMenu)
                 .tint(Brand.accent)
                 .task {
-                    guard !started else { return }
-                    started = true
-                    store.section = isLibrary ? .favorites : .home
-                    DownloadsLifecycle.install()
-                    SubtitleTranslationSetup.install()
-                    guard await LocalBackupCoordinator.recover(store) else { return }
+                    if !started {
+                        FilmHomeTrace.event("destination.prepare")
+                        store.section = isLibrary ? .favorites : .home
+                        DownloadsLifecycle.install()
+                        SubtitleTranslationSetup.install()
+                        started = true
+                    }
+                    guard !Task.isCancelled, await LocalBackupCoordinator.recover(store), !Task.isCancelled else { return }
                     await store.restoreSubscription()
+                    guard !Task.isCancelled else { return }
+                    FilmHomeTrace.event("destination.ready")
                     store.subscriptionUpdateForegroundChanged(scenePhase == .active)
                     store.startSubscriptionUpdates()
                     store.cloudSync?.start()
@@ -83,7 +92,11 @@ extension EnvironmentValues {
                         .padding(.leading, 8).padding(.top, 2)
                     }
                 }
-                .onDisappear { store.cancelResume() }
+                .onDisappear {
+                    FilmHomeTrace.event("destination.leave")
+                    store.subscriptionUpdateForegroundChanged(false)
+                    store.cancelResume()
+                }
         }
     }
     private func close() {

@@ -69,18 +69,28 @@ public actor EmbeddedNodeHost {
         guard Self.available else {
             throw TVError.unsupported(L10n.text("This device can't run CatPawOpen sources."))
         }
-        let data = try await PluginDownloads.shared.data(at: bundleURL, http: http)
         try Task.checkCancellation()
-        // Each address keeps its own settings. The host reuses a small pool of idle bundles;
-        // evicted workers restart with the same persisted profile on the next request.
+        // Each address keeps its own settings. An imported bundle already has a
+        // validated, versioned file. Avoid reading its entire script per page.
         let key = LocalSourceLibrary.profileIdentity(at: bundleURL) ?? PluginChecksum.sha256(Data((bundleURL.absoluteString + "\n" + origin.absoluteString).utf8))
         let root = Self.storageRoot
-        let bundle = try LocalSourceLibrary.localFile(at: bundleURL) ?? root.appendingPathComponent("Bundles/" + key + "-" + PluginChecksum.sha256(data) + ".js")
-        try FileManager.default.createDirectory(at: bundle.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if !FileManager.default.fileExists(atPath: bundle.path) { try data.write(to: bundle, options: .atomic) }
+        let bundle: URL
+        if let local = try LocalSourceLibrary.localFile(at: bundleURL) {
+            guard FileManager.default.isReadableFile(atPath: local.path) else { throw TVError.unsupported("本地猫源不可读，请检查来源文件") }
+            bundle = local
+        } else {
+            let data = try await PluginDownloads.shared.data(at: bundleURL, http: http)
+            try Task.checkCancellation()
+            bundle = root.appendingPathComponent("Bundles/" + key + "-" + PluginChecksum.sha256(data) + ".js")
+            try FileManager.default.createDirectory(at: bundle.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: bundle.path) { try data.write(to: bundle, options: .atomic) }
+        }
         var params = params
+        // Only browse/search requests use the source cancellation fence. The
+        // separate playback, configuration and sign-in lifetimes stay unchanged.
+        let browsing = site.isCatPawOpen && (params.isEmpty || params["t"] != nil || params.keys.allSatisfy { $0 == "filter" })
         if let path = site.raw["catPawOpen"]?.string { params["catPawOpen"] = path }
-        let operationID = params["wd"] != nil ? UUID().uuidString : nil
+        let operationID = (browsing || params["wd"] != nil) ? UUID().uuidString : nil
         var input: [String: JSONValue] = [
             "bundle": .string(bundle.path), "api": .string(bundleURL.absoluteString),
             "profile": .string(root.appendingPathComponent("Profiles/" + key).path),

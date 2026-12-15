@@ -633,7 +633,11 @@ struct SearchView: View {
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 4)
+                .frame(height: 31)
             }
+            .contentMargins(.vertical, 0, for: .scrollContent)
+            .frame(height: 31)
+            .accessibilityIdentifier("search.scope.sites")
 
             Button {
                 DS.tick()
@@ -654,8 +658,11 @@ struct SearchView: View {
                 .ymControlSurface(Capsule(style: .continuous), floating: true)
             }
             .buttonStyle(PressScale())
+            .fixedSize(horizontal: true, vertical: true)
             .padding(.trailing, 16)
+            .accessibilityIdentifier("search.scope.picker")
         }
+        .frame(height: 31)
     }
 
     private func scopePill(title: String, icon: String?, active: Bool, action: @escaping () -> Void) -> some View {

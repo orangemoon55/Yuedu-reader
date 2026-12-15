@@ -19,7 +19,15 @@ actor DiscoverTrailerResolver {
 }
 
 @MainActor @Perceptible private final class DiscoverTrailerPlayback {
-    let player = AVQueuePlayer()
+    // SwiftUI can construct a new State initial value on every scroll update.
+    // Only the retained playback instance needs to allocate a queue player.
+    @PerceptionIgnored private(set) lazy var player: AVQueuePlayer = {
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        queue.allowsExternalPlayback = false
+        queue.preventsDisplaySleepDuringVideoPlayback = false
+        return queue
+    }()
     var ready = false
     private var looper: AVPlayerLooper?
     private var observer: Any?
@@ -33,26 +41,35 @@ actor DiscoverTrailerResolver {
     private var generation = 0
     private var attempt = UUID()
 
-    init() {
-        player.isMuted = true
-        player.allowsExternalPlayback = false
-        player.preventsDisplaySleepDuringVideoPlayback = false
-    }
     func load(_ trailer: TMDBMatch.Trailer) async {
+        guard !Task.isCancelled else { return }
         stop()
         retryUsed = false
         generation += 1
         let requestGeneration = generation
         guard let stream = await DiscoverTrailerResolver.shared.resolve(trailer), !Task.isCancelled,
               generation == requestGeneration else { return }
-        install(stream, trailer: trailer, generation: requestGeneration)
+        await install(stream, trailer: trailer, generation: requestGeneration)
     }
-    private func install(_ stream: DiscoverTrailerResolver.Stream, trailer: TMDBMatch.Trailer, generation requestGeneration: Int) {
+    private func install(_ stream: DiscoverTrailerResolver.Stream, trailer: TMDBMatch.Trailer, generation requestGeneration: Int) async {
         attempt = UUID(); let requestAttempt = attempt
         let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": stream.headers])
+        // AVPlayerLooper requires a positive asset duration. Load this off the
+        // synchronous installation path and revalidate ownership after the await.
+        let duration = try? await asset.load(.duration)
+        guard !Task.isCancelled, generation == requestGeneration, attempt == requestAttempt else { return }
+        guard let duration, duration.isIndefinite || (duration.isNumeric && duration.seconds > 0) else {
+            failed(trailer, stream: stream, generation: requestGeneration, attempt: requestAttempt)
+            return
+        }
         let item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = 3
-        looper = AVPlayerLooper(player: player, templateItem: item)
+        if duration.isIndefinite {
+            // A live HLS preview has no finite range to loop.
+            player.replaceCurrentItem(with: item)
+        } else {
+            looper = AVPlayerLooper(player: player, templateItem: item)
+        }
         currentItemObserver = player.observe(\.currentItem, options: [.initial, .new]) { [weak self] player, _ in
             let item = player.currentItem
             Task { @MainActor [weak self] in
@@ -97,7 +114,7 @@ actor DiscoverTrailerResolver {
             let replacement = await DiscoverTrailerResolver.shared.resolve(trailer)
             guard let self, self.generation == requestGeneration, !Task.isCancelled else { return }
             self.clearPlayer(); self.retrying = false
-            if let replacement { self.install(replacement, trailer: trailer, generation: requestGeneration) }
+            if let replacement { await self.install(replacement, trailer: trailer, generation: requestGeneration) }
         }
     }
     func stop() {
