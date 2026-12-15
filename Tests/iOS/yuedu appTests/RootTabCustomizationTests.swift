@@ -130,7 +130,7 @@ struct RootTabCustomizationTests {
 
     @Test("tab icon size is clamped")
     func tabIconSizeIsClamped() {
-        #expect(FloatingRootTabBarLayout.defaultIconSize == 20)
+        #expect(FloatingRootTabBarLayout.defaultIconSize == 27)
         #expect(RootTabIconRenderer.sanitizedIconSize(10) == 20)
         #expect(RootTabIconRenderer.sanitizedIconSize(20) == 20)
         #expect(RootTabIconRenderer.sanitizedIconSize(28) == 28)

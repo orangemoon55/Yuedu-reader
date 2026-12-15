@@ -85,7 +85,9 @@ class FilmReentry(unittest.TestCase):
         self.assertNotIn('Task { await refresh() }', screen)
         self.assertIn('guard !Task.isCancelled', screen.split('await Diagnostics.shared.snapshot()')[1])
         about = (UI / 'LocalSettingsView.swift').read_text()
-        self.assertIn('film.about.revision.r2', about)
+        # The 55 R2 diagnostics/export behavior remains a regression in later builds;
+        # the current build's exact revision is asserted by test_readcc_56.py.
+        self.assertRegex(about, r'\.accessibilityIdentifier\("film\.about\.revision\.[^"\s]+"\)')
         self.assertIn('LocalLogExportRow()', about)
         export = about.split('private struct LocalLogExportRow: View')[1].split('private struct LocalDataSettingsView')[0]
         self.assertIn('await Diagnostics.shared.export()', export)

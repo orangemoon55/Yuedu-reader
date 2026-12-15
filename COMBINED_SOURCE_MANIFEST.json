@@ -17,7 +17,8 @@
         "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json",
         "Build/ReadccUnified/CATEGORY_SWITCH_ACCEPTANCE.json",
         "Build/ReadccCombined/MUSIC_CURRENT.json",
-        "Build/ReadccUnified/BUILD_METADATA.json"
+        "Build/ReadccUnified/BUILD_METADATA.json",
+        "Build/ReadccUnified/READCC56_SOURCE_REVIEW.json"
       ],
       "reviewer": "main project executor",
       "status": "ACCEPTED"
@@ -88,7 +89,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
-      "sha256": "3e7765301d71b13fd2171aa6535765300db12d4c2b265a655b54f90d2013dc13"
+      "sha256": "692ccc86931bbada3ccf07e1104c9a096d215b4110007341a0492b31ecbdbcdf"
     },
     "Build/ReadccUnified/CATEGORY_SWITCH_ACCEPTANCE.json": {
       "bytes": 2342,
@@ -203,11 +204,11 @@
       "sha256": "bca26a701d735baedd253969e2e2a0516a10289674d8eee2c3a0e094ff6db626"
     },
     "Build/ReadccUnified/SOURCE_REVIEW.json": {
-      "bytes": 3685,
+      "bytes": 4543,
       "category": "provenance",
       "mode": 420,
       "reason": "Main-reviewed unified distribution/provenance and explicit film ownership regression; no native PASS inference",
-      "sha256": "aa10a25460e6d4f27453c74c9dd544ebbc5cfcf27dd7d7289d08747d5dd3d86b"
+      "sha256": "2ba67dc12236770d7db38b28bd36760624cfb1ed5df95ffd3226ecca34e78d25"
     },
     "COMBINED_DISTRIBUTION.md": {
       "bytes": 6096,
@@ -217,11 +218,11 @@
       "sha256": "942965e1db863cc059af3c70ecacd98ce613308dac1c5005406c8d557affcb37"
     },
     "COMBINED_SOURCE_SCOPE.md": {
-      "bytes": 53732,
+      "bytes": 55766,
       "category": "license",
       "mode": 420,
       "reason": "Document the approved strict-validation-preserving framework metadata correction; approved all-category context-menu amendment 2026-12-09",
-      "sha256": "5cc3e12797d6ce174d452e0120027e6e4d48f45710e355b7bcf20bd4bfbb972a"
+      "sha256": "a862a57a4dc4df2513b3c85853b75592f58f1a54da11a0275560e7e927208df6"
     },
     "Modules/Core/TTS/AudiobookPlayer.swift": {
       "bytes": 77938,
@@ -2590,11 +2591,11 @@
       "sha256": "3e05f5f15f290f61a1cae7ea03a57d1cafa5a5665c797d00f50fcc9a916188cb"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Plugins/PluginNet.swift": {
-      "bytes": 33167,
+      "bytes": 35580,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "bf44c2a24acf34489bcf3c48c77bd0d92db44c4b7ae71e85bcc7348f02a66588"
+      "sha256": "14818fbcd9f4943d87cf14553514748e10d0fa2c10db1fbdd7eafff2704b74cb"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Plugins/PluginPrelude.swift": {
       "bytes": 4631,
@@ -3150,11 +3151,11 @@
       "sha256": "5bdd0c765fdec1496cc87ba9ddecb976e2179c94371eae7ea80b81f819296aef"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/CategoryView.swift": {
-      "bytes": 25618,
+      "bytes": 25778,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "0af60f12bc661973b0ef9c7a64febd6493808ade1816f4c0745bb99dcc61d6be"
+      "sha256": "a5177ceaa6ea93c275272232314a02094353c69f0c439b941fc085d29d15c43b"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/Compat16.swift": {
       "bytes": 9101,
@@ -3234,11 +3235,11 @@
       "sha256": "9db46f527795e106575be9bfc199d8434f156c8411f45633c485256b8978acc6"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 80274,
+      "bytes": 80260,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "60a86d1bcd5be94a7cfea0dcc1816f4849431053f3732d858fa095b443beae74"
+      "sha256": "b0d3408b7baae63737da5abb04f46cd5197c79f125ba2900de4a2dfd3745be83"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,
@@ -3318,25 +3319,25 @@
       "sha256": "630e6c70a6dc8734ba833bcfe46d6b9f9b2bfd7c84264ecaa3d5a8129ed9a5cc"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/RootTabView.swift": {
-      "bytes": 13407,
+      "bytes": 12044,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "00f343b61f6e087c77980a430caf68ed0bd8f98c2a5ae8b6bce88f1cd30c1b15"
+      "sha256": "b3dda834f24b888c99405367a49e6e70f241a13baefb6d78a05ebf8905a142f7"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SearchView.swift": {
-      "bytes": 59845,
+      "bytes": 57995,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "c735c6419cd43af6bbcdbac511191febc7f949d52b1f0f2690148bb336d557e7"
+      "sha256": "2c10ec1ca4e21f4b0bf651de84d04570cd18babdf1c8c978f57c5fc2b1840ddb"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SharedViews.swift": {
-      "bytes": 13712,
+      "bytes": 13670,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "4defce7355d5c4714f2a9cb101c3e177fc90cd8d6413a8b2347805ec086ab955"
+      "sha256": "dbbabc208fbfbc1ac381f9b33f0c66f874751efee2b571badb602829dda924bf"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SiteVerifySheet.swift": {
       "bytes": 10062,
@@ -4417,11 +4418,11 @@
       "sha256": "86e666bca4ac39b2f55338c8c50315ca73d984bc43c60c8e5dba77f1739bbc88"
     },
     "Packages/ReadccPythonHost/Sources/ReadccPythonHost/namespace_source.h": {
-      "bytes": 8715,
+      "bytes": 9737,
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "a0fd272186f6b1f0f1aefce25d06c0120f14ac93600e24da58de93ba965374c7"
+      "sha256": "38356fcb15c9579f3e60e9b39a908d3a55eee37f042a2acb6283ae4478663a9d"
     },
     "Packages/ReadccPythonHost/Sources/ReadccPythonHost/official-headers/Python.h": {
       "bytes": 4399,
@@ -6419,11 +6420,11 @@
       "sha256": "3d0163335ea4391775c7456306bd9ff2d10bd8b3e4889ad8374e753f2a4b8d7c"
     },
     "Packages/ReadccPythonHost/Sources/ReadccPythonHost/readcc_namespace.py": {
-      "bytes": 7900,
+      "bytes": 8862,
       "category": "build",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "f8e1c5a58fecd50dee7ef1100d12e4a942ec1752e749f0aa407c59c424fe81fb"
+      "sha256": "9e18bc1277c2d7bfda06a93564bce0c2af01555b6e30de9378396325ab8090d5"
     },
     "Packages/ReadccPythonHost/Sources/ReadccPythonHost/yingxia_request.inc": {
       "bytes": 2597,
@@ -7077,11 +7078,11 @@
       "sha256": "9a77554fa971c577f91ab95f8aa4c9f9715e73e7c0af8dbcc19c3f492c1351a6"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CatPawOpen.swift": {
-      "bytes": 13906,
+      "bytes": 15146,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "f5ab5d95955087d74dd0a0f3fe19b36577dc610fb6871c91c38e6e1585a59720"
+      "sha256": "01009daea90f883ff233fad0c4c751ba69d193142914c4cfd763b0f4ce103e76"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Catalog.swift": {
       "bytes": 65473,
@@ -7091,11 +7092,11 @@
       "sha256": "ee0f8291e6307f9e18d22065947720d6b5f8a0c801c7ae20d6da7724ea46ec29"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CatalogBrowser.swift": {
-      "bytes": 10810,
+      "bytes": 10962,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "182aad23270b668ee9e5b18990bd06f5a1d2229762f18ca3fc78b33957a0b00b"
+      "sha256": "39c9e35dabe90e58e05e7b232f10b7a5d7705acac8bcf4b4248e0046bcfa9719"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CatalogDanmaku.swift": {
       "bytes": 15145,
@@ -14252,11 +14253,11 @@
       "sha256": "78c072894ced9607ac9d20c6237c3d821c2873fdb1c21f5a54b4029be962c92d"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalNavigation.swift": {
-      "bytes": 23448,
+      "bytes": 23486,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "80f6fab2a3639a429949f777d2b7ea67c0cec5a56e103057be94cf8a338be138"
+      "sha256": "f43fad1fefc980405ffba1ac35576beab4a2df5021f0f6f883aad12ded649523"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalOnlineSubtitlePanel.swift": {
       "bytes": 15882,
@@ -14315,11 +14316,11 @@
       "sha256": "d264e7332426d16e91f92f0893c205289c43c3e516eddf1ce9cec6694be1ddc5"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift": {
-      "bytes": 7250,
+      "bytes": 7247,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "6edb3e77d44d8bf263f07cf9f90c030d5c14d8d3d24b9f3f3f3825a780249324"
+      "sha256": "cb21bb59cb956c3ff715a137ba67062c1a1fd4e4825b321569b90ee876f87122"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSourceOwnership.swift": {
       "bytes": 826,
@@ -14959,11 +14960,11 @@
       "sha256": "599b71378ef1bb03a729d55e177a4fcbda981e6e2d4f64286de2bf959c6378fb"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift": {
-      "bytes": 191300,
+      "bytes": 193089,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "3b2b1cc8e5ce49eb0008e4fbfa7d78e5dfec5bbf257299d29c05f6d25f0145dd"
+      "sha256": "736006613327ff36293c4680f09d0f8eb269148f65437a77ef8540941039e901"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift": {
       "bytes": 90914,
@@ -15043,11 +15044,11 @@
       "sha256": "a8f434494f71d11873603b5d1a7b9c76e5d739e7053670957aeb66369c08d78d"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/WebSignInView.swift": {
-      "bytes": 30150,
+      "bytes": 32027,
       "category": "film",
       "mode": 420,
       "reason": "Exact completed full UI/Node24/native15 transaction or explicitly hash-chained cloud supplemental; current bytes pinned",
-      "sha256": "30920b9247a61ad7b765eb9a64b392c5b1db250236c92ab27baf65dcdc6cad29"
+      "sha256": "63b72851046e6c08d65b3a6e5acf94dd11779e3c74d0c63eb88c4b4d2160e826"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/WebSniffer.swift": {
       "bytes": 21166,
@@ -16461,7 +16462,7 @@
       "category": "integration",
       "mode": 420,
       "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
-      "sha256": "99d7e4c6355b5e03db2761c3e49d261ba44782323e0080ffe3e9f2df50bcccfe"
+      "sha256": "a87c5f20a2efc64903fc655ac3ee583c6d3b573d5f3cd221268597473b75d223"
     },
     "Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "bytes": 7526,
@@ -16478,11 +16479,11 @@
       "sha256": "5d4f993d0165e8c1adcad2a8bd7a191a7b9f2e83b863e5f67ef1684340171fdb"
     },
     "scripts/build_trollstore_test.sh": {
-      "bytes": 4848,
+      "bytes": 4964,
       "category": "build",
       "mode": 420,
       "reason": "Actual disabled-import regressions, media routing assertions and same-run native-to-unsigned build contract",
-      "sha256": "ed57b1efc57b757640ea366c416bf0d8792ae57562b15316a87c21f3244c7e75"
+      "sha256": "03aa7602e2f292201b9ac290625e7324458fb5de13f8e5e4bd473a99a6145c4f"
     },
     "scripts/embed-python-runtime.sh": {
       "bytes": 494,
@@ -16688,11 +16689,11 @@
       "sha256": "7792abc5b51aed38f7fde5b73ebacee09db4b41f6c92e876e855b8c7c2445471"
     },
     "scripts/test_readcc_55.py": {
-      "bytes": 10833,
+      "bytes": 11041,
       "category": "test",
       "mode": 420,
       "reason": "Short drama layout, film lifecycle and Foundation parser regression tests.",
-      "sha256": "1d927143eeba353750f7fc07de8312db6adfa74b5a659881219d31c96e2613f9"
+      "sha256": "38d7e2e8b6545894cd73a116206345561e4ec59b8f48205047efc668dabd392a"
     },
     "scripts/test_shaderc_bundle_id.py": {
       "bytes": 7233,
@@ -16741,7 +16742,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
-      "sha256": "e477df16b00a6c43cf4f220ce519daf7a5f9c5da5f28224863e8161ac2defd9c"
+      "sha256": "06aa1ee417d80599e7177ac0a3ddfea71aa29c9fc4375a7bec5e78e1adf347fa"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -16755,7 +16756,63 @@
       "category": "build",
       "mode": 420,
       "reason": "Readcc 1.0.2 build 54: align 1.0.2 (54) across targets and validate the source snapshot",
-      "sha256": "0ef489a1d7e5dcb42076cbaf75f3803c7870649d4f2546ff6897948c8ea5cbdb"
+      "sha256": "fac4f994b8cc3c0f3a96ea2f864636be85f35596c5818a6c01a6a0711e4f10bf"
+    },
+    "Build/ReadccUnified/READCC56_SOURCE_REVIEW.json": {
+      "category": "provenance",
+      "reason": "Independent ReadCC 56 review findings, offline results and native/device validation limits.",
+      "sha256": "5f922bec766e23c9ff1689bd7cbaac3b0d2d9daf96696f3c4691cc288ea87e54",
+      "bytes": 4592,
+      "mode": 420
+    },
+    "Modules/SharedUI/Adaptive/FloatingRootTabBar.swift": {
+      "category": "integration",
+      "reason": "ReadCC 56 phone floating dock icon-size integration; independently hash-pinned outside protected Music86.",
+      "sha256": "52da6a88a39d2f3439f3cb4f06f75401a30d91429712c33eb59947218007b14f",
+      "bytes": 13217,
+      "mode": 420
+    },
+    "Targets/Yuedu/SharedApp/ContentView.swift": {
+      "category": "integration",
+      "reason": "ReadCC 56 host injection of icon-only phone dock metrics; independently hash-pinned.",
+      "sha256": "f9635739a75b5e420b42e568e64163bdd4ff41d852afe9fce22d35e4f0f81123",
+      "bytes": 53561,
+      "mode": 420
+    },
+    "Tests/iOS/yuedu appTests/FloatingRootTabBarTests.swift": {
+      "category": "test",
+      "reason": "ReadCC 56 native dock size/visibility regression assertions.",
+      "sha256": "77750fdbe79bda8bedb5f0000bd0fdec4a95105c08362bad57d386d8c7754268",
+      "bytes": 22210,
+      "mode": 420
+    },
+    "Tests/iOS/yuedu appTests/RootTabCustomizationTests.swift": {
+      "category": "test",
+      "reason": "ReadCC 56 updated dock-size customization regression assertion.",
+      "sha256": "0d8bd88cd2aa6551f289d1053feec35165769a962602bffb46f12d447b17abb0",
+      "bytes": 7100,
+      "mode": 420
+    },
+    "scripts/test_config_center56.py": {
+      "category": "test",
+      "reason": "ReadCC 56 event-only ConfigCenter diagnostic/privacy source contract; not WebKit runtime evidence.",
+      "sha256": "f451f7a76cb6794ad5fc92527351ceae7279cb26ca0b1d0aba0876dfcf0cf41b",
+      "bytes": 2277,
+      "mode": 420
+    },
+    "scripts/test_python56.py": {
+      "category": "test",
+      "reason": "ReadCC 56 isolated Python namespace regression against synthetic fixtures and the prior unsigned IPA.",
+      "sha256": "e354b8847944e2486bece128160b1d37d86b0c938123bb431cc376d5979131c0",
+      "bytes": 6331,
+      "mode": 420
+    },
+    "scripts/test_readcc_56.py": {
+      "category": "test",
+      "reason": "ReadCC 56 navigation, dock, CatPaw, plugin-policy and build-identity source contracts.",
+      "sha256": "3865350db58d67b1c49562c29a541d5669f56b4736647fb2e255df9a97392595",
+      "bytes": 6927,
+      "mode": 420
     }
   },
   "schema": 1,

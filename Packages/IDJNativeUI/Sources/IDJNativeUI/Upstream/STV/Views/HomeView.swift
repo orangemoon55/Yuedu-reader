@@ -222,7 +222,7 @@ struct HomeView: View {
         }
         .navigationDestination(isPresented: Binding(get: { pushSearchFolderID != nil }, set: { if !$0 { pushSearchFolderID = nil } })) {
             if let fid = pushSearchFolderID {
-                SearchView(pushed: true, initialFolderID: fid)
+                SearchView(initialFolderID: fid)
             }
         }
         .dsToast($homeToast, icon: "checkmark.circle.fill")

@@ -172,11 +172,6 @@ enum PinyinMatcher {
 }
 
 struct SearchView: View {
-    var pushed = false
-    var initialQuery: String? = nil
-    var initialSource: DramaSource? = nil
-    var initialFolderID: String? = nil
-    var startEditingHistory = false
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var submitted = ""
@@ -202,29 +197,21 @@ struct SearchView: View {
     @ObservedObject private var pluginStore = PluginStore.shared
 
     @MainActor
-    init(pushed: Bool = false, initialQuery: String? = nil, initialSource: DramaSource? = nil, initialFolderID: String? = nil, startEditingHistory: Bool = false) {
-        self.pushed = pushed
-        let trimmedInitial = initialQuery?.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.initialQuery = trimmedInitial?.isEmpty == false ? trimmedInitial : nil
-        self.initialSource = initialSource
-        self.initialFolderID = initialFolderID
-        self.startEditingHistory = startEditingHistory
-        let resolved: DramaSource = {
-            if let initialSource, SourceGate.shared.searchSources.contains(initialSource) { return initialSource }
-            #if DEBUG
-            if let s = DramaSource(rawValue: ProcessInfo.processInfo.environment["STV_SEARCH_SOURCE"] ?? "") { return s }
-            #endif
-            return SourceGate.shared.searchSources.first ?? .hongguo
-        }()
-        _source = State(initialValue: resolved)
-        if let fid = initialFolderID, SourceGate.shared.homeFolders.contains(where: { $0.id == fid }) {
-            _scopeMode = State(initialValue: .folder(fid))
-        } else if initialSource != nil {
-            _scopeMode = State(initialValue: .single(resolved))
+    init(initialQuery: String? = nil, initialSource: DramaSource? = nil, initialFolderID: String? = nil) {
+        let gate = SourceGate.shared
+        let candidates = gate.searchSources
+        let selected = initialSource.flatMap { candidates.contains($0) ? $0 : nil }
+        let first = selected ?? candidates.first ?? .hongguo
+        _source = State(initialValue: first)
+        let trimmedQuery = initialQuery?.trimmingCharacters(in: .whitespacesAndNewlines)
+        _query = State(initialValue: trimmedQuery?.isEmpty == false ? trimmedQuery! : "")
+        if let id = initialFolderID, let folder = gate.homeFolders.first(where: { $0.id == id }), gate.isFolderUnlocked(folder) {
+            _scopeMode = State(initialValue: .folder(id))
+        } else if let selected {
+            _scopeMode = State(initialValue: .single(selected))
         } else {
-            _scopeMode = State(initialValue: SourceGate.shared.searchSources.count > 1 ? .all : .single(resolved))
+            _scopeMode = State(initialValue: candidates.count > 1 ? .all : .single(first))
         }
-        _query = State(initialValue: trimmedInitial ?? "")
     }
 
     private func displayName(for s: DramaSource) -> String {
@@ -258,9 +245,7 @@ struct SearchView: View {
         gate.searchSources.isEmpty ? "请先安装片源插件" : "搜索\(activeScopeTitle)（支持 @片源 语法）"
     }
 
-    private var searchActive: Bool {
-        pushed || searchFocused || !query.isEmpty || !submitted.isEmpty
-    }
+    @State private var requestedFocus = false
 
     var body: some View {
         ScrollView {
@@ -290,15 +275,6 @@ struct SearchView: View {
         .liquidTopBar {
             let sources = gate.searchSources
             VStack(alignment: .leading, spacing: 6) {
-                if !pushed && !searchActive {
-                    Text("搜索")
-                        .dsFont(24, .heavy, relativeTo: .title2)
-                        .foregroundStyle(STVTheme.text)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 2)
-                        .transition(DS.transition(.move(edge: .top).combined(with: .opacity), reduce: reduceMotion))
-                }
-
                 HStack(spacing: 10) {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
@@ -334,29 +310,19 @@ struct SearchView: View {
                     .frame(height: 44)
                     .ymControlSurface(Capsule(style: .continuous), floating: true)
 
-                    if searchActive {
-                        Button("取消") {
-                            if pushed && query.isEmpty && submitted.isEmpty {
-                                searchFocused = false
-                                dismiss()
-                            } else {
-                                withAnimation(DS.motion(DS.continuityDrawer, reduce: reduceMotion)) {
-                                    query = ""
-                                    submitted = ""
-                                    suggestions = []
-                                    searchFocused = false
-                                }
-                                if pushed { dismiss() }
-                            }
-                        }
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(STVTheme.accent)
-                        .buttonStyle(.plain)
-                        .transition(DS.transition(.move(edge: .trailing).combined(with: .opacity), reduce: reduceMotion))
+                    Button("取消") {
+                        suggestionTask?.cancel()
+                        searchFocused = false
+                        dismiss()
                     }
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(STVTheme.accent)
+                    .fixedSize()
+                    .frame(minHeight: 44)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("search.cancel")
                 }
                 .padding(.horizontal, 16)
-                .animation(DS.geometryMotion(DS.continuityDrawer, reduce: reduceMotion), value: searchActive)
                 .animation(DS.geometryMotion(DS.select, reduce: reduceMotion), value: query.isEmpty)
 
                 if !atMentionCandidates.isEmpty {
@@ -390,7 +356,6 @@ struct SearchView: View {
                 }
             }
             .padding(.top, 4).padding(.bottom, 8)
-            .animation(DS.geometryMotion(DS.continuityDrawer, reduce: reduceMotion), value: searchActive)
         }
         .sheet(isPresented: $showSourcePicker) {
             SearchSourcePickerSheet(
@@ -428,9 +393,12 @@ struct SearchView: View {
         .background(STVTheme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task {
-            if startEditingHistory { editingHistory = true }
-            if let q = initialQuery, submitted.isEmpty, !q.isEmpty { query = q; submit() }
-            else if pushed && !startEditingHistory { searchFocused = true }
+            if !requestedFocus {
+                requestedFocus = true
+                let hasInitialQuery = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                searchFocused = !hasInitialQuery && !gate.searchSources.isEmpty
+                if hasInitialQuery { submit() }
+            }
             if hot.isEmpty { await loadHot() }
         }
         .onDisappear {

@@ -131,7 +131,10 @@ struct CategoryView: View {
                         }
                         NavigationLink(value: Route.search) { DSBarLabel(systemName: "magnifyingglass") }
                             .buttonStyle(GlassPress())
+                            .fixedSize()
+                            .layoutPriority(1)
                             .accessibilityLabel("搜索")
+                            .accessibilityIdentifier("category.search")
                     }
                     .padding(.horizontal, 20).padding(.top, 8)
                     .id("category.top")

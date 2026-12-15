@@ -199,6 +199,28 @@ enum NetGuard {
         return (b0 & 0xfe) == 0xfc
     }
 
+    /// Clash / sing-box Fake-IP's RFC 2544 IPv4 pool may accompany a synthetic ULA IPv6 answer.
+    private static func isProxySyntheticIPv4(_ s: String) -> Bool {
+        var v4 = in_addr()
+        guard inet_pton(AF_INET, s, &v4) == 1 else { return false }
+        let b = withUnsafeBytes(of: v4.s_addr) { Array($0) }
+        return b[0] == 198 && b[1] == 18
+    }
+
+    /// Strict, uncached check for plugin requests. Fail closed on DNS errors and on mixed public/private answers.
+    /// URLSession still performs its own resolution, so this reduces DNS-rebinding exposure but cannot bind the
+    /// validated address to the subsequent connection (TOCTOU remains a documented limitation).
+    static func resolvesToBlockedStrict(_ host: String) -> Bool {
+        let h = host.lowercased()
+        if h == "localhost" || h.hasSuffix(".localhost") || h.hasSuffix(".local") { return true }
+        let addrs = resolverOverride?(h) ?? resolve(h)
+        guard !addrs.isEmpty else { return true }
+        let proxyFakeAnswers = !addrs.isEmpty && addrs.allSatisfy {
+            isProxySyntheticIPv4($0) || isIPv6ULA($0)
+        } && addrs.contains(where: isProxySyntheticIPv4)
+        return addrs.contains { isBlockedIP($0) && !(proxyFakeAnswers && isIPv6ULA($0)) }
+    }
+
     /// True when any address the host resolves to is in a blocked range. Blocking call (plugin thread).
     static func resolvesToBlocked(_ host: String) -> Bool {
         let h = host.lowercased()
@@ -332,7 +354,7 @@ final class PluginNet: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
                 throw PluginError.runtime(code: "E_PERMISSION", message: "域名未授权：\(host)")
             }
         }
-        if PluginFixtures.responder == nil, NetGuard.resolvesToBlocked(host) {
+        if PluginFixtures.responder == nil, NetGuard.resolvesToBlockedStrict(host) {
             throw PluginError.runtime(code: "E_PERMISSION", message: "\(host) 解析到本机/内网地址，已拦截")
         }
     }
@@ -523,7 +545,7 @@ final class PluginDomainAuthorizer {
         if testHandler == nil && NSClassFromString("XCTestCase") != nil {
             return false
         }
-        if PluginFixtures.responder == nil && NetGuard.resolvesToBlocked(exact.suffix) {
+        if PluginFixtures.responder == nil && NetGuard.resolvesToBlockedStrict(exact.suffix) {
             return false
         }
         final class Box: @unchecked Sendable { var ok = false }
@@ -557,7 +579,7 @@ final class PluginDomainAuthorizer {
         }
         let normalizedHost = exact.suffix
         if PluginFixtures.responder == nil {
-            let blocked = await Task.detached { NetGuard.resolvesToBlocked(normalizedHost) }.value
+            let blocked = await Task.detached { NetGuard.resolvesToBlockedStrict(normalizedHost) }.value
             if blocked { return false }
         }
         return await shared.requestApproval(
@@ -577,6 +599,19 @@ final class PluginDomainAuthorizer {
         return nil
     }
 
+    /// Runs on main actor; persist only a confirmed exact hostname in the owning plugin's extraDomains.
+    private func authorizeExactHost(_ pluginID: String, _ rawHost: String, grant: (String) -> Void) -> Bool {
+        guard let rule = DomainRule(rawHost), !rule.wildcard, !NetGuard.isIPLiteral(rule.suffix) else { return false }
+        if let existing = Self.storeMatchingRule(pluginID: pluginID, host: rule.suffix) {
+            grant(existing)
+            return true
+        }
+        guard PluginStore.shared.addDomain(pluginID, rule.suffix) else { return false }
+        grant(rule.suffix)
+        PluginLog.add(pluginID, "✓ 自动允许公开域名 \(rule.suffix)")
+        return true
+    }
+
     private func requestApproval(
         pluginID: String,
         pluginName: String,
@@ -588,6 +623,12 @@ final class PluginDomainAuthorizer {
         if let matched = Self.storeMatchingRule(pluginID: pluginID, host: exactHost) {
             onGrant(matched)
             return true
+        }
+        // The viewer chose to let every plugin reach new public web domains without asking.
+        // Grant only this exact hostname and persist it for this plugin. PluginNet still rejects
+        // non-HTTP(S), IP literals, nonstandard ports and public names resolving to private/LAN IPs.
+        if Self.testHandler == nil {
+            return authorizeExactHost(pluginID, exactHost, grant: onGrant)
         }
         let key = "\(pluginID)#\(exactHost)"
         if let until = deniedUntil[key], until > Date() {

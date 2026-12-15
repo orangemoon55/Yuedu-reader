@@ -1168,6 +1168,8 @@ struct SiteView: View {
     @State private var landscapePosters = false
     @State private var showsFilters = false
     @State private var showsSiteActions = false
+    @State private var showsCatalogWebsite = false
+    @State private var catalogWebsiteLink: URL?
     @State private var paginationVisible = false
     @State private var paginationVisibleRequest: CatalogBrowser.Request?
     private var posterStyleKey: String { "local.site.landscapePosters." + site.origin(or: origin).absoluteString + "|" + site.sourceKey }
@@ -1219,6 +1221,18 @@ struct SiteView: View {
             .modifier(LocalSitePageTitle(title: folder?.name ?? site.name))
             #if os(iOS)
             .onAppear { landscapePosters = YingxiaFilmStorage.defaults.bool(forKey: posterStyleKey) }
+            .sheet(isPresented: $showsCatalogWebsite) {
+                WithPerceptionTracking {
+                    ConfigCenterView {
+                        if site.isCatPawOpen,
+                           let fresh = await CatPawOpen.configCenter(site: site, origin: origin, jarURL: jarURL) {
+                            return fresh
+                        }
+                        if let catalogWebsiteLink { return ConfigCenter.local(catalogWebsiteLink) ?? catalogWebsiteLink }
+                        return nil
+                    }
+                }
+            }
             .sheet(isPresented: $showsSiteActions) {
                 LocalSiteActionsSheet(site: site, origin: origin) {
                     startRequest { await browser.load(browser.request, client: client); await browser.loadCategories(client: client) }
@@ -1496,8 +1510,12 @@ struct SiteView: View {
                 ForEach(browser.videos) { video in
                     WithPerceptionTracking {
                         Group {
+                            if let configCenterURL = ConfigCenter.page(of: video, site: site) {
+                                Button { openCatalogWebsite(configCenterURL) } label: { catalogPoster(video) }
+                                    .cardButton()
+                                    .accessibilityIdentifier("site.configCenter.card")
                             // An index source (a ranking or list site) names titles; other sources play them.
-                            if isIndex {
+                            } else if isIndex {
                                 Button { store.searchVideos(video.name) } label: { catalogPoster(video) }.cardButton()
                             } else {
                                 RouteLink { WithPerceptionTracking { CatalogDestination(video: video, client: client) } } label: { WithPerceptionTracking { catalogPoster(video) } }.cardButton()
@@ -1539,10 +1557,19 @@ struct SiteView: View {
                     Chip(title: L10n.text("Recommendations"), selected: browser.query.isEmpty && browser.category.isEmpty) { query = ""; startRequest { await home() } }
                     ForEach(browser.categories) { item in
                         WithPerceptionTracking {
-                            Chip(title: item.name, selected: browser.query.isEmpty && browser.category == item.id) {
-                                query = ""
-                                let filters = browser.openingFilters(for: item, catPawOpen: site.isCatPawOpen)
-                                startRequest { await browser.load(.list(category: item.id, query: "", page: 1, filters: filters), client: client) }
+                            let selected = browser.query.isEmpty && browser.category == item.id
+                            if site.isCatPawOpen, CatPawOpen.isWebsiteCategory(item) {
+                                Chip(title: item.name, selected: selected) {
+                                    openCatalogWebsite(CatPawOpen.websiteURL(from: item.name) ?? CatPawOpen.websiteURL(from: item.id))
+                                }
+                                .accessibilityLabel("打开配置中心")
+                                .accessibilityIdentifier("site.configCenter")
+                            } else {
+                                Chip(title: item.name, selected: selected) {
+                                    query = ""
+                                    let filters = browser.openingFilters(for: item, catPawOpen: site.isCatPawOpen)
+                                    startRequest { await browser.load(.list(category: item.id, query: "", page: 1, filters: filters), client: client) }
+                                }
                             }
                         }
                     }
@@ -1570,6 +1597,11 @@ struct SiteView: View {
                 .accessibilityIdentifier("site.loadMore")
         }
     }
+    private func openCatalogWebsite(_ address: URL? = nil) {
+        catalogWebsiteLink = address
+        showsCatalogWebsite = true
+    }
+
     private func home() async { await browser.load(folder.map { .list(category: $0.folderCategoryID, query: "", page: 1, filters: $0.folderFilters) } ?? .home, client: client) }
     private func search() async {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)

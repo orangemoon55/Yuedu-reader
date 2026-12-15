@@ -145,7 +145,8 @@ import Perception
             mergeFilters(result)
             if request == .home {
                 if !refreshing || !result.categories.isEmpty { categories = result.categories }
-                if result.videos.isEmpty, let first = categories.first {
+                // A website chip opens the bundle's settings. It has no catalog endpoint.
+                if result.videos.isEmpty, let first = categories.first(where: { !catPawOpen || !CatPawOpen.isWebsiteCategory($0) }) {
                     category = first.id
                     filters = openingFilters(for: first, catPawOpen: catPawOpen)
                     self.request = .list(category: first.id, query: "", page: 1, filters: filters)

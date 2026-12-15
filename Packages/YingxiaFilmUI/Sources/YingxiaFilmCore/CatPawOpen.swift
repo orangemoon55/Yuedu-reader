@@ -6,6 +6,26 @@ import Foundation
 /// each answers at `/spider/<key>/<type>`. The Mac runs the bundle in the bundled Node host; iPhone, iPad and
 /// Apple TV in the embedded nodejs-mobile (`EmbeddedNodeHost`).
 public enum CatPawOpen {
+    /// A URL-shaped category is the plugin's config-center entry, not a catalog endpoint.
+    public static func websiteURL(from text: String) -> URL? {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isWebsiteLabel(raw) else { return nil }
+        return URL(string: raw)
+    }
+
+    /// Listing text is only a hint. Always fetch the active bundle's own URL on tap.
+    public static func isWebsiteLabel(_ text: String) -> Bool {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URLComponents(string: raw), url.scheme?.lowercased() == "http",
+              let host = url.host?.lowercased(), ["127.0.0.1", "localhost"].contains(host),
+              let port = url.port, (1...65535).contains(port), url.user == nil, url.password == nil,
+              url.query == nil, url.fragment == nil else { return false }
+        return url.percentEncodedPath == "/website" || url.percentEncodedPath == "/website/"
+    }
+
+    public static func isWebsiteCategory(_ item: Category) -> Bool {
+        isWebsiteLabel(item.name) || isWebsiteLabel(item.id)
+    }
     /// The current bundle's website, including the port it acquired after returning from suspension.
     public static func configCenter(site: Site, origin: URL, jarURL: URL?) async -> URL? {
         guard site.raw["catPawOpen"] != nil,
@@ -39,7 +59,8 @@ public enum CatPawOpen {
     /// in Safari it stops as soon as iOS suspends the app (#311).
     public static func configCenter(of video: Video, site: Site) -> URL? {
         guard site.raw["catPawOpen"] != nil else { return nil }
-        let text = video.synopsis + "\n" + video.remarks
+        // CatPaw plugins may put the config URL in the entry title, synopsis or remarks.
+        let text = video.name + "\n" + video.synopsis + "\n" + video.remarks
         guard let range = text.range(of: #"http://(127\.0\.0\.1|localhost):[0-9]+(/[A-Za-z0-9._~%/?#&=+:@!$*,;-]*)?"#, options: .regularExpression),
               let url = URL(string: String(text[range])), !isMediaProxy(url) else { return nil }
         return url

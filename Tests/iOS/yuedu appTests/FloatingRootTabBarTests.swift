@@ -6,9 +6,9 @@ import XCTest
 
 @MainActor
 final class FloatingRootTabBarTests: XCTestCase {
-    func testDefaultTwentyFourPointGlyphKeepsExpandedHitTargets() {
-        XCTAssertEqual(FloatingRootTabBarLayout.defaultIconSize, 24)
-        XCTAssertEqual(RootTabIconRenderer.sanitizedIconSize(FloatingRootTabBarLayout.defaultIconSize), 24)
+    func testDefaultTwentySevenPointGlyphKeepsExpandedHitTargets() {
+        XCTAssertEqual(FloatingRootTabBarLayout.defaultIconSize, 27)
+        XCTAssertEqual(RootTabIconRenderer.sanitizedIconSize(FloatingRootTabBarLayout.defaultIconSize), 27)
         let layout = FloatingRootTabBarLayout(availableWidth: 390, mainTabCount: 3, hasSearch: true, height: 64)
         XCTAssertGreaterThanOrEqual(layout.itemWidth, 48)
         XCTAssertGreaterThanOrEqual(layout.touchHeight, 44)
@@ -32,6 +32,17 @@ final class FloatingRootTabBarTests: XCTestCase {
         }
         XCTAssertEqual(FloatingRootTabBarLayout.visibleHeight(iconSize: 24, lineHeight: 15,
             hidesLabels: false, accessibilityText: false), 60)
+        let iconOnlyMediaDock = ReadccTabBarMetrics(iconSize: 27, labelLineHeight: 15,
+            showsLabels: false, accessibilityText: false)
+        XCTAssertEqual(iconOnlyMediaDock.contentHeight, 52)
+        XCTAssertEqual(iconOnlyMediaDock.height, 60)
+        XCTAssertEqual(FloatingRootTabBarLayout.visibleHeight(iconSize: 27, lineHeight: 15,
+            hidesLabels: true, accessibilityText: false), iconOnlyMediaDock.height)
+        XCTAssertEqual(ReadccTabBarMetrics(iconSize: 27, showsLabels: false).iconSize, 27)
+        let musicIconOnly = ReadccTabBarMetrics(iconSize: 27, showsLabels: false)
+        XCTAssertFalse(musicIconOnly.showsLabels)
+        XCTAssertEqual(musicIconOnly.contentHeight, 52)
+        XCTAssertEqual(musicIconOnly.height, 60)
     }
 
     func testWidthsKeepHitTargetsForOneThroughFiveTabs() {

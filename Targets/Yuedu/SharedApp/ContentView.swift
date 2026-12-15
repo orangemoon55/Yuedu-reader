@@ -475,7 +475,8 @@ struct ContentView: View {
     }
 
     private var shouldHideRootTabLabels: Bool {
-        gs.rootTabHidesLabels && horizontalSizeClass == .compact
+        // Every iPhone floating dock is icon-only, including regular-width landscape.
+        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact || gs.rootTabHidesLabels
     }
 
     private var usesCustomRootTabIconSize: Bool {

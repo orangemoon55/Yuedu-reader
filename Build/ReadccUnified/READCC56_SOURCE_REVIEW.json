@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "revision": "ReadCC 1.0.3 (56)",
+  "branch": "fixes/readcc-56",
+  "base_commit": "7338624d91389e9c34785eefb17f48e3037f1fa4",
+  "source_snapshot_base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "status": "SOURCE_REVIEWED_NATIVE_AND_DEVICE_VALIDATION_PENDING",
+  "review_scope": [
+    "Four iPhone floating docks: icon-only default presentation and 27pt icon size, including regular-width iPhone; keep user-customized reading icon size.",
+    "Short-drama bottom search removed; home, Find, actor/season keyword search routes retained; page scroll and top-channel state binding checked.",
+    "CatPaw configuration categories/cards route to the in-app ConfigCenter and refresh its current loopback port.",
+    "ConfigCenter diagnostics are event-only (scene, open, WebView lifecycle, main-frame navigation, WebContent termination); no URL/path/query/form value/cookie is recorded, and no page script or forced focus is injected.",
+    "Plugin new-host grants are per-plugin, exact-host, persistent, non-wildcard; plugin requests validate DNS without caching and reject empty/private/mixed public-private answers, with a narrow all-synthetic Fake-IP proxy allowance.",
+    "ReadccPythonHost namespace isolation remains covered by the existing #244 IPA and synthetic offline fixtures."
+  ],
+  "independent_review_findings": [
+    {
+      "severity": "P1 limitation",
+      "finding": "DNS is checked immediately before a URLSession request but URLSession resolves separately, so a DNS change between validation and connection remains possible (TOCTOU). This source change does not claim a complete anti-rebinding guarantee."
+    },
+    {
+      "severity": "P2 limitation",
+      "finding": "CatPaw configuration page lifetime is not tied to a dedicated Node worker lease; idle worker collection may affect a long-open page. The exact 18:39 recording failure occurs within seconds, so this is not established as its cause."
+    },
+    {
+      "severity": "P2 unresolved user issue",
+      "finding": "The 18:39 screenshot/recording is an HTML Quark Cookie form, not JavaScript prompt. Existing input settings plus event-only diagnostics do not prove keyboard/focus/reload root cause or a fix. Requires iPhone WebKit verification."
+    },
+    {
+      "severity": "visual acceptance pending",
+      "finding": "Default phone docks now use icon-only presentation and 27pt glyphs; module capsule geometry/glyph rendering is not proven pixel-identical to the Film dock. Review four-module device screenshots."
+    },
+    {
+      "severity": "not diagnosed",
+      "finding": "The earlier Film and Diagnostics crashes had no new crash stack or device reproduction in the 56 handoff; 55 R2 regressions are retained, not newly root-caused."
+    }
+  ],
+  "offline_results": {
+    "test_readcc_56.py": "8 source-contract tests PASS; not Swift/XCTest evidence",
+    "test_readcc_55.py": "9 PASS, 2 skipped because Swift toolchain is unavailable",
+    "test_config_center56.py": "event-only diagnostic/privacy source contract PASS; not WebKit runtime evidence",
+    "test_python56.py --ipa Readcc-244-unsigned.ipa": "PASS using embedded requests 2.34.2",
+    "test_python56.py synthetic fixture": "PASS",
+    "git_diff_check": "PASS",
+    "build_script_bash_syntax": "PASS",
+    "swift_tree_sitter": "PASS: all 16 changed Swift files have no newly introduced parse errors relative to base 7338624; SitesView retains eight pre-existing parser error nodes",
+    "combined_manifest": "EXACT_COMBINED_SOURCE_GATE_PASS: 2397 included paths, protected Music86 and Music_CURRENT hash unchanged"
+  },
+  "not_run": [
+    "Swift compilation, iOS Simulator XCTest, or Xcode Cloud build",
+    "Real-device install, launch, audio/video playback, short-drama navigation and all four dock screenshots",
+    "Real-device CatPaw configuration input, keyboard, page reload, worker idle collection and app-background/foreground behavior",
+    "DNS rebinding/connection pinning, live public plugin service access, subscription auth, or provider playback"
+  ],
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "device_validation": "NOT_RUN",
+  "publication_or_ci_authorized": true,
+  "authorization": "User approved push of fixes/readcc-56 and one GitHub Actions build on 2026-12-16; bundle ID com.local.readcc, display name Readcc.",
+  "workflow_dispatch_pending": true,
+  "claims": "At the time of offline source review, no new IPA had been generated and no device test was run. The only previously delivered IPA is ReadCC 55 R2 #244. Native build and real-device validation are still pending."
+}

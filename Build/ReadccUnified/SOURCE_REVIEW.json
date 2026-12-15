@@ -15,6 +15,7 @@
     "short_drama_provenance": "33 actual final Swift records and resource mirror match; unresolved exact origin mappings remain UNKNOWN rather than relabeled verified",
     "CI": "Same-run native package XCTest before generic iOS App build, structured xcresult evidence and strict unsigned collector; 10 mock fixtures and 15 structural/syntax checks are not native execution",
     "CI_main_correction": "Freeze clone uses --dissociate; tiny actual Git clone remains readable after both source object pools are moved",
+    "readcc56": "Current ReadCC 56 source review is Build/ReadccUnified/READCC56_SOURCE_REVIEW.json. Phone icon-only sizing is verified at source level, including regular-width iPhone; short-drama home/find/actor/season search routes remain; HomeView already binds scroll position to channel state; CatPaw entry fetches a fresh loopback port; WebKit instrumentation is event-only and does not prove the 18:39 HTML form keyboard/reload issue fixed. Plugin grants are exact-host/per-plugin and plugin requests now use uncached fail-closed DNS validation; a narrowly scoped all-synthetic proxy Fake-IP/ULA exception remains, and URLSession DNS TOCTOU is not eliminated. Independent reviewer also flagged no page-lifetime Node worker lease; test long-open configuration under worker collection. Offline tests pass; no Swift/Xcode/iOS/WebKit/device validation.",
     "transactions": "New self-contained rollback/real git apply tool reviewed and synthetic-tested; production four-role transaction not yet executed"
   },
   "blocking_before_public_upload": [],

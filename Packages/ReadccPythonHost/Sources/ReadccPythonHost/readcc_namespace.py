@@ -5,6 +5,7 @@ import builtins
 import importlib
 import importlib.abc
 import importlib.machinery
+import importlib.resources
 import importlib.util
 import os
 import sys
@@ -35,6 +36,9 @@ class Modules(MutableMapping):
 class Loader(importlib.abc.Loader):
     def __init__(self, ns, wrapped): self.ns, self.wrapped = ns, wrapped
     def create_module(self, spec): return self.wrapped.create_module(spec)
+    def get_resource_reader(self, fullname):
+        reader = getattr(self.wrapped, 'get_resource_reader', None)
+        return reader(fullname) if reader else None
     def exec_module(self, module):
         module.__dict__['__builtins__'] = self.ns.builtins
         self.wrapped.exec_module(module)
@@ -78,7 +82,23 @@ class Namespace:
         proxy = types.ModuleType('importlib')
         proxy.__dict__.update(vars(importlib))
         proxy.import_module = self.dynamic_import
+        # Submodules such as metadata can be imported after this snapshot.
+        proxy.__getattr__ = lambda key: getattr(importlib, key)
         self.facades['importlib'] = proxy
+        # certifi calls files('certifi') while requests.utils is initializing.
+        # Resolve the anchor here, before stdlib resources does a global import.
+        resources = types.ModuleType('importlib.resources')
+        resources.__dict__.update(vars(importlib.resources))
+        resources.files = self.resource_files
+        proxy.resources = self.facades['importlib.resources'] = resources
+    def resource_files(self, anchor=None, **kwargs):
+        if 'package' in kwargs:
+            if anchor is not None: raise TypeError('multiple resource anchors')
+            anchor = kwargs.pop('package')
+        if anchor is None:
+            anchor = sys._getframe(1).f_globals['__name__']
+        if isinstance(anchor, str): anchor = self.dynamic_import(anchor)
+        return importlib.resources.files(anchor, **kwargs)
     def search(self, name):
         first = name.split('.')[0]
         # Find the stock package without importing or mutating its global instance.
@@ -102,28 +122,23 @@ class Namespace:
         if self.parent is not None: return self.parent.dynamic_import(name, package)
         return importlib.import_module(name, package)
     def import_module(self, name, globals=None, locals=None, fromlist=(), level=0):
-        if level:
-            package = (globals or {}).get('__package__', self.prefix)
-            qualified = importlib.util.resolve_name('.'*level+name, package)
-            if not qualified.startswith(self.prefix+'.') and qualified != self.prefix:
-                return _REAL_IMPORT(name, globals, locals, fromlist, level)
-            relative = qualified[len(self.prefix)+1:]
-            module = self.load(relative) if relative else sys.modules[self.prefix]
-        elif name.startswith(self.prefix+'.'):
+        # The loader already assigns the qualified __spec__ and __package__.
+        # Let CPython bind children, expand __all__ and report missing dependencies.
+        if level or name.startswith(self.prefix+'.'):
             return _REAL_IMPORT(name, globals, locals, fromlist, level)
-        elif self.owns(name):
-            relative = name
-            module = self.load(name)
-        else:
+        if not self.owns(name):
             if self.parent is not None:
                 return self.parent.import_module(name, globals, locals, fromlist, level)
             return _REAL_IMPORT(name, globals, locals, fromlist, level)
-        for child in fromlist or ():
-            if child != '*' and not hasattr(module, child):
-                try: setattr(module, child, self.load((relative+'.' if relative else '')+child))
-                except ModuleNotFoundError: pass
-        if fromlist or level: return module
-        return self.load(relative.split('.')[0])
+        first = name.partition('.')[0]
+        if first == 'importlib':
+            module = _REAL_IMPORT(name, globals, locals, fromlist, level)
+            return self.facades.get(module.__name__, module)
+        if fromlist and first not in self.facades:
+            return _REAL_IMPORT(self.prefix+'.'+name, globals, locals, fromlist, 0)
+        module = self.load(name)
+        # Plain `import pkg.child` must bind pkg, never the synthetic root.
+        return module if name == first else self.load(first)
     def add_path(self, path):
         if path not in self.roots: self.roots.append(path)
 

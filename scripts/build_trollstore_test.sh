@@ -50,6 +50,9 @@ xcodebuild -version
 test -x "$(command -v swiftc)"
 python3 -B -m unittest discover -s scripts -p test_readcc_232.py -v
 python3 -B -m unittest discover -s scripts -p test_readcc_55.py -v
+python3 -B scripts/test_readcc_56.py
+python3 -B scripts/test_config_center56.py
+python3 -B scripts/test_python56.py
 python3 -B Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py
 bash scripts/ensure_metal_toolchain.sh
 # Build actual pinned frameworks and shared CPython before Xcode resolves binary targets.

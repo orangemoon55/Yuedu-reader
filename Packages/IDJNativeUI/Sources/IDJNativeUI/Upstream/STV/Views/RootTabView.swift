@@ -22,7 +22,6 @@ struct RootTabView: View {
         let title: String
         let symbol: String
     }
-    static let searchTabId = 5
     @ObservedObject private var gate = SourceGate.shared
     @State private var tab: Int
     @State private var mountedTabs: Set<Int>
@@ -47,7 +46,6 @@ struct RootTabView: View {
                     tabSlot(0, metrics: metrics) { HomeView() }
                     tabSlot(2, metrics: metrics) { CategoryView() }
                     tabSlot(4, metrics: metrics) { ProfileView() }
-                    tabSlot(5, metrics: metrics) { SearchView() }
                     if gate.showTVBoxTab { tabSlot(6, metrics: metrics) { TVBoxHubView() } }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,11 +53,11 @@ struct RootTabView: View {
                 .tint(STVTheme.accent)
                 .overlay(alignment: .bottom) {
                     if showNav && !metrics.useRail {
-                        GlassTabBar(selection: $tab, items: items, searchTag: Self.searchTabId) { i in paths[i] = NavigationPath() }
+                        GlassTabBar(selection: $tab, items: items) { i in paths[i] = NavigationPath() }
                     }
                 }
                 if showNav && metrics.useRail {
-                    GlassNavigationRail(selection: $tab, items: items, searchTag: Self.searchTabId) { i in paths[i] = NavigationPath() }
+                    GlassNavigationRail(selection: $tab, items: items) { i in paths[i] = NavigationPath() }
                 }
             }
             .environment(\.layoutMetrics, metrics)
@@ -106,7 +104,6 @@ struct GlassTabBar: View {
     static let clearance: CGFloat = 72
     @Binding var selection: Int
     let items: [RootTabView.TabItem]
-    var searchTag: Int? = nil
     var onReselect: (Int) -> Void = { _ in }
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -115,31 +112,25 @@ struct GlassTabBar: View {
     @State private var stretchToken = 0
 
     private var barContent: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                ForEach(items) { item in
-                    NavBarItem(
-                        id: item.id,
-                        title: item.title,
-                        symbol: item.symbol,
-                        on: item.id == selection,
-                        height: 50,
-                        ns: ns,
-                        stretching: capsuleStretching,
-                        vertical: false
-                    ) { pick(item.id) }
-                        .accessibilityIdentifier("tab.\(item.id)")
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
-            .ymDockSurface(Capsule(style: .continuous))
-            .animation(DS.geometryMotion(DS.continuityCapsule, reduce: reduceMotion), value: selection)
-
-            if let searchTag {
-                NavSearchButton(on: selection == searchTag, size: 60) { pick(searchTag) }
+        HStack(spacing: 2) {
+            ForEach(items) { item in
+                NavBarItem(
+                    id: item.id,
+                    title: item.title,
+                    symbol: item.symbol,
+                    on: item.id == selection,
+                    height: 50,
+                    ns: ns,
+                    stretching: capsuleStretching,
+                    vertical: false
+                ) { pick(item.id) }
+                    .accessibilityIdentifier("tab.\(item.id)")
             }
         }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .ymDockSurface(Capsule(style: .continuous))
+        .animation(DS.geometryMotion(DS.continuityCapsule, reduce: reduceMotion), value: selection)
     }
 
     var body: some View {
@@ -198,13 +189,15 @@ private struct NavBarItem: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 if let glyph = YMTabGlyph(rawValue: id) {
-                    YMTabIcon(glyph: glyph, size: 21, active: on)
+                    YMTabIcon(glyph: glyph, size: vertical ? 21 : 27, active: on)
                 } else {
                     Image(systemName: symbol)
-                        .font(.system(size: 17, weight: on ? .semibold : .regular))
-                        .frame(height: 21)
+                        .font(.system(size: vertical ? 17 : 27, weight: on ? .semibold : .regular))
+                        .frame(height: vertical ? 21 : 30)
                 }
-                Text(title).font(.system(size: 10, weight: on ? .bold : .medium))
+                if vertical {
+                    Text(title).font(.system(size: 10, weight: on ? .bold : .medium))
+                }
             }
             .foregroundStyle(on ? YMTheme.accent(scheme) : YMTheme.fg(scheme).opacity(0.72))
             .frame(maxWidth: .infinity).frame(height: height)
@@ -236,32 +229,10 @@ private struct NavBarItem: View {
     }
 }
 
-private struct NavSearchButton: View {
-    let on: Bool
-    let size: CGFloat
-    var accessibilityID: String = "tab.search"
-    let action: () -> Void
-    @Environment(\.dramaCategoryMenu) private var categoryMenu
-    var body: some View {
-        Button(action: action) {
-            YMTabIcon(glyph: .search, size: 20, active: on)
-                .frame(width: size, height: size)
-                .ymDockSurface(Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(PressScale(scale: 0.94))
-        .contextMenu { if let categoryMenu { categoryMenu } }
-        .accessibilityLabel("搜索")
-        .accessibilityIdentifier(accessibilityID)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
 /// Vertical floating 72pt Yimeng-styled navigation rail for Expanded iPad / Stage Manager widths (>= 840pt).
 struct GlassNavigationRail: View {
     @Binding var selection: Int
     let items: [RootTabView.TabItem]
-    var searchTag: Int? = nil
     var onReselect: (Int) -> Void = { _ in }
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -271,9 +242,6 @@ struct GlassNavigationRail: View {
 
     private var railContent: some View {
         VStack(spacing: 12) {
-            if let searchTag {
-                NavSearchButton(on: selection == searchTag, size: 48, accessibilityID: "home.search") { pick(searchTag) }
-            }
             Spacer(minLength: 8)
             VStack(spacing: 6) {
                 ForEach(items) { item in
@@ -296,9 +264,6 @@ struct GlassNavigationRail: View {
             .ymDockSurface(RoundedRectangle(cornerRadius: 30, style: .continuous))
             .animation(DS.geometryMotion(DS.continuityCapsule, reduce: reduceMotion), value: selection)
             Spacer(minLength: 8)
-            if searchTag != nil {
-                Color.clear.frame(height: 48)
-            }
         }
     }
 

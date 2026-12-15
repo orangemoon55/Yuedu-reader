@@ -389,16 +389,29 @@ struct ConfigCenterView: View {
             .toolbar(embedded ? .hidden : .automatic, for: .navigationBar)
             .task { await open(reload: true) }
             // Back from another app (copying a password, say): the page moves to the bundle's new port, if it has one.
-            .appOnChange(of: scenePhase) { _, phase in if phase == .active { Task { await open(reload: false) } } }
+            .appOnChange(of: scenePhase) { _, phase in
+                let event: String
+                switch phase {
+                case .active: event = "scene active"
+                case .inactive: event = "scene inactive"
+                case .background: event = "scene background"
+                @unknown default: event = "scene unknown"
+                }
+                Diagnostics.shared.record(.info, "config.center", event)
+                if phase == .active { Task { await open(reload: false) } }
+            }
         }
     }
 
     private func open(reload: Bool) async {
+        Diagnostics.shared.record(.info, "config.center", "open start reload=\(reload)")
         guard let fresh = await address() else {
+            Diagnostics.shared.record(.warning, "config.center", "open no-address")
             loading = false
             error = L10n.text("The plugin returned no content. Try another source.")
             return
         }
+        Diagnostics.shared.record(.info, "config.center", "open address-ready")
         guard let page, var current = webView.url.flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false) }),
               current.host == fresh.host() else {
             page = fresh
@@ -426,6 +439,13 @@ private struct ConfigCenterBrowser: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(error: $error, loading: $loading) }
     func makeUIView(context: Context) -> WKWebView {
+        Diagnostics.shared.record(.info, "config.center", "webview mounted")
+        webView.isUserInteractionEnabled = true
+        // Text controls in plugin configuration pages must receive the first touch; the outer SwiftUI
+        // sheet is not a scroll view, so WKWebView owns both text focus and interactive keyboard dismissal.
+        webView.scrollView.delaysContentTouches = false
+        webView.scrollView.canCancelContentTouches = true
+        webView.scrollView.keyboardDismissMode = .interactive
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         context.coordinator.downloads.attach(webView) { [weak coordinator = context.coordinator] message in
@@ -437,6 +457,7 @@ private struct ConfigCenterBrowser: UIViewRepresentable {
         context.coordinator.update(error: $error, loading: $loading)
     }
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        Diagnostics.shared.record(.info, "config.center", "webview dismantle")
         view.navigationDelegate = nil; view.uiDelegate = nil
         coordinator.downloads.close()
     }
@@ -448,14 +469,28 @@ private struct ConfigCenterBrowser: UIViewRepresentable {
         init(error: Binding<String?>, loading: Binding<Bool>) { _error = error; _loading = loading }
         func update(error: Binding<String?>, loading: Binding<Bool>) { _error = error; _loading = loading }
 
-        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { loading = true; error = nil }
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loading = false }
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError failure: Error) { failed(failure) }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError failure: Error) { failed(failure) }
-        private func failed(_ failure: Error) {
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            Diagnostics.shared.record(.info, "config.center", "mainframe navigation start")
+            loading = true; error = nil
+        }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            Diagnostics.shared.record(.info, "config.center", "mainframe navigation finish")
+            loading = false
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError failure: Error) {
+            failed(failure, event: "mainframe navigation fail")
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError failure: Error) {
+            failed(failure, event: "mainframe navigation provisional-fail")
+        }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            Diagnostics.shared.record(.warning, "config.center", "web content process terminated")
+        }
+        private func failed(_ failure: Error, event: String) {
             loading = false
             let code = (failure as NSError).code, domain = (failure as NSError).domain
             if (domain == NSURLErrorDomain && code == NSURLErrorCancelled) || (domain == "WebKitErrorDomain" && code == 102) { return }
+            Diagnostics.shared.record(.warning, "config.center", event)
             error = failure.localizedDescription
         }
 

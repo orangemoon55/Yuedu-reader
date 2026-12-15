@@ -346,7 +346,7 @@ struct LocalAppNavigation: View {
             else { selectSection(entry) }
         } label: {
             Image(systemName: entry == .home ? "house.fill" : entry == .settings ? "gearshape.fill" : entry.icon)
-            .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 27, weight: .semibold))
             .frame(width: width, height: LocalDockLayout.controlHeight)
             .foregroundStyle(selected ? color : .primary)
             .background(selected ? color.opacity(0.16) : .clear, in: Capsule())
@@ -373,7 +373,8 @@ struct LocalAppNavigation: View {
         return Button {
             selectSection(.search)
         } label: {
-            Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold))
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 27, weight: .semibold))
                 .frame(width: width, height: LocalDockLayout.controlHeight)
                 .foregroundStyle(selected ? color : .primary)
                 .background(selected ? color.opacity(0.16) : .clear, in: Capsule())
@@ -390,7 +391,8 @@ struct LocalAppNavigation: View {
             selectSection(.push)
         } label: {
             Image(systemName: selected ? "paperplane.fill" : "paperplane")
-                .font(.system(size: 19, weight: .semibold)).frame(width: width, height: LocalDockLayout.controlHeight)
+                .font(.system(size: 27, weight: .semibold))
+                .frame(width: width, height: LocalDockLayout.controlHeight)
                 .foregroundStyle(selected ? color : .primary)
                 .background(selected ? color.opacity(0.16) : .clear, in: Capsule())
                 .contentShape(Rectangle())
