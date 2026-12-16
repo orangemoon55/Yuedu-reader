@@ -718,6 +718,8 @@ struct MobilePlayerView: View {
     private var showsTransport: Bool { !session.loading && session.error == nil }
     /// At the top of a watch page: smaller controls, and the page has the title.
     private var inline: Bool { layout == .inline }
+    /// Full-screen landscape playback uses the wide, edge-aligned chrome from the supplied reference.
+    private var isLandscapePlayer: Bool { !inline && playerSize.width > playerSize.height }
     private var seekable: Bool { session.hasTimeline && !session.isLive }
 
     private var controls: some View {
@@ -731,11 +733,11 @@ struct MobilePlayerView: View {
             .playerBleed(!inline)
             .allowsHitTesting(false)
             VStack(spacing: 0) {
-                topRow
+                if isLandscapePlayer { landscapeTopRow } else { topRow }
                 Spacer(minLength: 0)
                 if showsTransport {
-                    VStack(spacing: 0) {
-                        infoRow
+                    VStack(spacing: isLandscapePlayer ? DSPlayerChrome.rowSpacing : 0) {
+                        if !isLandscapePlayer { infoRow }
                         bottomRow
                         localBottomControls
                     }
@@ -751,6 +753,117 @@ struct MobilePlayerView: View {
     }
 
     // MARK: Top row
+
+    /// A single title line on wide screens; the same tools wrap below it when space or text size needs it.
+    private var landscapeTopRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DSPlayerChrome.spacing) {
+                landscapeCloseButton
+                landscapeTitleLabel
+                landscapeQuickTools.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: DSPlayerChrome.smallSpacing) {
+                HStack(spacing: DSPlayerChrome.spacing) {
+                    landscapeCloseButton
+                    landscapeTitleLabel
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    landscapeQuickTools.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .simultaneousGesture(TapGesture().onEnded { poke() })
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topRowHeight = $0 }
+    }
+
+    private var landscapeCloseButton: some View {
+        Button(action: close) {
+            Image(systemName: "xmark").font(DSPlayerChrome.iconFont).playerControlTarget()
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(PlayerToolbarButtonStyle())
+        .accessibilityLabel(L10n.text("Close"))
+        .accessibilityIdentifier("player.close")
+    }
+
+    private var landscapeTitleLabel: some View {
+        Text(landscapeTitle)
+            .font(DSPlayerChrome.titleFont)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(minWidth: DSPlayerChrome.minimumTitleWidth, maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("player.title")
+    }
+
+    private var landscapeQuickTools: some View {
+        HStack(spacing: DSPlayerChrome.smallSpacing) {
+            landscapePanelButton(.cast, symbol: "airplayvideo", identifier: "player.cast")
+            landscapePanelButton(.danmaku, symbol: "text.bubble")
+            landscapePanelButton(.video, symbol: "clapperboard")
+            landscapePanelButton(.aspect, symbol: "arrow.up.left.and.arrow.down.right.circle", identifier: "player.aspect")
+            landscapePanelButton(.audio, symbol: "waveform.circle")
+            landscapePanelButton(.subtitle, symbol: "captions.bubble")
+            landscapeMoreMenu
+        }
+    }
+
+    /// Secondary actions are still reachable, without making the transport row scroll off screen.
+    private var landscapeMoreMenu: some View {
+        Menu {
+            let previous = store.step(back: true, from: channel, session: session)
+            Button { previous?.go(); poke() } label: {
+                Label(L10n.text("Previous Episode"), systemImage: "backward.end.fill")
+            }
+            .disabled(previous == nil || previous?.busy == true)
+            .accessibilityIdentifier("player.previous")
+            Button { togglePanel(.volume) } label: {
+                Label(L10n.text("Volume"), systemImage: session.engine.muted ? "speaker.slash" : "speaker.wave.2")
+            }.accessibilityIdentifier("player.panel.volume")
+            Button { togglePanel(.information) } label: {
+                Label(L10n.text("Information"), systemImage: "info.circle")
+            }.accessibilityIdentifier("player.information")
+            Button { pip.toggle(); poke() } label: {
+                Label(L10n.text("Picture in Picture"), systemImage: pip.active ? "pip.exit" : "pip.enter")
+            }
+            .disabled(!pip.supported || !pip.possible && !pip.active)
+            .accessibilityIdentifier("player.pip")
+            if PlayerOrientation.available {
+                Button(action: rotatePlayer) {
+                    Label(L10n.text("Rotate to Portrait"), systemImage: "rotate.right")
+                }.accessibilityIdentifier("player.rotate")
+            }
+            ForEach(availablePanels.filter { $0 == .chapters || $0 == .skip }) { panel in
+                Button { togglePanel(panel) } label: {
+                    Label(panel.localizedTitle, systemImage: panel.symbol)
+                }.accessibilityIdentifier("player.panel." + panel.rawValue)
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(DSPlayerChrome.iconFont).playerControlTarget()
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(PlayerToolbarButtonStyle())
+        .accessibilityLabel(L10n.text("More"))
+        .accessibilityIdentifier("player.more")
+    }
+
+    private var landscapeTitle: String {
+        let title = channel.historyContext?.videoName ?? channel.name
+        guard let episode = channel.historyContext?.episodeName, !episode.isEmpty,
+              episode != channel.historyContext?.videoName else { return title }
+        return title + "  " + episode
+    }
+
+    private func landscapePanelButton(_ panel: LocalPlayerPanel, symbol: String, identifier: String? = nil) -> some View {
+        Button { togglePanel(panel) } label: {
+            Image(systemName: symbol).font(DSPlayerChrome.iconFont).playerControlTarget()
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == panel))
+        .accessibilityLabel(panel.localizedTitle)
+        .accessibilityAddTraits(localPanel == panel ? [.isSelected] : [])
+        .accessibilityIdentifier(identifier ?? "player.panel." + panel.rawValue)
+    }
 
     /// Always-visible corner actions share 44 pt targets. The rotation button stays at the upper right.
     private var topRow: some View {
@@ -909,29 +1022,136 @@ struct MobilePlayerView: View {
             }
         } else if session.hasTimeline {
             // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
-            SeekBar(clock: clock, moving: chromeVisible && !locked && !session.paused && !pip.active && scenePhase == .active, hold: hold, sought: sought) { EmptyView() }
+            SeekBar(clock: clock, moving: chromeVisible && !locked && !session.paused && !pip.active && scenePhase == .active,
+                    hold: hold, sought: sought, emphasizedTime: isLandscapePlayer) { EmptyView() }
         }
     }
 
-    private var localBottomControls: some View {
-        GeometryReader { viewport in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    transportButtons
-                    Spacer(minLength: 12)
-                    panelButtons
-                    if let toggleFullScreen {
-                        Button(action: toggleFullScreen) {
-                            Image(systemName: layout == .pageFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").playerControlTarget()
-                        }.buttonStyle(PlayerToolbarButtonStyle())
-                            .accessibilityLabel(layout == .pageFullScreen ? "退出全屏" : "全屏")
-                            .accessibilityIdentifier("player.fullScreen")
-                    }
-                }.frame(minWidth: viewport.size.width, alignment: .leading)
-            }.accessibilityIdentifier("player.controls.bottom")
+    @ViewBuilder private var localBottomControls: some View {
+        if isLandscapePlayer {
+            landscapeBottomControls
+        } else {
+            GeometryReader { viewport in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        transportButtons
+                        Spacer(minLength: 12)
+                        panelButtons
+                        if let toggleFullScreen {
+                            Button(action: toggleFullScreen) {
+                                Image(systemName: layout == .pageFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").playerControlTarget()
+                            }.buttonStyle(PlayerToolbarButtonStyle())
+                                .accessibilityLabel(layout == .pageFullScreen ? "退出全屏" : "全屏")
+                                .accessibilityIdentifier("player.fullScreen")
+                        }
+                    }.frame(minWidth: viewport.size.width, alignment: .leading)
+                }.accessibilityIdentifier("player.controls.bottom")
+            }
+            .frame(height: 44)
+            .padding(.top, 2)
         }
-        .frame(height: 44)
-        .padding(.top, 2)
+    }
+
+    private var landscapeBottomControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DSPlayerChrome.sectionSpacing) {
+                landscapeTransportButtons
+                Spacer(minLength: DSPlayerChrome.sectionSpacing)
+                landscapePrimaryActions
+                landscapeFullScreenButton
+            }
+            VStack(alignment: .leading, spacing: DSPlayerChrome.smallSpacing) {
+                HStack {
+                    landscapeTransportButtons
+                    Spacer(minLength: DSPlayerChrome.spacing)
+                    landscapeFullScreenButton
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    landscapePrimaryActions
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, DSPlayerChrome.smallSpacing)
+        .accessibilityIdentifier("player.controls.bottom")
+    }
+
+    @ViewBuilder private var landscapeFullScreenButton: some View {
+        if let toggleFullScreen {
+            Button(action: toggleFullScreen) {
+                Image(systemName: layout == .pageFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    .font(DSPlayerChrome.iconFont).playerControlTarget()
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(PlayerToolbarButtonStyle())
+            .accessibilityLabel(L10n.text(layout == .pageFullScreen ? "Exit Full Screen" : "Full Screen"))
+            .accessibilityIdentifier("player.fullScreen")
+        }
+    }
+
+    /// Play and next stay at the leading edge. Previous and volume retain their actions in More.
+    private var landscapeTransportButtons: some View {
+        HStack(spacing: DSPlayerChrome.sectionSpacing) {
+            let next = store.step(back: false, from: channel, session: session)
+            Button { session.togglePlayback(); poke() } label: {
+                Image(systemName: session.paused ? "play.fill" : "pause.fill")
+                    .font(DSPlayerChrome.transportFont).appSymbolReplaceTransition().playerControlTarget()
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(PlayerToolbarButtonStyle())
+            .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
+            .accessibilityIdentifier("player.playPause")
+
+            Button { next?.go(); poke() } label: {
+                Image(systemName: "forward.end.fill").font(DSPlayerChrome.transportFont).playerControlTarget()
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(PlayerToolbarButtonStyle())
+            .disabled(next == nil || next?.busy == true)
+            .accessibilityLabel(L10n.text("Next Episode"))
+            .accessibilityIdentifier("player.next")
+        }
+    }
+
+    private var landscapePrimaryActions: some View {
+        HStack(spacing: DSPlayerChrome.sectionSpacing) {
+            Button { togglePanel(.quality) } label: {
+                Text(landscapeQualityTitle).font(DSPlayerChrome.qualityFont)
+                    .padding(.horizontal, DSPlayerChrome.spacing).playerControlTarget()
+            }
+            .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == .quality))
+            .accessibilityLabel(L10n.text("Quality"))
+            .accessibilityValue(landscapeQualityTitle)
+            .accessibilityIdentifier("player.panel.quality")
+
+            Button { togglePanel(.episodes) } label: {
+                Text(L10n.text("Episodes")).font(DSPlayerChrome.actionFont)
+                    .padding(.horizontal, DSPlayerChrome.spacing).playerControlTarget()
+            }
+            .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == .episodes))
+            .accessibilityLabel(L10n.text("Episodes"))
+            .accessibilityIdentifier("player.panel.episodes")
+
+            Button { togglePanel(.speed) } label: {
+                Text(speed == 1 ? L10n.text("Player Speed") : Self.speedLabel(speed))
+                    .font(DSPlayerChrome.actionFont).monospacedDigit()
+                    .padding(.horizontal, DSPlayerChrome.spacing).playerControlTarget()
+            }
+            .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == .speed))
+            .disabled(session.isLive)
+            .accessibilityLabel(L10n.text("Playback Speed"))
+            .accessibilityValue(Self.speedLabel(speed))
+            .accessibilityIdentifier("player.panel.speed")
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var landscapeQualityTitle: String {
+        guard let selected = session.quality,
+              let quality = session.qualities.first(where: { $0.id == selected }) else {
+            return session.qualities.isEmpty ? L10n.text("Quality") : L10n.text("Auto")
+        }
+        return quality.label
     }
 
     private func togglePanel(_ panel: LocalPlayerPanel) {
@@ -1580,6 +1800,23 @@ extension View {
     }
 }
 
+/// Module-local design tokens: the Swift package cannot import the app target's design system.
+/// Semantic fonts scale with Dynamic Type; inherited player safe areas and 44 pt hit targets are unchanged.
+private enum DSPlayerChrome {
+    static let spacing: CGFloat = 8
+    static let smallSpacing: CGFloat = 4
+    static let rowSpacing: CGFloat = 2
+    static let sectionSpacing: CGFloat = 16
+    static let minimumTitleWidth: CGFloat = 120
+    static let timeMinimumWidth: CGFloat = 54
+    static let titleFont: Font = .headline
+    static let iconFont: Font = .title2.weight(.regular)
+    static let transportFont: Font = .title2.weight(.medium)
+    static let qualityFont: Font = .headline.weight(.bold)
+    static let actionFont: Font = .body.weight(.semibold)
+    static let timeFont: Font = .subheadline.weight(.bold).monospacedDigit()
+}
+
 /// The position and the length in a capsule over a scrubber the width of the screen, as in YouTube's player, and
 /// scrubbing as in Telegram's: while dragged, only the bar, the time and a frame from that point (above the handle)
 /// follow the finger, and the video seeks once, when the finger lifts. Seeking the playing video along with the finger
@@ -1592,6 +1829,8 @@ private struct SeekBar<Accessory: View>: View {
     let moving: Bool
     let hold: (Bool) -> Void
     let sought: () -> Void
+    /// A slightly bolder time row in full-screen landscape, matching the supplied player reference.
+    var emphasizedTime = false
     /// At the right of the time: the episode buttons.
     @ViewBuilder let accessory: () -> Accessory
     /// Where a drag began: the position then and the finger's start. The handle moves by as much as the finger does
@@ -1627,7 +1866,11 @@ private struct SeekBar<Accessory: View>: View {
         let value = min(max(0, position), duration)
         let held = drag != nil
         return HStack(spacing: 8) {
-            Text(Self.format(value)).frame(minWidth: 40, alignment: .leading).accessibilityHidden(true)
+            Text(Self.format(value))
+                .font(emphasizedTime ? DSPlayerChrome.timeFont : .system(size: 11, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .frame(minWidth: emphasizedTime ? DSPlayerChrome.timeMinimumWidth : 40, alignment: .leading)
+                .accessibilityHidden(true)
             GeometryReader { viewport in
                 let trackWidth = viewport.size.width
                 let x = duration > 0 ? trackWidth * value / duration : 0
@@ -1672,7 +1915,11 @@ private struct SeekBar<Accessory: View>: View {
                     .accessibilityHidden(true)
             }
             .animation(.appSpring(duration: 0.3, bounce: 0.3), value: held)
-            Text(Self.format(duration)).frame(minWidth: 40, alignment: .trailing).accessibilityHidden(true)
+            Text(Self.format(duration))
+                .font(emphasizedTime ? DSPlayerChrome.timeFont : .system(size: 11, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .frame(minWidth: emphasizedTime ? DSPlayerChrome.timeMinimumWidth : 40, alignment: .trailing)
+                .accessibilityHidden(true)
         }
         .font(.system(size: 11, weight: .medium).monospacedDigit())
         .animation(.easeOut(duration: 0.12), value: held && clock.preview != nil)
@@ -2264,6 +2511,23 @@ private enum LocalPlayerPanel: String, Identifiable {
     var id: String { rawValue }
     var title: String { switch self { case .cast: "投屏"; case .aspect: "画面比例"; case .speed: "倍速"; case .volume: "音量"; case .information: "视频信息"; case .episodes: "选集"; case .quality: "画质"; case .video: "视轨"; case .audio: "音轨"; case .subtitle: "字幕"; case .danmaku: "弹幕"; case .chapters: "章节"; case .skip: "片头片尾"; case .subtitleAddress: "从网址添加字幕"; case .danmakuList: "弹幕列表"; case .danmakuConfiguration: "配置弹幕来源" } }
     var symbol: String { switch self { case .cast: "airplayvideo"; case .aspect: "aspectratio"; case .speed: "speedometer"; case .volume: "speaker.wave.2"; case .information: "info.circle"; case .episodes: "rectangle.stack"; case .quality: "slider.horizontal.3"; case .video: "film"; case .audio: "speaker.wave.2"; case .subtitle, .subtitleAddress: "captions.bubble"; case .danmaku, .danmakuList: "text.bubble"; case .chapters: "book"; case .skip: "forward.end"; case .danmakuConfiguration: "globe" } }
+    var localizedTitle: String {
+        switch self {
+        case .cast: L10n.text("AirPlay")
+        case .aspect: L10n.text("Aspect Ratio")
+        case .speed: L10n.text("Playback Speed")
+        case .volume: L10n.text("Volume")
+        case .information: L10n.text("Information")
+        case .episodes: L10n.text("Episodes")
+        case .quality: L10n.text("Quality")
+        case .video: L10n.text("Video Track")
+        case .audio: L10n.text("Audio Track")
+        case .subtitle, .subtitleAddress: L10n.text("Subtitles")
+        case .danmaku, .danmakuList, .danmakuConfiguration: L10n.text("Danmaku")
+        case .chapters: L10n.text("Chapters")
+        case .skip: L10n.text("Skip Intro and Outro")
+        }
+    }
 }
 
 /// The video on the Lock Screen, in Control Center and on headphones, with play, pause, skip and scrub: AVKit's

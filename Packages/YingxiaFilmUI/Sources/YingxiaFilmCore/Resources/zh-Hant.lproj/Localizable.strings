@@ -1643,3 +1643,8 @@
 "Korean" = "韓語";
 "Spanish" = "西班牙語";
 "No Vocals" = "純音樂";
+"Player Speed" = "倍速";
+"Aspect Ratio" = "畫面比例";
+"Video Track" = "影片軌道";
+"Audio Track" = "音訊軌道";
+"Skip Intro and Outro" = "略過片頭片尾";

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "version": "1.0.3",
+  "build": "57",
+  "branch": "fixes/readcc-56",
+  "base_commit": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "purpose": "Landscape film player layout and SF Symbols only; requested to match the supplied reference.",
+  "user_scope": "No playback kernel, decoding, buffering, source resolution, playback-session, seeking, or episode-selection logic changes.",
+  "changed_player_source": "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift",
+  "preserved_existing_entries": ["previous/next episode", "play/pause", "seek bar", "quality", "episode list", "playback speed", "AirPlay", "aspect ratio", "video information", "picture in picture", "orientation", "danmaku", "video/audio/subtitle tracks", "chapters", "intro/outro skip", "volume", "full screen"],
+  "verification": {
+    "player_ui_contract_tests": "PASS (4)",
+    "readcc_56_contract_tests": "PASS (8)",
+    "shell_syntax": "PASS",
+    "python_compile": "PASS",
+    "git_diff_check": "PASS",
+    "playback_and_engine_source_diff": "UNCHANGED",
+    "xcode_build": "PENDING_CLOUD_BUILD",
+    "localized_control_keys": "PASS (4 languages; 5 new keys each)",
+    "device_layout_and_voiceover": "PENDING_DEVICE_VALIDATION"
+  },
+  "known_layout_checks_pending": ["long localized title truncation in landscape", "short landscape and largest accessibility text", "portrait/landscape rotation", "VoiceOver order and control labels"]
+}
