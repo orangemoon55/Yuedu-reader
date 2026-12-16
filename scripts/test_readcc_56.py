@@ -50,23 +50,23 @@ class DockTests(unittest.TestCase):
         self.assertIn('tabBarHidesLabels: shouldHideRootTabLabels', host)
 
 class BuildIdentityTests(unittest.TestCase):
-    def test_build_57_is_consistent_without_relaxing_native_evidence(self):
-        # The 56 feature contracts remain mandatory; the user approved a separate UI-only build 57.
+    def test_build_58_is_consistent_without_relaxing_native_evidence(self):
+        # The 56 feature contracts remain mandatory; the badge/spacing repair is a separate UI-only build 58.
         project = src('Yuedu-Reader.xcodeproj/project.pbxproj')
         versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', project))
-        self.assertEqual(versions, {'57'})
+        self.assertEqual(versions, {'58'})
         config = src('xcconfig/Yuedu-reader_version.xcconfig')
         self.assertIn('MARKETING_VERSION = 1.0.3', config)
-        self.assertIn('CURRENT_PROJECT_VERSION = 57', config)
+        self.assertIn('CURRENT_PROJECT_VERSION = 58', config)
         build = json.loads(src('Build/ReadccUnified/BUILD_METADATA.json'))
         self.assertEqual((build['branch'], build['version'], build['build']),
-                         ('fixes/readcc-56', '1.0.3', '57'))
+                         ('fixes/readcc-56', '1.0.3', '58'))
         about = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift')
-        self.assertIn('ReadCC · 57 · iOS 17+', about)
-        self.assertIn('film.about.revision.57', about)
+        self.assertIn('ReadCC · 58 · iOS 17+', about)
+        self.assertIn('film.about.revision.58', about)
         ci = src('scripts/build_trollstore_test.sh')
         self.assertIn('scripts/native_test_evidence.py verify', ci)
-        for name in ('test_readcc_56.py', 'test_player_ui57.py', 'test_config_center56.py', 'test_python56.py'):
+        for name in ('test_readcc_56.py', 'test_player_ui58.py', 'test_config_center56.py', 'test_python56.py'):
             self.assertIn(name, ci)
 
 class CatPawAndPluginTests(unittest.TestCase):

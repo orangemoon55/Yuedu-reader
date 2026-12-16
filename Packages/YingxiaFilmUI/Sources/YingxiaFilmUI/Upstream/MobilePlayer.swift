@@ -736,8 +736,8 @@ struct MobilePlayerView: View {
                 if isLandscapePlayer { landscapeTopRow } else { topRow }
                 Spacer(minLength: 0)
                 if showsTransport {
-                    VStack(spacing: isLandscapePlayer ? DSPlayerChrome.rowSpacing : 0) {
-                        if !isLandscapePlayer { infoRow }
+                    VStack(spacing: isLandscapePlayer ? DSPlayerChrome.landscapeRowSpacing : 0) {
+                        if isLandscapePlayer { landscapeInfoRow } else { infoRow }
                         bottomRow
                         localBottomControls
                     }
@@ -746,7 +746,8 @@ struct MobilePlayerView: View {
                     }
                 }
             }
-            .padding(inline ? 8 : 16)
+            .padding(.horizontal, inline ? 8 : isLandscapePlayer ? DSPlayerChrome.landscapeEdgeInset : 16)
+            .padding(.vertical, inline ? 8 : isLandscapePlayer ? DSPlayerChrome.landscapeVerticalInset : 16)
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -797,13 +798,12 @@ struct MobilePlayerView: View {
     }
 
     private var landscapeQuickTools: some View {
-        HStack(spacing: DSPlayerChrome.smallSpacing) {
+        HStack(spacing: DSPlayerChrome.landscapeToolSpacing) {
             landscapePanelButton(.cast, symbol: "airplayvideo", identifier: "player.cast")
             landscapePanelButton(.danmaku, symbol: "text.bubble")
             landscapePanelButton(.video, symbol: "clapperboard")
             landscapePanelButton(.aspect, symbol: "arrow.up.left.and.arrow.down.right.circle", identifier: "player.aspect")
             landscapePanelButton(.audio, symbol: "waveform.circle")
-            landscapePanelButton(.subtitle, symbol: "captions.bubble")
             landscapeMoreMenu
         }
     }
@@ -833,7 +833,7 @@ struct MobilePlayerView: View {
                     Label(L10n.text("Rotate to Portrait"), systemImage: "rotate.right")
                 }.accessibilityIdentifier("player.rotate")
             }
-            ForEach(availablePanels.filter { $0 == .chapters || $0 == .skip }) { panel in
+            ForEach(availablePanels.filter { $0 == .subtitle || $0 == .chapters || $0 == .skip }) { panel in
                 Button { togglePanel(panel) } label: {
                     Label(panel.localizedTitle, systemImage: panel.symbol)
                 }.accessibilityIdentifier("player.panel." + panel.rawValue)
@@ -852,6 +852,17 @@ struct MobilePlayerView: View {
         guard let episode = channel.historyContext?.episodeName, !episode.isEmpty,
               episode != channel.historyContext?.videoName else { return title }
         return title + "  " + episode
+    }
+
+    /// Preserve the title artwork and the user's media-format badges in landscape instead of dropping infoRow.
+    private var landscapeInfoRow: some View {
+        VStack(alignment: .leading, spacing: DSPlayerChrome.smallSpacing) {
+            PlayerTitleLogo(channel: channel, compact: true)
+            PlayerMediaBadges(session: session, channel: channel)
+                .frame(maxWidth: min(520, playerSize.width * 0.68), alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("player.landscape.metadata")
     }
 
     private func landscapePanelButton(_ panel: LocalPlayerPanel, symbol: String, identifier: String? = nil) -> some View {
@@ -1054,13 +1065,13 @@ struct MobilePlayerView: View {
 
     private var landscapeBottomControls: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: DSPlayerChrome.sectionSpacing) {
+            HStack(spacing: DSPlayerChrome.landscapeSectionSpacing) {
                 landscapeTransportButtons
-                Spacer(minLength: DSPlayerChrome.sectionSpacing)
+                Spacer(minLength: DSPlayerChrome.landscapeSectionSpacing)
                 landscapePrimaryActions
                 landscapeFullScreenButton
             }
-            VStack(alignment: .leading, spacing: DSPlayerChrome.smallSpacing) {
+            VStack(alignment: .leading, spacing: DSPlayerChrome.landscapeRowSpacing) {
                 HStack {
                     landscapeTransportButtons
                     Spacer(minLength: DSPlayerChrome.spacing)
@@ -1072,7 +1083,7 @@ struct MobilePlayerView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.top, DSPlayerChrome.smallSpacing)
+        .padding(.top, DSPlayerChrome.landscapeRowSpacing)
         .accessibilityIdentifier("player.controls.bottom")
     }
 
@@ -1091,7 +1102,7 @@ struct MobilePlayerView: View {
 
     /// Play and next stay at the leading edge. Previous and volume retain their actions in More.
     private var landscapeTransportButtons: some View {
-        HStack(spacing: DSPlayerChrome.sectionSpacing) {
+        HStack(spacing: DSPlayerChrome.landscapeSectionSpacing) {
             let next = store.step(back: false, from: channel, session: session)
             Button { session.togglePlayback(); poke() } label: {
                 Image(systemName: session.paused ? "play.fill" : "pause.fill")
@@ -1114,7 +1125,7 @@ struct MobilePlayerView: View {
     }
 
     private var landscapePrimaryActions: some View {
-        HStack(spacing: DSPlayerChrome.sectionSpacing) {
+        HStack(spacing: DSPlayerChrome.landscapeSectionSpacing) {
             Button { togglePanel(.quality) } label: {
                 Text(landscapeQualityTitle).font(DSPlayerChrome.qualityFont)
                     .padding(.horizontal, DSPlayerChrome.spacing).playerControlTarget()
@@ -1807,6 +1818,11 @@ private enum DSPlayerChrome {
     static let smallSpacing: CGFloat = 4
     static let rowSpacing: CGFloat = 2
     static let sectionSpacing: CGFloat = 16
+    static let landscapeEdgeInset: CGFloat = 28
+    static let landscapeVerticalInset: CGFloat = 18
+    static let landscapeRowSpacing: CGFloat = 12
+    static let landscapeToolSpacing: CGFloat = 10
+    static let landscapeSectionSpacing: CGFloat = 22
     static let minimumTitleWidth: CGFloat = 120
     static let timeMinimumWidth: CGFloat = 54
     static let titleFont: Font = .headline

@@ -20,7 +20,8 @@
         "Build/ReadccUnified/BUILD_METADATA.json",
         "Build/ReadccUnified/READCC56_SOURCE_REVIEW.json",
         "Build/ReadccUnified/READCC57_PLAYER_UI_REVIEW.json",
-        "scripts/test_player_ui57.py"
+        "Build/ReadccUnified/READCC58_PLAYER_UI_REVIEW.json",
+        "scripts/test_player_ui58.py"
       ],
       "reviewer": "main project executor",
       "status": "ACCEPTED"
@@ -87,11 +88,11 @@
       "sha256": "8ff034ac6ed37c6a11d3f65d2cacd01dc2316a55742385b55b854561e56127eb"
     },
     "Build/ReadccUnified/BUILD_METADATA.json": {
-      "bytes": 356,
+      "bytes": 366,
       "category": "build",
       "mode": 420,
-      "reason": "ReadCC 1.0.3 build 57 unique one-time build identity; native validation remains required.",
-      "sha256": "850e45b98df3e21e358744484434a7bbc7bf1f7d605395fc2740282d51a1107a"
+      "reason": "ReadCC 1.0.3 build 58 identity for landscape badge and spacing repair; native validation remains required.",
+      "sha256": "0420abf96b303615b6d5da4ab326cb7d6c2579c41cf219d4b769e5dbc49a3371"
     },
     "Build/ReadccUnified/CATEGORY_SWITCH_ACCEPTANCE.json": {
       "bytes": 2342,
@@ -192,11 +193,11 @@
       "sha256": "c9a4027fd43e46a92911c7bf2496493ed5da09b2ba40b61bba8c8cc5bd99df42"
     },
     "Build/ReadccUnified/READCC56_SOURCE_REVIEW.json": {
-      "category": "provenance",
-      "reason": "Independent ReadCC 56 review findings, offline results and native/device validation limits.",
-      "sha256": "5f922bec766e23c9ff1689bd7cbaac3b0d2d9daf96696f3c4691cc288ea87e54",
       "bytes": 4592,
-      "mode": 420
+      "category": "provenance",
+      "mode": 420,
+      "reason": "Independent ReadCC 56 review findings, offline results and native/device validation limits.",
+      "sha256": "5f922bec766e23c9ff1689bd7cbaac3b0d2d9daf96696f3c4691cc288ea87e54"
     },
     "Build/ReadccUnified/READCC57_PLAYER_UI_REVIEW.json": {
       "bytes": 1446,
@@ -204,6 +205,13 @@
       "mode": 420,
       "reason": "Supplemental ReadCC 57 player UI scope review; Xcode and device validation remain pending.",
       "sha256": "e0eb53198e4a56f8d03eb78d7ac52eae1bd88dcf952595bf349707fb290f328e"
+    },
+    "Build/ReadccUnified/READCC58_PLAYER_UI_REVIEW.json": {
+      "bytes": 1824,
+      "category": "build",
+      "mode": 420,
+      "reason": "Root-cause record, changed UI scope, static tests, and required device visual acceptance for build 58.",
+      "sha256": "f9c6c944e7ada0c94efe1ac29e9a81d2c23231a5e288f1d590b589403ab1aa43"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -423,11 +431,11 @@
       "sha256": "5324516946c460bbad7dd3edce9a477d1bbd1b16d436b4823ca9ea34c83c1fa3"
     },
     "Modules/SharedUI/Adaptive/FloatingRootTabBar.swift": {
-      "category": "integration",
-      "reason": "ReadCC 56 phone floating dock icon-size integration; independently hash-pinned outside protected Music86.",
-      "sha256": "52da6a88a39d2f3439f3cb4f06f75401a30d91429712c33eb59947218007b14f",
       "bytes": 13217,
-      "mode": 420
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 56 phone floating dock icon-size integration; independently hash-pinned outside protected Music86.",
+      "sha256": "52da6a88a39d2f3439f3cb4f06f75401a30d91429712c33eb59947218007b14f"
     },
     "Modules/SharedUI/Adaptive/RootTabMediaMenuItems.swift": {
       "bytes": 2888,
@@ -14342,8 +14350,8 @@
       "bytes": 7247,
       "category": "film",
       "mode": 420,
-      "reason": "Update About revision marker to ReadCC 57; no settings behavior change.",
-      "sha256": "6a40f52c04b104627a9bf6070051e976d3185ccfc07a537703e66a4aec4e4f08"
+      "reason": "Update About revision marker to ReadCC 58; no settings behavior change.",
+      "sha256": "b5b2163e8af1166565f323efc08381791461f6618aa391dc678e84d5637a7580"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSourceOwnership.swift": {
       "bytes": 826,
@@ -14409,11 +14417,11 @@
       "sha256": "54285bad6c03432d2e71977d690295d5ea64d8744ccd10e6580d9bebde932ca1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift": {
-      "bytes": 139802,
+      "bytes": 140858,
       "category": "film",
       "mode": 420,
-      "reason": "Reference-matched fullscreen landscape layout and SF Symbols only; existing actions retained, playback/session/decoder sources unchanged.",
-      "sha256": "d927c2f214fb6cf5f97d2c916925702303226da38c15c681b399500cf9c7a534"
+      "reason": "Restore title artwork and user media badges in landscape; reduce toolbar crowding and increase landscape-only spacing; playback engines unchanged.",
+      "sha256": "55c5bae9d353bd538c7fb1e96fb28d98fa60d234253b17abad58f903ab0ac688"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MoreView.swift": {
       "bytes": 21705,
@@ -16439,11 +16447,11 @@
       "sha256": "872fca61dfb5ee14a81516949be54c547872759ededcbaa8d7faace4bcdfa258"
     },
     "Targets/Yuedu/SharedApp/ContentView.swift": {
-      "category": "integration",
-      "reason": "ReadCC 56 host injection of icon-only phone dock metrics; independently hash-pinned.",
-      "sha256": "f9635739a75b5e420b42e568e64163bdd4ff41d852afe9fce22d35e4f0f81123",
       "bytes": 53561,
-      "mode": 420
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 56 host injection of icon-only phone dock metrics; independently hash-pinned.",
+      "sha256": "f9635739a75b5e420b42e568e64163bdd4ff41d852afe9fce22d35e4f0f81123"
     },
     "Tests/iOS-UI/CodaProviderSearchUITests.swift": {
       "bytes": 11818,
@@ -16467,11 +16475,11 @@
       "sha256": "a352c4aba606980c316a89a4592aadf91d632bd4f089c2b94f6aae1f2345d342"
     },
     "Tests/iOS/yuedu appTests/FloatingRootTabBarTests.swift": {
-      "category": "test",
-      "reason": "ReadCC 56 native dock size/visibility regression assertions.",
-      "sha256": "77750fdbe79bda8bedb5f0000bd0fdec4a95105c08362bad57d386d8c7754268",
       "bytes": 22210,
-      "mode": 420
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 56 native dock size/visibility regression assertions.",
+      "sha256": "77750fdbe79bda8bedb5f0000bd0fdec4a95105c08362bad57d386d8c7754268"
     },
     "Tests/iOS/yuedu appTests/MediaTabMenuTests.swift": {
       "bytes": 3283,
@@ -16495,18 +16503,18 @@
       "sha256": "282b10459bb24cda58a21b7ed6f651d4e018244f7069fa82faf19a4642afd3a9"
     },
     "Tests/iOS/yuedu appTests/RootTabCustomizationTests.swift": {
-      "category": "test",
-      "reason": "ReadCC 56 updated dock-size customization regression assertion.",
-      "sha256": "0d8bd88cd2aa6551f289d1053feec35165769a962602bffb46f12d447b17abb0",
       "bytes": 7100,
-      "mode": 420
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 56 updated dock-size customization regression assertion.",
+      "sha256": "0d8bd88cd2aa6551f289d1053feec35165769a962602bffb46f12d447b17abb0"
     },
     "Yuedu-Reader.xcodeproj/project.pbxproj": {
       "bytes": 68726,
       "category": "integration",
       "mode": 420,
-      "reason": "Synchronize all Xcode target build numbers to 57 while keeping marketing version 1.0.3.",
-      "sha256": "1c114f9b1b9107862a69acfc57a2bc31b9b012e23d99255da1c70dc5ff31feae"
+      "reason": "Synchronize Xcode target build numbers to 58 while keeping marketing version 1.0.3.",
+      "sha256": "91ad312699341f1d6b0c8cac3743385874b1eae6e35bddf22d8b0b7d8b128ef0"
     },
     "Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "bytes": 7526,
@@ -16526,8 +16534,8 @@
       "bytes": 5003,
       "category": "build",
       "mode": 420,
-      "reason": "Run the new player UI source-contract test inside the existing pipeline; preserve native tests and unsigned-output gates.",
-      "sha256": "880a34c0dca70b16f076f09c99ba828931cd938987dc54efd1f0961e3ddb41ab"
+      "reason": "Run the build-58 badge/spacing regression suite in the existing pipeline; retain native tests and unsigned-output gates.",
+      "sha256": "c463334493a331de5c396743c26f7694563db64c99794b220d30ba36b93ae152"
     },
     "scripts/embed-python-runtime.sh": {
       "bytes": 494,
@@ -16712,11 +16720,11 @@
       "sha256": "182ca0388eb2e35766e4a36947a74ec829a502c68000420a61e98baf78ac4ba8"
     },
     "scripts/test_config_center56.py": {
-      "category": "test",
-      "reason": "ReadCC 56 event-only ConfigCenter diagnostic/privacy source contract; not WebKit runtime evidence.",
-      "sha256": "f451f7a76cb6794ad5fc92527351ceae7279cb26ca0b1d0aba0876dfcf0cf41b",
       "bytes": 2277,
-      "mode": 420
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 56 event-only ConfigCenter diagnostic/privacy source contract; not WebKit runtime evidence.",
+      "sha256": "f451f7a76cb6794ad5fc92527351ceae7279cb26ca0b1d0aba0876dfcf0cf41b"
     },
     "scripts/test_login_redirect_policy.py": {
       "bytes": 20242,
@@ -16732,19 +16740,19 @@
       "reason": "20 portable parser regressions, never native pass evidence",
       "sha256": "28519c0a08547497fa313e0c4d42c9d0b867d0fbcfc129fd5a91341409bfd0fd"
     },
-    "scripts/test_player_ui57.py": {
-      "bytes": 3124,
+    "scripts/test_player_ui58.py": {
+      "bytes": 4479,
       "category": "test",
       "mode": 420,
-      "reason": "ReadCC 57 landscape player UI-only, retained-action, four-language label and version contract tests.",
-      "sha256": "311393d3b463590def1497f344def264ba7e62aae19d3b05e5381fa55ca190f7"
+      "reason": "Regression coverage for visible landscape metadata/badges, spacious layout, subtitle menu access, and build 58 identity.",
+      "sha256": "a9b11fd2586a974618ce3c790c74405331a4af895af6a5b1c5ee02bc23514e18"
     },
     "scripts/test_python56.py": {
-      "category": "test",
-      "reason": "ReadCC 56 isolated Python namespace regression against synthetic fixtures and the prior unsigned IPA.",
-      "sha256": "e354b8847944e2486bece128160b1d37d86b0c938123bb431cc376d5979131c0",
       "bytes": 6331,
-      "mode": 420
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 56 isolated Python namespace regression against synthetic fixtures and the prior unsigned IPA.",
+      "sha256": "e354b8847944e2486bece128160b1d37d86b0c938123bb431cc376d5979131c0"
     },
     "scripts/test_readcc_232.py": {
       "bytes": 5337,
@@ -16761,11 +16769,11 @@
       "sha256": "38d7e2e8b6545894cd73a116206345561e4ec59b8f48205047efc668dabd392a"
     },
     "scripts/test_readcc_56.py": {
+      "bytes": 7060,
       "category": "test",
-      "reason": "Retain all ReadCC 56 feature contracts and assert the approved 57 build identity without relaxing native evidence.",
-      "sha256": "58e18c636a6267319280ffb4fbe7e7d14adfe1c8c8413b7102d385a94d8be05c",
-      "bytes": 7050,
-      "mode": 420
+      "mode": 420,
+      "reason": "Retain ReadCC 56 feature contracts and assert build 58 identity without relaxing native evidence.",
+      "sha256": "7b26dcd911328a058f5a7faade571fe7d5cad4ff85152bc2db290538fc91d77d"
     },
     "scripts/test_shaderc_bundle_id.py": {
       "bytes": 7233,
@@ -16813,8 +16821,8 @@
       "bytes": 7399,
       "category": "build",
       "mode": 420,
-      "reason": "Lock project, config and metadata checks to build 57; retain exact BASE allowlist and pending-native gates.",
-      "sha256": "3e3181b45bff2afce27e4cba052cea7e043bc44cebc70740da2ff05187f60be0"
+      "reason": "Lock project, config and metadata to build 58; retain exact BASE allowlist and pending-native gates.",
+      "sha256": "720763c90e4eb67aa773d8a1ce8fe9d75fa130dbe44c5ee70efb6244d77ec6f2"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -16827,8 +16835,8 @@
       "bytes": 252,
       "category": "build",
       "mode": 420,
-      "reason": "Set shared app and extension build number to 57.",
-      "sha256": "39c289f656ac5251504741efb9ba516734c413a357453a49d9ab3133982e4e5e"
+      "reason": "Set shared app and extension build number to 58.",
+      "sha256": "23cf5c2d30591cf7f856d9c040bb55a932b67f9be56b4e0298d1359d69ffaaf6"
     }
   },
   "schema": 1,

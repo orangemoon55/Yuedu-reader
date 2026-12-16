@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ReadCC 57 player chrome contracts; source-only, not UIKit/runtime playback evidence."""
+"""ReadCC 58 player chrome contracts; source-only, not UIKit/runtime playback evidence."""
 from pathlib import Path
 import re
 import unittest
@@ -10,7 +10,7 @@ PLAYER = ROOT / 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePla
 def src(path):
     return (ROOT / path).read_text()
 
-class PlayerChrome57Tests(unittest.TestCase):
+class PlayerChrome58Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.player = PLAYER.read_text()
@@ -35,7 +35,7 @@ class PlayerChrome57Tests(unittest.TestCase):
         for marker in (
             'landscapePanelButton(.cast,', 'landscapePanelButton(.aspect,',
             'landscapePanelButton(.danmaku,', 'landscapePanelButton(.video,',
-            'landscapePanelButton(.audio,', 'landscapePanelButton(.subtitle,',
+            'landscapePanelButton(.audio,', '$0 == .subtitle',
             'togglePanel(.quality)', 'togglePanel(.episodes)', 'togglePanel(.speed)',
             'session.togglePlayback(); poke()', 'player.playPause', 'player.next',
             'player.more', 'player.panel.quality', 'player.panel.episodes',
@@ -44,16 +44,34 @@ class PlayerChrome57Tests(unittest.TestCase):
             self.assertIn(marker, self.player)
         self.assertGreaterEqual(self.player.count('.accessibilityLabel('), 18)
 
+    def test_landscape_keeps_title_artwork_and_media_badges(self):
+        controls = self.player.split('private var controls: some View {', 1)[1].split('// MARK: Top row', 1)[0]
+        self.assertIn('if isLandscapePlayer { landscapeInfoRow } else { infoRow }', controls)
+        metadata = self.player.split('private var landscapeInfoRow: some View {', 1)[1].split('private func landscapePanelButton', 1)[0]
+        self.assertIn('PlayerTitleLogo(channel: channel, compact: true)', metadata)
+        self.assertIn('PlayerMediaBadges(session: session, channel: channel)', metadata)
+        self.assertIn('player.landscape.metadata', metadata)
+
+    def test_landscape_spacing_and_secondary_subtitle_action(self):
+        controls = self.player.split('private var controls: some View {', 1)[1].split('// MARK: Top row', 1)[0]
+        self.assertIn('landscapeEdgeInset', controls)
+        self.assertIn('landscapeVerticalInset', controls)
+        self.assertIn('landscapeRowSpacing', controls)
+        tools = self.player.split('private var landscapeQuickTools: some View {', 1)[1].split('private var landscapeMoreMenu', 1)[0]
+        self.assertLessEqual(tools.count('landscapePanelButton('), 5)
+        menu = self.player.split('private var landscapeMoreMenu: some View {', 1)[1].split('private var landscapeTitle:', 1)[0]
+        self.assertIn('$0 == .subtitle', menu)
+
     def test_transport_and_engine_sources_are_untouched(self):
         import subprocess
         for name in ('PlaybackView.swift', 'IOSPlaybackSession.swift', 'KSPlaybackEngine.swift'):
             path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/' + name
             self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path]).returncode, 0, path)
 
-    def test_57_build_identity_and_localization_keys(self):
-        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'57'})
-        self.assertIn('CURRENT_PROJECT_VERSION = 57', self.config)
-        self.assertIn('"build": "57"', self.metadata)
+    def test_58_build_identity_and_localization_keys(self):
+        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'58'})
+        self.assertIn('CURRENT_PROJECT_VERSION = 58', self.config)
+        self.assertIn('"build": "58"', self.metadata)
         for lang in ('en', 'zh-Hans', 'zh-Hant', 'ja'):
             text = src(f'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/{lang}.lproj/Localizable.strings')
             for key in ('Player Speed', 'Aspect Ratio', 'Video Track', 'Audio Track', 'Skip Intro and Outro'):

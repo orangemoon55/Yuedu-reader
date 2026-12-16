@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "version": "1.0.3",
+  "build": "58",
+  "branch": "fixes/readcc-56",
+  "base_commit": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "purpose": "Restore title artwork and user media badges in full-screen landscape playback; reduce top-row crowding and increase spacing/margins.",
+  "root_cause_from_57": "The landscape branch omitted infoRow, which owns PlayerTitleLogo and PlayerMediaBadges. Static tests asserted the landscape chrome but did not assert that badge content remained reachable.",
+  "changes": [
+    "Render compact PlayerTitleLogo and PlayerMediaBadges in a landscape metadata row.",
+    "Keep frequently used AirPlay, danmaku, video, aspect, and audio actions visible; move subtitles into More without removing the action.",
+    "Increase landscape-only horizontal and vertical insets, metadata/seek/control row gaps, and primary-control spacing.",
+    "Add regression assertions for visible metadata/badges, subtitle discoverability, and landscape spacing."
+  ],
+  "user_scope": "UI only; no playback kernel, decoding, buffering, source resolution, playback-session, seeking, or episode-selection logic changes.",
+  "verification": {
+    "player_ui_contract_tests": "PASS (6 source-contract tests; not runtime evidence)",
+    "readcc_56_contract_tests": "PASS (8)",
+    "shell_syntax": "PASS",
+    "git_diff_check": "PASS",
+    "xcode_build": "PENDING_CLOUD_BUILD",
+    "device_visual_acceptance": "PENDING_REQUIRED"
+  },
+  "device_checks_required": [
+    "full-screen landscape playback shows the user's media badges and any matched title artwork",
+    "short landscape viewport and long titles retain readable controls without crowding",
+    "portrait and inline playback remain unchanged",
+    "More menu exposes subtitles, chapters, skip, PiP, rotation, volume, and information"
+  ]
+}
