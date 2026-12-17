@@ -22,7 +22,9 @@
     "player_badge_and_spacing": "PASS (build-58 compatibility suite and build-59 suite, source-level only)",
     "swift_compiler_available_in_local_shell": false,
     "local_xcode_build": "NOT_RUN",
-    "native_short_drama_xctest": "PENDING_REQUIRED_IN_WORKFLOW",
+    "native_short_drama_xctest": "PASS in run 50100658428 on 2d9ab235ef69eac47e729cd235c95a89c69fad5d: 24 passed, 0 failed, 0 skipped; evidence bound to manifest d732e3915849be024a8c19f99b4a74f13452b7efa4b95f4b10a70f1e1628e524",
+    "first_unified_app_build": "FAILED in run 50100658428: LocalFilmGroupDestination.qualitySort omitted explicit returns from switch branches. Source fix is present locally; new-commit Xcode build still required.",
+    "metal_toolchain": "Initial availability probe triggered download of Metal Toolchain 27C47; preflight and subsequent CompileMetalFile/MetalLink passed. Not the final build blocker.",
     "search_crash_device_reproduction": "NOT_RUN",
     "device_visual_acceptance": "PENDING_REQUIRED"
   },

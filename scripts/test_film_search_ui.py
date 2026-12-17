@@ -94,6 +94,18 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertIn("preferredFlag: choice.flag, preferredEpisode: choice.episodeID", destination)
         self.assertIn("RouteLink {", destination)
 
+    def test_quality_sort_returns_an_integer_for_every_branch(self):
+        destination = (UI / "LocalFilmGroupDestination.swift").read_text()
+        sort = between(destination, "private func qualitySort(_ quality: String) -> Int {", "\n    }\n}")
+        self.assertRegex(sort, r'if quality\.hasPrefix\("8K"\) \{ return 8 \}')
+        self.assertRegex(sort, r'if quality\.hasPrefix\("4K"\) \{ return 6 \}')
+        self.assertRegex(sort, r'if quality\.hasPrefix\("2K"\) \{ return 5 \}')
+        self.assertRegex(sort, r'if quality\.hasPrefix\("1080P"\) \{ return 4 \}')
+        self.assertRegex(sort, r'if quality\.hasPrefix\("720P"\) \{ return 3 \}')
+        for label, rank in [("蓝光", 2), ("高清", 1)]:
+            self.assertRegex(sort, rf'case "{label}": return {rank}')
+        self.assertRegex(sort, r'default: return 0')
+
     def test_search_revision_prevents_a_stale_snapshot_looking_ready(self):
         model = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/SearchModel.swift").read_text()
         self.assertIn("publicationRevision &+= 1; invalidateResults()", model)

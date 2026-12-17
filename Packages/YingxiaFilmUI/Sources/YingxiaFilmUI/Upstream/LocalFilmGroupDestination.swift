@@ -102,9 +102,9 @@ struct LocalFilmGroupDestination: View {
         if quality.hasPrefix("1080P") { return 4 }
         if quality.hasPrefix("720P") { return 3 }
         switch quality {
-        case "蓝光": 2
-        case "高清": 1
-        default: 0
+        case "蓝光": return 2
+        case "高清": return 1
+        default: return 0
         }
     }
 }

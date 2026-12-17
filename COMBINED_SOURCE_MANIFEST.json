@@ -1,7 +1,7 @@
 {
   "acceptance": {
     "blockers": [],
-    "main_readiness_evidence_sha256": "8cb1c11a1f23953e6e44b50acb1042cc88558bbb4fb95d1182e6004940bd2c64",
+    "main_readiness_evidence_sha256": "42a46d1ebefa84d697cdfe11657049a0b47a318ad81b5eaedc83c5eb61901844",
     "metadata_input_delta_sha256": "b921b104d883c4d7e3de03ac3d116edf9e420f2300c09ec0ed8e39b7cdc5564d",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
@@ -223,15 +223,15 @@
       "sha256": "f9c6c944e7ada0c94efe1ac29e9a81d2c23231a5e288f1d590b589403ab1aa43"
     },
     "Build/ReadccUnified/READCC59_LOCAL_TESTS.md": {
-      "sha256": "ddf1dc1362aa833d4418e965284ee145c0c061bf68e612aca317b764055f4cde",
-      "bytes": 4266,
+      "sha256": "3e7ce418ccaaf4c738534f3f6c55f6d1c09c59ebc76bd3a5ecf123c4b8f8a52d",
+      "bytes": 5409,
       "mode": 420,
       "category": "build",
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation."
     },
     "Build/ReadccUnified/READCC59_SOURCE_REVIEW.json": {
-      "sha256": "8cb1c11a1f23953e6e44b50acb1042cc88558bbb4fb95d1182e6004940bd2c64",
-      "bytes": 4255,
+      "sha256": "42a46d1ebefa84d697cdfe11657049a0b47a318ad81b5eaedc83c5eb61901844",
+      "bytes": 4822,
       "mode": 420,
       "category": "build",
       "reason": "Record ReadCC 59 scope, confirmed code risks, local regression evidence, unconfirmed crash root cause, and device/native checks still pending."
@@ -14237,8 +14237,8 @@
       "sha256": "95309a2a62973212d78fa7a1600dcb634fb804a75826c51fdd1c5def8eb1e87b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmGroupDestination.swift": {
-      "sha256": "aab412fe5db378401a04174d1bc1c2ca9ddf74105fb7c10580f0b1a09a2e210f",
-      "bytes": 5444,
+      "sha256": "39ed88c049ed63694db7f12562091e94f5cc7173bd62515c7530c933235459d9",
+      "bytes": 5465,
       "mode": 420,
       "category": "film",
       "reason": "Freeze grouped resources and let the viewer choose a source/quality; selection routes through the existing detail/player with a preferred line and episode."
@@ -16841,8 +16841,8 @@
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
     },
     "scripts/test_film_search_ui.py": {
-      "sha256": "f37465f26b1e92652c1a04dea8e693a99eab6bdb0c8efb81e8244bf61e229b44",
-      "bytes": 9074,
+      "sha256": "8021a51d4affd4f5b235d80d91d6c017b55c9c4adfc267f2a0f73970bd9ab7b7",
+      "bytes": 9912,
       "mode": 420,
       "category": "test",
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
