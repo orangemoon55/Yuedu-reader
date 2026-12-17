@@ -3296,11 +3296,11 @@
       "reason": "Value-only pager state with stable deduplication, scroll-feedback fencing, reorder/removal preservation, and transaction-completion guards."
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 81699,
+      "bytes": 82216,
       "category": "film",
       "mode": 420,
       "reason": "Synchronize the top channel selection with the outer paged source using a typed, fenced ID and fixed clipped page shells while preserving lazy page state.",
-      "sha256": "d59b70eab4cf9148dfabc82d6cf6df2dbfe139047575336819bdd1a39326b532"
+      "sha256": "5d1334a5e8131c9fedcd0a10243a787664e9f8b6e285a362e2cbc265fc24874d"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,

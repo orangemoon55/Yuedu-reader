@@ -292,6 +292,12 @@ struct HomeView: View {
         }
     }
 
+    private func replaceHomeSources(_ next: [HomeSource]) {
+        _ = pager.replacePages(next)
+        visited.formIntersection(Set(pager.pages))
+        if let next = pager.selection { rememberSelection(next) }
+    }
+
     private var activeFolderEntry: (folder: HomeFolder, members: [HomeSource])? {
         for entry in topEntries {
             if case .folder(let f, let members) = entry, members.contains(source), gate.isFolderUnlocked(f) {
@@ -1108,8 +1114,9 @@ struct HomeView: View {
                                                             var copy = visibleItems
                                                             copy.removeAll { $0.key == item.key }
                                                             copy.insert(item, at: 0)
-                                                            sources = copy
+                                                            replaceHomeSources(copy)
                                                             gate.setHomeOrder(copy.map(\.key))
+                                                            refreshSources()
                                                         }
                                                     } label: {
                                                         Image(systemName: "arrow.up.to.line")
@@ -1281,22 +1288,25 @@ struct HomeView: View {
                                     sources: filteredVisible,
                                     onChange: { updatedSubset in
                                         if q.isEmpty && (channelFilter == "全部" || channelFilter == "首页显示") {
-                                            sources = updatedSubset
                                             gate.setHomeOrder(updatedSubset.map(\.key))
+                                            replaceHomeSources(updatedSubset)
+                                            refreshSources()
                                         } else {
                                             let subsetKeys = Set(updatedSubset.map(\.key))
                                             var iter = updatedSubset.makeIterator()
                                             let merged = visibleItems.map { subsetKeys.contains($0.key) ? (iter.next() ?? $0) : $0 }
-                                            sources = merged
                                             gate.setHomeOrder(merged.map(\.key))
+                                            replaceHomeSources(merged)
+                                            refreshSources()
                                         }
                                     },
                                     onPinToTop: { item in
                                         var copy = visibleItems
                                         copy.removeAll { $0.key == item.key }
                                         copy.insert(item, at: 0)
-                                        sources = copy
+                                        replaceHomeSources(copy)
                                         gate.setHomeOrder(copy.map(\.key))
+                                        refreshSources()
                                     },
                                     onHideFromHome: { item in
                                         DS.tick()
