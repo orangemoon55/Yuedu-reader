@@ -65,8 +65,7 @@ extension EnvironmentValues {
 struct LocalAppNavigation: View {
     @Environment(Store.self) private var store
     @State private var visited: Set<AppSection> = [.home]
-    @State private var sourcePanel: LocalHomeSourceKind?
-    @State private var sourcePanelBlocksInput = false
+    @State private var sourcePicker = LocalHomeSourcePicker()
     @State private var pickedSites: [AppSection: Site] = [:]
     @State private var metadataRevision = TMDBServiceSettings.identity
     @State private var keyboardVisible = false
@@ -111,21 +110,41 @@ struct LocalAppNavigation: View {
                                             else { Color.clear }
                                         } else { page(section) }
                                     }
+                                    .modifier(LocalHomeSourceToolbar(enabled: section == .home || section == .sites || section == .python))
                                 }
                                 .frame(width: viewport.size.width, height: viewport.size.height)
-                                .environment(\.isLocalPageActive, current == section && !sourcePanelBlocksInput)
+                                .environment(\.isLocalPageActive, current == section && !sourcePicker.blocksInput)
                                 .environment(\.localDockInset, keyboardVisible ? 0 : dockInset)
                                 .id(stackIdentity(section))
                                 .opacity(current == section ? 1 : 0)
-                                .disabled(current != section || sourcePanelBlocksInput)
-                                .allowsHitTesting(current == section && !sourcePanelBlocksInput)
-                                .accessibilityHidden(current != section || sourcePanelBlocksInput)
+                                .disabled(current != section || sourcePicker.blocksInput)
+                                .allowsHitTesting(current == section && !sourcePicker.blocksInput)
+                                .accessibilityHidden(current != section || sourcePicker.blocksInput)
                                 .zIndex(current == section ? 1 : 0)
                             }
                         }
                     }
                     .environment(\.localDockTop, keyboardVisible ? nil : viewport.frame(in: .global).maxY - dockInset)
                     .frame(width: viewport.size.width, height: viewport.size.height)
+                    // HTML home intentionally hides the native navigation bar; keep its
+                    // independent source switch visible outside the WKWebView either way.
+                    .overlay(alignment: .topTrailing) {
+                        if htmlHomeSelected && !sourcePicker.blocksInput {
+                            Button { openHomeSources() } label: {
+                                Image(systemName: "list.bullet")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .frame(width: 44, height: 44)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .overlay { Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1) }
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L10n.text("Sources"))
+                            .accessibilityIdentifier("home.source.list")
+                            .padding(.top, viewport.safeAreaInsets.top + 8)
+                            .padding(.trailing, 18)
+                        }
+                    }
                     .overlay(alignment: .bottom) {
                         WithPerceptionTracking {
                             if dockVisible {
@@ -140,8 +159,8 @@ struct LocalAppNavigation: View {
                                 .padding(.top, LocalDockLayout.topPadding).padding(.bottom, LocalDockLayout.bottomPadding)
                                 .localDockHitRegions(frames: LocalDockLayout.touchFrames(containerWidth: viewport.size.width,
                                     showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil)))
-                                .disabled(sourcePanelBlocksInput)
-                                .allowsHitTesting(!sourcePanelBlocksInput)
+                                .disabled(sourcePicker.blocksInput)
+                                .allowsHitTesting(!sourcePicker.blocksInput)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                             }
                         }
@@ -152,7 +171,7 @@ struct LocalAppNavigation: View {
             .environment(\.localDockVisible, dockVisible)
             .environment(\.localHTMLDockClearance, dockInset)
             .environment(\.localHTMLDockHidden, $htmlDockHidden)
-            .environment(\.localDockScrollEnabled, !keyboardVisible && !sourcePanelBlocksInput)
+            .environment(\.localDockScrollEnabled, !keyboardVisible && !sourcePicker.blocksInput)
             .environment(\.localDockActivity, { id, active in scrolled(id: id, active: active) })
             .environment(\.openLocalHomeSources, { openHomeSources() })
             .onAppear { prepareHomeDestination(); visited.insert(current); revealDock() }
@@ -168,17 +187,17 @@ struct LocalAppNavigation: View {
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
                 metadataRevision = TMDBServiceSettings.identity
             }
-            .localGlassDialog(isPresented: Binding(get: { sourcePanel != nil }, set: { if !$0 { sourcePanel = nil } }), title: "",
-                              maxWidth: 440, maxHeight: 520, layout: .centered,
-                              onDismiss: { sourcePanelBlocksInput = false }) {
+            .sheet(item: Binding(get: { sourcePicker.presented }, set: { if $0 == nil { sourcePicker.close() } }),
+                   onDismiss: completeSourceSelection) { kind in
                 RouteStack {
                     WithPerceptionTracking {
-                        LocalHomeSourcePanel(initialKind: sourcePanel ?? .sites, pickedSites: pickedSites, homeSelected: current == .home,
-                                             pick: select, home: selectHome)
+                        LocalHomeSourcePanel(initialKind: kind, pickedSites: pickedSites, homeSelected: current == .home,
+                                             pick: { sourcePicker.choose(.site($0)) },
+                                             home: { sourcePicker.choose(.home) }, close: { sourcePicker.close() })
                     }
                 }
                 .environment(store)
-                .toolbarBackground(.hidden, for: .navigationBar)
+                .presentationDetents([.large])
             }
             .onDisappear { revealDock() }
             .fullScreenCover(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 })) {
@@ -236,7 +255,9 @@ struct LocalAppNavigation: View {
     }
 
     private func synchronizeSources() {
-        guard !store.importing else { return }
+        // Subscription changes in the picker must not replace a presenting source stack.
+        // Reconcile once its native dismissal completion has released the presentation.
+        guard !store.importing, !sourcePicker.blocksInput else { return }
         let defaults = YingxiaFilmStorage.defaults
         let sites = store.subscription.map { config in store.orderedSites(config).filter { !$0.isBuiltIn } } ?? []
         if let config = store.subscription {
@@ -276,7 +297,18 @@ struct LocalAppNavigation: View {
         if let config = store.subscription { selection(for: site, origin: config.origin).save() }
         store.section = section
         visited.insert(section)
-        sourcePanel = nil
+    }
+
+    /// The sheet's stable owner, not its content's DismissAction, commits navigation.
+    /// Replacing a source-keyed stack while it is presenting can dismiss the host cover.
+    private func completeSourceSelection() {
+        let choice = sourcePicker.didDismiss()
+        synchronizeSources()
+        switch choice {
+        case .site(let site): select(site)
+        case .home: selectHome()
+        case nil: break
+        }
     }
 
     private func selectHome() {
@@ -288,7 +320,6 @@ struct LocalAppNavigation: View {
         homeResetID = UUID()
         store.section = .home
         visited.insert(.home)
-        sourcePanel = nil
     }
 
     private func openHomeSources() {
@@ -299,10 +330,8 @@ struct LocalAppNavigation: View {
 
     private func presentSources(_ kind: LocalHomeSourceKind) {
         store.cancelResume()
-        // Remain blocked after a selection sets sourcePanel to nil. UIKit's
-        // dismissal completion owns re-enabling the underlying retained page.
-        sourcePanelBlocksInput = true
-        sourcePanel = kind
+        // The owner retains its pending choice until the actual dismissal completion.
+        sourcePicker.present(kind)
     }
 
     private var dockInset: CGFloat {
@@ -342,7 +371,7 @@ struct LocalAppNavigation: View {
         let color = dockColor(entry)
         return Button {
             restoredDestination = true
-            if entry == .home { openHomeSources() }
+            if entry == .home { selectHome() }
             else { selectSection(entry) }
         } label: {
             Image(systemName: entry == .home ? "house.fill" : entry == .settings ? "gearshape.fill" : entry.icon)

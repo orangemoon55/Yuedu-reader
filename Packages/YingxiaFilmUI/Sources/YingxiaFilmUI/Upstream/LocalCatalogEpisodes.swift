@@ -50,8 +50,9 @@ struct LocalCatalogDetailEpisodeCard: View {
                     }
                     .overlay(alignment: .top) { badges.padding(8) }
                     .overlay(alignment: .bottomTrailing) {
-                        if let runtime = value.info?.runtime, runtime.isFinite, runtime > 0 {
-                            badge("\(Int(runtime)) 分钟").padding(8)
+                        if let runtime = value.info?.runtime, runtime.isFinite, runtime > 0,
+                           let minutes = Int(exactly: runtime.rounded(.towardZero)) {
+                            badge("\(minutes) 分钟").padding(8)
                         }
                     }.clipped()
             } else { badges.padding([.top, .horizontal], 9) }

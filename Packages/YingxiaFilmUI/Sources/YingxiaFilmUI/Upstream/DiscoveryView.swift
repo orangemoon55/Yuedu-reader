@@ -22,77 +22,6 @@ private struct SearchResultFrames: PreferenceKey {
     }
 }
 
-#if os(iOS)
-/// MacCat's result-bearing source rail, with touch-sized rows and an independently scrolling list.
-private struct SearchSiteRail: View {
-    let items: [SearchSourceItem]
-    let selection: String
-    let waiting: Bool
-    var compact = false
-    let select: (String) -> Void
-
-    var body: some View {
-        WithPerceptionTracking {
-            VStack(alignment: .leading, spacing: 0) {
-                if let all = items.first { row(all).padding(6) }
-                Divider()
-                ScrollView {
-                    WithPerceptionTracking {
-                        LazyVStack(spacing: 3) {
-                            ForEach(Array(items.dropFirst())) { item in
-                                WithPerceptionTracking { row(item) }
-                            }
-                            if waiting, items.count == 1 {
-                                Text("等待站点返回结果…")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                            }
-                        }.padding(6)
-                    }
-                }
-            }
-            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.09), lineWidth: 1) }
-            .accessibilityIdentifier("search.sources.rail")
-        }
-    }
-
-    private func row(_ item: SearchSourceItem) -> some View {
-        let selected = item.id == selection
-        return Button { select(item.id) } label: {
-            VStack(alignment: .leading, spacing: compact ? 5 : 0) {
-                HStack(spacing: 8) {
-                    Text(SourceLabel(item.name).text)
-                        .font(.subheadline.weight(selected ? .semibold : .regular))
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if !compact { status(item) }
-                }
-                if compact { HStack(spacing: 6) { status(item) } }
-            }
-            .foregroundStyle(selected ? Brand.accent : Color.secondary)
-            .padding(.horizontal, 9).padding(.vertical, 9)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(selected ? Brand.accent.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
-        .accessibilityLabel(item.count.map { "\(item.name)，\($0) 个结果" } ?? item.name)
-    }
-
-    @ViewBuilder private func status(_ item: SearchSourceItem) -> some View {
-        if let dot = item.dot { Circle().fill(dot).frame(width: 6, height: 6) }
-        if let count = item.count {
-            Text(count, format: .number).font(.caption.weight(.medium)).monospacedDigit()
-                .padding(.horizontal, 6).padding(.vertical, 3)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
-        }
-    }
-}
-#endif
-
 struct GlobalSearchView: View {
     @Environment(Store.self) private var store
     #if os(iOS)
@@ -106,9 +35,13 @@ struct GlobalSearchView: View {
     /// Whether the end of the results is on screen, so finished pages can ask for the next.
     @State private var endVisible = false
     @State private var restoringSearchPosition = true
-    #if !os(tvOS)
-    /// Results as rows of a small cover beside the whole title, instead of the poster grid: long or similar titles
-    /// are cut to one line under a poster (#426).
+    #if os(iOS)
+    /// Phone and tablet search starts as a full-width, single-column summary list.
+    @AppStorage("searchResultsAsList59") private var showsList = true
+    @State private var resultFilters = LocalFilmSearchFilters()
+    @State private var localResults = LocalFilmSearchPresentation()
+    @State private var renderedRevision: LocalFilmSearchRevision?
+    #elseif !os(tvOS)
     @AppStorage("searchResultsAsList") private var showsList = false
     #endif
     @AppStorage("videoSearchHistory") private var historyData = Data()
@@ -256,34 +189,40 @@ struct GlobalSearchView: View {
     /// The search field is the system's, so the bar below it waits for a search.
     private var showsHeader: Bool { !model.keyword.isEmpty }
 
-    /// Result-bearing sources form a vertical list on phones and iPad split views too.
+    /// Source choices scroll above the results instead of taking a permanent fraction of phone width.
     @ViewBuilder private var searchResultLayout: some View {
-        #if os(iOS)
-        GeometryReader { geometry in
-            WithPerceptionTracking {
-                let rail = !model.keyword.isEmpty && store.subscription != nil
-                let railWidth = min(208, max(104, geometry.size.width * (geometry.size.width < 600 ? 0.30 : 0.24)))
-                HStack(alignment: .top, spacing: 0) {
-                    if rail {
-                        SearchSiteRail(items: sourceItems, selection: model.selectedSource ?? "", waiting: model.busy,
-                                       compact: geometry.size.width < 600) { id in
-                            model.select(id.isEmpty ? nil : id)
-                        }
-                        .frame(width: railWidth)
-                        .padding(.leading, geometry.size.width < 600 ? 8 : Layout.gutter)
-                        .padding(.vertical, Layout.gutter)
-                    }
-                    positionedSearchResults(usesSiteRail: rail)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .frame(maxWidth: Layout.maxWidth, maxHeight: .infinity)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        #else
         positionedSearchResults(usesSiteRail: false)
-        #endif
+            #if os(iOS)
+            .task(id: localResultRevision) {
+                let revision = localResultRevision
+                let items = model.items
+                let filters = resultFilters
+                let work = Task.detached(priority: .userInitiated) {
+                    LocalFilmSearchPresentation.build(items: items, filters: filters)
+                }
+                let presentation = await withTaskCancellationHandler {
+                    await work.value
+                } onCancel: { work.cancel() }
+                guard !Task.isCancelled else { return }
+                localResults = presentation
+                renderedRevision = revision
+            }
+            .appOnChange(of: model.keyword) { _, _ in resultFilters = .init() }
+            #endif
     }
+
+    #if os(iOS)
+    private var localResultRevision: LocalFilmSearchRevision {
+        LocalFilmSearchRevision(keyword: model.keyword, source: model.selectedSource, group: model.selectedGroup,
+                                resultCount: model.results.count, batchCount: model.batches.count,
+                                publicationRevision: model.publicationRevision,
+                                origin: store.subscription?.origin, importedAt: store.subscription?.importedAt,
+                                filters: resultFilters)
+    }
+    private var localResultsReady: Bool {
+        renderedRevision?.hasSameScope(as: localResultRevision) == true
+    }
+    #endif
 
     @ViewBuilder private func positionedSearchResults(usesSiteRail: Bool) -> some View {
         @AppBindable var model = model
@@ -353,6 +292,7 @@ struct GlobalSearchView: View {
                         else {
                             #if os(iOS)
                             VStack(alignment: .leading, spacing: 16) {
+                                localResultFilters
                                 searchGroupTabs
                                 if !usesSiteRail {
                                     SourceStrip(items: sourceItems.map { .init(id: $0.id, name: $0.name, count: $0.count, dot: $0.dot) },
@@ -378,6 +318,50 @@ struct GlobalSearchView: View {
     }
 
     #if os(iOS)
+    private var localResultFilters: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    localResultFilterMenu("类型", values: localResults.types, selection: $resultFilters.type, id: "type")
+                    localResultFilterMenu("分类", values: localResults.categories, selection: $resultFilters.category, id: "category")
+                    localResultFilterMenu("年份", values: localResults.years, selection: $resultFilters.year, id: "year")
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("仅筛选已返回结果，不会因筛选额外请求站点。")
+                    .font(.caption).foregroundStyle(.secondary)
+                if resultFilters.isActive {
+                    Button("重置") { resultFilters = .init() }
+                        .font(.caption.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("search.filter.reset")
+                }
+            }
+        }
+        .accessibilityIdentifier("search.filters.local")
+    }
+
+    private func localResultFilterMenu(_ title: String, values: [String], selection: Binding<String>, id: String) -> some View {
+        Menu {
+            Picker(title, selection: selection) {
+                Text("不限").tag("")
+                ForEach(values, id: \.self) { value in Text(value).tag(value) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text("\(title)：\(selection.wrappedValue.isEmpty ? "不限" : selection.wrappedValue)")
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            }
+            .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(Color.primary.opacity(0.06), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(selection.wrappedValue.isEmpty ? "不限" : selection.wrappedValue)
+        .accessibilityHint("仅筛选当前已返回的搜索结果")
+        .accessibilityIdentifier("search.filter." + id)
+    }
+
     private var searchGroupTabs: some View {
         ScrollStrip(scrollTo: model.selectedGroup) {
             WithPerceptionTracking {
@@ -412,7 +396,12 @@ struct GlobalSearchView: View {
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(selected.map { SourceLabel($0.name).text } ?? "全部结果").lineLimit(2)
             Spacer(minLength: 0)
-            Text("\(posters.count) 个结果").monospacedDigit().fixedSize()
+            if localResultsReady {
+                Text(resultFilters.isActive ? "\(localResults.cards.count) / \(localResults.totalCount) 部影片" : "\(localResults.totalCount) 部影片")
+                    .monospacedDigit().fixedSize()
+            } else {
+                Text("整理结果…").fixedSize()
+            }
         }
         .font(.subheadline).foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
@@ -450,10 +439,27 @@ struct GlobalSearchView: View {
                 emptyResults(config)
             }
         } else {
+            #if os(iOS)
+            if !localResultsReady {
+                ProgressView("整理结果…").frame(maxWidth: .infinity).padding(.vertical, 24)
+            } else if localResults.cards.isEmpty {
+                EmptyResults(symbol: "line.3.horizontal.decrease.circle", title: "没有符合筛选的已返回结果",
+                             message: "可重置筛选；下方仍会继续加载可用的下一页。",
+                             action: "重置筛选", actionSymbol: "arrow.counterclockwise") { resultFilters = .init() }
+                    .accessibilityIdentifier("search.filters.empty")
+            } else {
+                LazyVGrid(columns: resultColumns(usesSiteRail: usesSiteRail),
+                          spacing: listed ? Layout.gridSpacing : Layout.gridRowSpacing) {
+                    WithPerceptionTracking { resultLinks(config) }
+                }.appScrollTargetLayout()
+            }
+            #else
             LazyVGrid(columns: resultColumns(usesSiteRail: usesSiteRail),
                       spacing: listed ? Layout.gridSpacing : Layout.gridRowSpacing) {
                 WithPerceptionTracking { resultLinks(config) }
             }.appScrollTargetLayout().tvFocusSection()
+            #endif
+            // This footer intentionally depends on raw results, never the locally filtered card count.
             if !model.visiblePageErrors.isEmpty {
                 VStack(spacing: 10) {
                     Text("部分来源下一页加载失败，可重试。").font(.footnote).foregroundStyle(.secondary)
@@ -476,8 +482,7 @@ struct GlobalSearchView: View {
 
     private func resultColumns(usesSiteRail: Bool) -> [GridItem] {
         #if os(iOS)
-        if listed, usesSiteRail { return [GridItem(.flexible(minimum: 0), alignment: .top)] }
-        if listed { return Self.rowColumns }
+        if listed { return [GridItem(.flexible(minimum: 0), alignment: .top)] }
         return [GridItem(.adaptive(minimum: Layout.posterMin), spacing: Layout.gridSpacing, alignment: .top)]
         #else
         return listed ? Self.rowColumns : Layout.posterColumns
@@ -820,13 +825,28 @@ struct GlobalSearchView: View {
     }
 
     @ViewBuilder private func resultLinks(_ config: Subscription) -> some View {
+        #if os(iOS)
+        // Freeze only value snapshots into the destination; never the search view or live model.
+        let origin = config.origin
+        let jarURL = config.spiderURL
+        ForEach(localResults.cards) { card in
+            LocalFilmSearchResultLink(card: card, origin: origin, jarURL: jarURL, listed: listed)
+                .background {
+                    if #unavailable(iOS 17) {
+                        GeometryReader { geometry in
+                            Color.clear.preference(key: SearchResultFrames.self,
+                                                   value: [card.id: geometry.frame(in: .named("search.results"))])
+                        }
+                    }
+                }
+        }
+        #else
+        let origin = config.origin
+        let jarURL = config.spiderURL
         ForEach(posters) { item in
             WithPerceptionTracking {
                 RouteLink {
-                    WithPerceptionTracking {
-                        CatalogDestination(video: item.video, client: CatalogClient(site: item.site, origin: config.origin, jarURL: config.spiderURL))
-                            .onAppear { rememberQuery() }
-                    }
+                    CatalogDestination(video: item.video, client: CatalogClient(site: item.site, origin: origin, jarURL: jarURL))
                 } label: {
                     WithPerceptionTracking {
                         if listed { searchRow(item) } else { searchPoster(item) }
@@ -843,6 +863,7 @@ struct GlobalSearchView: View {
                 }
             }
         }
+        #endif
     }
 
     private var listed: Bool {

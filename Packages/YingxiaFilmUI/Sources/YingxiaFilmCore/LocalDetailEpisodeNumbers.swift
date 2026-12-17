@@ -8,17 +8,33 @@ public enum LocalDetailEpisodeNumbers {
         let parsed = names.map { name -> Int? in
             guard !isExtra(name) else { return nil }
             let value = numbers(name)
-            guard value.season == nil || value.season == season else { return nil }
-            return value.episode.map { $0 + offset }
+            guard value.season == nil || value.season == season, let episode = value.episode else { return nil }
+            let (number, overflow) = episode.addingReportingOverflow(offset)
+            return overflow ? nil : number
         }
         let previous = seasonCounts.filter { $0.key > 0 && $0.key < season }
-        let before = previous.values.reduce(0, +)
-        if absolute { return parsed.map { $0.map { $0 - before } } }
+        var before = 0
+        for count in previous.values {
+            // Remote counts are untrusted. Reject the mapping instead of wrapping or trapping.
+            guard count >= 0 else { return names.map { _ in nil } }
+            let (sum, overflow) = before.addingReportingOverflow(count)
+            guard !overflow else { return names.map { _ in nil } }
+            before = sum
+        }
+        let relative = { (number: Int?) -> Int? in
+            guard let number else { return nil }
+            let (result, overflow) = number.subtractingReportingOverflow(before)
+            return overflow ? nil : result
+        }
+        if absolute { return parsed.map(relative) }
         // MacCat accepts continuous numbering only when this line starts exactly at the season boundary.
         let known = parsed.compactMap { $0 }
         if offset == 0, season > 1, previous.count == season - 1, previous.values.allSatisfy({ $0 > 0 }),
-           let count = seasonCounts[season], count > 0, known.min() == before + 1, known.allSatisfy({ $0 <= before + count }) {
-            return parsed.map { $0.map { $0 - before } }
+           let count = seasonCounts[season], count > 0 {
+            let (first, firstOverflow) = before.addingReportingOverflow(1)
+            let (last, lastOverflow) = before.addingReportingOverflow(count)
+            guard !firstOverflow, !lastOverflow else { return names.map { _ in nil } }
+            if known.min() == first, known.allSatisfy({ $0 <= last }) { return parsed.map(relative) }
         }
         return parsed
     }

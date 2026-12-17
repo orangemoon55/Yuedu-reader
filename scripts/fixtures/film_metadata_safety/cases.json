@@ -1,0 +1,51 @@
+{
+  "mapping": [
+    {"name":"ordinary-relative","names":["E01","E02","预告片","正片国语","S03E01"],"season":2,"counts":{"1":"12","2":"12"},"absolute":false,"offset":"0","expected":["1","2",null,null,null]},
+    {"name":"ordinary-absolute","names":["E13","E14"],"season":2,"counts":{"1":"12","2":"12"},"absolute":true,"offset":"0","expected":["1","2"]},
+    {"name":"continuous-auto","names":["E14","E13"],"season":2,"counts":{"1":"12","2":"12"},"absolute":false,"offset":"0","expected":["2","1"]},
+    {"name":"not-at-boundary","names":["E14","E15"],"season":2,"counts":{"1":"12","2":"12"},"absolute":false,"offset":"0","expected":["14","15"]},
+    {"name":"incomplete-prior-seasons","names":["E13"],"season":3,"counts":{"1":"12","3":"12"},"absolute":false,"offset":"0","expected":["13"]},
+    {"name":"ordinary-positive-offset","names":["E01","E02"],"season":1,"counts":{},"absolute":false,"offset":"2","expected":["3","4"]},
+    {"name":"ordinary-negative-offset","names":["E02"],"season":1,"counts":{},"absolute":false,"offset":"-1","expected":["1"]},
+    {"name":"max-offset-rejected","names":["E01","E02"],"season":1,"counts":{},"absolute":false,"offset":"max","expected":[null,null]},
+    {"name":"mixed-offset-boundary","names":["E01","E02","预告片"],"season":1,"counts":{},"absolute":false,"offset":"maxMinusOne","expected":["max",null,null]},
+    {"name":"sum-overflow-absolute","names":["E01"],"season":3,"counts":{"1":"max","2":"max"},"absolute":true,"offset":"0","expected":[null]},
+    {"name":"sum-overflow-relative","names":["E01"],"season":3,"counts":{"1":"max","2":"1"},"absolute":false,"offset":"0","expected":[null]},
+    {"name":"first-boundary-overflow","names":["E01"],"season":2,"counts":{"1":"max","2":"1"},"absolute":false,"offset":"0","expected":[null]},
+    {"name":"last-boundary-overflow","names":["E02"],"season":2,"counts":{"1":"1","2":"max"},"absolute":false,"offset":"0","expected":[null]},
+    {"name":"subtraction-underflow","names":["E01"],"season":2,"counts":{"1":"max"},"absolute":true,"offset":"min","expected":[null]},
+    {"name":"negative-prior-count","names":["E01"],"season":2,"counts":{"1":"-1"},"absolute":true,"offset":"0","expected":[null]},
+    {"name":"min-season-no-subtraction-trap","names":["E01"],"season":-9223372036854775808,"counts":{},"absolute":false,"offset":"0","expected":["1"]},
+    {"name":"max-season-no-sum-needed","names":["E01"],"season":9223372036854775807,"counts":{},"absolute":false,"offset":"0","expected":["1"]},
+    {"name":"empty-names-overflow-counts","names":[],"season":3,"counts":{"1":"max","2":"max"},"absolute":true,"offset":"max","expected":[]}
+  ],
+  "runtime": [
+    {"value":"42.9","truncated":"42","rounded":"43"},
+    {"value":"42.5","truncated":"42","rounded":"43"},
+    {"value":"42.49","truncated":"42","rounded":"42"},
+    {"value":"0.4","truncated":"0","rounded":"0"},
+    {"value":"0.5","truncated":"0","rounded":"1"},
+    {"value":"0","truncated":null,"rounded":null},
+    {"value":"-1","truncated":null,"rounded":null},
+    {"value":"nan","truncated":null,"rounded":null},
+    {"value":"infinity","truncated":null,"rounded":null},
+    {"value":"-infinity","truncated":null,"rounded":null},
+    {"value":"1e30","truncated":null,"rounded":null},
+    {"value":"intMaxRounded","truncated":null,"rounded":null},
+    {"value":"intMaxNextDown","truncated":"9223372036854774784","rounded":"9223372036854774784"}
+  ],
+  "firstPage": {
+    "items":[{"id":7,"mediaType":"movie","name":"same-title"},{"id":7,"mediaType":"movie","name":"duplicate-first"},{"id":7,"mediaType":"tv","name":"same-title"},{"id":8,"mediaType":"movie","name":"same-title"}],
+    "people":[{"id":9,"name":"first-person"},{"id":9,"name":"duplicate-person"},{"id":10,"name":"first-person"}],
+    "page":1,"totalPages":3
+  },
+  "nextPage": {
+    "items":[{"id":7,"mediaType":"movie","name":"cross-page-duplicate"},{"id":11,"mediaType":"tv","name":"next-first"},{"id":11,"mediaType":"tv","name":"next-duplicate"}],
+    "people":[{"id":10,"name":"cross-page-person"},{"id":11,"name":"next-person"},{"id":11,"name":"next-person-duplicate"}],
+    "page":2,"totalPages":3
+  },
+  "expectedFirstItemKeys":["movie:7","tv:7","movie:8"],
+  "expectedMergedItemKeys":["movie:7","tv:7","movie:8","tv:11"],
+  "expectedFirstPeople":[9,10],
+  "expectedMergedPeople":[9,10,11]
+}

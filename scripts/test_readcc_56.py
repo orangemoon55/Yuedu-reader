@@ -31,9 +31,13 @@ class NavigationTests(unittest.TestCase):
 
     def test_home_page_scroll_keeps_top_channel_selection_synchronized(self):
         home = src('Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift')
-        self.assertIn('.scrollPosition(id: $scrollSourceKey)', home)
-        self.assertIn('.compatOnChange(of: scrollSourceKey) { nextKey in', home)
-        self.assertIn('source = next', home)
+        pager = src('Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomePagerState.swift')
+        self.assertIn('.scrollPosition(id: Binding(', home)
+        self.assertIn('receivePagePosition($0, revision: revision)', home)
+        self.assertIn('pager.receive(id, revision: revision)', home)
+        self.assertIn('func receive(_ id: HomePagerPageID<Page>?', pager)
+        self.assertIn('selection = id.page', pager)
+        self.assertNotIn('scrollSourceKey', home)
 
 class DockTests(unittest.TestCase):
     def test_four_phone_docks_are_icon_only_and_27_point(self):
@@ -50,23 +54,26 @@ class DockTests(unittest.TestCase):
         self.assertIn('tabBarHidesLabels: shouldHideRootTabLabels', host)
 
 class BuildIdentityTests(unittest.TestCase):
-    def test_build_58_is_consistent_without_relaxing_native_evidence(self):
-        # The 56 feature contracts remain mandatory; the badge/spacing repair is a separate UI-only build 58.
+    def test_build_59_is_consistent_without_relaxing_native_evidence(self):
+        # Existing feature contracts remain mandatory; build 59 adds source, pager, and search safety fixes.
         project = src('Yuedu-Reader.xcodeproj/project.pbxproj')
         versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', project))
-        self.assertEqual(versions, {'58'})
+        self.assertEqual(versions, {'59'})
         config = src('xcconfig/Yuedu-reader_version.xcconfig')
         self.assertIn('MARKETING_VERSION = 1.0.3', config)
-        self.assertIn('CURRENT_PROJECT_VERSION = 58', config)
+        self.assertIn('CURRENT_PROJECT_VERSION = 59', config)
         build = json.loads(src('Build/ReadccUnified/BUILD_METADATA.json'))
         self.assertEqual((build['branch'], build['version'], build['build']),
-                         ('fixes/readcc-56', '1.0.3', '58'))
+                         ('fixes/readcc-56', '1.0.3', '59'))
         about = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift')
-        self.assertIn('ReadCC · 58 · iOS 17+', about)
-        self.assertIn('film.about.revision.58', about)
+        self.assertIn('ReadCC · 59 · iOS 17+', about)
+        self.assertIn('film.about.revision.59', about)
         ci = src('scripts/build_trollstore_test.sh')
         self.assertIn('scripts/native_test_evidence.py verify', ci)
-        for name in ('test_readcc_56.py', 'test_player_ui58.py', 'test_config_center56.py', 'test_python56.py'):
+        for name in ('test_readcc_56.py', 'test_film_source_navigation.py', 'idj_home_pager_test.py',
+                     'test_film_search_ui.py', 'test_film_metadata_safety.py',
+                     'test_local_catalog_presentation.py', 'test_player_ui58.py', 'test_player_ui59.py',
+                     'test_config_center56.py', 'test_python56.py'):
             self.assertIn(name, ci)
 
 class CatPawAndPluginTests(unittest.TestCase):

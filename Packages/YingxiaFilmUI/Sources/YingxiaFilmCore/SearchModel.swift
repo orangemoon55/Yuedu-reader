@@ -4,7 +4,9 @@ import Perception
 @MainActor @Perceptible public final class SearchModel {
     public var draft = ""
     public var selectedSource: String? { didSet { cardsInvalid = true } }
-    public var results: [SearchSourceResult] = [] { didSet { invalidateResults() } }
+    /// Monotonic invalidation key for immutable UI snapshots built from result publications.
+    public private(set) var publicationRevision: UInt64 = 0
+    public var results: [SearchSourceResult] = [] { didSet { publicationRevision &+= 1; invalidateResults() } }
     public var busy = false
     public var completed = 0
     public var total = 0
@@ -21,7 +23,7 @@ import Perception
     /// Source/group/query changes already request scrolling explicitly in the view.
     @PerceptionIgnored public var scrollID: String?
     /// Later result pages, in the order they arrived, so the grid only ever grows at its end.
-    public private(set) var batches: [SearchBatch] = [] { didSet { invalidateResults() } }
+    public private(set) var batches: [SearchBatch] = [] { didSet { publicationRevision &+= 1; invalidateResults() } }
     public private(set) var loadingMore = false
     /// A failed later page is retryable and never consumes its page number.
     public private(set) var pageErrors: [String: String] = [:]

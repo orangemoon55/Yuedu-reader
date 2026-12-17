@@ -9,11 +9,11 @@ struct HomeView: View {
     @ObservedObject private var gate = SourceGate.shared
     @ObservedObject private var pluginStore = PluginStore.shared
     @ObservedObject private var cmsStore = CMSStore.shared
-    @State private var source: HomeSource
-    @State private var scrollSourceKey: String?
+    @State private var pager: HomePagerState<HomeSource>
     @State private var subs: [HomeSource: HomeTab]
+    private var source: HomeSource { pager.selection ?? .discoverEmpty }
+    private var sources: [HomeSource] { pager.pages }
     /// Cached: building it walks every site, plugin and 采集站, and it used to run several times per body.
-    @State private var sources: [HomeSource] = HomeSource.all
     @State private var topEntries: [HomeTopEntry] = HomeSource.topBarEntries
     @State private var editingFolder: HomeFolder? = nil
     @State private var creatingFolderSeedKey: String? = nil
@@ -59,23 +59,22 @@ struct HomeView: View {
 
     init() {
         let e = ProcessInfo.processInfo.environment["STV_HOME_TAB"] ?? ""
-        var src = HomeSource.all.first ?? .discoverEmpty, sub: [HomeSource: HomeTab] = [:]
+        let initialSources = HomeSource.all
+        var src = initialSources.first ?? .discoverEmpty, sub: [HomeSource: HomeTab] = [:]
         if e == "actorRank" { src = .hongguo; sub[.hongguo] = .actorRank }
         #if DEBUG
         if let s = DramaSource(rawValue: e), s.isLongVideo { src = .site(s) }
         if e == "huangguo" { src = .huangguo }
         if e == "ai" { src = .ai }
         #endif
-        _source = State(initialValue: src)
-        _scrollSourceKey = State(initialValue: src.key)
+        let initialPager = HomePagerState(pages: initialSources, selection: src)
+        _pager = State(initialValue: initialPager)
         _subs = State(initialValue: sub)
-        _visited = State(initialValue: [src])
+        _visited = State(initialValue: Set(initialPager.selection.map { [$0] } ?? []))
     }
 
     private func shouldMount(_ s: HomeSource) -> Bool {
-        if s == source || visited.contains(s) { return true }
-        guard let cur = sources.firstIndex(of: source), let idx = sources.firstIndex(of: s) else { return false }
-        return abs(cur - idx) <= 1
+        visited.contains(s) || pager.isNeighbor(s)
     }
 
     private func pageCell(_ s: HomeSource) -> some View {
@@ -94,55 +93,65 @@ struct HomeView: View {
         }))
     }
 
+    private struct HomePagerLayoutID: Hashable {
+        let revision: UInt64
+        let width: CGFloat
+        let height: CGFloat
+    }
+
     @ViewBuilder
     private var pagerContent: some View {
         if #available(iOS 17.0, *) {
-            // Native ScrollView paging avoids UIPageViewController selection desyncs on iOS 17/18/26
-            // when sources are added, removed, reordered, or mounted lazily.
-            // GeometryReader keeps each page full-bleed (matching TabView(.page) without double safe-area insets),
-            // and scrollPosition(id:) binds directly to ForEach's Identifiable ID type (String = HomeSource.key).
             GeometryReader { geo in
+                let revision = pager.revision
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 0) {
-                            ForEach(sources, id: \.key) { s in
-                                pageCell(s)
-                                    .frame(width: geo.size.width, height: geo.size.height)
-                                    .id(s.key)
+                        LazyHStack(spacing: 0) {
+                            // ForEach and scrollPosition use the SAME private ID type, not feed/category Strings.
+                            ForEach(pager.pageIDs) { pageID in
+                                ZStack {
+                                    pageCell(pageID.page)
+                                        // The outer target is the page shell, never a nested feed/hero layout.
+                                        .scrollTargetLayout(isEnabled: false)
+                                }
+                                .frame(width: geo.size.width, height: geo.size.height)
+                                .clipped()
+                                .id(pageID)
                             }
                         }
                         .scrollTargetLayout()
                     }
+                    .contentMargins(.horizontal, 0, for: .scrollContent)
                     .scrollTargetBehavior(.paging)
-                    .scrollPosition(id: $scrollSourceKey)
+                    .scrollPosition(id: Binding(
+                        get: { pager.position },
+                        set: { receivePagePosition($0, revision: revision) }
+                    ), anchor: .leading)
                     .scrollIndicators(.hidden)
-                    .task(id: Int(geo.size.width)) {
-                        guard geo.size.width > 0 else { return }
-                        if source != sources.first {
-                            proxy.scrollTo(source.key, anchor: .leading)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+                    // Observe only intent; do not replace the native pan or a nested carousel's gesture.
+                    .simultaneousGesture(DragGesture().onChanged { value in
+                        if abs(value.translation.width) > abs(value.translation.height), pager.pendingSelection != nil {
+                            pager.beginUserInteraction()
                         }
-                        scrollSourceKey = source.key
-                    }
-                    .compatOnChange(of: source) { next in
-                        if !visited.contains(next) { visited.insert(next) }
-                        if scrollSourceKey != next.key {
-                            let prevIdx = scrollSourceKey.flatMap { k in sources.firstIndex(where: { $0.key == k }) }
-                            let nextIdx = sources.firstIndex(of: next)
-                            if let prevIdx, let nextIdx, abs(prevIdx - nextIdx) == 1 {
-                                withAnimation(DS.motion(DS.select, reduce: reduceMotion)) {
-                                    scrollSourceKey = next.key
-                                    proxy.scrollTo(next.key, anchor: .leading)
-                                }
-                            } else {
-                                scrollSourceKey = next.key
-                                proxy.scrollTo(next.key, anchor: .leading)
-                            }
+                    })
+                    .task(id: HomePagerLayoutID(revision: revision, width: geo.size.width, height: geo.size.height)) {
+                        guard geo.size.width > 0, geo.size.height > 0 else { return }
+                        // Re-anchor after layout on rotation/reorder/removal, including an unchanged selected ID.
+                        // No identity reset: visited pages and per-source state keep their stable identities.
+                        var transaction = Transaction(animation: nil)
+                        transaction.disablesAnimations = true
+                        let command = pager.commandSerial &+ 1
+                        transaction.addAnimationCompletion(criteria: .removed) { pager.finishCommand(command) }
+                        withTransaction(transaction) {
+                            if let target = pager.reanchor() { proxy.scrollTo(target, anchor: .leading) }
                         }
                     }
                 }
             }
         } else {
-            TabView(selection: $source) {
+            TabView(selection: Binding(get: { source }, set: { selectSource($0) })) {
                 ForEach(sources) { s in
                     pageCell(s)
                         .tag(s)
@@ -194,7 +203,7 @@ struct HomeView: View {
                 )
                 refreshSources()
                 if let firstKey = f.sourceKeys.first, let target = sources.first(where: { $0.key == firstKey }) {
-                    source = target
+                    selectSource(target)
                 }
             }
         }
@@ -230,14 +239,6 @@ struct HomeView: View {
         .navigationDestination(isPresented: $pushOnboardingPlugins) { PluginsView() }
         .navigationDestination(isPresented: $pushOnboardingWebDAV) { WebDAVSyncView() }
         .compatOnChange(of: sourceRevisionToken) { _ in refreshSources() }
-        .compatOnChange(of: scrollSourceKey) { nextKey in
-            guard let nextKey, nextKey != source.key, let next = sources.first(where: { $0.key == nextKey }) else { return }
-            if !visited.contains(next) { visited.insert(next) }
-            source = next
-            if let f = gate.folderContaining(next.key) {
-                gate.setFolderLastActive(f.id, sourceKey: next.key)
-            }
-        }
         .task {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
         }
@@ -253,14 +254,42 @@ struct HomeView: View {
         }
     }
 
+    /// Commands originate only in explicit source controls. Scroll feedback below never calls this path.
+    private func selectSource(_ next: HomeSource) {
+        guard pager.contains(next), next != source else { return }
+        let adjacent = pager.isNeighbor(next)
+        var transaction = Transaction(animation: adjacent ? DS.motion(DS.select, reduce: reduceMotion) : nil)
+        transaction.disablesAnimations = !adjacent || reduceMotion
+        let command = pager.commandSerial &+ 1
+        transaction.addAnimationCompletion(criteria: .removed) { pager.finishCommand(command) }
+        withTransaction(transaction) {
+            pager.select(next)
+            rememberSelection(next)
+        }
+    }
+
+    private func receivePagePosition(_ id: HomePagerPageID<HomeSource>?, revision: UInt64) {
+        guard pager.accepts(id, revision: revision) else { return }
+        let previous = pager.selection
+        pager.receive(id, revision: revision)
+        if let next = pager.selection, next != previous { rememberSelection(next) }
+    }
+
+    private func rememberSelection(_ next: HomeSource) {
+        if !visited.contains(next) { visited.insert(next) }
+        if let folder = gate.folderContaining(next.key) {
+            gate.setFolderLastActive(folder.id, sourceKey: next.key)
+        }
+    }
+
     private func refreshSources() {
         let nextTop = HomeSource.topBarEntries
         if nextTop != topEntries { topEntries = nextTop }
         let now = HomeSource.all
-        if now != sources { sources = now }
-        if !now.contains(source), let first = now.first { source = first }
-        if !visited.contains(source) { visited.insert(source) }
-        if scrollSourceKey != source.key { scrollSourceKey = source.key }
+        if pager.replacePages(now) {
+            visited.formIntersection(Set(now))
+            if let next = pager.selection { rememberSelection(next) }
+        }
     }
 
     private var activeFolderEntry: (folder: HomeFolder, members: [HomeSource])? {
@@ -387,7 +416,7 @@ struct HomeView: View {
             onSelectSource: { s in
                 if source != s {
                     DS.tick()
-                    source = s
+                    selectSource(s)
                 }
             },
             onSelectFolder: { f, members in
@@ -398,7 +427,7 @@ struct HomeView: View {
                             refreshSources()
                             let targetKey = f.lastActiveKey
                             if let m = members.first(where: { $0.key == targetKey }) ?? members.first {
-                                source = m
+                                selectSource(m)
                             }
                         }
                     }
@@ -410,7 +439,7 @@ struct HomeView: View {
                     let targetKey = f.lastActiveKey
                     if let m = members.first(where: { $0.key == targetKey }) ?? members.first {
                         gate.setFolderLastActive(f.id, sourceKey: m.key)
-                        source = m
+                        selectSource(m)
                     }
                 }
             },
@@ -429,7 +458,7 @@ struct HomeView: View {
                             if !on {
                                 DS.tick()
                                 gate.setFolderLastActive(folder.id, sourceKey: m.key)
-                                source = m
+                                selectSource(m)
                             }
                         } label: {
                             Text(m.label)
@@ -1049,7 +1078,7 @@ struct HomeView: View {
                                                         gate.setHomeHidden(item.key, hidden: false)
                                                         refreshSources()
                                                     }
-                                                    source = item
+                                                    selectSource(item)
                                                     showChannels = false
                                                 } label: {
                                                     HStack(spacing: 10) {
@@ -1124,7 +1153,7 @@ struct HomeView: View {
                                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
                                         ForEach(s.subs, id: \.self) { t in
                                             let on = s == source && (subs[s] ?? s.subs[0]) == t
-                                            Button { subs[s] = t; source = s; showChannels = false } label: {
+                                            Button { subs[s] = t; selectSource(s); showChannels = false } label: {
                                                 Text(t.subLabel).dsFont(13.5, on ? .semibold : .regular, relativeTo: .subheadline)
                                                     .foregroundStyle(on ? STVTheme.accent : STVTheme.text)
                                                     .lineLimit(1).minimumScaleFactor(0.8)

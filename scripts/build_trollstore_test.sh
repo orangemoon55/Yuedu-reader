@@ -51,6 +51,12 @@ test -x "$(command -v swiftc)"
 python3 -B -m unittest discover -s scripts -p test_readcc_232.py -v
 python3 -B -m unittest discover -s scripts -p test_readcc_55.py -v
 python3 -B scripts/test_readcc_56.py
+python3 -B scripts/test_film_source_navigation.py
+python3 -B scripts/tests/idj_home_pager_test.py
+python3 -B scripts/test_film_search_ui.py
+python3 -B scripts/test_film_metadata_safety.py
+python3 -B scripts/test_local_catalog_presentation.py
+python3 -B scripts/test_player_ui59.py
 python3 -B scripts/test_player_ui58.py
 python3 -B scripts/test_config_center56.py
 python3 -B scripts/test_python56.py

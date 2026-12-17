@@ -189,44 +189,23 @@ enum LocalCatalogDetailArtwork {
     }
 }
 
-/// Source fields sometimes contain an entire pasted metadata block. Keep that text in the overview,
-/// while pills and credit labels use only the first bounded field, as MacCat does.
-struct LocalCatalogSourceMetadata {
-    let year: String?
-    let area: String?
-    let type: String?
-    let remarks: String?
-    let director: String?
-    let actor: String?
-    let overview: String
-
+/// Video bridging stays here; the Foundation-only helper owns all bounded text work.
+/// Call in Task.detached at listing/preloaded/detail boundaries, never from body getters.
+extension LocalCatalogSourceMetadata {
     init(_ video: Video) {
-        let labels = "制片国家[/／]地区|国家[/／]地区|上映日期|首播日期|豆瓣评分|剧情简介|影片简介|资源信息|官方网站|单集片长|导演|編劇|编剧|主演|演员|类型|年份|地区|语言|語言|首播|季数|集数|片长|又名|IMDb|简介"
-        func lines(_ value: String) -> String {
-            value.replacingOccurrences(of: "[ \\t]+(?=(?:\(labels))\\s*[:：])", with: "\n", options: [.regularExpression, .caseInsensitive])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        func compact(_ value: String) -> String { value.components(separatedBy: .whitespacesAndNewlines).joined() }
-        var description = lines(video.synopsis)
-        func field(_ value: String?, label: String, ownLabels: String, limit: Int, credit: Bool = false) -> String? {
-            let original = lines(value ?? "")
-            let text = original.replacingOccurrences(of: "^(?:\(ownLabels))\\s*[:：]\\s*", with: "", options: [.regularExpression, .caseInsensitive])
-            let boundary = text.range(of: "\n(?:\(labels))\\s*[:：]", options: [.regularExpression, .caseInsensitive])
-            let candidate = String(text[..<(boundary?.lowerBound ?? text.endIndex)]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let result = candidate.components(separatedBy: .newlines).filter { !$0.isEmpty }.joined(separator: " / ")
-            let readable = result.count <= limit && (!credit || result.components(separatedBy: CharacterSet(charactersIn: ",，、/;；")).allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).count <= 96 })
-            if !original.isEmpty, (boundary != nil || !readable), !compact(description).contains(compact(original)) {
-                description += (description.isEmpty ? "" : "\n\n") + "\(label)：\(original)"
-            }
-            return readable && !result.isEmpty ? result : nil
-        }
-        year = field(video.year, label: "年份", ownLabels: "年份|上映日期|首播日期", limit: 32)
-        area = field(video.area, label: "地区", ownLabels: "制片国家[/／]地区|国家[/／]地区|地区", limit: 80)
-        type = field(video.category, label: "类型", ownLabels: "类型", limit: 80)
-        remarks = field(video.remarks, label: "备注", ownLabels: "备注", limit: 80)
-        director = field(video.director, label: "导演", ownLabels: "导演", limit: 1024, credit: true)
-        actor = field(video.actor, label: "主演", ownLabels: "主演|演员", limit: 2048, credit: true)
-        overview = description
+        self.init(name: video.name, synopsis: video.synopsis, year: video.year, area: video.area,
+                  category: video.category, remarks: video.remarks, director: video.director, actor: video.actor)
+    }
+}
+
+extension LocalCatalogDetailPresentation {
+    init(video: Video) {
+        self.init(metadata: LocalCatalogSourceMetadata(video))
+    }
+
+    /// Reuses the cached source snapshot; no source field is parsed again for a TMDB update.
+    func merging(details: TMDBMatch.Details?) -> LocalCatalogMatchedPresentation {
+        merging(matchedTitle: details?.name, originalTitle: details?.originalName, overview: details?.overview)
     }
 }
 
@@ -521,7 +500,7 @@ struct LocalCatalogEpisodePoster: View {
                         }.padding(6)
                     }
                     .overlay(alignment: .bottomTrailing) {
-                        if let runtime = info?.runtime, runtime > 0 { badge("\(Int(runtime)) 分钟").padding(6) }
+                        if let minutes = LocalCatalogBoundedText.runtimeMinutes(info?.runtime) { badge("\(minutes) 分钟").padding(6) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Text(info?.name.isEmpty == false ? info!.name : name).font(.subheadline.weight(.semibold)).lineLimit(1)

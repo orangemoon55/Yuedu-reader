@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ReadCC 58 player chrome contracts; source-only, not UIKit/runtime playback evidence."""
+"""ReadCC 58+ player chrome contracts; source-only, not UIKit/runtime playback evidence."""
 from pathlib import Path
 import re
 import unittest
@@ -68,10 +68,13 @@ class PlayerChrome58Tests(unittest.TestCase):
             path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/' + name
             self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path]).returncode, 0, path)
 
-    def test_58_build_identity_and_localization_keys(self):
-        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'58'})
-        self.assertIn('CURRENT_PROJECT_VERSION = 58', self.config)
-        self.assertIn('"build": "58"', self.metadata)
+    def test_58_layout_contract_survives_later_builds(self):
+        versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project))
+        self.assertEqual(len(versions), 1)
+        build = next(iter(versions))
+        self.assertTrue(build.isdigit() and int(build) >= 58)
+        self.assertIn(f'CURRENT_PROJECT_VERSION = {build}', self.config)
+        self.assertIn(f'"build": "{build}"', self.metadata)
         for lang in ('en', 'zh-Hans', 'zh-Hant', 'ja'):
             text = src(f'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/{lang}.lproj/Localizable.strings')
             for key in ('Player Speed', 'Aspect Ratio', 'Video Track', 'Audio Track', 'Skip Intro and Outro'):

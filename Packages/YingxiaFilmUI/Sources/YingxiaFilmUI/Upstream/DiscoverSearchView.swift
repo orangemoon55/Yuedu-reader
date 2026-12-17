@@ -368,6 +368,13 @@ struct DiscoverSearchGroup {
     var failedMore = false
     var count: Int { items.count + people.count }
     var hasMore: Bool { page < totalPages }
+
+    mutating func merge(_ result: TMDBCatalog.SearchPage) {
+        items = LocalCatalogSearchResults.merging(items, result.items, by: \.key)
+        people = LocalCatalogSearchResults.merging(people, result.people, by: \.id)
+        page = result.page; totalPages = result.totalPages
+        loadingMore = false; failedMore = false
+    }
 }
 @MainActor @Perceptible final class DiscoverSearchModel {
     var groups: [TMDBCatalog.SearchKind: DiscoverSearchGroup] = [:]
@@ -395,8 +402,11 @@ struct DiscoverSearchGroup {
                 }
                 for await (kind, page) in group {
                     guard token == generation, !Task.isCancelled else { continue }
-                    if let page { groups[kind] = DiscoverSearchGroup(items: page.items, people: page.people, page: page.page, totalPages: page.totalPages) }
-                    else { failed = true }
+                    if let page {
+                        var result = DiscoverSearchGroup()
+                        result.merge(page)
+                        groups[kind] = result
+                    } else { failed = true }
                 }
             }
             guard token == generation, !Task.isCancelled else { return }
@@ -410,10 +420,8 @@ struct DiscoverSearchGroup {
         do {
             let page = try await TMDBCatalog.search(query: request.keyword, kind: kind, page: group.page + 1, feed: request.feed, filter: request.filter)
             guard token == generation, !Task.isCancelled else { return }
-            var titleKeys = Set(group.items.map(\.key)), peopleKeys = Set(group.people.map(\.id))
-            group.items += page.items.filter { titleKeys.insert($0.key).inserted }
-            group.people += page.people.filter { peopleKeys.insert($0.id).inserted }
-            group.page = page.page; group.totalPages = page.totalPages; group.loadingMore = false; groups[kind] = group
+            group.merge(page)
+            groups[kind] = group
         } catch {
             guard token == generation else { return }
             group.loadingMore = false; group.failedMore = true; groups[kind] = group

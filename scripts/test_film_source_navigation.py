@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Local-only film picker contracts. Static checks are NOT UIKit/device evidence.
+
+When swiftc is already installed, also compile and execute the REAL picker owner
+with tiny Site/kind fixtures (no SwiftUI, package resolution, or network).
+"""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+UI = ROOT / 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream'
+
+
+def block(text, marker):
+    start = text.index(marker)
+    opening = text.index('{', start)
+    depth = 1
+    cursor = opening + 1
+    while depth:
+        depth += (text[cursor] == '{') - (text[cursor] == '}')
+        cursor += 1
+    return text[opening + 1:cursor - 1]
+
+
+class FilmSourceNavigationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.nav = (UI / 'LocalNavigation.swift').read_text()
+        cls.panel = (UI / 'LocalHomeSourcePanel.swift').read_text()
+        cls.owner = (UI / 'LocalHomeSourcePicker.swift').read_text()
+
+    def test_picker_owner_is_outside_source_keyed_stacks(self):
+        self.assertIn('@State private var sourcePicker = LocalHomeSourcePicker()', self.nav)
+        self.assertIn('@MainActor @Observable final class LocalHomeSourcePicker', self.owner)
+        self.assertNotRegex(self.nav, r'\bsourcePanel(?:BlocksInput)?\b')
+        self.assertIn('.sheet(item:', self.nav)
+        self.assertIn('onDismiss: completeSourceSelection', self.nav)
+        self.assertNotIn('initialKind: sourcePanel ??', self.nav)
+
+    def test_rows_stage_selection_but_never_dismiss_or_navigate(self):
+        self.assertIn('pick: { sourcePicker.choose(.site($0)) }', self.nav)
+        self.assertIn('home: { sourcePicker.choose(.home) }', self.nav)
+        self.assertNotIn('SitesView(', self.panel)
+        self.assertNotRegex(self.panel, r'@Environment\(\\\.dismiss\)|\bdismiss\(\)')
+        self.assertNotIn('store.section =', self.panel)
+        self.assertIn('{ pick(site) }', self.panel)
+        choose = block(self.owner, 'func choose(')
+        self.assertIn('pendingChoice = choice', choose)
+        self.assertIn('presented = nil', choose)
+        self.assertNotIn('blocksInput = false', choose)
+        self.assertNotIn('store.', choose)
+
+    def test_only_dismissal_completion_commits_pending_navigation(self):
+        complete = block(self.nav, 'private func completeSourceSelection()')
+        self.assertLess(complete.index('sourcePicker.didDismiss()'), complete.index('select(site)'))
+        self.assertIn('case .home: selectHome()', complete)
+        self.assertIn('case nil: break', complete)
+        self.assertIn('synchronizeSources()', complete)
+        dismissed = block(self.owner, 'func didDismiss()')
+        self.assertIn('pendingChoice = nil', dismissed)
+        self.assertIn('blocksInput = false', dismissed)
+        choose = block(self.owner, 'func choose(')
+        self.assertIn('guard presented != nil, pendingChoice == nil else { return }', choose)
+        self.assertIn('guard !blocksInput else { return }', block(self.owner, 'func present('))
+
+    def test_source_reconciliation_waits_for_native_dismissal(self):
+        sync = block(self.nav, 'private func synchronizeSources()')
+        self.assertIn('guard !store.importing, !sourcePicker.blocksInput else { return }', sync)
+        self.assertIn('pickedSites[section]', sync)
+        selected = block(self.nav, 'private func select(_ site: Site)')
+        self.assertIn('store.localSourceGroup(for: site) == .python ? .python : .sites', selected)
+        self.assertIn('pickedSites[section] = site', selected)
+        self.assertIn('store.section = section', selected)
+        self.assertNotIn('sourcePicker.close()', selected)
+
+    def test_home_tap_is_not_an_implicit_source_picker(self):
+        dock = block(self.nav, 'private func dockButton(')
+        self.assertIn('if entry == .home { selectHome() }', dock)
+        self.assertNotIn('openHomeSources()', dock)
+        self.assertNotIn('presentSources(', dock)
+
+    def test_visible_upper_right_toolbar_on_all_film_home_kinds(self):
+        self.assertIn('LocalHomeSourceToolbar(enabled: section == .home || section == .sites || section == .python)', self.nav)
+        self.assertIn('ToolbarItem(placement: .topBarTrailing)', self.owner)
+        self.assertIn('Button { openSources?() }', self.owner)
+        self.assertIn('.accessibilityIdentifier("home.source.list")', self.owner)
+        self.assertIn('.toolbar(enabled ? .visible : .automatic, for: .navigationBar)', self.owner)
+        self.assertIn('if htmlHomeSelected && !sourcePicker.blocksInput', self.nav)
+        self.assertIn('Button { openHomeSources() }', self.nav)
+        self.assertIn('viewport.safeAreaInsets.top + 8', self.nav)
+
+    def test_native_searchable_lists_checkmarks_and_stable_row_identity(self):
+        for marker in ('List {', '.searchable(text: $query', '.navigationBarTitleDisplayMode(.inline)',
+                       'case sites, python, html', 'if kind == .html { htmlSources }', 'else { siteSources }',
+                       'ForEach(matches)', 'Image(systemName: "checkmark")', '.isSelected',
+                       'sourceKey == remembered.sourceKey', 'LocalHomeSourceSelection.stableOrigin',
+                       'if kind != .html {', 'store.managedSubscriptions(in: sourceGroup)',
+                       'ProgressView(L10n.text("Loading…"))', 'ContentUnavailableView('):
+            self.assertIn(marker, self.panel)
+        for marker in ('LazyVGrid', 'TextField(', 'htmlQuery', 'keyboardVisible'):
+            self.assertNotIn(marker, self.panel)
+
+    def test_picker_never_closes_or_reselects_reading_root(self):
+        for text in (self.owner, self.panel, block(self.nav, 'private func completeSourceSelection()')):
+            for marker in ('onClose()', 'closeMediaHub', 'selectedRootTab', 'homeMediaSelection = nil', 'Task.sleep', 'asyncAfter'):
+                self.assertNotIn(marker, text)
+        kind = (ROOT / 'Modules/Features/Music/MediaHubKind.swift').read_text()
+        self.assertIn('var id: String { "\\(kind.rawValue).\\(isLibrary ? "library" : "hub")" }', kind)
+        host = (ROOT / 'Targets/Yuedu/SharedApp/ContentView.swift').read_text()
+        self.assertIn('.fullScreenCover(item: presentedMediaRoute)', host)
+        self.assertNotRegex(kind, r'var id: String[^\n]*(?:subscription|sourceKey)')
+
+    @unittest.skipUnless(shutil.which('swiftc'), 'No installed Swift compiler; owner runtime fixture not executed')
+    def test_real_owner_lifecycle_fixture(self):
+        owner = self.owner.split('@MainActor @Observable final class LocalHomeSourcePicker', 1)[1]
+        owner = '@MainActor @Observable final class LocalHomeSourcePicker' + owner.split('/// Applied inside each retained', 1)[0]
+        fixture = (ROOT / 'scripts/fixtures/film_source_picker_lifecycle.swift').read_text()
+        prelude = 'import Observation\nenum LocalHomeSourceKind { case sites, python, html }\nstruct Site { let key: String }\n'
+        with tempfile.TemporaryDirectory(prefix='readcc-film-owner-') as tmp:
+            swift = Path(tmp) / 'Owner.swift'
+            swift.write_text(prelude + owner + fixture)
+            executable = Path(tmp) / 'owner-fixture'
+            subprocess.run(['swiftc', '-parse-as-library', str(swift), '-o', str(executable)], check=True)
+            result = subprocess.run([str(executable)], check=True, text=True, capture_output=True)
+            self.assertIn('PASS: picker owner lifecycle', result.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

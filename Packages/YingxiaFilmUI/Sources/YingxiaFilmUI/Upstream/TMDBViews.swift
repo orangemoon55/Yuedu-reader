@@ -244,8 +244,8 @@ extension TMDBMatch.Details {
         if mediaType == .tv {
             let count = seasons.filter { $0.number > 0 }.count
             if count > 1 { parts.append(L10n.text("%lld Seasons", count)) }
-        } else if let runtime, runtime > 0 {
-            let minutes = Int(runtime.rounded())
+        } else if let runtime, runtime.isFinite, runtime > 0,
+                  let minutes = Int(exactly: runtime.rounded(.toNearestOrAwayFromZero)) {
             parts.append(minutes >= 60 ? L10n.text("%lldh %lldm", minutes / 60, minutes % 60) : L10n.text("%lld min", minutes))
         }
         if let rating, voteCount >= 10 { parts.append("★ " + String(format: "%.1f", rating)) }
@@ -971,8 +971,9 @@ struct TMDBEpisodeTile: View {
                     .coverOverlay(animated: true) { WithPerceptionTracking { if loading { ProgressView().padding(8).background(.black.opacity(0.45), in: Circle()) } } }
                     .coverOverlay(alignment: .bottomTrailing) {
                         WithPerceptionTracking {
-                            if let runtime = info?.runtime, runtime > 0 {
-                                Text(L10n.text("%lld min", Int(runtime))).font(.caption2.weight(.semibold)).monospacedDigit()
+                            if let runtime = info?.runtime, runtime.isFinite, runtime > 0,
+                               let minutes = Int(exactly: runtime.rounded(.towardZero)) {
+                                Text(L10n.text("%lld min", minutes)).font(.caption2.weight(.semibold)).monospacedDigit()
                                     .padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(.black.opacity(0.55), in: Capsule()).foregroundStyle(.white).padding(6)
                             }

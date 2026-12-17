@@ -1744,11 +1744,15 @@ struct CategoryFilterBar: View {
 struct CatalogDestination: View {
     let video: Video
     let client: CatalogClient
+    var autoPlayOnOpen = false
+    var preferredFlag: String? = nil
+    var preferredEpisode: String? = nil
     var body: some View {
         WithPerceptionTracking {
             if let action = video.action { PluginActionPage(video: video, client: client, action: action) }
             else if video.isFolder { SiteView(site: client.site, origin: client.origin, jarURL: client.jarURL, folder: video) }
-            else { VideoDetailView(video: video, client: client) }
+            else { VideoDetailView(video: video, client: client, autoPlayOnOpen: autoPlayOnOpen,
+                                   preferredFlag: preferredFlag, preferredEpisode: preferredEpisode) }
         }
     }
 }
@@ -2358,12 +2362,16 @@ struct VideoDetailView: View {
     /// A push source already resolved this detail, including provider file IDs and lines.
     var preloaded: Video? = nil
     var metadataHint: MediaMetadataHint? = nil
+    var autoPlayOnOpen = false
+    var preferredFlag: String? = nil
+    var preferredEpisode: String? = nil
     #if os(iOS)
     @Environment(\.isLocalPageActive) private var localPageActive
     @Environment(\.localDockInset) private var localDockInset
     /// The source's config center, open in the app (`ConfigCenterView`).
     @State private var showsConfigCenter = false
     #endif
+    @State private var hasAutoPlayed = false
     @State private var requestTask: Task<Void, Never>?
     @State private var detail: Video?
     /// Short labels (第1集) for lines whose episode names are file names, by episode id (#318). Display only.
@@ -2412,13 +2420,28 @@ struct VideoDetailView: View {
     @State private var choosingDownloads = false
     /// How many episodes were just queued, shown briefly under the header.
     @State private var queuedNotice: Int?
-    /// TMDB's details for the video (TMDBViews.swift). The page shows the source's own until they are in, then fades them in.
     @State private var tmdb = TMDBLookup()
+    #if os(iOS)
+    /// Bounded, display-only snapshots prepared off-main; the raw Video remains untouched for playback.
+    @State private var mobilePresentation: LocalCatalogDetailPresentation?
+    @State private var mobileMatchedPresentation: LocalCatalogMatchedPresentation?
+    private struct MobileTextRevision: Equatable {
+        let source: LocalCatalogDetailPresentation?
+        let detailsID: String?
+    }
+    private var mobileTextRevision: MobileTextRevision {
+        MobileTextRevision(source: mobilePresentation,
+                           detailsID: tmdb.details.map { "\($0.mediaType.rawValue):\($0.id)" })
+    }
+    #endif
     private var flags: [String] {
         var seen = Set<String>()
         return (detail?.episodes ?? []).map(\.flag).filter { seen.insert($0).inserted }
     }
-    private var activeFlag: String { flags.contains(selectedFlag ?? "\u{0}") ? selectedFlag! : (flags.first ?? "") }
+    private var activeFlag: String {
+        if let selectedFlag, flags.contains(selectedFlag) { return selectedFlag }
+        return flags.first ?? ""
+    }
     /// The active line's episodes. `activeFlag` goes through every episode, so it is read once, not once per episode:
     /// in the filter it made each page update quadratic (4 lines of 1,000 episodes took seconds, and iOS killed the app).
     private var activeEpisodes: [Episode] {
@@ -2473,8 +2496,23 @@ struct VideoDetailView: View {
             #endif
             .task {
                 store.searchModel.suspend()
-                if detail == nil { await loadDetail() }
+                #if os(iOS)
+                if mobilePresentation == nil { await prepareMobilePresentation(preloaded ?? video) }
+                guard !Task.isCancelled else { return }
+                #endif
+                if detail == nil { await loadDetailAndAutoPlay() }
+                else { await autoPlayIfRequested() }
             }
+            #if os(iOS)
+            .task(id: mobileTextRevision) {
+                guard let source = mobilePresentation else { mobileMatchedPresentation = nil; return }
+                let details = tmdb.details
+                let work = Task.detached(priority: .utility) { source.merging(details: details) }
+                let matched = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+                guard !Task.isCancelled else { return }
+                mobileMatchedPresentation = matched
+            }
+            #endif
             .onDisappear { requestTask?.cancel() }
             #if os(iOS)
             .appOnChange(of: localPageActive) { _, active in if !active { requestTask?.cancel() } }
@@ -2497,7 +2535,7 @@ struct VideoDetailView: View {
             }
             .localGlassDialog(isPresented: $showingDetailOverview, title: "剧情简介", layout: .centered) {
                 WithPerceptionTracking {
-                    LocalCatalogSynopsisSheet(title: tmdb.details?.name ?? currentVideo().name, overview: mobileDetailOverview, sourceOverview: mobileSourceOverview)
+                    LocalCatalogSynopsisSheet(title: mobileDetailTitle, overview: mobileDetailOverview, sourceOverview: mobileSourceOverview)
                 }
             }
             .localGlassDialog(isPresented: $showingDetailCalendar, title: "播出日历", maxWidth: 510, layout: .calendar) {
@@ -2637,7 +2675,7 @@ struct VideoDetailView: View {
                             ? L10n.text("Try again, or go back and choose another video.")
                             : L10n.text("Try another episode or playback source."),
                         details: error,
-                        retry: detail == nil ? { startRequest { await loadDetail() } } : nil,
+                        retry: detail == nil ? { startRequest { await loadDetailAndAutoPlay() } } : nil,
                         goBack: { dismiss() },
                         busy: busy,
                         backTitle: L10n.text("Go back")
@@ -2659,14 +2697,32 @@ struct VideoDetailView: View {
             try Task.checkCancellation()
             // Worked out once, off the main thread: a line can hold thousands of episodes.
             let episodes = value.episodes
+            #if os(iOS)
+            let work = Task.detached(priority: .userInitiated) {
+                let labels = EpisodeLabels.labels(episodes)
+                return (labels, EpisodeFileInfo.details(episodes, labels: labels), LocalCatalogDetailPresentation(video: value))
+            }
+            let prepared = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+            try Task.checkCancellation()
+            (episodeLabels, episodeDetails) = (prepared.0, prepared.1)
+            mobilePresentation = prepared.2
+            mobileMatchedPresentation = nil
+            Diagnostics.shared.record(.debug, "catalog.presentation", "detail ready main=\(Thread.isMainThread) source=\(client.site.key) episodes=\(episodes.count) truncated=\(prepared.2.metadata.isTruncated)")
+            #else
             (episodeLabels, episodeDetails) = await Task.detached(priority: .userInitiated) {
                 let labels = EpisodeLabels.labels(episodes)
                 return (labels, EpisodeFileInfo.details(episodes, labels: labels))
             }.value
+            try Task.checkCancellation()
+            #endif
             detail = value
             // Start on the line watched last (#362), else on one that can play: not one from a drive the viewer has no
             // way to sign in to.
-            if selectedFlag == nil { selectedFlag = watchedFlag ?? CloudDrive.preferredFlag(flags) }
+            if selectedFlag == nil { selectedFlag = preferredFlag ?? watchedFlag ?? CloudDrive.preferredFlag(flags) }
+            if selectedEpisode == nil, let preferredEpisode, let selectedFlag,
+               let match = (detail?.episodes ?? []).first(where: { $0.id == preferredEpisode && $0.flag == selectedFlag }) {
+                selectedEpisode = match
+            }
             #if os(tvOS)
             Task { try? await Task.sleep(for: .milliseconds(100)); playFocused = true }
             #endif
@@ -2680,6 +2736,22 @@ struct VideoDetailView: View {
             #endif
         }
     }
+
+    private func loadDetailAndAutoPlay() async {
+        await loadDetail()
+        guard !Task.isCancelled else { return }
+        await autoPlayIfRequested()
+    }
+
+    private func autoPlayIfRequested() async {
+        guard autoPlayOnOpen, !hasAutoPlayed, !busy, detail != nil else { return }
+        let episode = preferredEpisode.flatMap { id in activeEpisodes.first(where: { $0.id == id }) }
+            ?? activeEpisodes.first
+        guard let episode else { return }
+        hasAutoPlayed = true
+        await play(episode)
+    }
+
     /// What this device knows shows at once; otherwise the lookup starts once the source's details are in (their
     /// synopsis and episodes help tell works of the same name apart).
     private func startTMDB() async {
@@ -2938,7 +3010,7 @@ struct VideoDetailView: View {
             // The details failed. The error card's buttons are below the full-screen hero, out of the remote's reach,
             // so the hero offers them too; they hold focus, and Back leaves the page again.
             HStack(spacing: 10) {
-                Button { startRequest { await loadDetail() } } label: { Label(L10n.text("Retry"), systemImage: "arrow.clockwise") }
+                Button { startRequest { await loadDetailAndAutoPlay() } } label: { Label(L10n.text("Retry"), systemImage: "arrow.clockwise") }
                     .controlButton(prominent: true).tint(Brand.accent).controlSize(.large)
                     .disabled(busy)
                     .focused($playFocused)
@@ -3063,18 +3135,28 @@ struct VideoDetailView: View {
         #endif
     }
     #if os(iOS)
+    private func prepareMobilePresentation(_ value: Video) async {
+        let began = ContinuousClock.now
+        let work = Task.detached(priority: .utility) { LocalCatalogDetailPresentation(video: value) }
+        let presentation = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        guard !Task.isCancelled else { return }
+        mobilePresentation = presentation
+        Diagnostics.shared.record(.debug, "catalog.presentation", "source ready main=\(Thread.isMainThread) source=\(client.site.key) rawSynopsis=\(min(value.synopsis.utf16.count, LocalCatalogPresentationLimits.rawText)) elapsed=\(began.duration(to: .now))")
+    }
+
     private var mobileDetailArtwork: [URL] { LocalCatalogDetailArtwork.images(video: currentVideo(), details: tmdb.details) }
-    private var mobileSourceMetadata: LocalCatalogSourceMetadata { LocalCatalogSourceMetadata(currentVideo()) }
+    private var mobileSourceMetadata: LocalCatalogSourceMetadata { mobilePresentation?.metadata ?? LocalCatalogSourceMetadata() }
+    private var mobileDetailTitle: String {
+        if let matched = mobileMatchedPresentation { return matched.title }
+        if let mobilePresentation { return mobilePresentation.title }
+        let units = Array(currentVideo().name.utf16.prefix(LocalCatalogPresentationLimits.title))
+        return String(decoding: units, as: UTF16.self)
+    }
     private var mobileDetailDark: Bool { detailArtworkPaint?.isDark ?? true }
     private var mobileDetailOverview: String {
-        let tmdbText = tmdb.details?.overview.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return tmdbText.isEmpty ? mobileSourceMetadata.overview : tmdbText
+        mobileMatchedPresentation?.boundedSynopsis ?? mobilePresentation?.boundedSynopsis ?? ""
     }
-    private var mobileSourceOverview: String {
-        let source = mobileSourceMetadata.overview
-        let compact: (String) -> String = { $0.components(separatedBy: .whitespacesAndNewlines).joined().lowercased() }
-        return tmdb.details?.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false && compact(source) != compact(mobileDetailOverview) ? source : ""
-    }
+    private var mobileSourceOverview: String { mobileMatchedPresentation?.sourceSynopsis ?? "" }
     private var mobileDetailPage: some View {
         GeometryReader { geometry in
             WithPerceptionTracking {
@@ -3114,11 +3196,11 @@ struct VideoDetailView: View {
                     .overlay(alignment: .top) {
                         mobileDetailTools.padding(.top, containerWidth < 600 ? 110 : 80)
                     }
-                if let original = tmdb.details?.originalName, !original.isEmpty, original != tmdb.details?.name {
+                if let original = mobileMatchedPresentation?.originalTitle, !original.isEmpty {
                     Text(original).font(.system(size: 13)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).multilineTextAlignment(.center)
                 }
-                LocalCatalogDetailTitle(title: tmdb.details?.name ?? currentVideo().name, logo: tmdb.details?.logo, width: containerWidth)
+                LocalCatalogDetailTitle(title: mobileDetailTitle, logo: tmdb.details?.logo, width: containerWidth)
                     .id(tmdb.details?.logo)
                 LocalCatalogMetadataPills(details: tmdb.details, year: mobileSourceMetadata.year,
                                           area: mobileSourceMetadata.area, remarks: mobileSourceMetadata.remarks,

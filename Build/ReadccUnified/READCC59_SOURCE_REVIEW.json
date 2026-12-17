@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "version": "1.0.3",
+  "build": "59",
+  "branch": "fixes/readcc-56",
+  "base_commit": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+  "purpose": "Complete ReadCC search, source selection, short-drama paging synchronization, and bounded film-detail presentation while preserving the build-58 landscape player badges and spacing.",
+  "crash_root_cause": "UNCONFIRMED. No device IPS/crash log or reproduction trace was available. The fixes below address directly observed source risks; they are not a claim that any single risk caused the user's exit.",
+  "changes": [
+    "Short-drama outer pager now uses typed page IDs, a single selected-page state, guarded scroll feedback, fixed/clipped full-width page shells, layout reanchoring, and stable deduplication of source IDs.",
+    "Film source selection is owned outside source-keyed navigation stacks; the native searchable subscription/Python/HTML picker stages choices and commits only after sheet dismissal. The Home dock no longer opens the picker implicitly. An independent upper-right source control remains visible even when the HTML home hides the navigation bar.",
+    "Phone film search defaults to a full-width result summary list with local type/category/year filters, a horizontal source strip, stable same-title grouping, source/quality indicators, and pagination that remains available when filters produce no visible cards.",
+    "Tapping a grouped title opens a frozen source list; choosing a source uses the highest declared quality hint and starts that source's preferred episode in the existing detail/playback path. No quality or rating is fabricated when source metadata is absent.",
+    "Search destination no longer captures the parent streaming search view or writes history again on appearance. Grouping and filter presentation are built off-main from immutable result snapshots, keyed by a publication revision.",
+    "Film detail synopsis/credits/title presentation is bounded and normalized off-main once per listing/preloaded/detail boundary; raw Video remains intact for playback. Integer conversion and external episode-offset arithmetic reject overflow instead of trapping. Duplicate TMDB first-page items are merged with the same stable-ID policy as pagination.",
+    "The existing landscape player title art, user media badges, relaxed spacing, and controls remain covered by both legacy-compatibility and current-build tests; playback engine files are unchanged."
+  ],
+  "verification": {
+    "source_contract_tests": "PASS; 13/13 local suites passed; see Build/ReadccUnified/READCC59_LOCAL_TESTS.md",
+    "pager_simulation": "PASS (96 reorder/removal combinations and 66 explicit fixture events); production Swift harness is scheduled in native CI",
+    "numeric_and_presentation_fixtures": "Python/source checks PASS; executable Swift fixtures are required in native CI",
+    "player_badge_and_spacing": "PASS (build-58 compatibility suite and build-59 suite, source-level only)",
+    "swift_compiler_available_in_local_shell": false,
+    "local_xcode_build": "NOT_RUN",
+    "native_short_drama_xctest": "PENDING_REQUIRED_IN_WORKFLOW",
+    "search_crash_device_reproduction": "NOT_RUN",
+    "device_visual_acceptance": "PENDING_REQUIRED"
+  },
+  "device_checks_required": [
+    "Swipe between short-drama channels and verify the highlighted top channel follows every completed swipe, including rotation, catalogue reorder, and channel removal.",
+    "Switch subscription/Python/HTML sources from the independent top-right list; verify Python A to B stays in the film module and never drops to the reader root.",
+    "Search identical titles from multiple sources, verify one grouped card, accurate source/quality labels, choose a declared quality, and confirm it starts that source without another source mismatch.",
+    "Exercise type/category/year filters during streaming search, source/group changes, pagination, retry, and back-navigation while requests are still completing.",
+    "Open film results with ordinary, empty, malformed, long synopsis/credits and TMDB matches; capture crash logs if any exit remains.",
+    "Verify landscape playback still shows the user's actual media badges and title artwork with the more spacious controls."
+  ]
+}
