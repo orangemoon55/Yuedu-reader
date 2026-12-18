@@ -34,15 +34,25 @@ class PlayerChrome59Tests(unittest.TestCase):
     def test_reference_controls_keep_existing_actions_and_accessibility(self):
         for marker in (
             'landscapePanelButton(.cast,', 'landscapePanelButton(.aspect,',
-            'landscapePanelButton(.danmaku,', 'landscapePanelButton(.video,',
-            'landscapePanelButton(.audio,', '$0 == .subtitle',
-            'togglePanel(.quality)', 'togglePanel(.episodes)', 'togglePanel(.speed)',
+            'landscapePanelButton(.danmaku,', 'landscapePanelButton(.audio,',
+            'landscapeMoreMenu', 'togglePanel(.quality)', 'togglePanel(.episodes)', 'togglePanel(.speed)',
             'session.togglePlayback(); poke()', 'player.playPause', 'player.next',
             'player.more', 'player.panel.quality', 'player.panel.episodes',
             'player.panel.speed', 'player.fullScreen', 'panel.localizedTitle',
         ):
             self.assertIn(marker, self.player)
+        menu = self.player.split('private var landscapeMoreMenu: some View {', 1)[1].split('private var landscapeTitle:', 1)[0]
+        self.assertIn('$0 == .video', menu)
         self.assertGreaterEqual(self.player.count('.accessibilityLabel('), 18)
+
+    def test_quality_and_episodes_are_real_player_actions_not_decoder_aliases(self):
+        quality = self.player.split('private var qualityPanel: some View {', 1)[1].split('private var audioPanel:', 1)[0]
+        self.assertIn('session.qualities', quality)
+        self.assertIn('session.choose(quality:', quality)
+        self.assertNotIn('decoderChoices', quality)
+        self.assertNotIn('视频解码', quality)
+        self.assertIn('case .episodes: CompactPlayerQueuePanel(channel: channel)', self.player)
+        self.assertIn('case .quality: qualityPanel', self.player)
 
     def test_landscape_keeps_title_artwork_and_media_badges(self):
         controls = self.player.split('private var controls: some View {', 1)[1].split('// MARK: Top row', 1)[0]

@@ -38,14 +38,17 @@ class OfflineDeviceMediaChecks(unittest.TestCase):
             host=(R/'Tests/iOS/yuedu appTests'/('Readcc'+name)).read_text()
             self.assertEqual(core.replace('final class '+name[:-6],'final class Readcc'+name[:-6]),host)
         ui=(R/'Tests/iOS-UI/CodaProviderSearchUITests.swift').read_text()
-        self.assertIn('coda.localAudio.import',ui); self.assertIn('coda.customSource.import',ui)
+        self.assertIn('coda.localAudio.import',ui)
+        self.assertIn('settings.iduanjuMusicSources',ui)
+        self.assertIn('XCTAssertFalse',ui)
         self.assertIn('path = "Tests/iOS-UI";',pbx)
         print('CodaCore auto-discovery, host synchronized-group mirrors and existing UI-test group registered')
     def test_native_import_playback_boundaries_are_linked(self):
         view=self.text('Features/Pages/LocalMusicLibrarySection.swift')
         self.assertIn('files.audio',view);self.assertIn('removeAudio',view)
         self.assertIn('CodaAudioFileImporter', self.text('Features/Pages/LibraryView.swift'))
-        self.assertIn('IDJMusicSourcesSettingsView()',self.text('Features/Pages/SettingsView.swift'))
+        self.assertNotIn('IDJMusicSourcesSettingsView()',self.text('Features/Pages/SettingsView.swift'))
+        self.assertNotIn('settings.iduanjuMusicSources',self.text('Features/Pages/SettingsView.swift'))
         self.assertIn('CodaSourceFileImporter',self.text('Features/Pages/IDJMusicSourcesSettingsView.swift'))
         lib=self.text('Core/Storage/CodaDeviceMediaLibrary.swift')
         self.assertIn('startAccessingSecurityScopedResource()',lib);self.assertIn('stopAccessingSecurityScopedResource()',lib)
@@ -54,7 +57,7 @@ class OfflineDeviceMediaChecks(unittest.TestCase):
             text=self.text('Core/Player/'+name)
             branch=text[text.index('    private func resolveAndLoad(_ track: Track,'):]
             self.assertLess(branch.index('track.localAudioID'),branch.index('let settings =') if 'IOS' in name else branch.index('let resolveHighestFirst ='))
-            self.assertIn('CodaPinnedMediaDownload.download(url)',branch)
+            self.assertIn('CodaDeviceMediaLibrary.shared.acquire(reference',branch)
             self.assertIn('guard !track.isDeviceMedia else { return }',text)
         row=self.text('Features/Shared/TrackList.swift')
         self.assertIn('deviceMedia.canMakeSelectedLXBoundTrack(from: track)',row)
@@ -66,12 +69,29 @@ class OfflineDeviceMediaChecks(unittest.TestCase):
         track=self.text('Core/Models/Track.swift')
         self.assertIn('localAudioID',track); self.assertIn('customSource?.validate()',track)
         self.assertNotIn('let musicURL',track); self.assertNotIn('let musicHeaders',track)
+    def test_guest_daily_recommendation_uses_public_provider_data(self):
+        api=self.text('Core/API/NeteaseAPI.swift')
+        daily=api[api.index('static func dailyRecommendSongs'):api.index('struct RecommendDislikeResponse')]
+        self.assertIn('guard client.isLoggedIn else',daily)
+        self.assertIn('homeTopSongs(areaID: 0, using: client)',daily)
+        self.assertIn('if QQMusicAuth.shared.isLoggedIn',daily)
+        page=self.text('Features/Pages/DailySongsView.swift')
+        self.assertIn('NeteaseAPI.dailyRecommendSongs(afresh: afresh)',page)
+        self.assertNotIn('guard account.isLoggedIn else',page)
+        home=self.text('Features/Home/HomeView.swift')
+        self.assertIn('let showsDaily = account.provider.supports(.dailySongs)',home)
+        self.assertIn('公开推荐 · 无需登录',home)
+        settings=self.text('Features/Pages/SettingsView.swift')
+        self.assertNotIn('settings.iduanjuMusicSources',settings)
+        self.assertNotIn('IDJMusicSourcesSettingsView()',settings)
+
     def test_runtime_http_has_independent_fail_closed_boundaries(self):
         runtime=self.text('Core/Storage/CodaCustomSourceRuntime.swift')
-        for part in ['.nonPersistent()', 'WKProcessPool()', 'CodaCustomSourceDenyNetwork-v1', "connect-src 'none'", 'guard permitsHTTP', 'CodaPinnedHTTP.perform']:
+        for part in ['CodaMediaPolicy.validateScript', 'IDJSourceRuntime.load',
+                     'sessionOwner:', 'CodaPinnedHTTP.perform', 'try runtime.checkTrust()']:
             self.assertIn(part,runtime)
         pin=self.text('Core/Storage/CodaPinnedHTTP.swift')
-        for part in ['getaddrinfo', 'publicIPv4(address)', 'NWEndpoint.Host(address)', 'sec_protocol_options_set_tls_server_name', 'CodaHTTPResponseFraming(']:
+        for part in ['getaddrinfo', 'publicIPv4(address)', 'NWEndpoint.Host(address)', 'sec_protocol_options_set_tls_server_name', 'CodaPinnedHTTPExchange(']:
             self.assertIn(part,pin)
         framing=self.text('Core/Storage/CodaHTTPResponseFraming.swift')
         media=self.text('Core/Storage/CodaPinnedMediaDownload.swift')

@@ -71,7 +71,7 @@ final class HomeViewModel: ObservableObject {
         guard let ticket = refreshGate.begin(key: binding ?? "guest", lifetime: 1800, force: force) else {
             for chart in toplists.prefix(3) { await loadToplistTracks(id: chart.id) }
             await refreshRadarPlaylists(loggedIn: loggedIn, force: force)
-            await refreshDailyCover(loggedIn: loggedIn, force: force)
+            await refreshDailyCover(force: force)
             return
         }
         var success = false
@@ -121,7 +121,7 @@ final class HomeViewModel: ObservableObject {
         }
         @MainActor @Sendable func loadFeatures() async {
             defer { if refreshGate.isCurrent(ticket) { loadingModules.remove(.features) } }
-            async let daily: Void = refreshDailyCover(loggedIn: loggedIn, force: force)
+            async let daily: Void = refreshDailyCover(force: force)
             async let radar: Void = refreshRadarPlaylists(loggedIn: loggedIn, force: force)
             _ = await (daily, radar)
         }
@@ -137,8 +137,8 @@ final class HomeViewModel: ObservableObject {
         state = toplists.isEmpty && newAlbums.isEmpty ? .error(String(localized: "网络连接失败")) : .loaded
     }
 
-    private func refreshDailyCover(loggedIn: Bool, force: Bool) async {
-        guard loggedIn, MusicProviderContext.shared.current.supports(.dailySongs) else { dailyFirstCover = nil; return }
+    private func refreshDailyCover(force: Bool) async {
+        guard MusicProviderContext.shared.current.supports(.dailySongs) else { dailyFirstCover = nil; return }
         let binding = MusicProviderContext.shared.authenticationKey
         await SidebarResources.daily.load(lifetime: 86_400, key: SidebarResources.dailyPeriod(), force: force) {
             try await NeteaseAPI.dailyRecommendSongs()
@@ -225,7 +225,6 @@ private struct StandardHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var account: AccountStore
-    @EnvironmentObject private var settings: SettingsManager
     private let player = PlayerService.shared
     @Environment(\.openDestination) private var openDestination
     @StateObject private var model = HomeViewModel.shared
@@ -368,14 +367,8 @@ private struct StandardHomeView: View {
         LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
             if showsDailySongRows {
                 dailySongRows.pageHeaderTopPadding(8)
-            } else if !account.isLoggedIn, account.provider.supports(.dailySongs), model.radarPlaylists.isEmpty {
-                // Login-gated personal shelves can be hidden without leaving a spacer.
-                if settings.showLoginRequiredRecommendations {
-                    HomeLoginPrompt(message: String(localized: "\(account.provider.dailySongsTitle)、私人推荐等内容需登录后查看"))
-                        .padding(.horizontal, phoneLayout.contentInset)
-                        .pageHeaderTopPadding(8)
-                }
-            } else if account.provider == .netease || account.isLoggedIn || !model.radarPlaylists.isEmpty {
+            } else if account.provider == .netease || account.provider.supports(.dailySongs)
+                        || account.isLoggedIn || !model.radarPlaylists.isEmpty {
                 if model.loadingModules.contains(.features) {
                     featureSkeleton
                 } else {
@@ -437,7 +430,7 @@ private struct StandardHomeView: View {
     /// QQ and Kugou have no radar playlists, so two lone feature cards would leave
     /// the row mostly empty; show the daily songs themselves instead.
     private var showsDailySongRows: Bool {
-        account.isLoggedIn && (account.provider == .qq || account.provider == .kugou)
+        (account.provider == .qq || account.provider == .kugou)
             && account.provider.supports(.dailySongs)
     }
 
@@ -499,7 +492,10 @@ private struct StandardHomeView: View {
 
     private var featureCards: some View {
         let coverURLs = likedCoverURLs
-        let entryCount = account.isLoggedIn ? 1 + (account.provider.supports(.personalFM) ? 1 : 0) + (account.provider.supports(.intelligenceList) ? 1 : 0) : 0
+        let showsDaily = account.provider.supports(.dailySongs)
+        let entryCount = (showsDaily ? 1 : 0)
+            + (account.isLoggedIn && account.provider.supports(.personalFM) ? 1 : 0)
+            + (account.isLoggedIn && account.provider.supports(.intelligenceList) ? 1 : 0)
         let columns = max(entryCount, (entryCount + model.radarPlaylists.count + 1) / 2)
         let firstRowRadarCount = max(0, columns - entryCount)
         let showsSecondRow = account.provider == .netease || model.radarPlaylists.count > firstRowRadarCount
@@ -508,11 +504,11 @@ private struct StandardHomeView: View {
                                           resetKey: model.radarPlaylists.first?.id) { visibleCount in
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
                 HStack(spacing: Theme.Spacing.component) {
-                    if account.isLoggedIn {
+                    if showsDaily {
                         NavigationLink(value: Destination.daily) {
                             FeatureCard(
                                 title: account.provider == .qq ? "每日 30 首" : "每日推荐",
-                                subtitle: "根据你的口味每天更新",
+                                subtitle: account.isLoggedIn ? "根据你的口味每天更新" : "公开推荐 · 无需登录",
                                 icon: "calendar",
                                 coverURL: model.dailyFirstCover?.resizedImageURL(384),
                                 showsDate: true
@@ -521,7 +517,7 @@ private struct StandardHomeView: View {
                         .buttonStyle(.interactiveCard)
                         .accessibilityIdentifier("homeFeatureCard-daily")
 
-                        if account.provider.supports(.personalFM) {
+                        if account.isLoggedIn && account.provider.supports(.personalFM) {
                             Button {
                                 player.startFM()
                             } label: {
@@ -530,7 +526,7 @@ private struct StandardHomeView: View {
                             }
                             .buttonStyle(.interactiveCard)
                         }
-                        if account.provider.supports(.intelligenceList) {
+                        if account.isLoggedIn && account.provider.supports(.intelligenceList) {
                             Button {
                                 startHeartbeatMode()
                             } label: {

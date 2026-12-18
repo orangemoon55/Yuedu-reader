@@ -89,24 +89,38 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertIn("public static func bestLabel(for video: Video)", aggregation)
         self.assertIn("choices[resource.id] = choice", PRESENTATION)
         self.assertIn("choices: choices", PRESENTATION)
-        self.assertIn("let choice = card.choices[resource.id]", destination)
-        self.assertIn("autoPlayOnOpen: true", destination)
-        self.assertIn("preferredFlag: choice.flag, preferredEpisode: choice.episodeID", destination)
-        self.assertIn("RouteLink {", destination)
+        self.assertIn("sourceOptions: sourceOptions", destination)
+        self.assertIn("preferredFlag: selectedSource.preferredFlag", destination)
+        self.assertIn("preferredEpisode: selectedSource.preferredEpisode", destination)
+        self.assertIn("onSelectSource: { id in selectedResourceID = id }", destination)
+        self.assertIn("VideoDetailView(", destination)
+        self.assertNotIn("RouteLink {", destination)
+        self.assertNotIn("autoPlayOnOpen: true", destination)
 
     def test_quality_sort_returns_an_integer_for_every_branch(self):
         destination = (UI / "LocalFilmGroupDestination.swift").read_text()
-        sort = between(destination, "private func qualitySort(_ quality: String) -> Int {", "\n    }\n}")
-        self.assertRegex(sort, r'if quality\.hasPrefix\("8K"\) \{ return 8 \}')
-        self.assertRegex(sort, r'if quality\.hasPrefix\("4K"\) \{ return 6 \}')
-        self.assertRegex(sort, r'if quality\.hasPrefix\("2K"\) \{ return 5 \}')
-        self.assertRegex(sort, r'if quality\.hasPrefix\("1080P"\) \{ return 4 \}')
-        self.assertRegex(sort, r'if quality\.hasPrefix\("720P"\) \{ return 3 \}')
-        for label, rank in [("蓝光", 2), ("高清", 1)]:
-            self.assertRegex(sort, rf'case "{label}": return {rank}')
-        self.assertRegex(sort, r'default: return 0')
+        # Quality ordering moved to FilmResourceQuality, shared by home/search/detail;
+        # the destination must not maintain a second, stale sorter.
+        self.assertNotIn("private func qualitySort(", destination)
+        self.assertIn("FilmResourceQuality.best(for: resource.video)", destination)
 
-    def test_search_revision_prevents_a_stale_snapshot_looking_ready(self):
+    def test_shared_detail_surface_contains_inline_resource_section(self):
+        detail = (UI / "SitesView.swift").read_text()
+        catalog = between(detail, "struct CatalogDestination: View {", "/// A plugin setting")
+        self.assertIn("LocalFilmSourceOption(", catalog)
+        self.assertIn("sourceOptions: [option]", catalog)
+        self.assertIn("VideoDetailView(video: video", catalog)
+        mobile = between(detail, "private var mobileDetailPage", "private var localSourceGroups")
+        self.assertIn("episodePanel", mobile)
+        self.assertIn("localSourcePicker", mobile)
+        picker = between(detail, "private var localSourcePicker", "private var mobileDetailTools")
+        for token in ["播放资源：", "展开媒体信息", "detail.sources", "detail.source.mediaInfo"]:
+            self.assertIn(token, picker)
+        for token in ["return [\"4K\", \"其他\"].filter", "sourceOptions.map(\\.qualityGroup)"]:
+            self.assertIn(token, detail)
+        self.assertNotIn("decoderChoices", picker)
+
+
         model = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/SearchModel.swift").read_text()
         self.assertIn("publicationRevision &+= 1; invalidateResults()", model)
         self.assertIn("publicationRevision == other.publicationRevision", PRESENTATION)

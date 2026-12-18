@@ -106,6 +106,10 @@ struct PlaybackView: View {
             .background(PlayerPresentationBackground(presentationID: orientationID).allowsHitTesting(false))
             .modifier(PlayerScheme(ownsScreen: true))
             .statusBarHidden(true)
+            // The home-indicator pill follows the same chrome timer: while video plays
+            // and the controls are hidden, the whole player is immersive; showing the
+            // menu brings the system affordance back with it.
+            .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
             #else
             .preferredColorScheme(.dark)
             #endif

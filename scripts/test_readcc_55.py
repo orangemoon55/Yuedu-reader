@@ -25,12 +25,15 @@ class Presentation(unittest.TestCase):
         self.assertIn('search.scope.picker', scope)
         self.assertIn('showSourcePicker = true', scope)
 
-    def test_channel_field_lives_outside_lazy_rows(self):
+    def test_channel_field_owns_query_and_focus_outside_lazy_rows(self):
         panel = (DRAMA / 'HomeView.swift').read_text().split('private struct ChannelPanelScrollView')[1].split('private var onboardingSheet')[0]
         self.assertEqual(panel.count('home.channelPanel.search'), 1)
-        self.assertLess(panel.index('home.channelPanel.search'), panel.index('ScrollView { content }'))
-        for token in ['.scrollDismissesKeyboard(.never)', 'query: $channelQuery', '.dsSheetChrome([.large])']:
+        self.assertLess(panel.index('home.channelPanel.search'), panel.index('ScrollView { content($query) }'))
+        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.dsSheetChrome([.large])']:
             self.assertIn(token, panel)
+        self.assertNotIn('DSTextField("搜索频道、片源或分组…", text: $query', panel)
+        self.assertNotIn('query: $channelQuery', panel)
+        self.assertNotIn('@State private var channelQuery', (DRAMA / 'HomeView.swift').read_text())
 
     def test_initial_section_before_mount_and_cancel_during_restore(self):
         presenter = (FILM / 'YingxiaFilmUI/YingxiaFilmDestination.swift').read_text()

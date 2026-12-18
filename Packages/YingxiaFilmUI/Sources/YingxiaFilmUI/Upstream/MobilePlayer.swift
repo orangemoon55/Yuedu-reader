@@ -780,7 +780,9 @@ struct MobilePlayerView: View {
 
     private var landscapeCloseButton: some View {
         Button(action: close) {
-            Image(systemName: "xmark").font(DSPlayerChrome.iconFont).playerControlTarget()
+            Image(systemName: "xmark").font(DSPlayerChrome.iconFont)
+                .frame(width: DSPlayerChrome.landscapeControlSize, height: DSPlayerChrome.landscapeControlSize)
+                .contentShape(Rectangle())
                 .accessibilityHidden(true)
         }
         .buttonStyle(PlayerToolbarButtonStyle())
@@ -798,14 +800,16 @@ struct MobilePlayerView: View {
     }
 
     private var landscapeQuickTools: some View {
+        // Keep one compact, visible five-control group. The video-track choice remains in More;
+        // reserving a slot for it here made a blank-looking gap when that track was unavailable.
         HStack(spacing: DSPlayerChrome.landscapeToolSpacing) {
             landscapePanelButton(.cast, symbol: "airplayvideo", identifier: "player.cast")
             landscapePanelButton(.danmaku, symbol: "text.bubble")
-            landscapePanelButton(.video, symbol: "clapperboard")
             landscapePanelButton(.aspect, symbol: "arrow.up.left.and.arrow.down.right.circle", identifier: "player.aspect")
             landscapePanelButton(.audio, symbol: "waveform.circle")
             landscapeMoreMenu
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     /// Secondary actions are still reachable, without making the transport row scroll off screen.
@@ -833,13 +837,15 @@ struct MobilePlayerView: View {
                     Label(L10n.text("Rotate to Portrait"), systemImage: "rotate.right")
                 }.accessibilityIdentifier("player.rotate")
             }
-            ForEach(availablePanels.filter { $0 == .subtitle || $0 == .chapters || $0 == .skip }) { panel in
+            ForEach(availablePanels.filter { $0 == .video || $0 == .subtitle || $0 == .chapters || $0 == .skip }) { panel in
                 Button { togglePanel(panel) } label: {
                     Label(panel.localizedTitle, systemImage: panel.symbol)
                 }.accessibilityIdentifier("player.panel." + panel.rawValue)
             }
         } label: {
-            Image(systemName: "ellipsis.circle").font(DSPlayerChrome.iconFont).playerControlTarget()
+            Image(systemName: "ellipsis.circle").font(DSPlayerChrome.iconFont)
+                .frame(width: DSPlayerChrome.landscapeControlSize, height: DSPlayerChrome.landscapeControlSize)
+                .contentShape(Rectangle())
                 .accessibilityHidden(true)
         }
         .buttonStyle(PlayerToolbarButtonStyle())
@@ -867,7 +873,9 @@ struct MobilePlayerView: View {
 
     private func landscapePanelButton(_ panel: LocalPlayerPanel, symbol: String, identifier: String? = nil) -> some View {
         Button { togglePanel(panel) } label: {
-            Image(systemName: symbol).font(DSPlayerChrome.iconFont).playerControlTarget()
+            Image(systemName: symbol).font(DSPlayerChrome.iconFont)
+                .frame(width: DSPlayerChrome.landscapeControlSize, height: DSPlayerChrome.landscapeControlSize)
+                .contentShape(Rectangle())
                 .accessibilityHidden(true)
         }
         .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == panel))
@@ -1332,22 +1340,6 @@ struct MobilePlayerView: View {
                         WithPerceptionTracking { selectionRow(quality.label, selected: session.quality == quality.id) { session.choose(quality: quality.id) } }
                     }
                 }
-                decoderChoices
-            }
-        }
-    }
-    private var decoderChoices: some View {
-        WithPerceptionTracking {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("视频解码").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
-                ForEach(["auto", "hardware", "software"], id: \.self) { decoder in
-                    WithPerceptionTracking {
-                        selectionRow(decoder == "auto" ? "自动硬解" : decoder == "hardware" ? "VideoToolbox 硬解" : "软件解码", selected: session.engine.decoder == decoder) {
-                            session.engine.setDecoder(decoder)
-                        }
-                    }
-                }
-                Text("当前解码：" + session.engine.currentDecoder).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -1819,9 +1811,10 @@ private enum DSPlayerChrome {
     static let rowSpacing: CGFloat = 2
     static let sectionSpacing: CGFloat = 16
     static let landscapeEdgeInset: CGFloat = 28
-    static let landscapeVerticalInset: CGFloat = 18
+    static let landscapeVerticalInset: CGFloat = 8
+    static let landscapeControlSize: CGFloat = 44
     static let landscapeRowSpacing: CGFloat = 12
-    static let landscapeToolSpacing: CGFloat = 10
+    static let landscapeToolSpacing: CGFloat = 8
     static let landscapeSectionSpacing: CGFloat = 22
     static let minimumTitleWidth: CGFloat = 120
     static let timeMinimumWidth: CGFloat = 54

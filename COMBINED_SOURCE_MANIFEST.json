@@ -30,7 +30,10 @@
         "scripts/test_film_metadata_safety.py",
         "scripts/test_local_catalog_presentation.py",
         "scripts/test_player_ui59.py",
-        "scripts/test_readcc_56.py"
+        "scripts/test_readcc_56.py",
+        "Packages/CodaMusic/Sources/Coda/Features/Pages/DailySongsView.swift",
+        "scripts/test_coda_device_media_offline.py",
+        "scripts/verify_coda_integration.py"
       ],
       "reviewer": "main project executor",
       "status": "ACCEPTED"
@@ -76,11 +79,11 @@
       "sha256": "c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2"
     },
     "Build/ReadccCombined/MUSIC_CURRENT.json": {
-      "bytes": 241253,
+      "bytes": 241868,
       "category": "build",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "ef4209ee078187952ee398dc107d6d58fea3ecba9acdb389964cdbd54d108adb"
+      "sha256": "272cfa795293819600327abc1fdc5d8c3e5fb4ca325a498dd7d0f3567a5a6d92"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -475,11 +478,11 @@
       "sha256": "7353ff4699de392b6dec97a182c0078d9fef97b947e1b4c7a60b0d14d6167f34"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseAPI.swift": {
-      "bytes": 65374,
+      "bytes": 66214,
       "category": "integration",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "b6c989480e9f2738c84b97f0b16b36d6626f45266954f5088011657db946e7c4"
+      "sha256": "9cae2976e6216980361dac3cadc57688565e79097b0d032934980e9a3602aa09"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/PlatformMusicAPI.swift": {
       "bytes": 91321,
@@ -657,11 +660,11 @@
       "sha256": "2350b7e1ec16a23f0eee2b4a69ff4774f55a2a2198db1b00859e87ffce2ad8df"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeView.swift": {
-      "bytes": 48857,
+      "bytes": 48441,
       "category": "integration",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "8c06d5a9d35f462c540705449471389dce722d7eeee2962e0a8b8f8fbac88e39"
+      "sha256": "42c3ba6185a9cb2f5c37c20a9c83b32f34a949f3aceccfe44a1e7f24b8ece2a6"
     },
     "Packages/CodaMusic/Sources/Coda/Features/IOSMainWindow.swift": {
       "bytes": 54650,
@@ -727,11 +730,11 @@
       "sha256": "037b60a484c37b7edc773e1a8decc37d08bd8bcdbbd58f54e2aac0f7e4d9b6cf"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
-      "bytes": 5314,
+      "bytes": 4779,
       "category": "music86",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b"
+      "sha256": "111d88ee5300ced504875bbdb40f0bae73c5923a1436a75941302842385ea76a"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Player/ChangyishouExpandedPlayer.swift": {
       "bytes": 41585,
@@ -3296,11 +3299,11 @@
       "reason": "Value-only pager state with stable deduplication, scroll-feedback fencing, reorder/removal preservation, and transaction-completion guards."
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 82216,
+      "bytes": 84303,
       "category": "film",
       "mode": 420,
       "reason": "Synchronize the top channel selection with the outer paged source using a typed, fenced ID and fixed clipped page shells while preserving lazy page state.",
-      "sha256": "5d1334a5e8131c9fedcd0a10243a787664e9f8b6e285a362e2cbc265fc24874d"
+      "sha256": "f1ddeaa80f3b249d2669aad4482473d796c852e3677eaa6105311cc7c9ad1896"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,
@@ -14237,8 +14240,8 @@
       "sha256": "95309a2a62973212d78fa7a1600dcb634fb804a75826c51fdd1c5def8eb1e87b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmGroupDestination.swift": {
-      "sha256": "39ed88c049ed63694db7f12562091e94f5cc7173bd62515c7530c933235459d9",
-      "bytes": 5465,
+      "sha256": "a34d2f99e992371c274bd84e32c1c18a5ccbd87bc2e056bada339092cd20a77c",
+      "bytes": 3793,
       "mode": 420,
       "category": "film",
       "reason": "Freeze grouped resources and let the viewer choose a source/quality; selection routes through the existing detail/player with a preferred line and episode."
@@ -14496,11 +14499,11 @@
       "sha256": "54285bad6c03432d2e71977d690295d5ea64d8744ccd10e6580d9bebde932ca1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift": {
-      "bytes": 140858,
+      "bytes": 140658,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "55c5bae9d353bd538c7fb1e96fb28d98fa60d234253b17abad58f903ab0ac688"
+      "sha256": "c834a2c0eb0024d29acacb7eed894d644cd005459d15fa965e1e0200dfee12df"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MoreView.swift": {
       "bytes": 21705,
@@ -14818,11 +14821,11 @@
       "sha256": "fd9ce95ff1e1a6a979071fb6ca84a4e2256f0ee5b68d5543e160a79c61f68912"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlayerView.swift": {
-      "bytes": 93076,
+      "bytes": 93390,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "818a9bea79c7b72de6c503413004f11d67d4b70dfc88d1e3f8a2747cdb44dad1"
+      "sha256": "1fa333fe35bd879edb9092a8736cc73f886b474e9b686e846e83d0006a20cf19"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PluginSignInView.swift": {
       "bytes": 7225,
@@ -15070,11 +15073,11 @@
       "sha256": "599b71378ef1bb03a729d55e177a4fcbda981e6e2d4f64286de2bf959c6378fb"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift": {
-      "bytes": 197211,
+      "bytes": 205867,
       "category": "film",
       "mode": 420,
       "reason": "Cache bounded detail presentation off-main, safely load/retry and autoplay the selected source line, and avoid force-unwrapping the selected playback flag.",
-      "sha256": "217a1cdc4d4e7c10e2bcff79b1e052e5a8d02492137d9a60c037313a74ccd096"
+      "sha256": "21745d7f7cb2d85f3848589c29a8ecc4cf01eddf8c1af9ee95528ad13027769b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift": {
       "bytes": 90914,
@@ -16533,11 +16536,11 @@
       "sha256": "f9635739a75b5e420b42e568e64163bdd4ff41d852afe9fce22d35e4f0f81123"
     },
     "Tests/iOS-UI/CodaProviderSearchUITests.swift": {
-      "bytes": 11818,
+      "bytes": 11567,
       "category": "test",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "e8b566a3877b20d2ba66b30068f8be7a4711c7520c5c825b8d06dc51ff70bd96"
+      "sha256": "57f4b69f3d15d761e62c4cfb904bdf8865f33cc8fb453220877eb5b3d6a04bea"
     },
     "Tests/iOS/yuedu appTests/AddedFilmRemovalTests.swift": {
       "bytes": 1327,
@@ -16820,11 +16823,11 @@
       "sha256": "cc80f228cf5c8e329c9e1fcead959045ed1090ef53167df46c49aabb138e3aac"
     },
     "scripts/test_coda_device_media_offline.py": {
-      "bytes": 14115,
+      "bytes": 15321,
       "category": "test",
       "mode": 420,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
-      "sha256": "182ca0388eb2e35766e4a36947a74ec829a502c68000420a61e98baf78ac4ba8"
+      "sha256": "8fd5e9d0b0a8df1d7754847546034c47711a505df6e07f88c1a6386922a1c5bc"
     },
     "scripts/test_config_center56.py": {
       "bytes": 2277,
@@ -16841,8 +16844,8 @@
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
     },
     "scripts/test_film_search_ui.py": {
-      "sha256": "8021a51d4affd4f5b235d80d91d6c017b55c9c4adfc267f2a0f73970bd9ab7b7",
-      "bytes": 9912,
+      "sha256": "bb156534f9128db187be5346e8e453bc25ffede3f36677486ec6e282bcbb60ca",
+      "bytes": 10696,
       "mode": 420,
       "category": "test",
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
@@ -16876,15 +16879,15 @@
       "sha256": "28519c0a08547497fa313e0c4d42c9d0b867d0fbcfc129fd5a91341409bfd0fd"
     },
     "scripts/test_player_ui58.py": {
-      "bytes": 4620,
+      "bytes": 4601,
       "category": "test",
       "mode": 420,
       "reason": "Retain the build-58 landscape badge/spacing regression as a compatibility contract for later builds.",
-      "sha256": "aab9390a6a8c7a7e85d98a2fd5718db3e98a211db42e7c0fe3491d0dca49abff"
+      "sha256": "42fb1ec2a674b9ebd9d5b4fa228addf8763f5ded891b4f21bc10ad11e3c3617f"
     },
     "scripts/test_player_ui59.py": {
-      "sha256": "c2f5153b446c376aa357b947b652a46d01ee89b8f46278040a213a7f8a5ba83c",
-      "bytes": 4479,
+      "sha256": "39c8a539285f7a581247167440c0f4e3a67deefa83695e85c5ff7d2022cf5476",
+      "bytes": 5191,
       "mode": 420,
       "category": "test",
       "reason": "Assert current build-59 player badge reachability, spacing, and existing controls without claiming device UI evidence."
@@ -16904,11 +16907,11 @@
       "sha256": "7792abc5b51aed38f7fde5b73ebacee09db4b41f6c92e876e855b8c7c2445471"
     },
     "scripts/test_readcc_55.py": {
-      "bytes": 11041,
+      "bytes": 11515,
       "category": "test",
       "mode": 420,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
-      "sha256": "38d7e2e8b6545894cd73a116206345561e4ec59b8f48205047efc668dabd392a"
+      "sha256": "aad078e242b0b43d3a7919ddcfcfe1e8792283916fe61bbf02159ddfddc55945"
     },
     "scripts/test_readcc_56.py": {
       "bytes": 7590,
@@ -16974,18 +16977,18 @@
       "sha256": "ec1d1fffef53d507650a53b10e0ff08a4c68b91fc4d524fa7106ffb4122dfa2c"
     },
     "scripts/verify_coda_integration.py": {
-      "bytes": 5894,
+      "bytes": 5974,
       "category": "test",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "4ae063fa0194e2f3236d281f4180a5a4f981274de911f722bdcf637beabdfa1b"
+      "sha256": "82436fc5ad65dcb3586da584600dac266cb270f21c718cb84efa0f32d42cd507"
     },
     "scripts/verify_combined_manifest.py": {
       "bytes": 7399,
       "category": "build",
       "mode": 420,
       "reason": "Lock project metadata to build 59 and retain the exact BASE allowlist, provenance, and pending-native-evidence gates.",
-      "sha256": "ad8618c7d2e139d310268f58a84688fe2d84609767a575fb9be4855492297f14"
+      "sha256": "bb03091035007a6a8eaa2c6c37a69c28301aaf7599738881b9591c94dc85a846"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -17000,6 +17003,13 @@
       "mode": 420,
       "reason": "Set shared app and extension build number to 59.",
       "sha256": "c25ef700003f412a53108241cfa690307482e6964d0b73b38f7499fbeb7cd48a"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/DailySongsView.swift": {
+      "bytes": 6566,
+      "mode": 420,
+      "sha256": "4501e7d41b0ba422b3fa59a02f09bce030c4c615e6b9cddab1f4f6d5e028fb46",
+      "category": "integration",
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
     }
   },
   "schema": 1,

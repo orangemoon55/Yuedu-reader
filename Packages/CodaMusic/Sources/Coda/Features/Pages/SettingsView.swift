@@ -9,7 +9,6 @@ struct SettingsView: View {
     @State private var pendingStorageDeletion: StorageItem?
     @State private var automaticCacheLimitMB: Int?
     @State private var showsDisclaimer = false
-    @State private var showsIDJMusicSources = false
     #if DEBUG
     @State private var showsOnboardingPreview = false
     #endif
@@ -37,12 +36,6 @@ struct SettingsView: View {
         Form {
             Group {
                 MusicAccountsSection(presentation: accountsPresentation)
-                Section {
-                    Button { showsIDJMusicSources = true } label: {
-                        Label("音乐与音源设置（i短剧）", systemImage: "music.note.list")
-                    }
-                    .accessibilityIdentifier("settings.iduanjuMusicSources")
-                }
                 Section("推荐") {
                     Toggle("显示需登录的推荐", isOn: $settings.showLoginRequiredRecommendations)
                         .accessibilityIdentifier("settings.showLoginRequiredRecommendations")
@@ -103,8 +96,6 @@ struct SettingsView: View {
         .nativeTabBarScrolling()
         // Host presentations on the Form, never on a Section: iOS dismisses them when the List re-renders.
         .modifier(MusicAccountsPresenter(presentation: accountsPresentation))
-        // Own sheet only; never replaces or pushes the stable 我的 navigation root.
-        .sheet(isPresented: $showsIDJMusicSources) { IDJMusicSourcesSettingsView() }
         .storageSpaceHost(model: storageModel, pendingDeletion: $pendingStorageDeletion,
                           automaticLimitMB: $automaticCacheLimitMB)
         .sheet(isPresented: $showsDisclaimer) { DisclaimerView() }

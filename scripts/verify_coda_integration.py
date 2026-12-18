@@ -55,13 +55,12 @@ check('Coda UI preserves My settings and preference persistence',
       'app.buttons["codaLibrary.settings"]' in coda_ui and
       'settings.showLoginRequiredRecommendations' in coda_ui and
       'Preference must survive settings recreation' in coda_ui)
-check('Coda native settings exposes source and local import contracts',
-      'testMyKeepsSettingsGearWithoutBookEntry' in search_ui and
-      'coda.localAudio.import' in search_ui and
-      'coda.customSource.import' in search_ui and
-      'IDJMusicSourcesSettingsView()' in (C/'Features/Pages/SettingsView.swift').read_text() and
-      'settings.iduanjuMusicSources' in search_ui and
+check('Coda native settings keeps source runtime out of the settings list',
+      'IDJMusicSourcesSettingsView()' not in (C/'Features/Pages/SettingsView.swift').read_text() and
+      'settings.iduanjuMusicSources' not in (C/'Features/Pages/SettingsView.swift').read_text() and
+      'XCTAssertFalse(app.buttons["settings.iduanjuMusicSources"]' in search_ui and
       'CodaCustomSourceSection(importing: $importing, presentation: presentation)' in (C/'Features/Pages/IDJMusicSourcesSettingsView.swift').read_text() and
+      'CodaSourceFileImporter' in (C/'Features/Pages/IDJMusicSourcesSettingsView.swift').read_text() and
       'CodaAudioFileImporter(presenting: $importingLocalAudio)' in (C/'Features/Pages/LibraryView.swift').read_text())
 check('Coda recommendation context menu returns to Reading without overlap',
       'readingAction(app)' in coda_ui and 'reading.tap()' in coda_ui and

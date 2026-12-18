@@ -157,12 +157,8 @@ final class CodaProviderSearchUITests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.8)).tap()
         }
         app.buttons["codaLibrary.settings"].tap()
-        let musicSources = app.buttons["settings.iduanjuMusicSources"].firstMatch
-        XCTAssertTrue(musicSources.waitForExistence(timeout: 5))
-        musicSources.tap()
-        let sourceImport = app.buttons["coda.customSource.import"].firstMatch
-        for _ in 0..<6 where !sourceImport.exists { app.swipeUp() }
-        XCTAssertTrue(sourceImport.waitForExistence(timeout: 5), "Settings exposes native LX script import")
+        XCTAssertFalse(app.buttons["settings.iduanjuMusicSources"].waitForExistence(timeout: 2),
+                       "The obsolete music/source row is removed from settings")
     }
 
     @MainActor

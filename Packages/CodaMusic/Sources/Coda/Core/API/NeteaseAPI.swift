@@ -290,10 +290,27 @@ enum NeteaseAPI {
         let data: Body?
     }
 
+    /// Logged-in accounts use the platform's personalized daily endpoint. Guests use
+    /// only public discovery data; this must never pretend that a guest has a
+    /// personalized account history. QQ's authenticated 30-song endpoint is also
+    /// kept behind its own login check.
     static func dailyRecommendSongs(afresh: Bool = false, using client: NeteaseClient = .shared) async throws -> [Track] {
-        if MusicProviderContext.shared.current == .qq { return try await PlatformMusicAPI.shared.qqDailySongs() }
-        if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.recommendations() }
+        if MusicProviderContext.shared.current == .qq {
+            if QQMusicAuth.shared.isLoggedIn {
+                return try await PlatformMusicAPI.shared.qqDailySongs()
+            }
+            return try await PlatformMusicAPI.shared.recommendations()
+        }
+        if MusicProviderContext.shared.current != .netease {
+            // Kugou's existing everyday recommendation transport is public and
+            // provider-scoped; do not route a guest through another platform.
+            return try await PlatformMusicAPI.shared.recommendations()
+        }
         try MusicProviderContext.shared.requireNetease()
+        guard client.isLoggedIn else {
+            // `/v1/discovery/new/songs` is the public NetEase discovery feed.
+            return try await NeteaseHomeDiscovery.homeTopSongs(areaID: 0, using: client)
+        }
         let data = try await client.eapi("/v3/discovery/recommend/songs", afresh ? ["afresh": true] : [:])
         let resp = try client.decoded(RecommendSongsResponse.self, from: data)
         return resp.data?.dailySongs ?? []

@@ -34,8 +34,7 @@ class PlayerChrome58Tests(unittest.TestCase):
     def test_reference_controls_keep_existing_actions_and_accessibility(self):
         for marker in (
             'landscapePanelButton(.cast,', 'landscapePanelButton(.aspect,',
-            'landscapePanelButton(.danmaku,', 'landscapePanelButton(.video,',
-            'landscapePanelButton(.audio,', '$0 == .subtitle',
+            'landscapePanelButton(.danmaku,', 'landscapePanelButton(.audio,',
             'togglePanel(.quality)', 'togglePanel(.episodes)', 'togglePanel(.speed)',
             'session.togglePlayback(); poke()', 'player.playPause', 'player.next',
             'player.more', 'player.panel.quality', 'player.panel.episodes',
@@ -61,6 +60,7 @@ class PlayerChrome58Tests(unittest.TestCase):
         self.assertLessEqual(tools.count('landscapePanelButton('), 5)
         menu = self.player.split('private var landscapeMoreMenu: some View {', 1)[1].split('private var landscapeTitle:', 1)[0]
         self.assertIn('$0 == .subtitle', menu)
+        self.assertIn('$0 == .video', menu)
 
     def test_transport_and_engine_sources_are_untouched(self):
         import subprocess

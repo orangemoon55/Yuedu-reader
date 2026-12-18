@@ -551,9 +551,9 @@
       "sha256": "e13de5fa733baae95e7667fec9a91b78e4cf85b2905d8fe688c94998da72f727"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseAPI.swift": {
-      "bytes": 65374,
+      "bytes": 66214,
       "mode": 420,
-      "sha256": "b6c989480e9f2738c84b97f0b16b36d6626f45266954f5088011657db946e7c4"
+      "sha256": "9cae2976e6216980361dac3cadc57688565e79097b0d032934980e9a3602aa09"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseClient.swift": {
       "bytes": 24877,
@@ -1906,9 +1906,9 @@
       "sha256": "9348ecb2c8680b70a1252028975936563d5f53a354a184954102415b5390a730"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeView.swift": {
-      "bytes": 48857,
+      "bytes": 48441,
       "mode": 420,
-      "sha256": "8c06d5a9d35f462c540705449471389dce722d7eeee2962e0a8b8f8fbac88e39"
+      "sha256": "42c3ba6185a9cb2f5c37c20a9c83b32f34a949f3aceccfe44a1e7f24b8ece2a6"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/ListeningModeTiles.swift": {
       "bytes": 5600,
@@ -2461,9 +2461,9 @@
       "sha256": "2feed5784fd503b7d6f4fa989eef39c28480bded361db88bb40d9344543e2758"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/DailySongsView.swift": {
-      "bytes": 6443,
+      "bytes": 6566,
       "mode": 420,
-      "sha256": "d89e5d04b282cf07e74002e7af7a3418ccdaca0ac9906279466bd06986a85021"
+      "sha256": "4501e7d41b0ba422b3fa59a02f09bce030c4c615e6b9cddab1f4f6d5e028fb46"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/DisclaimerView.swift": {
       "bytes": 7264,
@@ -2541,9 +2541,9 @@
       "sha256": "037b60a484c37b7edc773e1a8decc37d08bd8bcdbbd58f54e2aac0f7e4d9b6cf"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
-      "bytes": 5314,
+      "bytes": 4779,
       "mode": 420,
-      "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b"
+      "sha256": "111d88ee5300ced504875bbdb40f0bae73c5923a1436a75941302842385ea76a"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/ShortcutSettingsView.swift": {
       "bytes": 8348,
@@ -5314,6 +5314,19 @@
         "sha256": "4d3281e799d4fe3435de6479b6d25c00761b1948c228d0d978bd7e3e78986afa"
       },
       "reason": "Approved full UI/restoration/lease/routing source in completed 88a2e8bc transaction; exact SHA retained"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
+      "original": {
+        "bytes": 5314,
+        "mode": 420,
+        "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b"
+      },
+      "current": {
+        "bytes": 4779,
+        "mode": 420,
+        "sha256": "111d88ee5300ced504875bbdb40f0bae73c5923a1436a75941302842385ea76a"
+      },
+      "reason": "User-authorized ReadCC 59 WIP: guest-accessible daily discovery and removal of the obsolete music/source settings row; guarded by scripts/test_coda_device_media_offline.py and source-review manifest."
     }
   },
   "historical_amended_manifest_sha256": "f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06",

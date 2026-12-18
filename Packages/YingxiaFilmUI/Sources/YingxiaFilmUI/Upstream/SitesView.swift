@@ -1751,8 +1751,25 @@ struct CatalogDestination: View {
         WithPerceptionTracking {
             if let action = video.action { PluginActionPage(video: video, client: client, action: action) }
             else if video.isFolder { SiteView(site: client.site, origin: client.origin, jarURL: client.jarURL, folder: video) }
-            else { VideoDetailView(video: video, client: client, autoPlayOnOpen: autoPlayOnOpen,
-                                   preferredFlag: preferredFlag, preferredEpisode: preferredEpisode) }
+            else {
+                let choice = FilmResourceQuality.best(for: video)
+                let option = LocalFilmSourceOption(
+                    id: "source:\(client.site.id):video:\(video.id)",
+                    name: SourceLabel(client.site.name).text,
+                    quality: choice.label,
+                    video: video,
+                    site: client.site,
+                    origin: client.origin,
+                    jarURL: client.jarURL,
+                    preferredFlag: choice.flag,
+                    preferredEpisode: choice.episodeID
+                )
+                VideoDetailView(video: video, client: client, autoPlayOnOpen: autoPlayOnOpen,
+                                preferredFlag: preferredFlag ?? choice.flag,
+                                preferredEpisode: preferredEpisode ?? choice.episodeID,
+                                sourceOptions: [option], selectedSourceID: option.id,
+                                onSelectSource: { _ in })
+            }
         }
     }
 }
@@ -2365,6 +2382,11 @@ struct VideoDetailView: View {
     var autoPlayOnOpen = false
     var preferredFlag: String? = nil
     var preferredEpisode: String? = nil
+    /// Search aggregation can supply several source/quality choices. They stay on this detail page instead of
+    /// opening a second poster/source chooser.
+    var sourceOptions: [LocalFilmSourceOption] = []
+    var selectedSourceID: String? = nil
+    var onSelectSource: ((String) -> Void)? = nil
     #if os(iOS)
     @Environment(\.isLocalPageActive) private var localPageActive
     @Environment(\.localDockInset) private var localDockInset
@@ -2406,6 +2428,8 @@ struct VideoDetailView: View {
     @State private var mobileEpisodeGroup = 0
     @State private var mobileEpisodeGroupFlag: String?
     @State private var mobileEpisodeList = false
+    @State private var localSourceQuality: String?
+    @State private var localSourceExpanded = false
     #endif
     /// TMDB's backdrop once its picture has loaded. The source's cover stays until then, and when it never does
     /// (image.tmdb.org is blocked on some networks, #237).
@@ -3174,6 +3198,7 @@ struct VideoDetailView: View {
                                 header
                                 if detail != nil {
                                     episodePanel
+                                    localSourcePicker
                                     tmdbExtras
                                 } else if let error { errorCard(error).padding(.top, 12) }
                                 else { DetailSkeleton() }
@@ -3214,10 +3239,132 @@ struct VideoDetailView: View {
             }
         }
     }
+    private var localSourceGroups: [String] {
+        let groups = Set(sourceOptions.map(\.qualityGroup))
+        return ["4K", "其他"].filter { groups.contains($0) }
+    }
+
+    private var activeLocalSourceGroup: String {
+        if let localSourceQuality, localSourceGroups.contains(localSourceQuality) { return localSourceQuality }
+        if let selected = sourceOptions.first(where: { $0.id == selectedSourceID }), localSourceGroups.contains(selected.qualityGroup) {
+            return selected.qualityGroup
+        }
+        return localSourceGroups.first ?? "其他"
+    }
+
+    private var localSourcesForActiveGroup: [LocalFilmSourceOption] {
+        sourceOptions.filter { $0.qualityGroup == activeLocalSourceGroup }
+    }
+
+    @ViewBuilder
+    private var localSourcePicker: some View {
+        if !sourceOptions.isEmpty, let select = onSelectSource {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("播放资源：").font(.title3.weight(.bold))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(localSourceGroups, id: \.self) { group in
+                                Button { localSourceQuality = group; localSourceExpanded = false } label: {
+                                    Text(group).font(.system(size: 15, weight: .semibold))
+                                        .padding(.horizontal, 18).frame(minHeight: 42)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(activeLocalSourceGroup == group ? Color.primary : Color.secondary)
+                                .background(activeLocalSourceGroup == group ? Color.primary.opacity(0.08) : Color.clear,
+                                            in: Capsule())
+                                .overlay { Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.6) }
+                                .accessibilityAddTraits(activeLocalSourceGroup == group ? [.isSelected] : [])
+                                .accessibilityIdentifier("detail.sourceGroup.\(group)")
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(localSourcesForActiveGroup) { option in
+                            let selected = selectedSourceID == option.id
+                            Button {
+                                localSourceQuality = option.qualityGroup
+                                localSourceExpanded = false
+                                select(option.id)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 11) {
+                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                        Text(option.resourceTitle).font(.title3.weight(.bold)).lineLimit(1)
+                                        Image(systemName: "chevron.up.chevron.down")
+                                            .font(.caption.weight(.bold)).accessibilityHidden(true)
+                                        Spacer(minLength: 8)
+                                    }
+                                    if let detail = option.resourceDetail {
+                                        HStack(spacing: 9) {
+                                            Image(systemName: "film").accessibilityHidden(true)
+                                            Text(detail).lineLimit(1)
+                                        }
+                                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                                    }
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "server.rack").accessibilityHidden(true)
+                                        Text(option.label).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                        Spacer(minLength: 0)
+                                        if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                                    }
+                                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                                }
+                                .padding(.horizontal, 18).padding(.vertical, 16)
+                                .frame(width: min(max(containerWidth - 48, 280), 360), alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            .background(Color.primary.opacity(selected ? 0.08 : 0.045),
+                                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(selected ? Brand.accent.opacity(0.55) : Color.primary.opacity(0.08),
+                                                  lineWidth: selected ? 1 : 0.6)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(option.label)，\(option.quality)")
+                            .accessibilityAddTraits(selected ? [.isSelected] : [])
+                            .accessibilityIdentifier("detail.source.\(option.id)")
+                        }
+                    }
+                }
+                if let selected = sourceOptions.first(where: { $0.id == selectedSourceID }) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { localSourceExpanded.toggle() }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: localSourceExpanded ? "chevron.up.circle" : "chevron.down.circle")
+                            Text(localSourceExpanded ? "收起媒体信息" : "展开媒体信息")
+                            Spacer(minLength: 0)
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.source.mediaInfo")
+                    if localSourceExpanded {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("来源：\(selected.label)")
+                            Text("画质：\(selected.quality)")
+                            if let detail = selected.resourceDetail { Text("文件：\(detail)") }
+                        }
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+            .padding(.top, 16)
+            .accessibilityIdentifier("detail.sources")
+        }
+    }
+
     private var mobileDetailTools: some View {
         HStack(spacing: 4) {
-            Text([tmdb.details.map { $0.mediaType == .movie ? "电影" : "剧集" } ?? mobileSourceMetadata.type,
-                  SourceLabel(client.site.name).text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+            Text(tmdb.details.map { $0.mediaType == .movie ? "电影" : "剧集" } ?? mobileSourceMetadata.type)
                 .font(.system(size: 11, weight: .medium)).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityValue(mobileTMDBStatus)

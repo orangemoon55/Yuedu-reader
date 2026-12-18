@@ -32,7 +32,6 @@ struct HomeView: View {
     @State private var novelSearching = false
     @State private var reorderingSources = false
     @State private var draggingSourceRow = false
-    @State private var channelQuery = ""
     @State private var channelFilter = "全部"
     @State private var expandedChannelBuckets: Set<String> = []
     @State private var didInitChannelBuckets = false
@@ -756,22 +755,59 @@ struct HomeView: View {
         .buttonStyle(PressScale(scale: 0.98))
     }
 
-    /// Keep the field and its FocusState mounted while the keyboard resizes the results
-    /// and filtering replaces the lazy rows. Only the results should scroll.
+    /// Own the query and focus state alongside the TextField. Keystrokes only update this panel,
+    /// never re-render the presenting HomeView/sheet builder and risk resigning first responder.
     private struct ChannelPanelScrollView<Content: View>: View {
-        @Binding var query: String
+        @State private var query = ""
+        @FocusState private var searchFocused: Bool
         let isDragging: Bool
-        @ViewBuilder var content: Content
+        private let content: (Binding<String>) -> Content
+
+        init(isDragging: Bool, @ViewBuilder content: @escaping (Binding<String>) -> Content) {
+            self.isDragging = isDragging
+            self.content = content
+        }
 
         var body: some View {
             VStack(spacing: 0) {
-                DSTextField("搜索频道、片源或分组…", text: $query, icon: "magnifyingglass", id: "home.channelPanel.search")
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
-                    .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(STVTheme.tertiary)
+                        .accessibilityHidden(true)
+                    TextField("搜索频道、片源或分组…", text: $query)
+                        .font(.body)
+                        .foregroundStyle(STVTheme.text)
+                        .tint(STVTheme.accent)
+                        .focused($searchFocused)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit { searchFocused = false }
+                        .accessibilityIdentifier("home.channelPanel.search")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if searchFocused && !query.isEmpty {
+                        Button { query = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 15))
+                                .foregroundStyle(STVTheme.tertiary)
+                                .frame(width: 30, height: 30)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("清除搜索")
+                    }
+                }
+                .padding(.leading, 14).padding(.trailing, 8)
+                .frame(minHeight: 46)
+                .background(STVTheme.glass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(searchFocused ? STVTheme.accentLine : STVTheme.glassBorder, lineWidth: 1)
+                }
+                .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
 
-                ScrollView { content }
+                ScrollView { content($query) }
                     .scrollDisabled(isDragging)
                     .scrollDismissesKeyboard(.never)
             }
@@ -784,37 +820,37 @@ struct HomeView: View {
         let hiddenItems = allItems.filter { gate.isHiddenOnHome($0.key) }
         let importedItems = allItems.filter(\.isImported)
         let importedVisibleCount = importedItems.filter { !gate.isHiddenOnHome($0.key) }.count
-        let q = channelQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        func matches(_ item: HomeSource) -> Bool {
-            let bk = channelBucket(for: item)
-            if !q.isEmpty
-                && !item.label.localizedCaseInsensitiveContains(q)
-                && !item.categoryTag.localizedCaseInsensitiveContains(q)
-                && !bk.label.localizedCaseInsensitiveContains(q) {
-                return false
-            }
-            switch channelFilter {
-            case "首页显示": return !gate.isHiddenOnHome(item.key)
-            case "已收起": return gate.isHiddenOnHome(item.key)
-            default: return true
-            }
-        }
-
-        let filteredAll = allItems.filter(matches)
-        let filteredVisible = visibleItems.filter(matches)
-        let grouped = Dictionary(grouping: filteredAll, by: channelBucket(for:))
-        let activeBuckets = HomeChannelBucket.allCases.filter { !(grouped[$0] ?? []).isEmpty }
-        let autoExpand = !q.isEmpty || channelFilter != "全部"
-        let anyCollapsed = activeBuckets.contains { !expandedChannelBuckets.contains($0.rawValue) }
         let enabledFeatureCount = [
             gate.showChannelsTab, gate.showMangaTab, gate.showNovelTab,
             gate.showMusicTab, gate.showTVBoxTab, gate.enableCMS,
         ].filter { $0 }.count
-        let multiSubBuiltins = visibleItems.filter { $0.subs.count > 1 && matches($0) }
-
         return DSSheet("频道管理", subtitle: "首页显示 \(visibleItems.count) 个 · 已收起 \(hiddenItems.count) 个（搜索均可用）") {
-            ChannelPanelScrollView(query: $channelQuery, isDragging: draggingSourceRow) {
+            ChannelPanelScrollView(isDragging: draggingSourceRow) { query in
+                let q = query.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+
+                func matches(_ item: HomeSource) -> Bool {
+                    let bucket = channelBucket(for: item)
+                    if !q.isEmpty
+                        && !item.label.localizedCaseInsensitiveContains(q)
+                        && !item.categoryTag.localizedCaseInsensitiveContains(q)
+                        && !bucket.label.localizedCaseInsensitiveContains(q) {
+                        return false
+                    }
+                    switch channelFilter {
+                    case "首页显示": return !gate.isHiddenOnHome(item.key)
+                    case "已收起": return gate.isHiddenOnHome(item.key)
+                    default: return true
+                    }
+                }
+
+                let filteredAll = allItems.filter(matches)
+                let filteredVisible = visibleItems.filter(matches)
+                let grouped = Dictionary(grouping: filteredAll, by: channelBucket(for:))
+                let activeBuckets = HomeChannelBucket.allCases.filter { !(grouped[$0] ?? []).isEmpty }
+                let autoExpand = !q.isEmpty || channelFilter != "全部"
+                let anyCollapsed = activeBuckets.contains { !expandedChannelBuckets.contains($0.rawValue) }
+                let multiSubBuiltins = visibleItems.filter { $0.subs.count > 1 && matches($0) }
+
                 LazyVStack(alignment: .leading, spacing: 14) {
                     // 1. 3-Card Health Overview Strip
                     HStack(spacing: 8) {
@@ -994,7 +1030,7 @@ struct HomeView: View {
                                     .foregroundStyle(STVTheme.secondary)
                                 Button {
                                     DS.tick()
-                                    channelQuery = ""
+                                    query.wrappedValue = ""
                                     channelFilter = "全部"
                                 } label: {
                                     MiniButtonLabel(title: "重置筛选")
