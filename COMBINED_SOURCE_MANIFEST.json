@@ -17199,6 +17199,13 @@
       "sha256": "c7b08f9028449168d4e2797dba7511d7ecb5b3819cfdec4bb456355f8295de08",
       "category": "integration",
       "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
+    },
+    "scripts/ensure_metal_toolchain.sh": {
+      "bytes": 1671,
+      "mode": 420,
+      "sha256": "442b14f3d64e5937c51ee0ff3c70e32dc2036cefcd261961cdfa01899cd7c144",
+      "category": "integration",
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
     }
   },
   "schema": 1,
