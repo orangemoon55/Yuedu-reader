@@ -80,11 +80,14 @@ struct DiscoverySourceControls<Catalog: View>: View {
             .padding(.horizontal, DSSpacing.lg)
             .buttonStyle(.plain)
             catalog
-            if !discover.filters.isEmpty || !discover.pageItems.isEmpty {
-                DiscoverControlsRow(discover: discover, pageItems: discover.pageItems) {
-                    browserAddress = .init(address: $0)
+                if !discover.filters.isEmpty || !discover.pageItems.isEmpty {
+                    DiscoverControlsRow(discover: discover, pageItems: discover.pageItems) {
+                        browserAddress = .init(address: $0)
+                    }
                 }
-            }
+                if discover.sections.isEmpty {
+                    DiscoverSourceQuickActions(discover: discover)
+                }
             if discover.isLoadingItems {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, DSSpacing.xs)
             }

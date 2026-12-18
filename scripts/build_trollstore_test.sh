@@ -52,6 +52,9 @@ python3 -B -m unittest discover -s scripts -p test_readcc_232.py -v
 python3 -B -m unittest discover -s scripts -p test_readcc_55.py -v
 python3 -B scripts/test_readcc_56.py
 python3 -B scripts/test_film_source_navigation.py
+python3 -B scripts/test_media_floating_bar.py
+python3 -B scripts/test_book_source_file_import.py
+python3 -B scripts/test_idj_source_search.py -v
 python3 -B scripts/tests/idj_home_pager_test.py
 python3 -B scripts/test_film_search_ui.py
 python3 -B scripts/test_film_metadata_safety.py

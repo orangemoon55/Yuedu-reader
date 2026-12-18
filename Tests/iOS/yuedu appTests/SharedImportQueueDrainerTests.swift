@@ -337,6 +337,62 @@ struct SharedImportQueueDrainerTests {
                                  failures: [localized("分享過來的網址無效")]))
     }
 
+    @Test("Open In reads a read-only Downloads source without writes or an early store import")
+    func readOnlyExternalSourceIsReviewed() async throws {
+        let root = try makePayloadDirectory()
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        let file = downloads.appendingPathComponent("source-😀.json")
+        let bytes = Data(#"[{"bookSourceName":"📚來源測試","bookSourceUrl":"https://fixture.invalid","ruleContent":{"content":"body@text"}}]"#.utf8)
+        try bytes.write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: downloads.path)
+        let before = try FileManager.default.attributesOfItem(atPath: file.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: downloads.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let drainer = SharedImportQueueDrainer(defaults: nil, importBookFile: { _ in
+            Issue.record("A source must never go through the local book importer")
+            return 0
+        })
+        let outcome = await drainer.openFile(file)
+        #expect(outcome.failureCount == 0)
+        #expect(outcome.importedCount == 0, "a source waits for user confirmation")
+        #expect(drainer.lastOutcome == nil)
+        #expect(drainer.readerRequest == nil)
+        #expect(drainer.activeImportCount == 0)
+        #expect(drainer.bookSourceReviewRequest?.sources.count == 1)
+        #expect(drainer.bookSourceReviewRequest?.sources.first?.bookSourceName == "📚來源測試")
+        #expect(try Data(contentsOf: file) == bytes)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: downloads.path) == [file.lastPathComponent])
+        let after = try FileManager.default.attributesOfItem(atPath: file.path)
+        #expect(before[.modificationDate] as? Date == after[.modificationDate] as? Date)
+        #expect(after[.posixPermissions] as? Int == 0o444)
+    }
+
+    @Test("a queued source can delete its owned payload after parsing and still await review")
+    func queuedSourceRetainsReviewAfterPayloadCleanup() async throws {
+        let (defaults, suiteName) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let root = try makePayloadDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let filename = "owned-source.json"
+        let file = root.appendingPathComponent(filename)
+        try Data(#"[{"bookSourceName":"Fixture","bookSourceUrl":"https://fixture.invalid"}]"#.utf8).write(to: file)
+        try queuePayload(.init(storageKind: .file, relativePath: filename, suggestedFilename: filename), in: defaults)
+        let drainer = SharedImportQueueDrainer(defaults: defaults, payloadDirectoryURL: root)
+        let outcome = await drainer.drain()
+        #expect(outcome.failureCount == 0)
+        #expect(outcome.importedCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(defaults.array(forKey: SharedImportQueueDrainer.payloadQueueKey) == nil)
+        #expect(drainer.bookSourceReviewRequest?.sources.first?.bookSourceUrl == "https://fixture.invalid")
+        let request = try #require(drainer.bookSourceReviewRequest)
+        drainer.didPresentBookSourceReview(requestID: request.id)
+        #expect(drainer.bookSourceReviewRequest == nil)
+    }
+
     @Test("empty queues produce no outcome so no toast is shown")
     func emptyQueuesProduceNoOutcome() async {
         let (defaults, suiteName) = makeDefaults()

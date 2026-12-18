@@ -450,26 +450,37 @@ final class PluginInstance: @unchecked Sendable {
 
     /// Calls `default[fn](arg)` on the plugin thread. `timeout` limits script execution time (host calls excluded).
     func call(_ fn: String, _ arg: [String: Any], timeout: Double = 10) async throws -> Any {
+        try Task.checkCancellation()
         let argJSON = String(decoding: (try? JSONSerialization.data(withJSONObject: arg)) ?? Data("{}".utf8), as: UTF8.self)
-        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Any, Error>) in
-            thread.enqueue { [self] in
-                guard let b = box else { cont.resume(throwing: PluginError.runtime(code: "E_INTERNAL", message: "插件已停用")); return }
-                host.beginCall()
-                var err: UnsafeMutablePointer<CChar>?
-                let r = idj_call(b, fn, argJSON, timeout, &err)
-                host.endCall()
-                if let r {
-                    let s = String(cString: r)
-                    idj_str_free(r)
-                    let v = (try? JSONSerialization.jsonObject(with: Data(s.utf8), options: [.fragmentsAllowed])) ?? NSNull()
-                    cont.resume(returning: v)
-                } else {
-                    let e = err.map { PluginError.runtime(json: String(cString: $0)) } ?? .runtime(code: "E_INTERNAL", message: "unknown")
-                    if let err { idj_str_free(err) }
-                    cont.resume(throwing: e)
+        let call = PluginCallContinuation()
+        // idj_interrupt permanently stops the shared instance. Never use it (or
+        // net.cancel) for one search: queued playback may share the same plugin.
+        return try await withTaskCancellationHandler(operation: {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Any, Error>) in
+                guard call.install(cont) else { return }
+                thread.enqueue { [self] in
+                    guard !call.isCancelled else { return }
+                    guard let b = box else {
+                        call.complete(.failure(PluginError.runtime(code: "E_INTERNAL", message: "插件已停用")))
+                        return
+                    }
+                    host.beginCall()
+                    var err: UnsafeMutablePointer<CChar>?
+                    let r = idj_call(b, fn, argJSON, timeout, &err)
+                    host.endCall()
+                    if let r {
+                        let s = String(cString: r)
+                        idj_str_free(r)
+                        let v = (try? JSONSerialization.jsonObject(with: Data(s.utf8), options: [.fragmentsAllowed])) ?? NSNull()
+                        call.complete(.success(v))
+                    } else {
+                        let e = err.map { PluginError.runtime(json: String(cString: $0)) } ?? .runtime(code: "E_INTERNAL", message: "unknown")
+                        if let err { idj_str_free(err) }
+                        call.complete(.failure(e))
+                    }
                 }
             }
-        }
+        }, onCancel: { call.cancel() })
     }
 
     /// Tests: evaluate a snippet inside the same sandbox (still eval-less).

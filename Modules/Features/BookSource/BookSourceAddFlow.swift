@@ -151,9 +151,10 @@ final class BookSourceAddFlow: ObservableObject {
         presentQueuedImportReview()
     }
 
-    func handleImportFile(_ result: Result<URL, Error>) {
+    func handleImportFile(_ result: Result<URL, Error>) async {
         switch result {
         case .success(let url):
+            // Acquire the handoff's scope before leaving the picker callback's actor.
             let isSecurityScoped = url.startAccessingSecurityScopedResource()
             defer {
                 if isSecurityScoped {
@@ -162,7 +163,7 @@ final class BookSourceAddFlow: ObservableObject {
             }
             let data: Data
             do {
-                data = try BookSourceStore.importData(contentsOf: url)
+                data = try await BookSourceStore.readImportData(contentsOf: url)
             } catch let error as BookSourceStore.ImportError {
                 fail(error.localizedDescription)
                 return
@@ -317,7 +318,9 @@ private struct BookSourceAddFlowPresentations: ViewModifier {
             .fileImporter(
                 isPresented: $flow.showsFirstLevelImportFile,
                 allowedContentTypes: BookSourceAddFlow.importContentTypes,
-                onCompletion: flow.handleImportFile
+                onCompletion: { result in
+                    Task { await flow.handleImportFile(result) }
+                }
             )
             .sheet(isPresented: $flow.showsNetworkImport, onDismiss: flow.presentQueuedImportReview) {
                 AdaptiveSheetContainer(maxWidth: DSLayout.readablePanelWidth) {
@@ -461,7 +464,9 @@ private struct BookSourceImportSheet: View {
         .fileImporter(
             isPresented: $flow.showsImportFile,
             allowedContentTypes: BookSourceAddFlow.importContentTypes,
-            onCompletion: flow.handleImportFile
+            onCompletion: { result in
+                Task { await flow.handleImportFile(result) }
+            }
         )
     }
 }

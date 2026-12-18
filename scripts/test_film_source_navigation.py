@@ -78,8 +78,8 @@ class FilmSourceNavigationTests(unittest.TestCase):
         self.assertNotIn('sourcePicker.close()', selected)
 
     def test_home_tap_is_not_an_implicit_source_picker(self):
-        dock = block(self.nav, 'private func dockButton(')
-        self.assertIn('if entry == .home { selectHome() }', dock)
+        dock = block(self.nav, 'private func selectDockItem(')
+        self.assertIn('case "home": selectHome()', dock)
         self.assertNotIn('openHomeSources()', dock)
         self.assertNotIn('presentSources(', dock)
 

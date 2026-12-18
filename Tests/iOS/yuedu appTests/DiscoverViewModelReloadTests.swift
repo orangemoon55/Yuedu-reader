@@ -60,6 +60,28 @@ struct DiscoverViewModelReloadTests {
         #expect(model.sections.first?.id != firstID)
     }
 
+    @Test("source-emitted empty-discovery notice is shown and never cached as categories")
+    func shushanEmptyDiscoverResponseIsNotCached() {
+        let source = makeSource("shushan-empty", exploreEnabled: true)
+        var configured = source
+        configured.exploreUrl = "@js: createFilter();"
+        let raw: [ModernParserBridge.DiscoverItem] = [
+            .init(title: "模式", type: "select", chars: ["小说", "漫画"], default: "小说"),
+            .init(title: "【聚合】暂无发现页数据")
+        ]
+
+        #expect(DiscoverViewModel.emptyExploreFallbackNotice(in: raw) == "【聚合】暂无发现页数据")
+        #expect(!DiscoverViewModel.shouldCacheExploreItems(source: configured, items: raw))
+        let model = DiscoverViewModel(source: configured)
+        model.rawItems = raw
+        #expect(model.sourceNotice == "【聚合】暂无发现页数据")
+
+        let healthy: [ModernParserBridge.DiscoverItem] = [
+            raw[0], .init(title: "热门", url: "https://example.test/hot")
+        ]
+        #expect(DiscoverViewModel.shouldCacheExploreItems(source: configured, items: healthy))
+    }
+
     @Test("with explore off, reload ends with an empty page and no notice")
     func exploreOffGivesAnEmptyPage() async throws {
         let source = makeSource("explore-off", exploreEnabled: false)

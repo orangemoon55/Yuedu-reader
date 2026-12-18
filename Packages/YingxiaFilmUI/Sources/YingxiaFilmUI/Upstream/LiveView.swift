@@ -486,8 +486,10 @@ struct FavoritesView: View {
                                       message: "在影片详情页点击收藏，就能随时找到它。",
                                       action: "浏览站点", actionSymbol: AppSection.sites.icon, perform: { store.section = .sites })
                         } else {
-                            LazyVGrid(columns: Layout.posterColumns, spacing: Layout.gridRowSpacing) {
-                                ForEach(store.favorites.titleVideos, id: \.self) { video in WithPerceptionTracking { FavoriteFilmCard(video: video) } }
+                            LazyVStack(spacing: 16) {
+                                ForEach(store.favorites.titleVideos, id: \.self) { video in
+                                    WithPerceptionTracking { FavoriteFilmTicket(video: video) }
+                                }
                             }
                         }
                     }.pageContainer()
@@ -543,41 +545,196 @@ private struct IgnoreStripDragCardStyle: PrimitiveButtonStyle {
     }
 }
 
-/// A saved film. The heart is a sibling of the poster button, so it does not open the title.
-private struct FavoriteFilmCard: View {
+/// A saved film rendered as the warm, perforated ticket used by the reference app.
+private struct FavoriteFilmTicket: View {
     @Environment(Store.self) private var store
     let video: FavoriteVideo
-    @State private var hovering = false
-    private var heartRevealed: Bool {
-        #if os(macOS)
-        hovering
-        #else
-        true
-        #endif
-    }
 
     var body: some View {
         WithPerceptionTracking {
             ZStack(alignment: .topLeading) {
                 FavoriteVideoOpener(video: video) {
-                    if let listing = video.listingVideo() {
-                        PosterCard(video: listing)
-                    } else {
-                        Text(video.videoName).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                    }
+                    ticket
                 }
                 .favoriteMenu(.video(video), name: video.videoName)
                 #if !os(tvOS)
-                Button { store.favorites.removeTitle(video) } label: { Image(systemName: "heart.fill").foregroundStyle(.pink).padding(8).background(.ultraThinMaterial, in: Circle()) }
-                    .buttonStyle(.plain).accessibilityLabel("取消收藏 \(video.videoName)").fixedSize()
-                    .padding(8)
+                Button { store.favorites.removeTitle(video) } label: {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Color.pink.opacity(0.92), in: Circle())
+                        .overlay { Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1) }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("取消收藏 \(video.videoName)")
+                .accessibilityIdentifier("favorite.ticket.remove.\(video.videoID)")
+                .padding(10)
                 #endif
             }
+            .frame(maxWidth: .infinity)
             #if os(macOS)
-            .onHover { hovering = $0 }
-            .animation(.appSmooth(duration: 0.15), value: hovering)
+            .animation(.appSmooth(duration: 0.15), value: video.videoID)
             #endif
         }
+    }
+
+    private var ticket: some View {
+        HStack(spacing: 10) {
+            PosterImage(url: video.poster, headers: video.posterHeaders)
+                .frame(width: 78, height: 116)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+                }
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Image(systemName: "ticket.fill").font(.system(size: 9, weight: .bold))
+                    Text("READCC · 收藏票根").font(.system(size: 9, weight: .bold)).tracking(0.7)
+                }
+                .foregroundStyle(.white.opacity(0.72))
+                .lineLimit(1)
+                Text(video.videoName)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier("favorite.ticket.title.\(video.videoID)")
+                Text([video.year, video.sourceName].compactMap { value -> String? in
+                    guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+                    return value
+                }.joined(separator: " · "))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text("影 片 收 藏")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.58))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+
+            FavoriteTicketPerforation()
+                .frame(width: 10, height: 100)
+                .accessibilityHidden(true)
+            FavoriteTicketBarcode(seed: video.videoID)
+                .frame(width: 34, height: 100)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity)
+        .frame(height: 144)
+        .background {
+            FavoriteTicketShape().fill(LinearGradient(
+                colors: [Color(red: 0.30, green: 0.12, blue: 0.07),
+                         Color(red: 0.42, green: 0.19, blue: 0.11),
+                         Color(red: 0.28, green: 0.10, blue: 0.065)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ))
+        }
+        .overlay {
+            FavoriteTicketShape().strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.035), .black.opacity(0.18)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1
+            )
+            .allowsHitTesting(false)
+        }
+        .clipShape(FavoriteTicketShape())
+        .contentShape(FavoriteTicketShape())
+        .shadow(color: .black.opacity(0.16), radius: 10, x: 0, y: 5)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(video.videoName), \(video.year ?? "收藏影片"), \(video.sourceName)")
+        .accessibilityIdentifier("favorite.ticket.\(video.videoID)")
+    }
+}
+
+private struct FavoriteTicketPerforation: View {
+    var body: some View {
+        GeometryReader { geometry in
+            Path { path in
+                path.move(to: CGPoint(x: geometry.size.width / 2, y: 0))
+                path.addLine(to: CGPoint(x: geometry.size.width / 2, y: geometry.size.height))
+            }
+            .stroke(.white.opacity(0.58), style: StrokeStyle(lineWidth: 1.2, dash: [2, 4]))
+        }
+    }
+}
+
+private struct FavoriteTicketBarcode: View {
+    let seed: String
+    private let widths: [CGFloat] = [20, 28, 15, 25, 31, 18, 27, 14, 30, 21, 33, 16, 26, 19]
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(Array(widths.enumerated()), id: \.offset) { index, width in
+                Rectangle()
+                    .fill(.white.opacity(index.isMultiple(of: 3) ? 0.96 : 0.72))
+                    .frame(width: width, height: index.isMultiple(of: 4) ? 3 : 2)
+            }
+            Text(String(seed.suffix(5)))
+                .font(.system(size: 6, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.58))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Rounded ticket outline with inward half-round notches at the tear line and outer edge.
+private struct FavoriteTicketShape: InsettableShape {
+    var insetAmount: CGFloat = 0
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let bounds = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard bounds.width > 0, bounds.height > 0 else { return Path() }
+        let radius = min(18, bounds.height / 5)
+        let notch = min(9, bounds.height / 12)
+        // Trailing padding (14) + barcode (34) + spacing (10) + half perforation (5).
+        let tearX = bounds.maxX - min(63, bounds.width / 3)
+        let sideY = bounds.midY
+        var path = Path()
+        path.move(to: CGPoint(x: bounds.minX + radius, y: bounds.minY))
+        path.addLine(to: CGPoint(x: tearX - notch, y: bounds.minY))
+        path.addQuadCurve(to: CGPoint(x: tearX, y: bounds.minY + notch),
+                          control: CGPoint(x: tearX - notch, y: bounds.minY + notch))
+        path.addQuadCurve(to: CGPoint(x: tearX + notch, y: bounds.minY),
+                          control: CGPoint(x: tearX + notch, y: bounds.minY + notch))
+        path.addLine(to: CGPoint(x: bounds.maxX - radius, y: bounds.minY))
+        path.addQuadCurve(to: CGPoint(x: bounds.maxX, y: bounds.minY + radius),
+                          control: CGPoint(x: bounds.maxX, y: bounds.minY))
+        path.addLine(to: CGPoint(x: bounds.maxX, y: sideY - notch))
+        path.addQuadCurve(to: CGPoint(x: bounds.maxX - notch, y: sideY),
+                          control: CGPoint(x: bounds.maxX - notch, y: sideY - notch))
+        path.addQuadCurve(to: CGPoint(x: bounds.maxX, y: sideY + notch),
+                          control: CGPoint(x: bounds.maxX - notch, y: sideY + notch))
+        path.addLine(to: CGPoint(x: bounds.maxX, y: bounds.maxY - radius))
+        path.addQuadCurve(to: CGPoint(x: bounds.maxX - radius, y: bounds.maxY),
+                          control: CGPoint(x: bounds.maxX, y: bounds.maxY))
+        path.addLine(to: CGPoint(x: tearX + notch, y: bounds.maxY))
+        path.addQuadCurve(to: CGPoint(x: tearX, y: bounds.maxY - notch),
+                          control: CGPoint(x: tearX + notch, y: bounds.maxY - notch))
+        path.addQuadCurve(to: CGPoint(x: tearX - notch, y: bounds.maxY),
+                          control: CGPoint(x: tearX - notch, y: bounds.maxY - notch))
+        path.addLine(to: CGPoint(x: bounds.minX + radius, y: bounds.maxY))
+        path.addQuadCurve(to: CGPoint(x: bounds.minX, y: bounds.maxY - radius),
+                          control: CGPoint(x: bounds.minX, y: bounds.maxY))
+        path.addLine(to: CGPoint(x: bounds.minX, y: bounds.minY + radius))
+        path.addQuadCurve(to: CGPoint(x: bounds.minX + radius, y: bounds.minY),
+                          control: CGPoint(x: bounds.minX, y: bounds.minY))
+        path.closeSubpath()
+        return path
     }
 }
 

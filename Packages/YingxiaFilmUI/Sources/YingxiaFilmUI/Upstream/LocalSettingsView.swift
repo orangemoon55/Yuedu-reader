@@ -16,6 +16,8 @@ struct LocalSettingsView: View {
                 LocalSettingsCard(symbol: "list.bullet.rectangle", title: "订阅") { LocalSourceSettingsView(kind: .subscription) }
                 LocalSettingsCard(symbol: "chevron.left.forwardslash.chevron.right", title: "python") { LocalSourceSettingsView(kind: .python) }
                 LocalSettingsCard(symbol: "heart.fill", title: "收藏") { FavoritesView() }
+                LocalSettingsCard(symbol: AppSection.history.icon, title: "观看记录") { PlaybackHistoryView() }
+                LocalSettingsCard(symbol: AppSection.push.icon, title: "推送") { LocalPushView() }
                 LocalSettingsCard(symbol: "film.stack", title: "TMDB") { TMDBServiceSettingsView() }
                 LocalSettingsCard(symbol: "captions.bubble", title: "在线字幕") { LocalOnlineSubtitleSettingsView() }
                 LocalSettingsCard(symbol: "waveform", title: "AI字幕") { LocalAISubtitleSettingsView() }
@@ -84,8 +86,8 @@ struct LocalAboutView: View {
                 SettingsGroup {
                     LabeledContent("版本", value: updates.current)
                     LabeledContent("构建", value: String(updates.build))
-                    Text("ReadCC · 59 · iOS 17+").foregroundStyle(.secondary)
-                        .accessibilityIdentifier("film.about.revision.59")
+                    Text("ReadCC · 60 · iOS 17+").foregroundStyle(.secondary)
+                        .accessibilityIdentifier("film.about.revision.60")
                 }
                 SettingsGroup {
                     SettingsLinkRow(symbol: "doc.plaintext", title: "开源许可") { LicensesView() }

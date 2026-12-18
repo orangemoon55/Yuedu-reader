@@ -54,7 +54,7 @@ struct PlaybackHistoryView: View {
 
     private var canInteract: Bool {
         #if os(iOS)
-        isEnabled && isPageActive && store.section == .history
+        isEnabled && isPageActive && (store.section == .history || store.section == .settings || store.section == .more)
         #else
         isEnabled && store.section == .history
         #endif
@@ -154,7 +154,7 @@ struct WatchingHistoryCard: View {
 
     private var canInteract: Bool {
         #if os(iOS)
-        isEnabled && isPageActive && store.section == .history
+        isEnabled && isPageActive && (store.section == .history || store.section == .settings || store.section == .more)
         #else
         isEnabled && store.section == .history
         #endif

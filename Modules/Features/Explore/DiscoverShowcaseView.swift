@@ -39,6 +39,10 @@ struct DiscoverShowcaseView: View {
                         onOpenPage: { onOpenPage?($0) }
                     )
                 }
+                // A JS explore rule can return source-owned button/text/toggle controls
+                // together with an empty-data notice. Keep them on the actual source page
+                // (including Search -> source discovery), not only behind 發現頁設定.
+                DiscoverSourceQuickActions(discover: discover)
                 if discover.isLoadingItems && discover.sections.isEmpty {
                     loadingState
                 } else if discover.sections.isEmpty {
@@ -821,6 +825,7 @@ struct DiscoverListLayoutView: View {
                 )
                 .padding(.top, DSSpacing.sm)
             }
+            DiscoverSourceQuickActions(discover: discover)
             if !discover.sections.isEmpty {
                 categoryChips
             }

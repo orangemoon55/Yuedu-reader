@@ -62,6 +62,10 @@ enum EpisodeGroups {
 }
 
 struct DramaDetailView: View {
+    @ObservedObject private var tvboxStore = TVBoxStore.shared
+    @ObservedObject private var sourceGate = SourceGate.shared
+    @ObservedObject private var searchPlugins = PluginStore.shared
+    @ObservedObject private var searchCMS = CMSStore.shared
     private let initialSeries: HGSeries
     let seededDetail: HGSeriesDetail?
     @State private var activeSeriesOverride: HGSeries? = nil
@@ -1066,16 +1070,7 @@ struct DramaDetailView: View {
     }
 
     private var availableSwitchTargets: [DramaSource] {
-        var list = SourceGate.shared.searchSources
-        if let repo = TVBoxStore.shared.activeRepo {
-            let tvb = TVBoxStore.shared.visibleSites(repo, adult: SourceGate.shared.unlocked)
-                .filter { $0.site.searchable && repo.block($0.site.kind) == nil }
-                .map { DramaSource.tvbox($0.uid) }
-            for s in tvb where !list.contains(s) {
-                list.append(s)
-            }
-        }
-        return list.filter { $0 != series.source }
+        sourceGate.allSearchSources.filter { $0 != series.source }
     }
 
     private var canSwitchSource: Bool {
@@ -1191,10 +1186,22 @@ private struct DetailSourceSwitchSheet: View {
     let onSelect: (HGSeries) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var loading = true
-    @State private var candidates: [HGSeries] = []
-    @State private var searchedCount = 0
-    @State private var totalSources = 0
+    @StateObject private var search = SearchSourcePager()
+    @State private var preparing = true
+    private var loading: Bool { preparing || search.isLoading }
+    private var candidates: [HGSeries] {
+        let target = SearchResultGrouper.normalizeTitle(currentTitle)
+        return search.items.filter { $0.id != currentSeries.id }.sorted {
+            let a = matchTier(for: $0, targetNorm: target)
+            let b = matchTier(for: $1, targetNorm: target)
+            if a != b { return a < b }
+            if $0.episodeCount != $1.episodeCount { return $0.episodeCount > $1.episodeCount }
+            return $0.id < $1.id
+        }
+    }
+    private var coverage: String {
+        "已尝试 \(search.attemptedCount)/\(search.totalCount) 个源 · 已完成 \(search.completedCount) · 失败 \(search.failureCount)"
+    }
 
     private func sourceLabel(_ s: DramaSource) -> String {
         SourceGate.shared.displayLabel(for: "site:" + s.rawValue, fallback: s.label)
@@ -1214,9 +1221,7 @@ private struct DetailSourceSwitchSheet: View {
     var body: some View {
         DSSheet(
             "换源",
-            subtitle: loading
-                ? "正在搜索其他已启用片源（\(searchedCount)/\(max(totalSources, 1))）…"
-                : "当前：\(sourceLabel(currentSeries.source)) · 找到 \(candidates.count) 个候选片源",
+            subtitle: "当前：\(sourceLabel(currentSeries.source)) · \(coverage)",
             onClose: { dismiss() }
         ) {
             Group {
@@ -1233,7 +1238,7 @@ private struct DetailSourceSwitchSheet: View {
                     DSEmptyState(
                         "其他片源暂无同名结果",
                         systemImage: "arrow.triangle.2.circlepath",
-                        message: "已搜索 \(totalSources) 个已启用片源，未找到「\(currentTitle)」的其他源。"
+                        message: "\(coverage)。未找到「\(currentTitle)」的其他源。"
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.vertical, 36)
@@ -1314,68 +1319,30 @@ private struct DetailSourceSwitchSheet: View {
                     }
                 }
             }
-            .task(id: currentSeries.id) {
-                await runSearch()
+            .task(id: currentSeries.id) { await runSearch() }
+            .onDisappear { search.cancel() }
+            if search.hasMore && !loading {
+                Button("加载更多候选片源") { search.loadMore() }
+                    .accessibilityIdentifier("detail.switchSource.loadMore")
+            }
+            if search.failureCount > 0 && !loading {
+                Button("重新搜索") { Task { await runSearch() } }
             }
         }
     }
 
     private func runSearch() async {
-        let kw = currentTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        var allSources = SourceGate.shared.searchSources
-        if let repo = TVBoxStore.shared.activeRepo {
-            let tvb = TVBoxStore.shared.visibleSites(repo, adult: SourceGate.shared.unlocked)
-                .filter { $0.site.searchable && repo.block($0.site.kind) == nil }
-                .map { DramaSource.tvbox($0.uid) }
-            for s in tvb where !allSources.contains(s) {
-                allSources.append(s)
-            }
+        preparing = true
+        await TVBoxStore.shared.ready()
+        guard !Task.isCancelled else { return }
+        let keyword = currentTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targets = SourceGate.shared.allSearchSources.filter { $0 != currentSeries.source }
+        preparing = false
+        search.reset(sources: keyword.isEmpty ? [] : targets) { source, page, cursor in
+            try await DramaSourceSearchProvider.fetch(source, keyword: keyword, page: page, cursor: cursor)
         }
-        let targets = Array(
-            allSources
-                .filter { $0 != currentSeries.source }
-                .prefix(12)
-        )
-        totalSources = targets.count
-        searchedCount = 0
-        guard !kw.isEmpty, !targets.isEmpty else {
-            loading = false
-            candidates = []
-            return
-        }
-        loading = true
-        let targetNorm = SearchResultGrouper.normalizeTitle(kw)
-        await withTaskGroup(of: [HGSeries].self) { group in
-            for src in targets {
-                group.addTask {
-                    if src.pluginID != nil {
-                        return (try? await JSVideoProvider(source: src).search(kw, page: 1, cursor: nil).items) ?? []
-                    } else if let p = Sites.provider(src) {
-                        return (try? await p.search(kw, page: 1).items) ?? []
-                    }
-                    return []
-                }
-            }
-            var collected: [HGSeries] = []
-            var seen = Set<String>()
-            for await batch in group {
-                searchedCount += 1
-                for item in batch where item.id != currentSeries.id && seen.insert(item.id).inserted {
-                    collected.append(item)
-                }
-                let ranked = collected.sorted { a, b in
-                    let ta = matchTier(for: a, targetNorm: targetNorm)
-                    let tb = matchTier(for: b, targetNorm: targetNorm)
-                    if ta != tb { return ta < tb }
-                    if a.episodeCount != b.episodeCount { return a.episodeCount > b.episodeCount }
-                    return false
-                }
-                let exactOrSub = ranked.filter { matchTier(for: $0, targetNorm: targetNorm) <= 1 }
-                candidates = Array((exactOrSub.isEmpty ? ranked : exactOrSub).prefix(24))
-            }
-        }
-        loading = false
     }
+
 }
 
 /// Borderless inline metrics strip replacing the old 1/3-width lopsided stats card (0 height when empty).

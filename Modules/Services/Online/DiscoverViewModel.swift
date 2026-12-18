@@ -31,6 +31,9 @@ struct DiscoverFilter: Identifiable {
     let paramKey: String
     let options: [String]
     var selected: String
+    /// The source owns the effects of a select. Store its infoMap choice first,
+    /// then run this script instead of guessing keys in source.getVariable().
+    var action: String? = nil
 }
 
 // MARK: - 發現頁設定
@@ -446,7 +449,27 @@ final class DiscoverViewModel: ObservableObject {
     /// source's own JS keeps 发现页类型 separate from 搜索模式 for exactly that reason.
     @discardableResult
     func selectFilter(_ filter: DiscoverFilter, value: String) -> Task<Void, Never>? {
-        guard value != filter.selected, let source = selectedSource else { return nil }
+        guard value != filter.selected, filter.options.contains(value), let source = selectedSource else { return nil }
+        if let script = filter.action?.trimmingCharacters(in: .whitespacesAndNewlines), !script.isEmpty {
+            if let index = filters.firstIndex(where: { $0.id == filter.id }) {
+                filters[index].selected = value
+            }
+            return Task { [weak self] in
+                await DiscoverQuickActionRunner.setInfoMapValue(value, forKey: filter.title, source: source)
+                guard !Task.isCancelled else { return }
+                let outcome = await DiscoverQuickActionRunner.run(script, title: filter.title, source: source) { message in
+                    BookSourceFormLoginView.presentToastAlert(message: message)
+                }
+                guard !Task.isCancelled, let self else { return }
+                if let error = outcome.errorMessage {
+                    self.exploreError = error
+                    return
+                }
+                // The action can persist any variable shape, including [configuration].
+                // Never overlay a guessed dictionary on its array/scalar payload.
+                self.reload(forceRefresh: true)
+            }
+        }
         var dict = currentVariableDict(for: source)
         let moreSettings = (dict["更多设置"] as? [String: Any]) ?? [:]
         let currentMode = discoverMode(from: dict, moreSettings: moreSettings)
@@ -516,10 +539,18 @@ final class DiscoverViewModel: ObservableObject {
             // rebuild the same category list. The key covers rule + discover
             // variables, so filter changes and source updates fetch fresh.
             if !forceRefresh, let cached = DiscoverKindsCache.shared.items(forKey: cacheKey) {
-                let shown = await Self.selectValues(in: cached, source: source)
-                guard !Task.isCancelled else { return }
-                self.applyDiscoverItems(cached, selectValues: shown)
-                return
+                if !Self.shouldCacheExploreItems(source: source, items: cached) {
+                    // This source encodes an empty API result as a display-only label after
+                    // its filter controls. It is not a stable category list: the server may
+                    // be temporarily empty, login/config may have changed, or the source may
+                    // now have content. Never pin that fallback in the kinds cache.
+                    DiscoverKindsCache.shared.removeAll(sourceUrl: source.bookSourceUrl)
+                } else {
+                    let shown = await Self.selectValues(in: cached, source: source)
+                    guard !Task.isCancelled else { return }
+                    self.applyDiscoverItems(cached, selectValues: shown)
+                    return
+                }
             }
 
             var raw: [ModernParserBridge.DiscoverItem]
@@ -557,12 +588,15 @@ final class DiscoverViewModel: ObservableObject {
                 }
             }
 
-            // Only persist a healthy category list; caching the degraded 榜单
-            // fallback would pin the broken state until the next force refresh.
-            // Recompute the key: the auto-reset above may have cleared variables.
-            if !Self.exploreLikelyDegraded(source: source, items: raw) {
+            // Only persist healthy category lists. A source's display-only no-data notice
+            // belongs to this live response, not the stable list of available categories.
+            if Self.shouldCacheExploreItems(source: source, items: raw) {
                 DiscoverKindsCache.shared.store(
                     raw, forKey: self.discoverKindsCacheKey(for: source))
+            } else if Self.emptyExploreFallbackNotice(in: raw) != nil {
+                // Avoid retaining a transient empty API response. Preserve the source's own
+                // variables (including login/search preferences); only the cache is dropped.
+                DiscoverKindsCache.shared.removeAll(sourceUrl: source.bookSourceUrl)
             }
 
             let shown = await Self.selectValues(in: raw, source: source)
@@ -624,6 +658,9 @@ final class DiscoverViewModel: ObservableObject {
         guard items.isEmpty else { return nil }
         if let exploreError {
             return String(format: localized("%@：%@"), localized("來源配置腳本錯誤"), exploreError)
+        }
+        if let emptyFallback = Self.emptyExploreFallbackNotice(in: rawItems) {
+            return emptyFallback
         }
         if !rawItems.isEmpty {
             let labels = rawItems.compactMap { item -> String? in
@@ -1020,6 +1057,34 @@ final class DiscoverViewModel: ObservableObject {
         ].joined(separator: "\u{1F}")
     }
 
+    /// A source can return its filter controls together with a display-only message when
+    /// its discovery endpoint answered successfully but produced no book categories.
+    /// This is not a stable category list and must not be hidden among the first few
+    /// control labels or cached as a healthy explore configuration.
+    nonisolated static func emptyExploreFallbackNotice(
+        in items: [ModernParserBridge.DiscoverItem]
+    ) -> String? {
+        items.first { item in
+            guard (item.type ?? "").isEmpty,
+                  (item.url ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            let title = (item.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return title.contains("暂无发现页数据") || title.contains("暂无发现内容")
+                || title.localizedCaseInsensitiveContains("no discover data")
+        }?.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    nonisolated static func shouldCacheExploreItems(
+        source: BookSource,
+        items: [ModernParserBridge.DiscoverItem]
+    ) -> Bool {
+        if source.exploreUrl.localizedCaseInsensitiveContains("getSourceList")
+            && items.contains(where: { ($0.type ?? "") == "button" }) {
+            return false
+        }
+        return !exploreLikelyDegraded(source: source, items: items)
+            && emptyExploreFallbackNotice(in: items) == nil
+    }
+
     /// True when the source *should* emit `type:"select"` filters (its exploreUrl JS calls
     /// `createFilter` / builds `select` controls) but the returned items contain none — the
     /// hallmark of the source's JS having fallen into its own catch/fallback branch (usually a
@@ -1060,19 +1125,23 @@ final class DiscoverViewModel: ObservableObject {
             let stored = (values[title] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let preferred = (item.default ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let selected = options.contains(stored) ? stored : preferred.isEmpty ? (options.first ?? "") : preferred
-            return DiscoverFilter(title: title, paramKey: paramKey, options: options, selected: selected)
+            // A direct legacy show(infoMap[title], key) is implemented by this model.
+            // Every other action is source JavaScript and must run as authored.
+            let action = parseParamKey(from: item.action) == nil ? item.action : nil
+            return DiscoverFilter(title: title, paramKey: paramKey, options: options,
+                                  selected: selected, action: action)
         }
     }
 
-    /// Extract the variable key from an action like `show(infoMap['平台'],'发现页来源')`
-    /// — the last single-quoted token.
+    /// Only the old single-call adapter names a variable key we may write ourselves.
+    /// Complex source scripts own their variable payload and are never mined for strings.
     private static func parseParamKey(from action: String?) -> String? {
-        guard let action else { return nil }
-        let parts = action.components(separatedBy: "'")
-        // Single-quoted tokens sit at odd indices ("a'X'b'Y'c" → [a,X,b,Y,c]).
-        let quoted = stride(from: 1, to: parts.count, by: 2).map { parts[$0] }
-        return quoted.last.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .flatMap { $0.isEmpty ? nil : $0 }
+        guard let action, let regex = try? NSRegularExpression(
+            pattern: #"^\s*show\s*\(\s*infoMap\s*\[\s*(['"])[^'"\r\n]+\1\s*\]\s*,\s*(['"])([^'"\r\n]+)\2\s*\)\s*;?\s*$"#
+        ), let match = regex.firstMatch(in: action, range: NSRange(action.startIndex..., in: action)),
+           let range = Range(match.range(at: 3), in: action) else { return nil }
+        let key = action[range].trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.isEmpty ? nil : key
     }
 
     // MARK: - Source runtime variables

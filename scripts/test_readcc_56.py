@@ -45,32 +45,36 @@ class DockTests(unittest.TestCase):
         reader = src('Modules/SharedUI/Adaptive/FloatingRootTabBar.swift')
         drama = src('Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/RootTabView.swift')
         film = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalNavigation.swift')
+        chrome = src('Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingTabBar.swift')
         self.assertIn('UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact || gs.rootTabHidesLabels', host)
         self.assertIn('static let defaultIconSize: CGFloat = 27', reader)
         self.assertIn('vertical ? 21 : 27', drama)
         self.assertIn('if vertical {\n                    Text(title)', drama)
-        self.assertIn('.font(.system(size: 27, weight: .semibold))', film)
+        self.assertIn('static let iconSize: CGFloat = 27', chrome)
+        self.assertIn('MediaFloatingTabBar(', film)
+        self.assertIn('hidesLabels: hidesFloatingDockLabels', film)
         self.assertIn('tabBarIconSize: floatingRootTabIconSize', host)
         self.assertIn('tabBarHidesLabels: shouldHideRootTabLabels', host)
 
 class BuildIdentityTests(unittest.TestCase):
-    def test_build_59_is_consistent_without_relaxing_native_evidence(self):
-        # Existing feature contracts remain mandatory; build 59 adds source, pager, and search safety fixes.
+    def test_build_60_is_consistent_without_relaxing_native_evidence(self):
+        # Build 60 contains the reading-style floating dock and Rex-inspired film ticket cards.
         project = src('Yuedu-Reader.xcodeproj/project.pbxproj')
         versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', project))
-        self.assertEqual(versions, {'59'})
+        self.assertEqual(versions, {'60'})
         config = src('xcconfig/Yuedu-reader_version.xcconfig')
         self.assertIn('MARKETING_VERSION = 1.0.3', config)
-        self.assertIn('CURRENT_PROJECT_VERSION = 59', config)
+        self.assertIn('CURRENT_PROJECT_VERSION = 60', config)
         build = json.loads(src('Build/ReadccUnified/BUILD_METADATA.json'))
         self.assertEqual((build['branch'], build['version'], build['build']),
-                         ('fixes/readcc-56', '1.0.3', '59'))
+                         ('fixes/readcc-56', '1.0.3', '60'))
         about = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift')
-        self.assertIn('ReadCC · 59 · iOS 17+', about)
-        self.assertIn('film.about.revision.59', about)
+        self.assertIn('ReadCC · 60 · iOS 17+', about)
+        self.assertIn('film.about.revision.60', about)
         ci = src('scripts/build_trollstore_test.sh')
         self.assertIn('scripts/native_test_evidence.py verify', ci)
-        for name in ('test_readcc_56.py', 'test_film_source_navigation.py', 'idj_home_pager_test.py',
+        for name in ('test_readcc_56.py', 'test_film_source_navigation.py', 'test_media_floating_bar.py',
+                     'test_book_source_file_import.py', 'test_idj_source_search.py', 'idj_home_pager_test.py',
                      'test_film_search_ui.py', 'test_film_metadata_safety.py',
                      'test_local_catalog_presentation.py', 'test_player_ui58.py', 'test_player_ui59.py',
                      'test_config_center56.py', 'test_python56.py'):

@@ -78,10 +78,10 @@ class PlayerChrome59Tests(unittest.TestCase):
             path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/' + name
             self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path]).returncode, 0, path)
 
-    def test_59_build_identity_and_localization_keys(self):
-        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'59'})
-        self.assertIn('CURRENT_PROJECT_VERSION = 59', self.config)
-        self.assertIn('"build": "59"', self.metadata)
+    def test_build_60_player_chrome_contracts(self):
+        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'60'})
+        self.assertIn('CURRENT_PROJECT_VERSION = 60', self.config)
+        self.assertIn('"build": "60"', self.metadata)
         for lang in ('en', 'zh-Hans', 'zh-Hant', 'ja'):
             text = src(f'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/{lang}.lproj/Localizable.strings')
             for key in ('Player Speed', 'Aspect Ratio', 'Video Track', 'Audio Track', 'Skip Intro and Outro'):

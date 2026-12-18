@@ -874,6 +874,54 @@ final class DetailReaderBackSwipeUITests: XCTestCase {
         leaveMangaReader(app)
     }
 
+    @MainActor
+    func testMangaSettingsStayOpenWhileIdleUntilExplicitClose() throws {
+        let app = try openMangaFromExplore()
+        showMangaControls(app, expecting: "Page 1 of 3")
+        let settings = app.buttons["Reading Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), app.debugDescription)
+        settings.tap()
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reading Mode")).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), app.debugDescription)
+        let disappears = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: picker)
+        XCTAssertEqual(XCTWaiter.wait(for: [disappears], timeout: 10), .timedOut,
+                       "Reader Settings must remain presented while idle.")
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(close.exists, app.debugDescription)
+        close.tap()
+        XCTAssertTrue(app.sliders["Reading Progress"].waitForExistence(timeout: 5), app.debugDescription)
+        leaveMangaReader(app)
+    }
+
+    /// Configuration changes must preserve the root-owned settings presentation.
+    @MainActor
+    func testMangaSettingsStayOpenWhenChangingDefaultMode() throws {
+        let app = try openMangaFromExplore()
+        showMangaControls(app, expecting: "Page 1 of 3")
+        let settings = app.buttons["Reading Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), app.debugDescription)
+        settings.tap()
+
+        let defaultPicker = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Manga Default Mode")
+        ).firstMatch
+        XCTAssertTrue(defaultPicker.waitForExistence(timeout: 5), app.debugDescription)
+        defaultPicker.tap()
+        let webtoon = app.buttons["Webtoon"].firstMatch
+        XCTAssertTrue(webtoon.waitForExistence(timeout: 5), app.debugDescription)
+        webtoon.tap()
+
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5),
+                      "Changing the manga default must not dismiss Reader Settings.\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Reading Mode")
+        ).firstMatch.exists, app.debugDescription)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.sliders["Reading Progress"].waitForExistence(timeout: 5),
+                      "The reader must remain open after the setting changes.\n\(app.debugDescription)")
+        leaveMangaReader(app)
+    }
+
     /// Switches the open manga's reading mode in its settings sheet, and puts the
     /// controls away again.
     @MainActor

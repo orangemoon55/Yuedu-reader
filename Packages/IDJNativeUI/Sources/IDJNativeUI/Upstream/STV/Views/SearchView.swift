@@ -181,7 +181,9 @@ struct SearchView: View {
     @AppStorage("stv.search.groupSameTitle") private var groupSameTitle = true
     @State private var pickedGroup: SearchResultGroup? = nil
     @State private var pushedSeries: HGSeries? = nil
-    @StateObject private var pager = Pager()
+    @StateObject private var multiPager = SearchSourcePager()
+    @State private var searchVisible = false
+    @State private var activeSearchKey = ""
     @State private var suggestions: [HGSeries] = []
     @State private var suggestionTask: Task<Void, Never>?
     @State private var hot: [HGSeries] = []
@@ -195,11 +197,26 @@ struct SearchView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var gate = SourceGate.shared
     @ObservedObject private var pluginStore = PluginStore.shared
+    @ObservedObject private var tvboxStore = TVBoxStore.shared
+    @ObservedObject private var cmsStore = CMSStore.shared
+
+    private var allSearchSourceRevision: String {
+        _ = tvboxStore.repos
+        _ = pluginStore.revision
+        _ = cmsStore.revision
+        _ = gate.revision
+        // Include folder lock/membership changes; they may alter the current scope
+        // without changing the global source list.
+        let folders = gate.homeFolders.map {
+            $0.id + ":" + String(gate.isFolderUnlocked($0)) + ":" + $0.sourceKeys.joined(separator: ",")
+        }.joined(separator: "|")
+        return gate.allSearchSources.map(\.rawValue).joined(separator: "|") + folders
+    }
 
     @MainActor
     init(initialQuery: String? = nil, initialSource: DramaSource? = nil, initialFolderID: String? = nil) {
         let gate = SourceGate.shared
-        let candidates = gate.searchSources
+        let candidates = gate.allSearchSources
         let selected = initialSource.flatMap { candidates.contains($0) ? $0 : nil }
         let first = selected ?? candidates.first ?? .hongguo
         _source = State(initialValue: first)
@@ -210,7 +227,7 @@ struct SearchView: View {
         } else if let selected {
             _scopeMode = State(initialValue: .single(selected))
         } else {
-            _scopeMode = State(initialValue: candidates.count > 1 ? .all : .single(first))
+            _scopeMode = State(initialValue: .all)
         }
     }
 
@@ -221,7 +238,7 @@ struct SearchView: View {
     private var activeScopeTitle: String {
         switch scopeMode {
         case .all:
-            return "全站并发"
+            return "全站并发（\(gate.allSearchSources.count) 个源）"
         case .folder(let fid):
             if let f = gate.homeFolders.first(where: { $0.id == fid }) {
                 return "「\(f.name)」组内"
@@ -236,20 +253,20 @@ struct SearchView: View {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard trimmed.hasPrefix("@"), !trimmed.contains(" ") else { return [] }
         let kw = String(trimmed.dropFirst())
-        return gate.searchSources.filter { s in
+        return gate.allSearchSources.filter { s in
             PinyinMatcher.matches(displayName(for: s), rawId: s.rawValue, query: kw)
         }.prefix(6).map { $0 }
     }
 
     private var searchPlaceholder: String {
-        gate.searchSources.isEmpty ? "请先安装片源插件" : "搜索\(activeScopeTitle)（支持 @片源 语法）"
+        gate.allSearchSources.isEmpty ? "请先安装片源插件" : "搜索\(activeScopeTitle)（支持 @片源 语法）"
     }
 
     @State private var requestedFocus = false
 
     var body: some View {
         ScrollView {
-            if gate.searchSources.isEmpty {
+            if gate.allSearchSources.isEmpty {
                 VStack(spacing: 16) {
                     DSEmptyState("暂未安装片源插件", systemImage: "puzzlepiece.extension", message: "请前往「我的 → 插件」安装视频或短剧插件后再进行搜索。")
                     NavigationLink(value: Route.plugins) { PillButtonLabel(title: "前往插件管理") }.buttonStyle(PressScale())
@@ -273,7 +290,7 @@ struct SearchView: View {
         .animation(DS.motion(DS.select, reduce: reduceMotion), value: suggestions.isEmpty)
         .scrollDismissesKeyboard(.immediately)
         .liquidTopBar {
-            let sources = gate.searchSources
+            let sources = gate.allSearchSources
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
                     HStack(spacing: 8) {
@@ -359,7 +376,7 @@ struct SearchView: View {
         }
         .sheet(isPresented: $showSourcePicker) {
             SearchSourcePickerSheet(
-                sources: gate.searchSources,
+                sources: gate.allSearchSources,
                 folders: gate.homeFolders,
                 activeScope: scopeMode,
                 displayName: displayName(for:),
@@ -393,20 +410,26 @@ struct SearchView: View {
         .background(STVTheme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task {
+            searchVisible = true
+            await tvboxStore.ready()
+            guard !Task.isCancelled else { return }
+            if !submitted.isEmpty { run() }
             if !requestedFocus {
                 requestedFocus = true
                 let hasInitialQuery = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                searchFocused = !hasInitialQuery && !gate.searchSources.isEmpty
+                searchFocused = !hasInitialQuery && !gate.allSearchSources.isEmpty
                 if hasInitialQuery { submit() }
             }
             if hot.isEmpty { await loadHot() }
         }
-        .onDisappear {
-            suggestionTask?.cancel()
-        }
+        .onDisappear { searchVisible = false; stopSearches() }
         .compatOnChange(of: query) { value in
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !submitted.isEmpty && trimmed != submitted { submitted = "" }
+            if !submitted.isEmpty && trimmed != submitted {
+                submitted = ""
+                activeSearchKey = ""
+                multiPager.clear()
+            }
             updateSuggestions(value)
         }
         .compatOnChange(of: scopeMode) { _ in
@@ -421,12 +444,10 @@ struct SearchView: View {
                 scopeMode = .single(source)
             }
         }
-        .compatOnChange(of: gate.searchSources) {
-            if let first = gate.searchSources.first, !gate.searchSources.contains(source) { source = first }
-        }
-        .compatOnChange(of: pluginStore.revision) {
-            if let first = gate.searchSources.first, !gate.searchSources.contains(source) { source = first }
-            Task { await loadHot() }
+        .compatOnChange(of: allSearchSourceRevision) { _ in
+            // Preserve a selected single/folder scope even when it becomes empty;
+            // never silently fall back to another source or the first few sites.
+            if !submitted.isEmpty { run() }
         }
         .compatOnChange(of: hot.count) { reshuffle() }
         .compatOnChange(of: discoverSeed) { reshuffle() }
@@ -479,37 +500,57 @@ struct SearchView: View {
         return true
     }
 
+    private var resultItems: [HGSeries] { multiPager.items }
+    private var resultLoading: Bool { multiPager.isLoading }
+    private var resultHasMore: Bool { multiPager.hasMore }
+    private func loadMoreResults() { multiPager.loadMore() }
+
     @ViewBuilder private var results: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let e = pager.error, pager.items.isEmpty { ErrorStateView(error: e) { run() } }
-            else if !pager.isLoading && pager.items.isEmpty {
-                DSEmptyState("无搜索结果", systemImage: "magnifyingglass", message: "没有找到与“\(submitted)”相关的内容")
-            } else if isMultiSourceScope && !pager.items.isEmpty {
-                let groups = SearchResultGrouper.group(pager.items, pinnedSourceRawValues: Set(gate.pinnedSearchSources))
-                HStack(spacing: 8) {
-                    Text(groupSameTitle
-                         ? "已聚合 \(groups.count) 部（共 \(pager.items.count) 条）"
-                         : "平铺显示 · 共 \(pager.items.count) 条")
-                        .dsFont(12.5, .medium, relativeTo: .footnote)
-                        .foregroundStyle(STVTheme.secondary)
-                    Spacer(minLength: 0)
-                    Button {
-                        DS.tick()
-                        withAnimation(DS.select) { groupSameTitle.toggle() }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: groupSameTitle ? "square.stack.3d.up.fill" : "square.grid.2x2")
-                                .font(.system(size: 11, weight: .semibold))
-                            Text(groupSameTitle ? "同名聚合" : "平铺显示")
-                                .font(.system(size: 12, weight: .semibold))
+            Text("已尝试 \(multiPager.attemptedCount)/\(multiPager.totalCount) 个源 · 已完成 \(multiPager.completedCount) · 失败 \(multiPager.failureCount)")
+                .font(.system(size: 11)).foregroundStyle(STVTheme.secondary)
+                .padding(.horizontal, 16)
+                .accessibilityIdentifier("search.sourceCoverage")
+            if !resultLoading && resultItems.isEmpty {
+                DSEmptyState(multiPager.failureCount > 0 ? "部分片源搜索失败" : "无搜索结果",
+                    systemImage: multiPager.failureCount > 0 ? "wifi.exclamationmark" : "magnifyingglass",
+                    message: multiPager.totalCount == 0
+                        ? "当前范围内没有已启用、已解锁且支持搜索的片源。"
+                        : "没有找到与“\(submitted)”相关的内容；\(multiPager.failureCount) 个源失败。")
+                if multiPager.failureCount > 0 { Button("重新搜索") { run(force: true) } }
+            } else if isMultiSourceScope && !resultItems.isEmpty {
+                let groups = SearchResultGrouper.group(resultItems, pinnedSourceRawValues: Set(gate.pinnedSearchSources))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(groupSameTitle
+                             ? "已聚合 \(groups.count) 部（共 \(resultItems.count) 条）"
+                             : "平铺显示 · 共 \(resultItems.count) 条")
+                            .dsFont(12.5, .medium, relativeTo: .footnote)
+                            .foregroundStyle(STVTheme.secondary)
+                        Spacer(minLength: 0)
+                        Button {
+                            DS.tick()
+                            withAnimation(DS.select) { groupSameTitle.toggle() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: groupSameTitle ? "square.stack.3d.up.fill" : "square.grid.2x2")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(groupSameTitle ? "同名聚合" : "平铺显示")
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(groupSameTitle ? STVTheme.accent : STVTheme.secondary)
+                            .padding(.horizontal, 10).frame(height: 28)
+                            .background(groupSameTitle ? STVTheme.accentSoft : STVTheme.glass, in: Capsule())
+                            .overlay(Capsule().strokeBorder(groupSameTitle ? STVTheme.accentLine : STVTheme.cardBorder, lineWidth: 0.8))
                         }
-                        .foregroundStyle(groupSameTitle ? STVTheme.accent : STVTheme.secondary)
-                        .padding(.horizontal, 10).frame(height: 28)
-                        .background(groupSameTitle ? STVTheme.accentSoft : STVTheme.glass, in: Capsule())
-                        .overlay(Capsule().strokeBorder(groupSameTitle ? STVTheme.accentLine : STVTheme.cardBorder, lineWidth: 0.8))
+                        .buttonStyle(PressScale())
+                        .accessibilityIdentifier("search.groupToggle")
                     }
-                    .buttonStyle(PressScale())
-                    .accessibilityIdentifier("search.groupToggle")
+                    if multiPager.failureCount > 0 {
+                        Button("重试失败搜索") { run(force: true) }
+                            .font(.system(size: 11)).foregroundStyle(STVTheme.accentWarm)
+                            .accessibilityIdentifier("search.sourceFailures")
+                    }
                 }
                 .padding(.horizontal, 16)
 
@@ -517,16 +558,20 @@ struct SearchView: View {
                     GroupedSearchGrid(
                         groups: groups,
                         displayName: displayName(for:),
-                        hasMore: pager.hasMore,
-                        loading: pager.isLoading,
+                        hasMore: resultHasMore,
+                        loading: resultLoading,
                         onOpenMulti: { pickedGroup = $0 },
-                        loadMore: { pager.loadMore() }
+                        loadMore: loadMoreResults
                     )
                 } else {
-                    NumberedGrid(items: pager.items, numbered: false, hasMore: pager.hasMore, loading: pager.isLoading) { pager.loadMore() }
+                    NumberedGrid(items: resultItems, numbered: false, hasMore: resultHasMore, loading: resultLoading) { loadMoreResults() }
                 }
             } else {
-                NumberedGrid(items: pager.items, numbered: false, hasMore: pager.hasMore, loading: pager.isLoading) { pager.loadMore() }
+                NumberedGrid(items: resultItems, numbered: false, hasMore: resultHasMore, loading: resultLoading) { loadMoreResults() }
+            }
+            if resultHasMore && !resultLoading {
+                Button("加载更多搜索结果", action: loadMoreResults)
+                    .accessibilityIdentifier("search.loadMore")
             }
         }.padding(.vertical, 8)
     }
@@ -684,14 +729,14 @@ struct SearchView: View {
     private func pick(_ t: String) { query = t; submit() }
     private func submit() {
         var q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !gate.searchSources.isEmpty else { return }
+        guard !q.isEmpty, !gate.allSearchSources.isEmpty else { return }
 
         // Support `@片源名 剧名` inline syntax
         if q.hasPrefix("@"), let spaceIdx = q.firstIndex(of: " ") {
             let token = String(q[q.index(after: q.startIndex)..<spaceIdx])
             let rest = String(q[q.index(after: spaceIdx)...]).trimmingCharacters(in: .whitespacesAndNewlines)
             if !token.isEmpty, !rest.isEmpty,
-               let matched = gate.searchSources.first(where: { PinyinMatcher.matches(displayName(for: $0), rawId: $0.rawValue, query: token) }) {
+               let matched = gate.allSearchSources.first(where: { PinyinMatcher.matches(displayName(for: $0), rawId: $0.rawValue, query: token) }) {
                 source = matched
                 scopeMode = .single(matched)
                 q = rest
@@ -700,85 +745,47 @@ struct SearchView: View {
         }
 
         suggestionTask?.cancel(); suggestions = []
-        LibraryStore.shared.addSearch(q); submitted = q; run()
+        LibraryStore.shared.addSearch(q); submitted = q; run(force: true)
     }
 
-    private func searchOneSource(_ src: DramaSource, keyword: String, page: Int, cursor: String?) async throws -> HGPage {
-        if src.pluginID != nil {
-            return try await JSVideoProvider(source: src).search(keyword, page: page, cursor: cursor)
-        } else if let p = Sites.provider(src) {
-            return try await p.search(keyword, page: page)
+    private func run(force: Bool = false) {
+        let q = submitted
+        guard searchVisible, tvboxStore.loaded, !q.isEmpty else { return }
+        let targets = searchTargets(for: scopeMode)
+        let key = q + "|" + String(describing: scopeMode) + "|" + targets.map(\.rawValue).joined(separator: "|")
+        if !force, activeSearchKey == key {
+            if !multiPager.isLoading && multiPager.hasMore { multiPager.loadMore() }
+            return
         }
-        return HGPage(items: [], hasMore: false)
+        activeSearchKey = key
+        multiPager.reset(sources: targets) { source, page, cursor in
+            try await DramaSourceSearchProvider.fetch(source, keyword: q, page: page, cursor: cursor)
+        }
     }
 
-    private func run() {
-        let q = submitted; guard !q.isEmpty else { return }
-        final class PageBox: @unchecked Sendable { var next = 1 }
-        let pageBox = PageBox()
-
-        switch scopeMode {
-        case .single(let currentSource):
-            pager.reset { prev, seen in
-                let p = seen.isEmpty ? 1 : pageBox.next
-                let res = try await searchOneSource(currentSource, keyword: q, page: p, cursor: seen.isEmpty ? nil : prev.nextCursor)
-                pageBox.next = p + 1
-                return res
-            }
-
-        case .folder(let fid):
-            let folderKeys = Set(gate.homeFolders.first(where: { $0.id == fid })?.sourceKeys ?? [])
-            let targets = gate.searchSources.filter { folderKeys.contains("site:" + $0.rawValue) }
-            let effectiveTargets = targets.isEmpty ? Array(gate.searchSources.prefix(6)) : targets
-            pager.reset { _, seen in
-                let p = seen.isEmpty ? 1 : pageBox.next
-                pageBox.next = p + 1
-                return await searchConcurrent(sources: effectiveTargets, keyword: q, page: p)
-            }
-
+    private func searchTargets(for scope: SearchScopeMode) -> [DramaSource] {
+        let all = gate.allSearchSources
+        switch scope {
         case .all:
             let pinnedSet = Set(gate.pinnedSearchSources)
-            let ordered = gate.searchSources.sorted { a, b in
-                let pa = pinnedSet.contains(a.rawValue), pb = pinnedSet.contains(b.rawValue)
-                if pa != pb { return pa }
-                return false
-            }
-            let targets = Array(ordered.prefix(8))
-            pager.reset { _, seen in
-                let p = seen.isEmpty ? 1 : pageBox.next
-                pageBox.next = p + 1
-                return await searchConcurrent(sources: targets, keyword: q, page: p)
-            }
+            return all.enumerated().sorted { lhs, rhs in
+                let lp = pinnedSet.contains(lhs.element.rawValue)
+                let rp = pinnedSet.contains(rhs.element.rawValue)
+                return lp == rp ? lhs.offset < rhs.offset : lp
+            }.map(\.element)
+        case .folder(let id):
+            let keys = Set(gate.homeFolders.first(where: { $0.id == id && gate.isFolderUnlocked($0) })?.sourceKeys ?? [])
+            return all.filter { keys.contains("site:" + $0.rawValue) }
+        case .single(let source):
+            return all.contains(source) ? [source] : []
         }
     }
 
-    private func searchConcurrent(sources: [DramaSource], keyword: String, page: Int) async -> HGPage {
-        await withTaskGroup(of: (Int, HGPage?).self) { group in
-            for (idx, src) in sources.enumerated() {
-                group.addTask {
-                    let res = try? await self.searchOneSource(src, keyword: keyword, page: page, cursor: nil)
-                    return (idx, res)
-                }
-            }
-            var buckets: [(Int, HGPage)] = []
-            for await (idx, pageRes) in group {
-                if let pageRes, !pageRes.items.isEmpty {
-                    buckets.append((idx, pageRes))
-                }
-            }
-            buckets.sort { $0.0 < $1.0 }
-            var merged: [HGSeries] = []
-            var seen = Set<String>()
-            var anyMore = false
-            for (_, b) in buckets {
-                if b.hasMore { anyMore = true }
-                for item in b.items where seen.insert(item.id).inserted {
-                    merged.append(item)
-                }
-            }
-            return HGPage(items: merged, hasMore: anyMore && !merged.isEmpty)
-        }
+    private func stopSearches() {
+        suggestionTask?.cancel()
+        multiPager.cancel()
     }
+
     private func loadHot() async {
         let candidates = PluginStore.shared.visiblePlugins.filter { $0.enabled && [.video, .shortdrama].contains($0.manifest.type) }
         let chosen = candidates.first(where: { !$0.manifest.adult && ($0.cachedCategories.contains(where: { $0.id.contains("hot_search") || $0.isRank }) || PluginRuntime.supportsCapability($0.id, "peopleRank")) })
@@ -1038,6 +1045,7 @@ private struct SearchSourcePickerSheet: View {
         if let pid = s.pluginID, let p = pluginStore.plugin(pid) {
             return p.manifest.type == .shortdrama ? "短剧" : "长视频"
         }
+        if s.isTVBox { return "TVBox" }
         if s.cmsKey != nil { return "采集站" }
         return "内置"
     }
@@ -1059,7 +1067,7 @@ private struct SearchSourcePickerSheet: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(["全部", "短剧", "长视频", "采集站"], id: \.self) { cat in
+                            ForEach(["全部", "短剧", "长视频", "采集站", "TVBox"], id: \.self) { cat in
                                 let on = categoryFilter == cat
                                 Button {
                                     DS.tick()
@@ -1085,7 +1093,7 @@ private struct SearchSourcePickerSheet: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: "globe")
-                                    Text("全站智能并发搜（前 8 源）")
+                                    Text("全站智能并发搜（全部 \(sources.count) 源）")
                                         .font(.system(size: 13.5, weight: .semibold))
                                     Spacer()
                                     if activeScope == .all {

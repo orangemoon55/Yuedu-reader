@@ -80,6 +80,10 @@ struct FixedPageReaderView: View {
     @Bindable private var globalSettings = GlobalSettings.shared
     @State private var readingStatsTracker: ReadingStatsSessionTracker?
     @State private var showTouchZoneEditor = false
+    @State private var showReaderSettings = false
+    @State private var pendingSettingsTouchZoneEditor = false
+    @State private var pendingSettingsPaywall: PremiumFeature?
+    @State private var readerSettingsPaywallFeature: PremiumFeature?
     @State private var showDownloadOptions = false
     @State private var sourcePickerBook: ReadingBook?
     @State private var sourceSwitchTask: Task<Void, Never>?
@@ -222,6 +226,40 @@ struct FixedPageReaderView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
             if UIAccessibility.isVoiceOverRunning { state.showControls = true }
         }
+        // Controls exist only while state.showControls is true. Keep presentation on
+        // this stable root so hiding/rebuilding that overlay cannot remove the sheet's
+        // owner, including while settings is idle. This ownership fix does not assume
+        // which event hid the controls in the reported recording.
+        .sheet(isPresented: $showReaderSettings, onDismiss: {
+            if pendingSettingsTouchZoneEditor {
+                pendingSettingsTouchZoneEditor = false
+                state.showControls = false
+                showTouchZoneEditor = true
+            }
+            if let feature = pendingSettingsPaywall {
+                pendingSettingsPaywall = nil
+                readerSettingsPaywallFeature = feature
+            }
+        }) {
+            FixedPageReaderSettingsView(
+                state: state,
+                onClose: { showReaderSettings = false },
+                onOpenTouchZoneEditor: {
+                    pendingSettingsTouchZoneEditor = true
+                    showReaderSettings = false
+                },
+                onOpenPaywall: ReaderSettingsPresentationPolicy.requiresFirstLevelImporter
+                    ? { feature in
+                        pendingSettingsPaywall = feature
+                        showReaderSettings = false
+                    }
+                    : nil
+            )
+        }
+        .sheet(item: $readerSettingsPaywallFeature) { feature in
+            PaywallView(highlightedFeature: feature)
+                .environmentObject(SubscriptionStore.shared)
+        }
         .sheet(isPresented: $state.showChapterList) {
             FixedPageChapterListView(state: state, bookID: bookId) { state.showChapterList = false }
         }
@@ -269,6 +307,7 @@ struct FixedPageReaderView: View {
                 state.showControls = false
                 showTouchZoneEditor = true
             },
+            onOpenSettings: { showReaderSettings = true },
             onChangeSource: sourceAction,
             onOfflineCache: cacheAction,
             offlineCacheEnabled: !isSwitchingSource && offlineCacheChapterIndex(for: book) != nil,
@@ -480,15 +519,11 @@ struct FixedPageReaderControlsOverlay: View {
     var isModal = true
     var onClose: () -> Void
     var onOpenTouchZoneEditor: () -> Void
+    var onOpenSettings: () -> Void = {}
     var onChangeSource: (() -> Void)? = nil
     var onOfflineCache: (() -> Void)? = nil
     var offlineCacheEnabled = false
     var onRefresh: (() -> Void)? = nil
-    @State private var showSettings = false
-    @State private var pendingTouchZoneEditor = false
-    /// iOS 17: the paywall a locked setting asked for, presented once settings is gone.
-    @State private var pendingPaywall: PremiumFeature?
-    @State private var paywallFeature: PremiumFeature?
 
     var body: some View {
         GeometryReader { geometry in
@@ -501,7 +536,7 @@ struct FixedPageReaderControlsOverlay: View {
                         onClose: onClose,
                         onContents: { state.onStopAutoScroll?(); state.showChapterList = true },
                         onRefresh: { if let onRefresh { onRefresh() } else { state.onReload?() } },
-                        onSettings: { state.onStopAutoScroll?(); showSettings = true },
+                        onSettings: { state.onStopAutoScroll?(); onOpenSettings() },
                         onOfflineCache: onOfflineCache, onChangeSource: onChangeSource,
                         offlineCacheEnabled: offlineCacheEnabled
                     )
@@ -560,7 +595,7 @@ struct FixedPageReaderControlsOverlay: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             state.onStopAutoScroll?()
-                            showSettings = true
+                            onOpenSettings()
                         } label: {
                             Label(localized("閱讀設定"), systemImage: "slider.horizontal.3")
                                 .labelStyle(.iconOnly)
@@ -576,35 +611,6 @@ struct FixedPageReaderControlsOverlay: View {
                 }
         }
         .navigationTitle(state.chapterTitle)
-        .sheet(isPresented: $showSettings, onDismiss: {
-            if pendingTouchZoneEditor {
-                pendingTouchZoneEditor = false
-                onOpenTouchZoneEditor()
-            }
-            if let feature = pendingPaywall {
-                pendingPaywall = nil
-                paywallFeature = feature
-            }
-        }) {
-            FixedPageReaderSettingsView(
-                state: state,
-                onClose: { showSettings = false },
-                onOpenTouchZoneEditor: {
-                    pendingTouchZoneEditor = true
-                    showSettings = false
-                },
-                onOpenPaywall: ReaderSettingsPresentationPolicy.requiresFirstLevelImporter
-                    ? { feature in
-                        pendingPaywall = feature
-                        showSettings = false
-                    }
-                    : nil
-            )
-        }
-        .sheet(item: $paywallFeature) { feature in
-            PaywallView(highlightedFeature: feature)
-                .environmentObject(SubscriptionStore.shared)
-        }
     }
 
     private var isRTL: Bool {

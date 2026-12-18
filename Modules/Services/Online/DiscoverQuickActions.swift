@@ -26,6 +26,17 @@ struct DiscoverQuickAction: Identifiable {
 
     var id: String { kind.rawValue + "\u{1F}" + title }
 
+    /// Source authors commonly expose login from their explore page as
+    /// `java.open('login', 'http', null)`. Route that semantic action to the app's
+    /// existing BookSourceLoginSheet instead of sending it to the generic browser path.
+    var opensSourceLogin: Bool {
+        guard let script else { return false }
+        return script.range(
+            of: #"^\s*java\.open\s*\(\s*(['"])login\1\s*(?:,\s*(['"])http\2\s*(?:,\s*null\s*)?)?\)\s*;?\s*$"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil
+    }
+
     init?(_ raw: ModernParserBridge.DiscoverItem) {
         guard let kind = raw.type.flatMap(Kind.init(rawValue:)) else { return nil }
         let title = (raw.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

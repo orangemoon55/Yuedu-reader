@@ -11,21 +11,31 @@ final class Pager: ObservableObject {
     @Published private(set) var page = HGPage(items: [], hasMore: true, nextOffset: 0)
     private var fetch: ((HGPage, [HGSeries]) async throws -> HGPage)?
     private var token = UUID()
+    private var worker: Task<Void, Never>?
 
     func reset(_ f: @escaping (HGPage, [HGSeries]) async throws -> HGPage) {
+        worker?.cancel()
+        token = UUID()
         fetch = f; items = []; hasMore = true; error = nil; isLoading = false
-        page = HGPage(items: [], hasMore: true, nextOffset: 0); token = UUID()
+        page = HGPage(items: [], hasMore: true, nextOffset: 0)
         loadMore()
+    }
+
+    func cancel() {
+        token = UUID()
+        worker?.cancel()
+        worker = nil
+        isLoading = false
     }
 
     func loadMore() {
         guard let fetch, hasMore, !isLoading else { return }
         isLoading = true
         let t = token, prev = page, seen = items
-        Task {
+        worker = Task {
             do {
                 let p = try await fetch(prev, seen)
-                guard t == token else { return }
+                guard !Task.isCancelled, t == token else { return }
                 var ids = Set(items.map(\.id))
                 let fresh = p.items.filter { ids.insert($0.id).inserted }
                 let room = max(0, maximumItems - items.count)
@@ -34,10 +44,10 @@ final class Pager: ObservableObject {
                 hasMore = p.hasMore && !p.items.isEmpty && items.count < maximumItems
                 error = nil
             } catch {
-                guard t == token else { return }
+                guard !Task.isCancelled, t == token else { return }
                 self.error = error
             }
-            if t == token { isLoading = false }
+            if t == token { isLoading = false; worker = nil }
         }
     }
 }

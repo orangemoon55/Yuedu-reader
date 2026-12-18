@@ -124,8 +124,29 @@ final class SourceGate: ObservableObject {
         guard s.source == .telegram else { return isVisible(s.source) }
         return false // Telegram role is not linked into native short drama.
     }
-    /// Sources offered in the search tab strip (installed video/shortdrama plugins + CMS sites).
+    /// Sources offered in the source strip (enabled video/short-drama plugins + CMS).
     var searchSources: [DramaSource] { visibleSites }
+
+    /// Search every enabled plugin/CMS source and each eligible TVBox VOD site
+    /// across every imported repository. Live lists and blocked/non-searchable sites
+    /// never enter the catalog search.
+    var allSearchSources: [DramaSource] {
+        var result = searchSources.filter { source in
+            guard let id = source.pluginID else { return true }
+            // Search is optional for video/short-drama plugins. Include discovered
+            // exports too, even when the manifest did not declare the capability.
+            return PluginRuntime.supportsCapability(id, "search")
+        }
+        let tvbox = TVBoxStore.shared
+        for repo in tvbox.repos {
+            for ref in tvbox.visibleSites(repo, adult: unlocked)
+            where ref.site.searchable && repo.block(ref.site.kind) == nil {
+                let source = DramaSource.tvbox(ref.uid)
+                if !result.contains(source) { result.append(source) }
+            }
+        }
+        return result
+    }
 
     var showAdultChannels: Bool { unlocked && adultChannels }
     var showAdultManga: Bool { unlocked && adultManga }

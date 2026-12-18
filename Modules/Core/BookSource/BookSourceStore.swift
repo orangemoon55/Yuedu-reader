@@ -759,15 +759,59 @@ class BookSourceStore: @MainActor ObservableObject {
     /// (Crashlytics 4a7e76ac: a 2.4 GB file).
     nonisolated static let maxImportBytes = 512 * 1024 * 1024
 
-    /// An import file's bytes, refusing a file over `maxImportBytes` before reading any of
-    /// it. Foundation reads File Provider and iCloud Drive files in full even when asked
-    /// to map them, so the size has to be checked first.
+    /// External documents need read access only. Never map, rewrite, rename or set
+    /// attributes on the provider's original (e.g. a read-only Downloads handoff).
+    /// Materialize owned bytes before leaving coordination/security scope. Check both
+    /// metadata and actual bytes: providers may report no size, or a stale size.
     nonisolated static func importData(contentsOf url: URL) throws -> Data {
-        // A file system that reports no size is read; `parseForImport` checks the bytes.
-        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > maxImportBytes {
-            throw ImportError.tooLarge(size)
+        try withImportFileRead(at: url) { coordinatedURL in
+            if let size = try coordinatedURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               size > maxImportBytes {
+                throw ImportError.tooLarge(size)
+            }
+            let handle = try FileHandle(forReadingFrom: coordinatedURL)
+            defer { try? handle.close() }
+            var data = Data()
+            while let chunk = try handle.read(upToCount: min(1024 * 1024, maxImportBytes - data.count + 1)),
+                  !chunk.isEmpty {
+                guard chunk.count <= maxImportBytes - data.count else {
+                    throw ImportError.tooLarge(data.count + chunk.count)
+                }
+                data.append(chunk)
+            }
+            return data
         }
-        return try Data(contentsOf: url, options: .mappedIfSafe)
+    }
+
+    /// The picker calls this from its main-actor flow; provider downloads must not block UI.
+    @concurrent
+    nonisolated static func readImportData(contentsOf url: URL) async throws -> Data {
+        try importData(contentsOf: url)
+    }
+
+    /// Content sniffing must use the same read-only provider access as the full read.
+    nonisolated static func importSample(contentsOf url: URL) throws -> Data {
+        try withImportFileRead(at: url) { coordinatedURL in
+            let handle = try FileHandle(forReadingFrom: coordinatedURL)
+            defer { try? handle.close() }
+            return try handle.read(upToCount: 4096) ?? Data()
+        }
+    }
+
+    private nonisolated static func withImportFileRead<Value>(
+        at url: URL, _ read: (URL) throws -> Value
+    ) throws -> Value {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var coordinationError: NSError?
+        var result: Result<Value, Error>?
+        coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { coordinatedURL in
+            result = Result { try read(coordinatedURL) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw ImportError.invalidData }
+        return try result.get()
     }
 
     /// Parses without writing anything, so the import confirmation list can show what a file
@@ -820,21 +864,26 @@ class BookSourceStore: @MainActor ObservableObject {
     /// Single parse path shared by 本地導入 / 粘貼源 / deep links — importers should
     /// never re-implement their own decoder.
     nonisolated static func parseSources(_ json: String) -> [BookSource]? {
-        guard let data = json.data(using: .utf8) else { return nil }
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        let values: [Any]
+        if let wrapper = object as? [String: Any],
+           let entries = wrapper["bookSources"] as? [Any] {
+            values = entries
+        } else if let entries = object as? [Any] {
+            values = entries
+        } else if object is [String: Any] {
+            // A single Legado source is also a valid import document.
+            values = [object]
+        } else {
+            return nil
+        }
         let decoder = JSONDecoder()
-        if let arr = try? decoder.decode([BookSource].self, from: data) {
-            return arr
+        let decoded = values.compactMap { value -> BookSource? in
+            guard let entryData = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+            return try? decoder.decode(BookSource.self, from: entryData)
         }
-        if let single = try? decoder.decode(BookSource.self, from: data) {
-            return [single]
-        }
-        if let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let raw = dict["bookSources"],
-           let subData = try? JSONSerialization.data(withJSONObject: raw),
-           let arr = try? decoder.decode([BookSource].self, from: subData) {
-            return arr
-        }
-        return nil
+        return decoded.isEmpty ? nil : decoded
     }
 
     // MARK: Private: Merge Book Sources

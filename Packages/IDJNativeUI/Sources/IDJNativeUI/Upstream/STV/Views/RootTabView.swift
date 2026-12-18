@@ -1,4 +1,5 @@
 import SwiftUI
+import ReadccMediaChrome
 
 private struct DramaCategoryMenuKey: EnvironmentKey { static let defaultValue: AnyView? = nil }
 extension EnvironmentValues {
@@ -23,10 +24,13 @@ struct RootTabView: View {
         let symbol: String
     }
     @ObservedObject private var gate = SourceGate.shared
+    @Environment(\.dramaCategoryMenu) private var categoryMenu
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var keyboardVisible = false
     @State private var tab: Int
     @State private var mountedTabs: Set<Int>
     @State private var paths = Array(repeating: NavigationPath(), count: 7)
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     init(isLibrary: Bool = false) {
         let initial = isLibrary ? 4 : 0
         _tab = State(initialValue: initial)
@@ -51,11 +55,6 @@ struct RootTabView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(STVTheme.bg.ignoresSafeArea())
                 .tint(STVTheme.accent)
-                .overlay(alignment: .bottom) {
-                    if showNav && !metrics.useRail {
-                        GlassTabBar(selection: $tab, items: items) { i in paths[i] = NavigationPath() }
-                    }
-                }
                 if showNav && metrics.useRail {
                     GlassNavigationRail(selection: $tab, items: items) { i in paths[i] = NavigationPath() }
                 }
@@ -66,11 +65,47 @@ struct RootTabView: View {
         .compatOnChange(of: gate.showTVBoxTab) { show in if !show && tab == 6 { tab = 0 } }
         .onAppear { Router.handler = { route in paths[tab].append(route) } }
         .onDisappear { Router.handler = nil }
+        .background {
+            MediaFloatingKeyboardObserver(isVisible: $keyboardVisible)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
     }
+    private var hidesFloatingTabLabels: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
+    }
+    private var floatingTabItems: [MediaFloatingTabBarItem] {
+        items.map { item in
+            MediaFloatingTabBarItem(id: String(item.id), title: item.title, symbol: item.symbol,
+                                    contextMenu: categoryMenu)
+        }
+    }
+
+    private var floatingTabBar: some View {
+        MediaFloatingTabBar(
+            items: floatingTabItems,
+            selection: Binding(
+                get: { String(tab) },
+                set: { value in
+                    guard let next = Int(value), items.contains(where: { $0.id == next }) else { return }
+                    tab = next
+                }
+            ),
+            hidesLabels: hidesFloatingTabLabels,
+            tint: STVTheme.accent,
+            onReselect: { value in
+                guard let selected = Int(value), paths.indices.contains(selected) else { return }
+                paths[selected] = NavigationPath()
+            }
+        )
+        .padding(.top, 4)
+    }
+
     @ViewBuilder private func tabSlot<V: View>(_ idx: Int, metrics: LayoutMetrics, @ViewBuilder content: () -> V) -> some View {
         if mountedTabs.contains(idx) || tab == idx {
-            Stack(path: $paths[idx], reserveBottomBar: !metrics.useRail,
-                  leadingRail: metrics.useRail ? metrics.railWidth : 0, content: content)
+            Stack(path: $paths[idx], leadingRail: metrics.useRail ? metrics.railWidth : 0,
+                  showsFloatingBar: paths[idx].isEmpty && !metrics.useRail && !keyboardVisible,
+                  floatingBar: { floatingTabBar }, content: content)
                 .environment(\.rootTabActive, tab == idx)
                 .opacity(tab == idx ? 1 : 0)
                 .zIndex(tab == idx ? 1 : 0)
@@ -80,11 +115,12 @@ struct RootTabView: View {
     }
 }
 
-private struct Stack<V: View>: View {
+private struct Stack<V: View, Bar: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Binding var path: NavigationPath
-    var reserveBottomBar: Bool = true
     var leadingRail: CGFloat = 0
+    var showsFloatingBar: Bool
+    @ViewBuilder var floatingBar: () -> Bar
     @ViewBuilder var content: V
     @Namespace private var ns
     var body: some View {
@@ -94,9 +130,10 @@ private struct Stack<V: View>: View {
                 .padding(.leading, leadingRail)
                 .toolbar(.hidden, for: .tabBar)
                 .toolbarColorScheme(colorScheme, for: .navigationBar)
-                .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: reserveBottomBar ? GlassTabBar.clearance : 0) }
                 .routes()
-        }.environment(\.zoomNS, ns)
+        }
+        .environment(\.zoomNS, ns)
+        .mediaFloatingTabBar(isPresented: showsFloatingBar) { floatingBar() }
     }
 }
 

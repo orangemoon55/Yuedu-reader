@@ -5,6 +5,10 @@ import YingxiaFilmCore
 
 #if os(iOS)
 import UIKit
+private struct LocalFloatingDockHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
 private struct LocalDockKey: EnvironmentKey { static let defaultValue = false }
 private struct LocalDockInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
 private struct LocalDockTopKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
@@ -69,6 +73,7 @@ struct LocalAppNavigation: View {
     @State private var pickedSites: [AppSection: Site] = [:]
     @State private var metadataRevision = TMDBServiceSettings.identity
     @State private var keyboardVisible = false
+    @State private var measuredDockHeight: CGFloat = 0
     @State private var dockHiddenByScroll = false
     @State private var activeScrollObservers: Set<UUID> = []
     @State private var htmlDockHidden = false
@@ -76,11 +81,11 @@ struct LocalAppNavigation: View {
     @State private var preparedHomeSource = false
     @State private var homeRevision = 0
     @State private var homeResetID: UUID?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(LocalHTMLHomeStore.key) private var htmlHomeData = Data()
     let page: (AppSection) -> AnyView
     @Environment(\.filmCategoryMenu) private var categoryMenu
-    private let entries: [AppSection] = [.home, .history, .favorites, .settings]
     private var current: AppSection {
         switch store.section {
         case .discover, .live: .home
@@ -152,13 +157,23 @@ struct LocalAppNavigation: View {
                                     if store.music.showsStrip(videoPlaying: store.playing != nil) {
                                         MusicMiniPlayer().frame(height: LocalDockLayout.musicHeight)
                                             .localGlassSurface(cornerRadius: 28)
+                                            .padding(.horizontal, LocalDockLayout.horizontalPadding)
                                     }
-                                    dock(availableWidth: viewport.size.width - 2 * LocalDockLayout.horizontalPadding)
+                                    MediaFloatingTabBar(
+                                        items: floatingDockItems,
+                                        selection: floatingDockSelection,
+                                        hidesLabels: hidesFloatingDockLabels,
+                                        tint: Brand.accent,
+                                        onReselect: reselectDockItem
+                                    )
+                                    .padding(.top, 4)
                                 }
-                                .padding(.horizontal, LocalDockLayout.horizontalPadding)
-                                .padding(.top, LocalDockLayout.topPadding).padding(.bottom, LocalDockLayout.bottomPadding)
-                                .localDockHitRegions(frames: LocalDockLayout.touchFrames(containerWidth: viewport.size.width,
-                                    showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil)))
+                                .frame(maxWidth: .infinity)
+                                .background {
+                                    GeometryReader { geometry in
+                                        Color.clear.preference(key: LocalFloatingDockHeightKey.self, value: geometry.size.height)
+                                    }
+                                }
                                 .disabled(sourcePicker.blocksInput)
                                 .allowsHitTesting(!sourcePicker.blocksInput)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -181,9 +196,15 @@ struct LocalAppNavigation: View {
                 visited.insert(current)
                 revealDock()
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
-            // Keep the dock out of the keyboard's shrinking safe area until dismissal finishes.
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in keyboardVisible = false }
+            .onPreferenceChange(LocalFloatingDockHeightKey.self) { height in
+                guard height.isFinite, height > 0, abs(height - measuredDockHeight) > 0.5 else { return }
+                measuredDockHeight = height
+            }
+            .background {
+                MediaFloatingKeyboardObserver(isVisible: $keyboardVisible)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
                 metadataRevision = TMDBServiceSettings.identity
             }
@@ -335,7 +356,8 @@ struct LocalAppNavigation: View {
     }
 
     private var dockInset: CGFloat {
-        LocalDockLayout.inset(showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil))
+        measuredDockHeight > 0 ? measuredDockHeight
+            : LocalDockLayout.inset(showsMusic: store.music.showsStrip(videoPlaying: store.playing != nil))
     }
 
     private func scrolled(id: UUID, active: Bool) {
@@ -350,84 +372,48 @@ struct LocalAppNavigation: View {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { dockHiddenByScroll = false }
     }
 
-    private func dock(availableWidth: CGFloat) -> some View {
-        let metrics = LocalDockLayout.metrics(availableWidth: availableWidth)
-        return HStack(spacing: metrics.groupSpacing) {
-            HStack(spacing: metrics.buttonSpacing) {
-                ForEach(entries) { entry in WithPerceptionTracking { dockButton(entry, width: metrics.buttonWidth) } }
-            }
-                .padding(LocalDockLayout.groupPadding).readccMediaGlass(cornerRadius: 29)
-            HStack(spacing: metrics.buttonSpacing) {
-                searchButton(width: metrics.buttonWidth)
-                pushButton(width: metrics.buttonWidth)
-            }
-            .padding(LocalDockLayout.groupPadding).readccMediaGlass(cornerRadius: 29)
-        }
-        .frame(maxWidth: .infinity).frame(height: LocalDockLayout.dockHeight)
+    private var hidesFloatingDockLabels: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
     }
 
-    private func dockButton(_ entry: AppSection, width: CGFloat) -> some View {
-        let selected = current == entry || entry == .home && (current == .sites || current == .python)
-        let color = dockColor(entry)
-        return Button {
-            restoredDestination = true
-            if entry == .home { selectHome() }
-            else { selectSection(entry) }
-        } label: {
-            Image(systemName: entry == .home ? "house.fill" : entry == .settings ? "gearshape.fill" : entry.icon)
-                .font(.system(size: 27, weight: .semibold))
-            .frame(width: width, height: LocalDockLayout.controlHeight)
-            .foregroundStyle(selected ? color : .primary)
-            .background(selected ? color.opacity(0.16) : .clear, in: Capsule())
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(entry.title)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .contextMenu { if let categoryMenu { categoryMenu } }
-            .accessibilityIdentifier("local.dock." + (entry == .home ? "home" : entry == .history ? "history" : entry == .favorites ? "favorites" : "settings"))
+    private var floatingDockSelection: Binding<String> {
+        Binding(get: {
+            switch current {
+            case .home, .sites, .python: "home"
+            case .favorites: "favorites"
+            case .settings, .more, .history, .push: "settings"
+            case .search: "search"
+            default: ""
+            }
+        }, set: { selectDockItem($0) })
     }
 
-    private func dockColor(_ entry: AppSection) -> Color {
-        switch entry {
-        case .home: Color(light: Color(red: 0.04, green: 0.42, blue: 0.82), dark: Brand.cyan)
-        case .history: Color(light: Color(red: 0.68, green: 0.36, blue: 0.02), dark: Brand.amber)
-        case .music: Color(light: Color(red: 0.78, green: 0.18, blue: 0.34), dark: Brand.rose)
-        case .settings: Color(light: Color(red: 0.36, green: 0.29, blue: 0.80), dark: Brand.indigo)
-        default: Color(light: Color(red: 0.04, green: 0.46, blue: 0.44), dark: Brand.teal)
+    private var floatingDockItems: [MediaFloatingTabBarItem] {
+        let menu = categoryMenu.map { AnyView($0) }
+        return [
+            .init(id: "home", title: AppSection.home.title, symbol: "house.fill", contextMenu: menu,
+                  accessibilityIdentifier: "local.dock.home"),
+            .init(id: "favorites", title: AppSection.favorites.title, symbol: AppSection.favorites.icon, contextMenu: menu,
+                  accessibilityIdentifier: "local.dock.favorites"),
+            .init(id: "settings", title: AppSection.settings.title, symbol: "gearshape.fill", contextMenu: menu,
+                  accessibilityIdentifier: "local.dock.settings"),
+            .init(id: "search", title: "搜索", symbol: "magnifyingglass", detached: true, contextMenu: menu,
+                  accessibilityIdentifier: "local.search")
+        ]
+    }
+
+    private func selectDockItem(_ id: String) {
+        switch id {
+        case "home": selectHome()
+        case "favorites": selectSection(.favorites)
+        case "settings": selectSection(.settings)
+        case "search": selectSection(.search)
+        default: break
         }
     }
 
-    private func searchButton(width: CGFloat) -> some View {
-        let selected = current == .search
-        let color = dockColor(.search)
-        return Button {
-            selectSection(.search)
-        } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 27, weight: .semibold))
-                .frame(width: width, height: LocalDockLayout.controlHeight)
-                .foregroundStyle(selected ? color : .primary)
-                .background(selected ? color.opacity(0.16) : .clear, in: Capsule())
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("搜索").accessibilityIdentifier("local.search")
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .contextMenu { if let categoryMenu { categoryMenu } }
-    }
-
-    private func pushButton(width: CGFloat) -> some View {
-        let selected = current == .push
-        let color = dockColor(.push)
-        return Button {
-            selectSection(.push)
-        } label: {
-            Image(systemName: selected ? "paperplane.fill" : "paperplane")
-                .font(.system(size: 27, weight: .semibold))
-                .frame(width: width, height: LocalDockLayout.controlHeight)
-                .foregroundStyle(selected ? color : .primary)
-                .background(selected ? color.opacity(0.16) : .clear, in: Capsule())
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("推送").accessibilityIdentifier("local.push")
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .contextMenu { if let categoryMenu { categoryMenu } }
+    private func reselectDockItem(_ id: String) {
+        if id == "home" { selectHome() }
     }
 
     private func selectSection(_ section: AppSection) {

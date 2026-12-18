@@ -806,9 +806,7 @@ enum SharedImportPayloadClassifier {
     }
 
     private static func readSample(from url: URL) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        return try handle.read(upToCount: 4096) ?? Data()
+        try BookSourceStore.importSample(contentsOf: url)
     }
 
     private static func looksLikeJSON(_ data: Data) -> Bool {
