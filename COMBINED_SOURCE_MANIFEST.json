@@ -16907,11 +16907,11 @@
       "sha256": "7792abc5b51aed38f7fde5b73ebacee09db4b41f6c92e876e855b8c7c2445471"
     },
     "scripts/test_readcc_55.py": {
-      "bytes": 11515,
+      "bytes": 11549,
       "category": "test",
       "mode": 420,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
-      "sha256": "aad078e242b0b43d3a7919ddcfcfe1e8792283916fe61bbf02159ddfddc55945"
+      "sha256": "600f5be97bc7aa12d76b4d980b8f243ab7d709bdeb5b161a1286c66069fbaf90"
     },
     "scripts/test_readcc_56.py": {
       "bytes": 7907,

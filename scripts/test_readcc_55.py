@@ -29,7 +29,7 @@ class Presentation(unittest.TestCase):
         panel = (DRAMA / 'HomeView.swift').read_text().split('private struct ChannelPanelScrollView')[1].split('private var onboardingSheet')[0]
         self.assertEqual(panel.count('home.channelPanel.search'), 1)
         self.assertLess(panel.index('home.channelPanel.search'), panel.index('ScrollView { content($query) }'))
-        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.dsSheetChrome([.large])']:
+        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.dsSheetChrome(detents: Set<PresentationDetent>([.large]))']:
             self.assertIn(token, panel)
         self.assertNotIn('DSTextField("搜索频道、片源或分组…", text: $query', panel)
         self.assertNotIn('query: $channelQuery', panel)
