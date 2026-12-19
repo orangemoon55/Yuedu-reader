@@ -1401,7 +1401,8 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.channelPanel")
-        .dsSheetChrome(Set<PresentationDetent>([.large]))
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     private var onboardingSheet: some View {
@@ -1510,7 +1511,8 @@ struct HomeView: View {
                 .padding(.horizontal, 20).padding(.bottom, 28)
             }
         }
-        .dsSheetChrome(Set<PresentationDetent>([.large]))
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     private func homeFeatureChip(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
