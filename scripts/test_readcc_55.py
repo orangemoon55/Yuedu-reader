@@ -29,11 +29,26 @@ class Presentation(unittest.TestCase):
         panel = (DRAMA / 'HomeView.swift').read_text().split('private struct ChannelPanelScrollView')[1].split('private var onboardingSheet')[0]
         self.assertEqual(panel.count('home.channelPanel.search'), 1)
         self.assertLess(panel.index('home.channelPanel.search'), panel.index('ScrollView { content($query) }'))
-        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.presentationDetents([.large])']:
+        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.dsSheetChrome([.large])']:
             self.assertIn(token, panel)
         self.assertNotIn('DSTextField("搜索频道、片源或分组…", text: $query', panel)
         self.assertNotIn('query: $channelQuery', panel)
         self.assertNotIn('@State private var channelQuery', (DRAMA / 'HomeView.swift').read_text())
+
+    def test_channel_filtering_is_outside_result_builder(self):
+        home = (DRAMA / 'HomeView.swift').read_text()
+        panel = home.split('private var channelPanel: some View {', 1)[1].split('private func channelPanelContent(', 1)[0]
+        builder = panel.split('ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', 1)[1].split('.onAppear {', 1)[0]
+        self.assertIn('channelPanelContent(query: query, allItems: allItems, visibleItems: visibleItems)', builder)
+        self.assertNotIn('func matches(', builder)
+        helper = home.split('private func channelPanelContent(', 1)[1].split('private var onboardingSheet:', 1)[0]
+        self.assertIn('query: Binding<String>', helper)
+        self.assertIn('func matches(_ item: HomeSource) -> Bool', helper)
+        self.assertIn('return LazyVStack(alignment: .leading, spacing: 14)', helper)
+        self.assertLess(helper.index('func matches('), helper.index('return LazyVStack('))
+        self.assertNotIn('@ViewBuilder', home.split('private func channelPanelContent(', 1)[0].split('    }')[-1])
+        self.assertIn('query.wrappedValue = ""', helper)
+        self.assertIn('.dsSheetChrome([.large])', panel)
 
     def test_initial_section_before_mount_and_cancel_during_restore(self):
         presenter = (FILM / 'YingxiaFilmUI/YingxiaFilmDestination.swift').read_text()
