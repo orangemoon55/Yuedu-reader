@@ -17313,11 +17313,11 @@
       "sha256": "28519c0a08547497fa313e0c4d42c9d0b867d0fbcfc129fd5a91341409bfd0fd"
     },
     "scripts/test_player_ui58.py": {
-      "bytes": 4601,
+      "bytes": 4664,
       "category": "test",
       "mode": 420,
       "reason": "Retain the build-58 landscape badge/spacing regression as a compatibility contract for later builds.",
-      "sha256": "42fb1ec2a674b9ebd9d5b4fa228addf8763f5ded891b4f21bc10ad11e3c3617f"
+      "sha256": "1c610967d996f2013abb40fee267a15a742b69c20acc721dd6b11d6e17471333"
     },
     "scripts/test_player_ui59.py": {
       "bytes": 7032,

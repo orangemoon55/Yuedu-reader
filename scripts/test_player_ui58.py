@@ -55,7 +55,8 @@ class PlayerChrome58Tests(unittest.TestCase):
         controls = self.player.split('private var controls: some View {', 1)[1].split('// MARK: Top row', 1)[0]
         self.assertIn('landscapeEdgeInset', controls)
         self.assertIn('landscapeVerticalInset', controls)
-        self.assertIn('landscapeRowSpacing', controls)
+        self.assertIn('landscapeTimelineSpacing', controls)
+        self.assertNotIn('landscapeRowSpacing', controls)
         tools = self.player.split('private var landscapeQuickTools: some View {', 1)[1].split('private var landscapeMoreMenu', 1)[0]
         self.assertLessEqual(tools.count('landscapePanelButton('), 5)
         menu = self.player.split('private var landscapeMoreMenu: some View {', 1)[1].split('private var landscapeTitle:', 1)[0]
