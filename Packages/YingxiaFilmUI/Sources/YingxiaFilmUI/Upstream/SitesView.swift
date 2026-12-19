@@ -3364,7 +3364,7 @@ struct VideoDetailView: View {
 
     private var mobileDetailTools: some View {
         HStack(spacing: 4) {
-            Text(tmdb.details.map { $0.mediaType == .movie ? "电影" : "剧集" } ?? mobileSourceMetadata.type)
+            Text(tmdb.details.map { $0.mediaType == .movie ? "电影" : "剧集" } ?? mobileSourceMetadata.type ?? "")
                 .font(.system(size: 11, weight: .medium)).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityValue(mobileTMDBStatus)

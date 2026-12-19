@@ -15073,11 +15073,11 @@
       "sha256": "599b71378ef1bb03a729d55e177a4fcbda981e6e2d4f64286de2bf959c6378fb"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift": {
-      "bytes": 205867,
+      "bytes": 205873,
       "category": "film",
       "mode": 420,
       "reason": "Cache bounded detail presentation off-main, safely load/retry and autoplay the selected source line, and avoid force-unwrapping the selected playback flag.",
-      "sha256": "21745d7f7cb2d85f3848589c29a8ecc4cf01eddf8c1af9ee95528ad13027769b"
+      "sha256": "7c35a98ce2f20723f72a56665db43d613c82bcda4ae4fa1bcb654150dd48fa1b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift": {
       "bytes": 90914,
@@ -16844,8 +16844,8 @@
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
     },
     "scripts/test_film_search_ui.py": {
-      "sha256": "bb156534f9128db187be5346e8e453bc25ffede3f36677486ec6e282bcbb60ca",
-      "bytes": 10696,
+      "sha256": "32aaf63543f29b5e56ca7a932addd8a155d90adbdeabe2ce1b3a80707f835e0e",
+      "bytes": 11300,
       "mode": 420,
       "category": "test",
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."

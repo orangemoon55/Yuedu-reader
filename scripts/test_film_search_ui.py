@@ -126,6 +126,14 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertIn("publicationRevision == other.publicationRevision", PRESENTATION)
         self.assertIn("publicationRevision: model.publicationRevision", VIEW)
 
+    def test_detail_type_label_handles_missing_source_metadata(self):
+        detail = (UI / "SitesView.swift").read_text()
+        tools = between(detail, "private var mobileDetailTools: some View", "private var mobileTMDBStatus:")
+        self.assertIn('Text(tmdb.details.map { $0.mediaType == .movie ? "电影" : "剧集" } ?? mobileSourceMetadata.type ?? "")', tools)
+        self.assertNotIn('mobileSourceMetadata.type!', tools)
+        # Missing category is unknown, not an invented movie/series classification.
+        self.assertNotRegex(tools, r'mobileSourceMetadata\.type\s*\?\?\s*"[^"\s]+"')
+
     def test_detail_loading_caches_bounded_text_and_retries_auto_play(self):
         detail = (UI / "SitesView.swift").read_text()
         self.assertIn("Task.detached(priority: .utility) { LocalCatalogDetailPresentation(video: value) }", detail)
