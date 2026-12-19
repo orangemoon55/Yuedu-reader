@@ -83,7 +83,7 @@
       "category": "build",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "272cfa795293819600327abc1fdc5d8c3e5fb4ca325a498dd7d0f3567a5a6d92"
+      "sha256": "853029d1d209ba1ab8536af7ce874ab1784d207b23afd9c8f0a8485d3b341439"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -478,11 +478,11 @@
       "sha256": "7353ff4699de392b6dec97a182c0078d9fef97b947e1b4c7a60b0d14d6167f34"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseAPI.swift": {
-      "bytes": 66214,
+      "bytes": 66204,
       "category": "integration",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "9cae2976e6216980361dac3cadc57688565e79097b0d032934980e9a3602aa09"
+      "sha256": "d4ac916969f4be7cdbbc48f3b7e3f7dea52c108fd637effedc61388430f7be01"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/PlatformMusicAPI.swift": {
       "bytes": 91321,
@@ -16613,11 +16613,11 @@
       "sha256": "5d4f993d0165e8c1adcad2a8bd7a191a7b9f2e83b863e5f67ef1684340171fdb"
     },
     "scripts/build_trollstore_test.sh": {
-      "bytes": 5429,
+      "bytes": 5498,
       "category": "build",
       "mode": 420,
       "reason": "Run the full new local film/source/pager safety suites and both player-layout regressions before native Xcode packaging.",
-      "sha256": "2ff2669f7dfd0bc0e2a6fe5a623d8fb4928efda5ae91cd6d2c84497aced476ad"
+      "sha256": "74544657b2c970647d99a9d21bce6d494f655f3dd97ca12c872af0ec3be1ca38"
     },
     "scripts/embed-python-runtime.sh": {
       "bytes": 494,
@@ -16823,11 +16823,11 @@
       "sha256": "cc80f228cf5c8e329c9e1fcead959045ed1090ef53167df46c49aabb138e3aac"
     },
     "scripts/test_coda_device_media_offline.py": {
-      "bytes": 15321,
+      "bytes": 15625,
       "category": "test",
       "mode": 420,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
-      "sha256": "8fd5e9d0b0a8df1d7754847546034c47711a505df6e07f88c1a6386922a1c5bc"
+      "sha256": "4a2df476677ecb346c63c8a5cdad8300cf20215ee186c05e7350951259e3b026"
     },
     "scripts/test_config_center56.py": {
       "bytes": 2277,
@@ -16914,11 +16914,11 @@
       "sha256": "2fe705860a2b94d89c2cbb250a6060121b55bae26de248ed3751d3709ade93d1"
     },
     "scripts/test_readcc_56.py": {
-      "bytes": 7907,
+      "bytes": 8031,
       "category": "test",
       "mode": 420,
       "reason": "Retain earlier feature contracts and assert build-59 identity plus mandatory source regression commands.",
-      "sha256": "bf04dc90ab54f663c6ee8cc5740d31d2714ed9ec3054838c86e78d2dccac949e"
+      "sha256": "c713eec9d4db04c5fc9f3e3396e8a110297b73740962df3f78a58bd0adf2a507"
     },
     "scripts/test_shaderc_bundle_id.py": {
       "bytes": 7233,
@@ -16988,7 +16988,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Lock project metadata to build 59 and retain the exact BASE allowlist, provenance, and pending-native-evidence gates.",
-      "sha256": "3dee8ce750ea1ddea5ce510ff8b697c15412614128a0ba52a61f38e4f42c9ec6"
+      "sha256": "e8e8ddc1fa518eed995d3f58b6aed447984648f75c97a9b40b215a7bd1771897"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -17204,6 +17204,20 @@
       "bytes": 1671,
       "mode": 420,
       "sha256": "442b14f3d64e5937c51ee0ff3c70e32dc2036cefcd261961cdfa01899cd7c144",
+      "category": "integration",
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
+    },
+    "scripts/fixtures/coda_daily_recommendation.swift": {
+      "bytes": 10572,
+      "mode": 420,
+      "sha256": "1ebb198d288c77ce24b5c1910ed744a2ec243a421e6c1becd2b7cd78e2650886",
+      "category": "integration",
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
+    },
+    "scripts/test_coda_daily_recommendation.py": {
+      "bytes": 6088,
+      "mode": 420,
+      "sha256": "95f0c145d077ef5a52b0996f38feb6e616911f0630e86c44553d0a4df6dc82cb",
       "category": "integration",
       "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
     }

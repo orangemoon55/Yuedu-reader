@@ -77,8 +77,9 @@ class BuildIdentityTests(unittest.TestCase):
                      'test_book_source_file_import.py', 'test_idj_source_search.py', 'idj_home_pager_test.py',
                      'test_film_search_ui.py', 'test_film_metadata_safety.py',
                      'test_local_catalog_presentation.py', 'test_player_ui58.py', 'test_player_ui59.py',
-                     'test_config_center56.py', 'test_python56.py'):
+                     'test_config_center56.py', 'test_python56.py', 'test_coda_daily_recommendation.py'):
             self.assertIn(name, ci)
+        self.assertIn('scripts/test_coda_daily_recommendation.py --require-swift', ci)
 
 class CatPawAndPluginTests(unittest.TestCase):
     def test_catpaw_config_links_open_inside_site_page(self):

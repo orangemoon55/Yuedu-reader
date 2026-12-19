@@ -73,7 +73,11 @@ class OfflineDeviceMediaChecks(unittest.TestCase):
         api=self.text('Core/API/NeteaseAPI.swift')
         daily=api[api.index('static func dailyRecommendSongs'):api.index('struct RecommendDislikeResponse')]
         self.assertIn('guard client.isLoggedIn else',daily)
-        self.assertIn('homeTopSongs(areaID: 0, using: client)',daily)
+        self.assertIn('NeteaseAPI.homeTopSongs(areaID: 0, using: client)',daily)
+        self.assertNotIn('NeteaseHomeDiscovery.',daily)
+        discovery=self.text('Core/API/NeteaseHomeDiscovery.swift')
+        self.assertIn('extension NeteaseAPI {',discovery)
+        self.assertIn('static func homeTopSongs(areaID: Int, using client: NeteaseClient = .shared)',discovery)
         self.assertIn('if QQMusicAuth.shared.isLoggedIn',daily)
         page=self.text('Features/Pages/DailySongsView.swift')
         self.assertIn('NeteaseAPI.dailyRecommendSongs(afresh: afresh)',page)

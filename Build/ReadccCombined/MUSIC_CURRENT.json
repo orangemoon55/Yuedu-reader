@@ -551,9 +551,9 @@
       "sha256": "e13de5fa733baae95e7667fec9a91b78e4cf85b2905d8fe688c94998da72f727"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseAPI.swift": {
-      "bytes": 66214,
+      "bytes": 66204,
       "mode": 420,
-      "sha256": "9cae2976e6216980361dac3cadc57688565e79097b0d032934980e9a3602aa09"
+      "sha256": "d4ac916969f4be7cdbbc48f3b7e3f7dea52c108fd637effedc61388430f7be01"
     },
     "Packages/CodaMusic/Sources/Coda/Core/API/NeteaseClient.swift": {
       "bytes": 24877,

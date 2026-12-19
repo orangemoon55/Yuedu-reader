@@ -309,7 +309,7 @@ enum NeteaseAPI {
         try MusicProviderContext.shared.requireNetease()
         guard client.isLoggedIn else {
             // `/v1/discovery/new/songs` is the public NetEase discovery feed.
-            return try await NeteaseHomeDiscovery.homeTopSongs(areaID: 0, using: client)
+            return try await NeteaseAPI.homeTopSongs(areaID: 0, using: client)
         }
         let data = try await client.eapi("/v3/discovery/recommend/songs", afresh ? ["afresh": true] : [:])
         let resp = try client.decoded(RecommendSongsResponse.self, from: data)
