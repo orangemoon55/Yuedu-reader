@@ -1648,3 +1648,10 @@
 "Video Track" = "Video Track";
 "Audio Track" = "Audio Track";
 "Skip Intro and Outro" = "Skip Intro and Outro";
+"Embedded danmaku automatic matching is off." = "Automatic danmaku matching is off.";
+"Embedded danmaku request failed: %@" = "Danmaku request failed: %@";
+"Embedded danmaku found no results." = "No matching danmaku found. Choose a work and episode manually.";
+"Embedded danmaku: select a work and episode." = "Select a work and episode to load comments.";
+"Embedded danmaku episode has no comments." = "This episode returned no comments.";
+"Embedded danmaku is matching…" = "Matching danmaku…";
+"Embedded danmaku has no enabled sources. Configure sources in Film settings." = "No enabled danmaku sources are available. Configure sources in Film settings.";

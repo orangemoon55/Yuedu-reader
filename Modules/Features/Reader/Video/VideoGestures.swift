@@ -3,6 +3,7 @@ import MediaPlayer
 import Observation
 import SwiftUI
 import UIKit
+import ReadccMediaChrome
 
 // MARK: - What a drag does
 
@@ -16,17 +17,13 @@ enum VideoPanKind: Equatable, Sendable {
     case episodes
 
     init(start: CGPoint, translation: CGSize, in size: CGSize) {
-        if abs(translation.width) > abs(translation.height) {
-            self = .seek
-            return
-        }
-        let fraction = start.x / max(size.width, 1)
-        if fraction < DSLayout.videoEdgeGestureFraction {
-            self = .brightness
-        } else if fraction > 1 - DSLayout.videoEdgeGestureFraction {
-            self = .volume
-        } else {
-            self = .episodes
+        switch VideoGestureMath.panRegion(startX: Double(start.x), x: Double(translation.width),
+                                          y: Double(translation.height), width: Double(size.width),
+                                          edgeFraction: Double(DSLayout.videoEdgeGestureFraction)) {
+        case .seek: self = .seek
+        case .brightness: self = .brightness
+        case .volume: self = .volume
+        case .episodes: self = .episodes
         }
     }
 }
@@ -40,27 +37,23 @@ struct VideoPan: Equatable {
     /// Seconds a quick swipe across jumps instead of scrubbing (Swiftfin's jump interval).
     static let jumpSeconds: Double = 10
 
-    /// Seconds a pan across the picture's whole width scrubs in a timeline this long: the whole of
-    /// a short one, `videoScrubSecondsPerWidth` of a mid-length one, and
-    /// `videoScrubDurationShareOfWidth` of a long one.
+    /// Match film: one picture-width swipe covers up to three minutes.
     static func secondsPerWidth(span: Double) -> Double {
-        guard span > 0 else { return DSLayout.videoScrubSecondsPerWidth }
-        return min(span, max(DSLayout.videoScrubSecondsPerWidth, span * DSLayout.videoScrubDurationShareOfWidth))
+        guard span.isFinite, span > 0 else { return 0 }
+        return min(span, MediaSeekPolicy.pictureSpan)
     }
 
     /// The time a pan across points at, kept inside the seekable range. It moves from the origin
     /// brought into the range: a playlist without an end plays past its seekable window (measured:
     /// at 0:47 with 0–0:30 seekable), and a pan from outside it would otherwise stick at the edge.
     static func seekTime(origin: Double, translation: CGFloat, width: CGFloat, in range: ClosedRange<Double>) -> Double {
-        let span = range.upperBound - range.lowerBound
-        let start = min(max(origin, range.lowerBound), range.upperBound)
-        let target = start + Double(translation / max(width, 1)) * secondsPerWidth(span: span)
-        return min(max(target, range.lowerBound), range.upperBound)
+        MediaSeekPolicy.pictureTarget(start: origin, moved: Double(translation), width: Double(width), bounds: range)
+            ?? MediaSeekPolicy.clamp(origin, in: range) ?? range.lowerBound
     }
 
     /// The level an edge pan sets: the picture's whole height spans the whole range, up raises.
     static func level(origin: Double, translation: CGFloat, height: CGFloat) -> Double {
-        min(1, max(0, origin - Double(translation / max(height, 1))))
+        VideoGestureMath.level(origin: origin, translation: Double(translation), height: Double(height))
     }
 
     /// A short, quick swipe across: it jumps `jumpSeconds` rather than scrubbing.
@@ -78,13 +71,16 @@ struct VideoGestureSurface: UIViewRepresentable {
     enum PanEvent {
         case began(start: CGPoint, translation: CGSize, size: CGSize)
         case changed(translation: CGSize, size: CGSize)
-        case ended(translation: CGSize, elapsed: TimeInterval)
+        case ended(translation: CGSize, size: CGSize, elapsed: TimeInterval)
         case cancelled
     }
 
     /// Only a tap while locked: it shows or hides the unlock button.
     let isLocked: Bool
-    let onTap: () -> Void
+    /// Disabling cancels in-flight gestures on backgrounding or while a sheet is presented.
+    var isEnabled = true
+    var resetID = 0
+    let onTap: (CGPoint, CGSize) -> Void
     let onLongPress: (Bool) -> Void
     let onPan: (PanEvent) -> Void
     /// The pinch's final scale.
@@ -98,13 +94,25 @@ struct VideoGestureSurface: UIViewRepresentable {
         // VoiceOver reaches the controls instead; every gesture here has one.
         view.accessibilityElementsHidden = true
         let coordinator = context.coordinator
-        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tapped))
+        coordinator.surface = self
+        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.numberOfTouchesRequired = 1
         let longPress = UILongPressGestureRecognizer(target: coordinator, action: #selector(Coordinator.longPressed(_:)))
         longPress.minimumPressDuration = DSAnimation.videoLongPressSeconds
         let pan = UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.panned(_:)))
+        pan.minimumNumberOfTouches = 1
         pan.maximumNumberOfTouches = 1
+        longPress.numberOfTouchesRequired = 1
+        longPress.allowableMovement = DSSpacing.sm
         let pinch = UIPinchGestureRecognizer(target: coordinator, action: #selector(Coordinator.pinched(_:)))
+        // First recognized continuous gesture wins. Do not make a one-finger pan/hold
+        // wait for a two-finger pinch to fail (that would defer it until finger-up).
+        // UIKit's default prevention plus the delegate below makes these exclusive.
+        tap.require(toFail: pan)
+        tap.require(toFail: longPress)
+        tap.require(toFail: pinch)
         for recognizer in [tap, longPress, pan, pinch] as [UIGestureRecognizer] {
+            recognizer.delegate = coordinator
             view.addGestureRecognizer(recognizer)
         }
         coordinator.lockable = [longPress, pan, pinch]
@@ -112,24 +120,80 @@ struct VideoGestureSurface: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UIView, context: Context) {
-        context.coordinator.surface = self
-        for recognizer in context.coordinator.lockable { recognizer.isEnabled = !isLocked }
+        let coordinator = context.coordinator
+        coordinator.surface = self
+        if coordinator.resetID != resetID {
+            coordinator.cancel()
+            for recognizer in view.gestureRecognizers ?? [] { recognizer.isEnabled = false }
+            coordinator.resetID = resetID
+        }
+        for recognizer in view.gestureRecognizers ?? [] {
+            recognizer.isEnabled = isEnabled && (!isLocked || !coordinator.lockable.contains(recognizer))
+        }
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
+        coordinator.cancel()
+        for recognizer in view.gestureRecognizers ?? [] { recognizer.isEnabled = false }
+        coordinator.surface = nil
     }
 
     @MainActor
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var surface: VideoGestureSurface?
         var lockable: [UIGestureRecognizer] = []
+        var resetID = 0
         private var panBegan: TimeInterval = 0
+        private var isPanning = false
+        private var isHolding = false
 
-        @objc func tapped() {
-            surface?.onTap()
+        func cancel() {
+            if isHolding { surface?.onLongPress(false) }
+            if isPanning { surface?.onPan(.cancelled) }
+            isHolding = false
+            isPanning = false
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldReceive touch: UITouch) -> Bool {
+            // This UIView is BELOW SwiftUI's chrome, never installed on its parent.
+            // Keep an explicit guard as well if a UIKit control is later hosted here.
+            var candidate = touch.view
+            while let view = candidate {
+                if view is UIControl { return false }
+                candidate = view.superview
+            }
+            return gestureRecognizer.view != nil
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return true }
+            let velocity = pan.velocity(in: view)
+            guard velocity.x.isFinite, velocity.y.isFinite else { return false }
+            // Like Film: horizontal progress swipes use the whole exposed picture;
+            // only vertical brightness/volume/episode starts avoid system top/bottom edges.
+            if abs(velocity.x) > abs(velocity.y) { return true }
+            return VideoGestureMath.acceptsStart(y: Double(pan.location(in: view).y),
+                                                height: Double(view.bounds.height),
+                                                inset: Double(DSLayout.minimumTapTarget))
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { false }
+
+        @objc func tapped(_ recognizer: UITapGestureRecognizer) {
+            guard recognizer.state == .ended, let view = recognizer.view else { return }
+            surface?.onTap(recognizer.location(in: view), view.bounds.size)
         }
 
         @objc func longPressed(_ recognizer: UILongPressGestureRecognizer) {
             switch recognizer.state {
-            case .began: surface?.onLongPress(true)
-            case .ended, .cancelled, .failed: surface?.onLongPress(false)
+            case .began:
+                isHolding = true
+                surface?.onLongPress(true)
+            case .ended, .cancelled, .failed:
+                if isHolding { surface?.onLongPress(false) }
+                isHolding = false
             default: break
             }
         }
@@ -139,6 +203,7 @@ struct VideoGestureSurface: UIViewRepresentable {
             let translation = CGSize(recognizer.translation(in: view))
             switch recognizer.state {
             case .began:
+                isPanning = true
                 panBegan = ProcessInfo.processInfo.systemUptime
                 let point = recognizer.location(in: view)
                 let start = CGPoint(x: point.x - translation.width, y: point.y - translation.height)
@@ -146,10 +211,12 @@ struct VideoGestureSurface: UIViewRepresentable {
             case .changed:
                 surface?.onPan(.changed(translation: translation, size: view.bounds.size))
             case .ended:
+                isPanning = false
                 let elapsed = ProcessInfo.processInfo.systemUptime - panBegan
-                surface?.onPan(.ended(translation: translation, elapsed: elapsed))
+                surface?.onPan(.ended(translation: translation, size: view.bounds.size, elapsed: elapsed))
             case .cancelled, .failed:
-                surface?.onPan(.cancelled)
+                if isPanning { surface?.onPan(.cancelled) }
+                isPanning = false
             default:
                 break
             }
@@ -188,6 +255,8 @@ final class VideoSystemControls {
     /// The brightness before the first pan changed it, put back when the player closes or the app
     /// leaves the foreground.
     @ObservationIgnored private var originalBrightness: CGFloat?
+    /// Retain the actual display, not the host view, so disappearance can still restore it.
+    @ObservationIgnored private weak var brightnessScreen: UIScreen?
     @ObservationIgnored private var reportedMissingSlider = false
 
     init() {
@@ -208,18 +277,23 @@ final class VideoSystemControls {
     }
 
     func setBrightness(_ level: Double) {
-        guard let screen else { return }
-        if originalBrightness == nil { originalBrightness = screen.brightness }
-        screen.brightness = CGFloat(level)
+        guard level.isFinite, let screen else { return }
+        if originalBrightness == nil {
+            originalBrightness = screen.brightness
+            brightnessScreen = screen
+        }
+        screen.brightness = CGFloat(VideoGestureMath.clampLevel(level))
     }
 
     func restoreBrightness() {
-        guard let originalBrightness, let screen else { return }
-        screen.brightness = originalBrightness
+        guard let originalBrightness else { return }
+        brightnessScreen?.brightness = originalBrightness
         self.originalBrightness = nil
+        brightnessScreen = nil
     }
 
     func setVolume(_ level: Double) {
+        guard level.isFinite else { return }
         guard let slider = volumeView?.subviews.lazy.compactMap({ $0 as? UISlider }).first else {
             if !reportedMissingSlider {
                 reportedMissingSlider = true
@@ -227,7 +301,10 @@ final class VideoSystemControls {
             }
             return
         }
-        slider.value = Float(level)
+        let value = VideoGestureMath.clampLevel(level)
+        slider.setValue(Float(value), animated: false)
+        slider.sendActions(for: .valueChanged)
+        volume = value
     }
 }
 

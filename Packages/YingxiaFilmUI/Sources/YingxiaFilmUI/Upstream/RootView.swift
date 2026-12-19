@@ -15,7 +15,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         #if os(iOS)
         switch self {
-        case .home, .discover: return "首页"
+        case .home: return "首页"
+        case .discover: return "发现"
         case .sites: return "站点"
         case .python: return "python"
         case .history: return "观看"

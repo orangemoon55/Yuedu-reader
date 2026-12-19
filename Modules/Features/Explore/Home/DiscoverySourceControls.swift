@@ -7,23 +7,33 @@ struct DiscoverySourceControls<Catalog: View>: View {
     let catalog: Catalog
     let onSwitchSource: () -> Void
     let onReload: ([String: String], [DiscoverCardItem], String?, Bool) -> Void
+    let onModelReady: ((DiscoverViewModel) -> Void)?
+    let onOpenLogin: (BookSource) -> Void
+    let isLoginPresented: Bool
     @ScaledMetric(relativeTo: .caption) private var sourceTitleSize: CGFloat = 14
     @StateObject private var discover: DiscoverViewModel
     @StateObject private var browser = BrowserState()
     @State private var showsSettings = false
-    @State private var showsLogin = false
     @State private var pendingAddress: String?
     @State private var browserAddress: BrowserAddress?
     @State private var pendingBookRefresh = false
+    @State private var pendingLoginReload = false
+    @State private var initialized = false
 
     private struct BrowserAddress: Identifiable { let id = UUID(); let address: String }
 
     init(source: BookSource, onSwitchSource: @escaping () -> Void,
          onReload: @escaping ([String: String], [DiscoverCardItem], String?, Bool) -> Void,
+         onModelReady: ((DiscoverViewModel) -> Void)? = nil,
+         isLoginPresented: Bool,
+         onOpenLogin: @escaping (BookSource) -> Void,
          @ViewBuilder catalog: () -> Catalog) {
         self.source = source
         self.onSwitchSource = onSwitchSource
         self.onReload = onReload
+        self.onModelReady = onModelReady
+        self.isLoginPresented = isLoginPresented
+        self.onOpenLogin = onOpenLogin
         self.catalog = catalog()
         _discover = StateObject(wrappedValue: DiscoverViewModel(source: source))
     }
@@ -39,7 +49,7 @@ struct DiscoverySourceControls<Catalog: View>: View {
                         Label(localized("發現頁設定"), systemImage: "gearshape")
                     }
                     if !currentSource.loginUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Button { showsLogin = true } label: {
+                        Button { onOpenLogin(currentSource) } label: {
                             Label(localized("登入"), systemImage: "person.crop.circle")
                         }
                     }
@@ -80,14 +90,6 @@ struct DiscoverySourceControls<Catalog: View>: View {
             .padding(.horizontal, DSSpacing.lg)
             .buttonStyle(.plain)
             catalog
-                if !discover.filters.isEmpty || !discover.pageItems.isEmpty {
-                    DiscoverControlsRow(discover: discover, pageItems: discover.pageItems) {
-                        browserAddress = .init(address: $0)
-                    }
-                }
-                if discover.sections.isEmpty {
-                    DiscoverSourceQuickActions(discover: discover)
-                }
             if discover.isLoadingItems {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, DSSpacing.xs)
             }
@@ -98,13 +100,18 @@ struct DiscoverySourceControls<Catalog: View>: View {
         .sheet(isPresented: $showsSettings, onDismiss: openPendingPage) {
             DiscoverPageSettingsSheet(discover: discover) { pendingAddress = $0 }
         }
-        .sheet(isPresented: $showsLogin) {
-            BookSourceLoginSheet(source: currentSource) { showsLogin = false }
+        .onChange(of: isLoginPresented) { wasPresented, presented in
+            if wasPresented && !presented { completeLogin() }
         }
         .fullScreenCover(item: $browserAddress) { address in
             NavigationStack { BrowserPage(browser: browser, entry: .open(address.address)) }
         }
-        .onAppear { discover.refreshSources() }
+        .onAppear {
+            onModelReady?(discover)
+            guard !initialized else { return }
+            initialized = true
+            discover.refreshSources()
+        }
         .onChange(of: discover.isLoadingItems) { _, loading in
             if !loading { didReload() }
         }
@@ -134,6 +141,16 @@ struct DiscoverySourceControls<Catalog: View>: View {
     private func reloadAfterSourceChange(_ notification: Notification) {
         guard notification.userInfo?["sourceURL"] as? String == source.bookSourceUrl else { return }
         pendingBookRefresh = true
+        // Login scripts save credentials and several variables while the form is
+        // still open. Defer those notifications; rebuilding its presenting source
+        // tree mid-dismissal can cycle the same sheet on iOS 17.
+        guard !isLoginPresented else { pendingLoginReload = true; return }
+        discover.reload(forceRefresh: true)
+    }
+
+    private func completeLogin() {
+        guard pendingLoginReload else { return }
+        pendingLoginReload = false
         discover.reload(forceRefresh: true)
     }
 

@@ -25,12 +25,22 @@ import YingxiaFilmCore
     /// KS exposes transport changes through Perception; the AV adapter retains polling.
     let observesTransport: Bool
     private var clock = DanmakuTimelineClock()
+    private var external: FilmEmbeddedDanmakuClock?
     var position: Double {
+        if let external { return external.value.time(at: ProcessInfo.processInfo.systemUptime) }
+        return picturePosition
+    }
+    private var picturePosition: Double {
         clock.sample(position: positionValue(), stopped: stoppedValue(), speed: speedValue(),
                      revision: revisionValue(), at: ProcessInfo.processInfo.systemUptime)
     }
     func snapshot() -> Snapshot {
         let now = ProcessInfo.processInfo.systemUptime
+        if let external {
+            let value = external.value
+            return Snapshot(position: value.time(at: now), speed: value.rate,
+                stopped: !value.isPlaying || now - value.wall >= 1.25, seeking: false, revision: value.revision)
+        }
         let revision = revisionValue(), seeking = seekingValue(), stopped = stoppedValue(), speed = speedValue()
         let position = clock.sample(position: positionValue(), stopped: stopped, speed: speed, revision: revision, at: now)
         return Snapshot(position: position, speed: clock.playbackRate,
@@ -41,6 +51,15 @@ import YingxiaFilmCore
     var seeking: Bool { seekingValue() }
     func seek(_ time: Double) { seekValue(time) }
     func play() { playValue() }
+    init(external: FilmEmbeddedDanmakuClock) {
+        self.external = external; observesTransport = true
+        positionValue = { external.value.time(at: ProcessInfo.processInfo.systemUptime) }
+        durationValue = { 0 }; seekValue = { _ in }; playValue = {}
+        revisionValue = { external.value.revision }
+        stoppedPictureRevisionValue = { external.value.serial }
+        seekingValue = { false }; stoppedValue = { !external.value.isPlaying }
+        speedValue = { external.value.rate }
+    }
     init(player: AVPlayer) {
         observesTransport = false
         positionValue = { player.currentTime().seconds }
@@ -81,6 +100,10 @@ struct DanmakuOverlay: View {
     @State private var engine = DanmakuEngine()
     @Environment(\.displayScale) private var scale
 
+    init(external: FilmEmbeddedDanmakuClock, comments: [Danmaku], opacity: Double = 0.9, revision: String = "", sourceID: String? = nil) {
+        _playbackClock = State(initialValue: DanmakuPlaybackClock(external: external))
+        self.comments = comments; self.opacity = opacity; self.revision = revision; self.sourceID = sourceID
+    }
     init(player: AVPlayer, comments: [Danmaku], opacity: Double = 0.9, revision: String = "", sourceID: String? = nil) {
         _playbackClock = State(initialValue: DanmakuPlaybackClock(player: player))
         self.comments = comments; self.opacity = opacity; self.revision = revision; self.sourceID = sourceID

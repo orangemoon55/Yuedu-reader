@@ -67,24 +67,34 @@ class FilmSourceNavigationTests(unittest.TestCase):
         self.assertIn('guard presented != nil, pendingChoice == nil else { return }', choose)
         self.assertIn('guard !blocksInput else { return }', block(self.owner, 'func present('))
 
-    def test_source_reconciliation_waits_for_native_dismissal(self):
+    def test_source_reconciliation_keeps_independent_runtime_picks(self):
         sync = block(self.nav, 'private func synchronizeSources()')
         self.assertIn('guard !store.importing, !sourcePicker.blocksInput else { return }', sync)
         self.assertIn('pickedSites[section]', sync)
+        self.assertIn('discoverSourceGroup', sync)
         selected = block(self.nav, 'private func select(_ site: Site)')
-        self.assertIn('store.localSourceGroup(for: site) == .python ? .python : .sites', selected)
+        self.assertIn('store.localSourceGroup(for: site)', selected)
         self.assertIn('pickedSites[section] = site', selected)
-        self.assertIn('store.section = section', selected)
+        self.assertIn('sourcePickerDestination == .home || sourcePickerDestination == .discover', selected)
+        self.assertIn('store.section = destination', selected)
         self.assertNotIn('sourcePicker.close()', selected)
 
     def test_home_tap_is_not_an_implicit_source_picker(self):
         dock = block(self.nav, 'private func selectDockItem(')
         self.assertIn('case "home": selectHome()', dock)
+        self.assertIn('case "discover": selectSection(.discover)', dock)
         self.assertNotIn('openHomeSources()', dock)
         self.assertNotIn('presentSources(', dock)
 
+    def test_discover_is_a_retained_site_stack_and_sites_highlight_it(self):
+        self.assertNotIn('case .discover, .live: .home', self.nav)
+        self.assertIn('section == .sites || section == .python || section == .discover', self.nav)
+        self.assertIn('case .discover, .sites, .python: "discover"', self.nav)
+        self.assertIn('.init(id: "discover"', self.nav)
+        self.assertIn('accessibilityIdentifier: "local.dock.discover"', self.nav)
+
     def test_visible_upper_right_toolbar_on_all_film_home_kinds(self):
-        self.assertIn('LocalHomeSourceToolbar(enabled: section == .home || section == .sites || section == .python)', self.nav)
+        self.assertIn('LocalHomeSourceToolbar(enabled: section == .home || section == .discover || section == .sites || section == .python)', self.nav)
         self.assertIn('ToolbarItem(placement: .topBarTrailing)', self.owner)
         self.assertIn('Button { openSources?() }', self.owner)
         self.assertIn('.accessibilityIdentifier("home.source.list")', self.owner)

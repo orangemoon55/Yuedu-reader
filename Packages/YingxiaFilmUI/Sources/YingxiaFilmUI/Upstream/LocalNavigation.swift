@@ -71,6 +71,10 @@ struct LocalAppNavigation: View {
     @State private var visited: Set<AppSection> = [.home]
     @State private var sourcePicker = LocalHomeSourcePicker()
     @State private var pickedSites: [AppSection: Site] = [:]
+    /// Discover is a stable tab, but subscription and Python keep independent remembered sites.
+    /// This value only selects which of those two persisted runtimes is currently displayed.
+    @State private var discoverSourceGroup: LocalSourceGroup = .subscription
+    @State private var sourcePickerDestination: AppSection = .home
     @State private var metadataRevision = TMDBServiceSettings.identity
     @State private var keyboardVisible = false
     @State private var measuredDockHeight: CGFloat = 0
@@ -86,9 +90,10 @@ struct LocalAppNavigation: View {
     @AppStorage(LocalHTMLHomeStore.key) private var htmlHomeData = Data()
     let page: (AppSection) -> AnyView
     @Environment(\.filmCategoryMenu) private var categoryMenu
+    private static let discoverSourceGroupKey = "local.discover.sourceGroup"
     private var current: AppSection {
         switch store.section {
-        case .discover, .live: .home
+        case .live: .home
         case .more: .settings
         default: store.section
         }
@@ -108,14 +113,14 @@ struct LocalAppNavigation: View {
                             WithPerceptionTracking {
                                 RouteStack(reset: section == .home ? homeResetID : nil) {
                                     WithPerceptionTracking {
-                                        if section == .sites || section == .python {
+                                        if section == .sites || section == .python || section == .discover {
                                             sourcePage(section)
                                         } else if section == .home {
                                             if preparedHomeSource { LocalHTMLHomeContent { page(section) } }
                                             else { Color.clear }
                                         } else { page(section) }
                                     }
-                                    .modifier(LocalHomeSourceToolbar(enabled: section == .home || section == .sites || section == .python))
+                                    .modifier(LocalHomeSourceToolbar(enabled: section == .home || section == .discover || section == .sites || section == .python))
                                 }
                                 .frame(width: viewport.size.width, height: viewport.size.height)
                                 .environment(\.isLocalPageActive, current == section && !sourcePicker.blocksInput)
@@ -227,23 +232,35 @@ struct LocalAppNavigation: View {
         }
     }
 
+    private var discoverSection: AppSection {
+        discoverSourceGroup == .python ? .python : .sites
+    }
+
+    private var discoverSite: Site? {
+        pickedSites[discoverSection]
+    }
+
+    private func site(for section: AppSection) -> Site? {
+        section == .discover ? discoverSite : pickedSites[section]
+    }
+
     private func stackIdentity(_ section: AppSection) -> String {
-        guard section == .sites || section == .python, let site = pickedSites[section] else {
-            return section == .home || section == .discover ? section.rawValue + "|" + metadataRevision + "|\(homeRevision)" : section.rawValue
+        guard section == .discover || section == .sites || section == .python, let site = site(for: section) else {
+            return section == .home ? section.rawValue + "|" + metadataRevision + "|\(homeRevision)" : section.rawValue
         }
         // Only the live stack uses this process-local hash. Persisted identity stays origin + original key.
         return section.rawValue + "|" + site.key + "|\(site.hashValue)"
     }
 
     @ViewBuilder private func sourcePage(_ section: AppSection) -> some View {
-        if let site = pickedSites[section], let config = store.subscription {
+        if let site = site(for: section), let config = store.subscription {
             SiteView(site: site, origin: config.origin, jarURL: config.spiderURL)
                 .id(site.key + "|" + site.origin(or: config.origin).absoluteString)
         } else {
             VStack(spacing: 18) {
                 Image(systemName: section.icon).font(.system(size: 44)).foregroundStyle(.secondary)
-                Text(section == .python ? "选择 python 来源" : "选择站点").font(.title2)
-                Button("选择来源") { presentSources(section == .python ? .python : .sites) }.buttonStyle(.borderedProminent)
+                Text(section == .python ? "选择 python 来源" : section == .discover ? "选择发现来源" : "选择站点").font(.title2)
+                Button("选择来源") { presentSources(sourceKind(for: section), destination: section) }.buttonStyle(.borderedProminent)
             }.frame(maxWidth: .infinity, maxHeight: .infinity).screenBackdrop()
         }
     }
@@ -281,6 +298,14 @@ struct LocalAppNavigation: View {
         guard !store.importing, !sourcePicker.blocksInput else { return }
         let defaults = YingxiaFilmStorage.defaults
         let sites = store.subscription.map { config in store.orderedSites(config).filter { !$0.isBuiltIn } } ?? []
+        let preference = defaults.string(forKey: "local.home.defaultDestination") ?? "home"
+        if let savedGroup = LocalSourceGroup(rawValue: defaults.string(forKey: Self.discoverSourceGroupKey) ?? "") {
+            discoverSourceGroup = savedGroup
+        } else if preference == "lastPython" {
+            // Migrate the existing default-destination choice into Discover's active
+            // runtime without changing either group's remembered source.
+            discoverSourceGroup = .python
+        }
         if let config = store.subscription {
             for section in [AppSection.sites, .python] {
                 let remembered = pickedSites[section].map { selection(for: $0, origin: config.origin) }
@@ -288,8 +313,14 @@ struct LocalAppNavigation: View {
                 pickedSites[section] = sites.first { selection(for: $0, origin: config.origin) == remembered }
             }
         } else { pickedSites = [:] }
+        if discoverSite == nil {
+            let fallback: LocalSourceGroup? = pickedSites[.sites] != nil ? .subscription : pickedSites[.python] != nil ? .python : nil
+            if let fallback {
+                discoverSourceGroup = fallback
+                defaults.set(fallback.rawValue, forKey: Self.discoverSourceGroupKey)
+            }
+        }
         guard !restoredDestination else { return }
-        let preference = defaults.string(forKey: "local.home.defaultDestination") ?? "home"
         guard current == .home, preference == "lastSite" || preference == "lastPython",
               LocalHomeSourceSelection.saved(python: preference == "lastPython", defaults: defaults) != nil else {
             restoredDestination = true
@@ -313,11 +344,17 @@ struct LocalAppNavigation: View {
 
     private func select(_ site: Site) {
         store.cancelResume()
-        let section: AppSection = store.localSourceGroup(for: site) == .python ? .python : .sites
+        let group = store.localSourceGroup(for: site)
+        let section: AppSection = group == .python ? .python : .sites
         pickedSites[section] = site
         if let config = store.subscription { selection(for: site, origin: config.origin).save() }
-        store.section = section
-        visited.insert(section)
+        let destination = sourcePickerDestination == .home || sourcePickerDestination == .discover ? AppSection.discover : sourcePickerDestination
+        if destination == .discover {
+            discoverSourceGroup = group
+            YingxiaFilmStorage.defaults.set(group.rawValue, forKey: Self.discoverSourceGroupKey)
+        }
+        store.section = destination
+        visited.insert(destination)
     }
 
     /// The sheet's stable owner, not its content's DismissAction, commits navigation.
@@ -343,14 +380,24 @@ struct LocalAppNavigation: View {
         visited.insert(.home)
     }
 
+    private func sourceKind(for section: AppSection) -> LocalHomeSourceKind {
+        switch section {
+        case .python: .python
+        case .discover: discoverSourceGroup == .python ? .python : .sites
+        case .home: htmlHomeSelected ? .html : .sites
+        default: .sites
+        }
+    }
+
     private func openHomeSources() {
         restoredDestination = true
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        presentSources(current == .python ? .python : htmlHomeSelected ? .html : .sites)
+        presentSources(sourceKind(for: current), destination: current)
     }
 
-    private func presentSources(_ kind: LocalHomeSourceKind) {
+    private func presentSources(_ kind: LocalHomeSourceKind, destination: AppSection) {
         store.cancelResume()
+        sourcePickerDestination = destination
         // The owner retains its pending choice until the actual dismissal completion.
         sourcePicker.present(kind)
     }
@@ -379,7 +426,8 @@ struct LocalAppNavigation: View {
     private var floatingDockSelection: Binding<String> {
         Binding(get: {
             switch current {
-            case .home, .sites, .python: "home"
+            case .home: "home"
+            case .discover, .sites, .python: "discover"
             case .favorites: "favorites"
             case .settings, .more, .history, .push: "settings"
             case .search: "search"
@@ -393,6 +441,8 @@ struct LocalAppNavigation: View {
         return [
             .init(id: "home", title: AppSection.home.title, symbol: "house.fill", contextMenu: menu,
                   accessibilityIdentifier: "local.dock.home"),
+            .init(id: "discover", title: AppSection.discover.title, symbol: AppSection.discover.icon, contextMenu: menu,
+                  accessibilityIdentifier: "local.dock.discover"),
             .init(id: "favorites", title: AppSection.favorites.title, symbol: AppSection.favorites.icon, contextMenu: menu,
                   accessibilityIdentifier: "local.dock.favorites"),
             .init(id: "settings", title: AppSection.settings.title, symbol: "gearshape.fill", contextMenu: menu,
@@ -405,6 +455,7 @@ struct LocalAppNavigation: View {
     private func selectDockItem(_ id: String) {
         switch id {
         case "home": selectHome()
+        case "discover": selectSection(.discover)
         case "favorites": selectSection(.favorites)
         case "settings": selectSection(.settings)
         case "search": selectSection(.search)

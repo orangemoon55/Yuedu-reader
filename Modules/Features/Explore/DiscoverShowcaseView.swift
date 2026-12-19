@@ -14,6 +14,12 @@ struct DiscoverShowcaseView: View {
     var rankedSectionsFirst = false
     /// Opens a category that is a web page rather than a book list.
     var onOpenPage: ((String) -> Void)?
+    /// Omits source-owned menus when the Search tab already renders them above the feed.
+    var showsSourceControls = true
+    /// Search's category chips move to a shelf/chart without filtering the whole feed.
+    var scrollToCategory: ExploreCategoryReference? = nil
+    /// Search keeps its own large keyword field; this compact row would be a second one.
+    var showsControlsRow = true
 
     /// Which categories are charts follows these words; read so a change redraws.
     @AppStorage(ExploreSettings.rankedKeywordsKey)
@@ -30,45 +36,66 @@ struct DiscoverShowcaseView: View {
             rankedKeywords: ExploreSettings.decodeKeywords(rankedKeywords),
             rankedFirst: rankedSectionsFirst
         )
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: DSSpacing.xl) {
-                if !discover.filters.isEmpty || (onOpenPage != nil && !pageItems.isEmpty) {
-                    DiscoverControlsRow(
-                        discover: discover,
-                        pageItems: onOpenPage == nil ? [] : pageItems,
-                        onOpenPage: { onOpenPage?($0) }
-                    )
-                }
-                // A JS explore rule can return source-owned button/text/toggle controls
-                // together with an empty-data notice. Keep them on the actual source page
-                // (including Search -> source discovery), not only behind 發現頁設定.
-                DiscoverSourceQuickActions(discover: discover)
-                if discover.isLoadingItems && discover.sections.isEmpty {
-                    loadingState
-                } else if discover.sections.isEmpty {
-                    DiscoverEmptyState(discover: discover)
-                } else {
-                    ForEach(groups) { group in
-                        if !group.charts.isEmpty {
-                            DiscoverRankedSectionsCarousel(
-                                sections: group.charts,
-                                source: discover.selectedSource,
-                                onAppearLoad: { discover.loadSection($0) },
-                                onRetry: { discover.retrySection($0) }
-                            )
-                        } else if let section = group.shelf {
-                            DiscoverSectionView(
-                                section: section,
-                                source: discover.selectedSource,
-                                onAppearLoad: { discover.loadSection(section.id) },
-                                onRetry: { discover.retrySection(section.id) }
-                            )
+        let selectedSectionID = discover.selectedSource.flatMap { source in
+            discover.sections.first {
+                ExploreCategoryReference(source: source, item: $0.item) == scrollToCategory
+            }?.id
+        }
+        let selectedGroupID = selectedSectionID.flatMap { selectedID in
+            groups.first { group in
+                group.id == selectedID || group.charts.contains { $0.id == selectedID }
+                    || group.shelf?.id == selectedID
+            }?.id
+        }
+        let selectedChartID = selectedSectionID.flatMap { selectedID in
+            groups.flatMap(\.charts).first { $0.id == selectedID }?.id
+        }
+
+        ScrollViewReader { verticalProxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: DSSpacing.xl) {
+                    if showsControlsRow && showsSourceControls && (!discover.filters.isEmpty || (onOpenPage != nil && !pageItems.isEmpty)) {
+                        DiscoverControlsRow(
+                            discover: discover,
+                            pageItems: onOpenPage == nil ? [] : pageItems,
+                            onOpenPage: { onOpenPage?($0) }
+                        )
+                    }
+                    // Source-authored actions remain in DiscoverPageSettingsSheet, not as an extra feed row.
+                    if discover.isLoadingItems && discover.sections.isEmpty {
+                        loadingState
+                    } else if discover.sections.isEmpty {
+                        DiscoverEmptyState(discover: discover)
+                    } else {
+                        ForEach(groups) { group in
+                            if !group.charts.isEmpty {
+                                DiscoverRankedSectionsCarousel(
+                                    sections: group.charts,
+                                    source: discover.selectedSource,
+                                    selectedSectionID: selectedChartID,
+                                    onAppearLoad: { discover.loadSection($0) },
+                                    onRetry: { discover.retrySection($0) }
+                                )
+                                .id(group.id)
+                            } else if let section = group.shelf {
+                                DiscoverSectionView(
+                                    section: section,
+                                    source: discover.selectedSource,
+                                    onAppearLoad: { discover.loadSection(section.id) },
+                                    onRetry: { discover.retrySection(section.id) }
+                                )
+                                .id(group.id)
+                            }
                         }
                     }
                 }
+                .padding(.vertical, DSSpacing.lg)
+                .padding(.bottom, 120)
             }
-            .padding(.vertical, DSSpacing.lg)
-        .padding(.bottom, 120)
+            .onChange(of: selectedGroupID, initial: true) { _, groupID in
+                guard let groupID else { return }
+                verticalProxy.scrollTo(groupID, anchor: .top)
+            }
         }
         .softScrollEdges()
         .accessibilityIdentifier("discovery.magazine.layout")
@@ -384,35 +411,43 @@ struct DiscoverSectionView: View {
 private struct DiscoverRankedSectionsCarousel: View {
     let sections: [DiscoverShowcaseSection]
     let source: BookSource?
+    let selectedSectionID: UUID?
     let onAppearLoad: (UUID) -> Void
     let onRetry: (UUID) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: DSSpacing.lg) {
-                ForEach(sections) { section in
-                    DiscoverChartColumn(
-                        section: section,
-                        source: source,
-                        onAppearLoad: { onAppearLoad(section.id) },
-                        onRetry: { onRetry(section.id) }
-                    )
-                    .containerRelativeFrame(
-                        .horizontal,
-                        count: horizontalSizeClass == .regular ? 2 : 1,
-                        spacing: DSSpacing.lg
-                    )
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: DSSpacing.lg) {
+                    ForEach(sections) { section in
+                        DiscoverChartColumn(
+                            section: section,
+                            source: source,
+                            onAppearLoad: { onAppearLoad(section.id) },
+                            onRetry: { onRetry(section.id) }
+                        )
+                        .containerRelativeFrame(
+                            .horizontal,
+                            count: horizontalSizeClass == .regular ? 2 : 1,
+                            spacing: DSSpacing.lg
+                        )
+                        .id(section.id)
+                    }
                 }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            .onChange(of: selectedSectionID, initial: true) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id, anchor: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .contentMargins(.leading, DSSpacing.lg, for: .scrollContent)
+            .contentMargins(.trailing, DSSpacing.lg + DSLayout.discoverChartPeek, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
         }
-        .scrollIndicators(.hidden)
-        .contentMargins(.leading, DSSpacing.lg, for: .scrollContent)
-        .contentMargins(.trailing, DSSpacing.lg + DSLayout.discoverChartPeek, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
     }
 }
 
@@ -825,7 +860,6 @@ struct DiscoverListLayoutView: View {
                 )
                 .padding(.top, DSSpacing.sm)
             }
-            DiscoverSourceQuickActions(discover: discover)
             if !discover.sections.isEmpty {
                 categoryChips
             }

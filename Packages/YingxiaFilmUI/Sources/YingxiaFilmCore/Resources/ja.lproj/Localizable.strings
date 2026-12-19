@@ -1648,3 +1648,10 @@
 "Video Track" = "映像トラック";
 "Audio Track" = "音声トラック";
 "Skip Intro and Outro" = "オープニング／エンディングをスキップ";
+"Embedded danmaku automatic matching is off." = "弾幕の自動検索はオフです。";
+"Embedded danmaku request failed: %@" = "弾幕の取得に失敗しました：%@";
+"Embedded danmaku found no results." = "一致する弾幕がありません。作品とエピソードを手動で選択してください。";
+"Embedded danmaku: select a work and episode." = "作品とエピソードを選択して弾幕を読み込みます。";
+"Embedded danmaku episode has no comments." = "このエピソードの弾幕はありません。";
+"Embedded danmaku is matching…" = "弾幕を検索中…";
+"Embedded danmaku has no enabled sources. Configure sources in Film settings." = "利用できる弾幕ソースがありません。映像設定でソースを設定してください。";

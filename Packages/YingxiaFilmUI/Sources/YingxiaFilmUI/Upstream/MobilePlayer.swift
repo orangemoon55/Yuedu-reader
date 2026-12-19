@@ -342,12 +342,23 @@ struct MobilePlayerView: View {
                 hold(panel != nil)
                 if panel == nil { keyboardTop = nil }
             }
+            // A hidden chrome must not keep a selected popup waiting to reappear
+            // on the next picture tap. This clears only transient UI, not settings.
+            .appOnChange(of: chromeVisible) { _, visible in
+                if !visible { localPanel = nil; keyboardTop = nil }
+            }
+            .appOnChange(of: scenePhase) { _, phase in
+                if phase != .active { localPanel = nil; keyboardTop = nil }
+            }
             .appOnChange(of: channel.id) { if localPanel != .episodes { localPanel = nil } }
             .appOnChange(of: session.mediaEnhancements.sessionID) { _, _ in
                 danmakuImportID = UUID()
                 danmakuImportWork?.cancel(); importingDanmaku = false; importsPlayerFile = false
             }
-            .onDisappear { danmakuImportID = UUID(); danmakuImportWork?.cancel() }
+            .onDisappear {
+                danmakuImportID = UUID(); danmakuImportWork?.cancel()
+                localPanel = nil; keyboardTop = nil; hold(false)
+            }
         }
     }
 
@@ -736,7 +747,7 @@ struct MobilePlayerView: View {
                 if isLandscapePlayer { landscapeTopRow } else { topRow }
                 Spacer(minLength: 0)
                 if showsTransport {
-                    VStack(spacing: isLandscapePlayer ? DSPlayerChrome.landscapeRowSpacing : 0) {
+                    VStack(spacing: isLandscapePlayer ? DSPlayerChrome.landscapeTimelineSpacing : 0) {
                         if isLandscapePlayer { landscapeInfoRow } else { infoRow }
                         bottomRow
                         localBottomControls
@@ -1091,7 +1102,7 @@ struct MobilePlayerView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.top, DSPlayerChrome.landscapeRowSpacing)
+        .padding(.top, DSPlayerChrome.landscapeTimelineSpacing)
         .accessibilityIdentifier("player.controls.bottom")
     }
 
@@ -1814,6 +1825,9 @@ private enum DSPlayerChrome {
     static let landscapeVerticalInset: CGFloat = 8
     static let landscapeControlSize: CGFloat = 44
     static let landscapeRowSpacing: CGFloat = 12
+    /// Compact stack over transport: two 4pt gaps replace the previous 12+12pt
+    /// timeline/control separation without overlapping their 44pt touch targets.
+    static let landscapeTimelineSpacing: CGFloat = 4
     static let landscapeToolSpacing: CGFloat = 8
     static let landscapeSectionSpacing: CGFloat = 22
     static let minimumTitleWidth: CGFloat = 120

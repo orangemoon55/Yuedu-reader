@@ -1,4 +1,5 @@
 import SwiftUI
+import ReadccMediaChrome
 import AVFoundation
 import AVKit
 import UIKit
@@ -48,9 +49,27 @@ struct PlayerScreen: View {
     @State private var loadError: Error?
     @State private var showChrome = true
     @State private var lastInteraction = Date()
-    /// PR10 7cda81c: suppress centre transport until an explicit reveal after an episode change.
-    @State private var centerSuppressed = false
     @State private var scrubbing = false
+    @State private var panSeekStart: Double?
+    @State private var panSeekIdentity: String?
+    @State private var pictureTaps = MediaPictureTaps()
+    @State private var pictureSettling = false
+    @State private var tapSettleGeneration = 0
+    @State private var gestureReset = 0
+
+    private var playbackOperable: Bool {
+        PlayerTransportPolicy.canOperate(ready: co.current != nil && co.readyIndex == co.current,
+            firstFrame: co.hasFirstFrame, buffering: co.waitingForMedia,
+            failed: co.current.flatMap { co.errors[$0] } != nil)
+    }
+
+    private var canSeek: Bool {
+        playbackOperable && !co.isLive && co.duration.isFinite && co.duration > 0
+    }
+    private var timelineResetID: String {
+        "\(co.activation)|\(co.current ?? -1)|\(panel == nil)|\(scenePhase == .active)|\(gestureReset)"
+    }
+
     @State private var locked = false
     @State private var altSources: [HGSeries] = []
     /// nil = not searched yet, false = searching, true = done.
@@ -221,14 +240,16 @@ struct PlayerScreen: View {
                     } else {
                         if locked {
                             if controlsVisible { lockOnly(full, ins: ins).transition(.opacity) }
-                        } else if co.isLive, controlsVisible, !centerSuppressed, co.current != nil, co.readyIndex == co.current, !scrubbing, panel == nil {
-                            PlayerCenterControls(co: co, onInteract: flashChrome, spacing: landscape ? 72 : 44)
+                        } else if controlsVisible, co.current != nil, co.current.flatMap({ co.errors[$0] }) == nil, !scrubbing, panel == nil, feedSettled, !co.finaleEnded {
+                            PlayerCenterControls(co: co, onInteract: flashChrome, spacing: PlayerTransportLayout.spacing)
                                 .position(x: landscape ? full.width / 2 : rect.midX, y: landscape ? full.height / 2 : rect.midY)
+                                .allowsHitTesting(!pictureSettling)
                                 .transition(.opacity)
                         }
                         // Full controls appear only when HUD chrome is shown; immersive playback stays clean.
                         if !previewDanmaku {
                             controls(full, ins: ins, chrome: controlsVisible && !locked, interactive: !locked && !speedMode)
+                                .allowsHitTesting(!pictureSettling)
                         }
                     }
                     if let p = panel, !locked {
@@ -321,8 +342,19 @@ struct PlayerScreen: View {
             guard !noAutoHide, !co.paused || locked else { return }
             withAnimation(.easeOut(duration: 0.2)) { showChrome = false }
         }
+        // Keep the newly revealed chrome untouchable only during the picture double-tap interval.
+        .task(id: tapSettleGeneration) {
+            guard pictureSettling else { return }
+            try? await Task.sleep(for: .seconds(MediaPictureTaps.interval))
+            guard !Task.isCancelled else { return }
+            pictureSettling = false
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            resetMediaInteraction()
             co.didEnterBackground()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { resetMediaInteraction() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             co.willEnterForeground()
@@ -345,6 +377,7 @@ struct PlayerScreen: View {
             StatusBarGate.shared.setHidden(hideBar)
         }
         .onDisappear {
+            resetMediaInteraction()
             UIApplication.shared.isIdleTimerDisabled = false
             StatusBarGate.shared.setHidden(false)
             co.teardown()
@@ -362,14 +395,13 @@ struct PlayerScreen: View {
             speedMode = false
         }
         .compatOnChange(of: co.current) { new in
-            scrubbing = false
+            resetMediaInteraction()
             if let new, co.channelList, co.episodes.indices.contains(new) {
                 LiveHooks.remember(co.episodes[new], in: series)
                 showOSD("\(new + 1)  \(co.episodes[new].title)")
                 return
             }
             if new != nil {
-                centerSuppressed = true
                 if co.lastAdvanceWasAuto {
                     withAnimation(.easeOut(duration: 0.2)) { showChrome = false }
                 } else if showChrome {
@@ -404,7 +436,7 @@ struct PlayerScreen: View {
             }
         }
         
-        .compatOnChange(of: landscape) { l in if !l { locked = false }; panel = nil }
+        .compatOnChange(of: landscape) { l in resetMediaInteraction(); if !l { locked = false }; panel = nil }
         .sheet(item: $verifyTarget) { t in SiteVerifySheet(target: t) { if let c = co.current { co.activate(c) } } }
         .stvLocalColorScheme(.dark)
     }
@@ -497,20 +529,25 @@ struct PlayerScreen: View {
                         .onChanged { val in
                             guard !isScrollDisabled,
                                   PlayerAdjuster.zone(x: val.startLocation.x, width: geo.size.width, landscape: landscape, edge: edgeBackWidth) == nil,
-                                  abs(val.translation.height) > abs(val.translation.width) else { return }
+                                  val.startLocation.x >= edgeBackWidth,
+                                  PlayerTransportPolicy.panIntent(dx: Double(val.translation.width), dy: Double(val.translation.height),
+                                    edge: false, adjustmentZone: false, canSeek: canSeek, speedMode: speedMode) == .page else { return }
                             feedSettled = false
                             feed.y = CGFloat(co.current ?? 0) * pageH - val.translation.height
                         }
                         .onEnded { val in
-                            guard !isScrollDisabled else { return }
                             let cur = co.current ?? 0
-                            let threshold = min(90, pageH * 0.18)
-                            var next = cur
-                            if val.translation.height < -threshold, cur + 1 < co.episodes.count {
-                                next = cur + 1
-                            } else if val.translation.height > threshold, cur > 0 {
-                                next = cur - 1
+                            guard !isScrollDisabled,
+                                  PlayerAdjuster.zone(x: val.startLocation.x, width: geo.size.width, landscape: landscape, edge: edgeBackWidth) == nil,
+                                  val.startLocation.x >= edgeBackWidth,
+                                  PlayerTransportPolicy.panIntent(dx: Double(val.translation.width), dy: Double(val.translation.height),
+                                    edge: false, adjustmentZone: false, canSeek: canSeek, speedMode: speedMode) == .page else {
+                                feed.y = CGFloat(cur) * pageH
+                                feedSettled = true
+                                return
                             }
+                            let step = PlayerTransportPolicy.pageStep(dy: Double(val.translation.height), pageHeight: Double(pageH))
+                            let next = max(0, min(co.episodes.count - 1, cur + step))
                             if next != cur { co.select(next) }
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
                                 feed.y = CGFloat(next) * pageH
@@ -650,17 +687,42 @@ struct PlayerScreen: View {
                 }
             }
             PlayerTouchCatcher(
-                playbackReady: co.readyIndex == i, edgeBackWidth: edgeBackWidth, speedMode: speedMode, locked: locked,
+                playbackReady: co.current == i && playbackOperable, edgeBackWidth: edgeBackWidth, speedMode: speedMode, locked: locked,
                 speedEnabled: !co.isLive,
-                onTap: handleTap,
-                onDoubleTap: handleDoubleTap,
-                onSpeedBegan: enterSpeedMode,
+                seekEnabled: canSeek && co.current == i,
+                onPictureTap: handlePictureTap,
+                onSpeedBegan: { resetPictureInteraction(); enterSpeedMode() },
                 onSpeedChanged: handleSpeedTranslation,
                 onSpeedEnded: endSpeedMode,
                 landscape: landscape,
-                onAdjustBegan: { adjuster.begin($0) },
+                onAdjustBegan: { resetPictureInteraction(); adjuster.begin($0) },
                 onAdjustChanged: { adjuster.change($0, fraction: $1) },
                 onAdjustEnded: { adjuster.end() },
+                onSeekBegan: {
+                    resetPictureInteraction()
+                    guard canSeek else { return }
+                    panSeekStart = co.clock.sample.time
+                    panSeekIdentity = "\(co.activation)|\(co.current ?? -1)"
+                    scrubbing = true
+                    flashChrome()
+                },
+                onSeekChanged: { fraction in
+                    let identity = "\(co.activation)|\(co.current ?? -1)"
+                    guard let start = panSeekStart, panSeekIdentity == identity, canSeek else { return }
+                    let upper = max(0, co.duration - 0.5)
+                    guard upper > 0, let target = MediaSeekPolicy.pictureTarget(start: start, moved: fraction,
+                        width: 1, bounds: 0...upper) else { return }
+                    co.clock.scrubPreview = target
+                },
+                onSeekEnded: { commit in
+                    let identity = "\(co.activation)|\(co.current ?? -1)"
+                    let target = co.clock.scrubPreview
+                    defer { panSeekStart = nil; panSeekIdentity = nil; co.clock.scrubPreview = nil; scrubbing = false }
+                    guard commit, panSeekIdentity == identity, canSeek, let target,
+                          let safe = PlayerTransportPolicy.seekTarget(time: target, delta: 0, duration: co.duration) else { return }
+                    co.seek(fraction: safe / co.duration)
+                    flashChrome()
+                },
                 onPinchFill: { fill in
                     guard fill != fillScreen else { return }
                     withAnimation(.easeInOut(duration: 0.25)) { fillScreen = fill }
@@ -674,8 +736,7 @@ struct PlayerScreen: View {
                                 onVerify: { verifyTarget = co.verifyTargets[i] },
                                 onLines: { toggle(.quality) },
                                 onRetry: { co.retry(i) })
-            } else if i == co.current, showLoadingSpinner,
-                      !(co.isLive && controlsVisible && !centerSuppressed && co.readyIndex == i && !scrubbing && panel == nil) {
+            } else if i == co.current, showLoadingSpinner {
                 let loadingText: String = {
                     if co.isLive { return co.readyIndex != i ? "正在连接" : "正在缓冲…" }
                     if co.readyIndex != i { return "正在载入分集" }
@@ -716,105 +777,83 @@ struct PlayerScreen: View {
 
     private func portraitControls(_ full: CGSize, ins: EdgeInsets, chrome: Bool, interactive: Bool) -> some View {
         VStack(spacing: 0) {
-            LiquidGlassGroup(spacing: 12) {
-                HStack(spacing: 12) {
-                    PlayerIconButton(symbol: "chevron.left", label: "返回") { exitPlayer() }
-                    Spacer()
-                    PlayerIconCluster {
-                        PlayerClusterIcon(symbol: "pip.enter", label: "画中画") { co.togglePiP() }
-                            .disabled(!co.pipPossible).opacity(co.pipPossible ? 1 : 0.5)
-                            .accessibilityIdentifier("player.pip")
-                        if suppliedDetail == nil { favoriteIcon }
-                        PlayerClusterIcon(symbol: "ellipsis", label: "更多", tint: panel == .more ? PlayerPalette.signal : .white) { toggle(.more) }
-                            .accessibilityIdentifier("player.more")
-                    }
-                }
-            }
-            .padding(.horizontal, 16).padding(.top, ins.top)
-            .opacity(dim)
-            .modifier(ChromeFade(on: chrome))
+            cinemaTopRow
+                .padding(.horizontal, 16).padding(.top, ins.top)
+                .opacity(dim).playerControlShield()
             if showTech {
-                PlayerTechStrip(telemetry: co.telemetry).padding(.top, 14).opacity(dim).modifier(ChromeFade(on: chrome))
+                PlayerTechStrip(telemetry: co.telemetry).padding(.top, 8).opacity(dim)
+                    .allowsHitTesting(false)
             }
             Spacer(minLength: 0)
             if let i = co.current, co.episodes.indices.contains(i) {
-                let e = co.episodes[i]
-                let epNum = displayEp(i)
-                let epBadge = co.episodes.count > 1 ? "第 \(epNum)/\(co.episodes.count) 集" : "选集"
                 VStack(alignment: .leading, spacing: 8) {
-                    // Single airy title + inline skip-intro row (no redundant stacked metadata bars crowding the bottom)
-                    HStack(alignment: .bottom, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(mainTitle(i))
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(PlayerPalette.ivory)
-                                .lineLimit(1)
-                                .shadow(color: .black.opacity(chrome ? 0.35 : 0.7), radius: 3)
-                                .accessibilityIdentifier("player.title")
-                                .accessibilityValue("第\(epNum)集")
-                            Text(portraitSubline(i))
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.66))
-                                .lineLimit(1)
-                                .accessibilityIdentifier("player.episodeInfo")
-                                .accessibilityValue("第\(epNum)集")
-                        }
-                        Spacer(minLength: 8)
+                    HStack {
                         if co.channelList { PlayerLiveBadge(replay: co.replay != nil) }
                         else { skipIntroButton }
+                        Spacer(minLength: 0)
                     }
-                    .opacity(scrubbing ? 0 : (panel != nil ? 0.35 : 1))
-                    .modifier(ChromeFade(on: chrome, keepAccessible: true))
-
                     if co.isLive {
-                        PlayerProgramLine(series: series, channel: e)
+                        PlayerProgramLine(series: series, channel: co.episodes[i])
                             .frame(height: 26)
-                            .opacity(panel != nil ? 0.35 : 1)
-                            .allowsHitTesting(interactive)
                     } else {
-                        PlayerTimelineV3(co: co, scrubbing: $scrubbing, onInteract: flashChrome).id(i)
-                            .opacity(panel != nil ? 0.35 : 1)
-                            .shadow(color: .black.opacity(chrome ? 0 : 0.6), radius: 2)
-                            .allowsHitTesting(interactive && co.readyIndex == i)
+                        PlayerTimelineV3(co: co, scrubbing: $scrubbing, onInteract: flashChrome, resetID: timelineResetID).id(i)
+                            .disabled(!canSeek)
                     }
-
-                    PlayerPortraitDock(
-                        paused: co.paused,
-                        episodeBadge: epBadge,
-                        episodesActive: panel == .episodes,
-                        rateLabel: SpeedPopover.shortLabel(co.playbackRate),
-                        rateAccented: abs(co.playbackRate - 1.0) >= 0.01,
-                        rateActive: panel == .rates,
-                        danmakuAvailable: danmakuAvailable,
-                        danmakuEnabled: danmaku.enabled,
-                        isLive: co.isLive,
-                        liveChannelsTitle: "频道",
-                        liveGuideActive: panel == .guide,
-                        onPlayPause: { co.togglePause(); flashChrome() },
-                        onEpisodes: { toggle(.episodes) },
-                        onRateOrGuide: {
-                            if co.isLive { toggle(.guide) }
-                            else { toggle(.rates) }
-                        },
-                        onDanmakuOrQuality: {
-                            if co.isLive { toggle(.quality) }
-                            else {
-                                guard danmakuAvailable else { showOSD("当前片源不支持弹幕"); return }
-                                danmaku.enabled.toggle(); flashChrome()
-                            }
-                        },
-                        onFullscreen: { OrientationGate.enterLandscape(); flashChrome() }
-                    )
-                    .opacity(dim)
-                    .modifier(ChromeFade(on: chrome))
+                    HStack(spacing: 0) {
+                        PlayerActionChips(actions: primaryActions(i))
+                        Spacer(minLength: 0)
+                        PlayerCinemaIconButton(symbol: "arrow.up.left.and.arrow.down.right", label: "全屏") {
+                            OrientationGate.enterLandscape(); flashChrome()
+                        }.accessibilityIdentifier("player.fullscreen")
+                    }
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, max(10, ins.bottom))
+                .padding(.horizontal, 18).padding(.bottom, max(10, ins.bottom))
+                .playerControlShield()
+                .allowsHitTesting(interactive)
+                .opacity(panel != nil ? 0.35 : 1)
             }
         }
         .foregroundStyle(.white)
         .frame(width: full.width, height: full.height)
         .modifier(ChromeFade(on: chrome))
+    }
+
+    /// Same cinema hierarchy in either orientation: close/title above, timeline/actions below.
+    private var cinemaTopRow: some View {
+        HStack(spacing: 8) {
+            PlayerCinemaIconButton(symbol: "xmark", label: "关闭") { exitPlayer() }
+                .accessibilityIdentifier("player.close")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(co.current.map { mainTitle($0) } ?? series.title)
+                    .font(.headline).lineLimit(1)
+                    .accessibilityIdentifier("player.title")
+                if let i = co.current, co.episodes.indices.contains(i) {
+                    Text(landscape ? landSubline(i) : portraitSubline(i))
+                        .font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        .accessibilityIdentifier("player.episodeInfo")
+                        .accessibilityValue("第\(displayEp(i))集")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if landscape {
+                PlayerCinemaIconButton(symbol: "lock.open", label: "锁屏") { locked = true; panel = nil; flashChrome() }
+                    .accessibilityIdentifier("player.lock")
+            }
+            PlayerCinemaIconButton(symbol: "pip.enter", label: "画中画") { co.togglePiP() }
+                .disabled(!co.pipPossible).accessibilityIdentifier("player.pip")
+            if !landscape, suppliedDetail == nil { favoriteIcon }
+            PlayerCinemaIconButton(symbol: "ellipsis", label: "更多") { toggle(.more) }
+                .accessibilityIdentifier("player.more")
+        }
+        .playerControlShield()
+    }
+
+    private func primaryActions(_ i: Int) -> [PlayerAction] {
+        let ids = co.replay != nil ? ["player.backToLive", "player.episodes", "player.rate"]
+                 : co.isLive ? ["player.quality", "player.episodes", "player.guide"]
+                             : ["player.quality", "player.episodes", "player.rate"]
+        let all = actions(i)
+        return ids.compactMap { id in all.first { $0.id == id } }
     }
 
     private func displayEp(_ i: Int) -> Int {
@@ -883,88 +922,35 @@ struct PlayerScreen: View {
         }
     }
 
-    /// Title + episode sit beside 返回; tech line, 连播 switch, lock and exit on the right; full-width progress row, then
-    /// 跳过片头 on the left and the labelled glass chips on the right. Hidden completely in immersive playback.
+    /// White, ungrouped cinema toolbar; playback remains owned by the short-drama coordinator.
     private func landscapeControls(_ full: CGSize, ins: EdgeInsets, chrome: Bool, interactive: Bool) -> some View {
-        let side = max(ins.leading, ins.trailing, 64) + 2
+        let side = max(ins.leading, ins.trailing, 24) + 2
         return VStack(spacing: 0) {
-            LiquidGlassGroup(spacing: 10) {
-                HStack(spacing: 10) {
-                    PlayerIconButton(symbol: "chevron.left", label: "返回") { exitPlayer() }
-                        .opacity(dim).modifier(ChromeFade(on: chrome))
-                    if let i = co.current, co.episodes.indices.contains(i) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(mainTitle(i))
-                                .font(.system(size: 16, weight: .bold)).lineLimit(1)
-                                .accessibilityIdentifier("player.title")
-                                .accessibilityValue("第\(co.episodes[i].ep)集")
-                            Group {
-                                if co.isLive { PlayerProgramLine(series: series, channel: co.episodes[i]) }
-                                else { Text(landSubline(i)).font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
-                            }
-                            .accessibilityIdentifier("player.episodeInfo")
-                            .accessibilityValue("第\(co.episodes[i].ep)集")
-                        }
-                        .shadow(color: .black.opacity(chrome ? 0 : 0.7), radius: 3)
-                        .opacity(scrubbing ? 0.28 : 1)
-                        .padding(.leading, 4)
-                        .layoutPriority(1)
-                    }
-                    Spacer(minLength: 12)
-                    Group {
-                        if showTech { PlayerTechStrip(telemetry: co.telemetry, landscape: true).padding(.trailing, 4) }
-                        if !co.isLive {
-                            PlayerChip(action: PlayerAction(id: "player.autoNext", a11y: co.autoNext ? "关闭连播" : "开启连播", symbol: "repeat",
-                                                            title: "连播", value: co.autoNext ? "开" : "关", accent: co.autoNext) {
-                                co.autoNext.toggle(); showOSD(co.autoNext ? "连播：开" : "连播：关"); flashChrome()
-                            })
-                        }
-                        PlayerIconCluster {
-                            if co.channelList, suppliedDetail == nil { favoriteIcon }
-                            PlayerClusterIcon(symbol: "lock.open", label: "锁屏") { locked = true; panel = nil; flashChrome() }
-                                .accessibilityIdentifier("player.lock")
-                            PlayerClusterIcon(symbol: "ellipsis", label: "更多", tint: panel == .more ? STVTheme.accent : .white) { toggle(.more) }
-                                .accessibilityIdentifier("player.more")
-                            PlayerClusterIcon(symbol: "arrow.down.right.and.arrow.up.left", label: "退出横屏") { OrientationGate.exitLandscape(reunlockAfter: !isPortraitVideo); flashChrome() }
-                                .accessibilityIdentifier("player.exitFullscreen")
-                        }
-                    }
-                    .opacity(dim).modifier(ChromeFade(on: chrome))
-                }
-            }
-            .frame(height: 44)
-            .padding(.horizontal, side).padding(.top, 16)
+            cinemaTopRow
+                .opacity(dim)
+                .padding(.horizontal, side).padding(.top, max(ins.top, 12))
             Spacer(minLength: 0)
             if let i = co.current, co.episodes.indices.contains(i) {
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     if !co.isLive {
-                        PlayerTimelineV3(co: co, scrubbing: $scrubbing, onInteract: flashChrome).id(i)
-                            .opacity(panel != nil ? 0.35 : 1)
-                            .shadow(color: .black.opacity(chrome ? 0 : 0.6), radius: 2)
-                            .allowsHitTesting(interactive && co.readyIndex == i)
+                        PlayerTimelineV3(co: co, scrubbing: $scrubbing, onInteract: flashChrome, resetID: timelineResetID).id(i)
+                            .disabled(!canSeek)
                     }
-                    HStack(spacing: 10) {
-                        Button { co.togglePause(); flashChrome() } label: {
-                            Image(systemName: co.paused ? "play.fill" : "pause.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .offset(x: co.paused ? 1 : 0)
-                                .foregroundStyle(PlayerPalette.ivory)
-                                .frame(width: 36, height: 36)
-                                .background(Color.white.opacity(0.12), in: Circle())
-                                .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(PressScale())
-                        .accessibilityLabel(co.paused ? "播放" : "暂停")
-                        .accessibilityIdentifier("player.playPause")
-                        if co.channelList { PlayerLiveBadge(replay: co.replay != nil) } else { skipIntroButton }
-                        Spacer(minLength: 8)
-                        PlayerActionChips(actions: actions(i))
+                    HStack(spacing: 8) {
+                        if co.channelList { PlayerLiveBadge(replay: co.replay != nil) }
+                        else { skipIntroButton }
+                        Spacer(minLength: 0)
+                        PlayerActionChips(actions: primaryActions(i))
+                        PlayerCinemaIconButton(symbol: "arrow.down.right.and.arrow.up.left", label: "退出横屏") {
+                            OrientationGate.exitLandscape(reunlockAfter: !isPortraitVideo); flashChrome()
+                        }.accessibilityIdentifier("player.exitFullscreen")
                     }
-                    .opacity(dim).modifier(ChromeFade(on: chrome))
+                    .opacity(dim)
                 }
-                .padding(.horizontal, side)
-                .padding(.bottom, max(ins.bottom, 8) + 4)
+                .padding(.horizontal, side).padding(.bottom, max(ins.bottom, 8) + 4)
+                .playerControlShield()
+                .allowsHitTesting(interactive)
+                .opacity(panel != nil ? 0.35 : 1)
             }
         }
         .foregroundStyle(.white)
@@ -1191,12 +1177,14 @@ struct PlayerScreen: View {
     }
 
     private func toggle(_ p: PlayerPanel) {
+        resetMediaInteraction()
         withAnimation(DS.panel) { panel = panel == p ? nil : p }
         flashChrome()
         if p == .quality, altSearched == nil { altSearched = false; Task { await findAltSources(); altSearched = true } }
     }
 
     private func closePanel() {
+        resetMediaInteraction()
         withAnimation(DS.panel) { panel = nil }
         flashChrome()
     }
@@ -1363,30 +1351,58 @@ struct PlayerScreen: View {
 
     // MARK: Taps
 
-    private func handleTap() {
-        if panel != nil { closePanel(); return }
-        if locked { flashChrome(); return }
-        if showChrome && controlsVisible && !centerSuppressed { withAnimation(.easeOut(duration: 0.2)) { showChrome = false } }
-        else { flashChrome() }
-    }
-
-    /// Double tap: left third −10 s, right third +10 s, middle play / pause.
-    private func handleDoubleTap(_ x: CGFloat) {
-        guard !locked else { return }
-        if !co.isLive, x < 1.0 / 3 || x > 2.0 / 3 {
-            let step = x > 2.0 / 3 ? 10 : -10, now = Date()
-            // Same direction within the streak window adds up: +10, +20, +30 …
-            let total = (seekRun.flatMap { now.timeIntervalSince($0.at) < 0.9 && ($0.total > 0) == (step > 0) ? $0.total : nil } ?? 0) + step
-            co.seek(by: Double(step))
+    private func handlePictureTap(_ xFraction: CGFloat) {
+        guard !locked, panel == nil, !scrubbing, playbackOperable else { return }
+        let zone = MediaPictureTaps.zone(x: Double(xFraction), width: 1, seekable: canSeek)
+        switch pictureTaps.tap(at: ProcessInfo.processInfo.systemUptime, in: zone) {
+        case .toggleControls:
+            if showChrome && controlsVisible {
+                withAnimation(.easeOut(duration: 0.2)) { showChrome = false }
+            } else {
+                flashChrome()
+                if !voiceOver {
+                    pictureSettling = true
+                    tapSettleGeneration += 1
+                }
+            }
+        case .togglePlayback:
+            pictureSettling = false
+            tapSettleGeneration += 1
+            showChrome.toggle()
+            co.togglePause()
+            rearmAutoHide()
+        case .skip(let seconds, let total, _):
+            guard canSeek,
+                  let fraction = PlayerTransportPolicy.seekFraction(time: co.clock.sample.time,
+                      delta: seconds, duration: co.duration) else { return }
+            pictureSettling = false
+            tapSettleGeneration += 1
+            showChrome = false
+            co.seek(fraction: fraction)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(.easeOut(duration: 0.12)) { seekRun = (total, now) }
-            flashChrome()
+            let now = Date()
+            withAnimation(.easeOut(duration: 0.12)) { seekRun = (Int(total), now) }
+            rearmAutoHide()
             Task {
-                try? await Task.sleep(for: .seconds(1.2))
+                try? await Task.sleep(for: .seconds(MediaPictureTaps.streak + 0.1))
                 if seekRun?.at == now { withAnimation(.easeIn(duration: 0.2)) { seekRun = nil } }
             }
         }
-        else { co.togglePause(); flashChrome() }
+    }
+
+    private func resetPictureInteraction() {
+        pictureTaps = MediaPictureTaps()
+        pictureSettling = false
+        tapSettleGeneration += 1
+    }
+
+    private func resetMediaInteraction() {
+        gestureReset += 1
+        resetPictureInteraction()
+        panSeekStart = nil
+        panSeekIdentity = nil
+        co.clock.scrubPreview = nil
+        scrubbing = false
     }
 
     private func showOSD(_ text: String) {
@@ -1406,7 +1422,7 @@ struct PlayerScreen: View {
     private let edgeBackWidth: CGFloat = 36
 
     private func enterSpeedMode() {
-        guard !co.isLive else { return }
+        guard !co.isLive, playbackOperable, !scrubbing, !locked, panel == nil else { return }
         let base = co.lockedRate ?? co.playbackRate
         // Instant 2.0× boost on long-press when watching at normal/sub-2× rate; slide left/right to fine-tune.
         let boosted = base < 2.0 ? min(2.0, co.engine.maxRate) : base
@@ -1475,7 +1491,6 @@ struct PlayerScreen: View {
     }
 
     private func flashChrome() {
-        centerSuppressed = false
         showChrome = true
         lastInteraction = Date()
     }

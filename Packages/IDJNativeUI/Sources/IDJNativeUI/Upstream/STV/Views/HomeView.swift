@@ -1,5 +1,8 @@
 import Combine
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// 发现页：玻璃搜索栏/筛选 + 来源分类条浮在内容上，下方按来源横滑翻页（红果 / 黄果 / AI剧 / 已开启的长视频站 / 频道），
 /// 分类条联动（选中项自动滚到居中、指示条跟随）。每页：二级榜单选择 → 竖海报 hero → 真实榜单分段。
@@ -755,6 +758,62 @@ struct HomeView: View {
         .buttonStyle(PressScale(scale: 0.98))
     }
 
+    #if os(iOS)
+    /// UIKit owns the editing session independently from the filtered result tree.
+    /// Updating a query must not recreate or explicitly refocus this UITextField;
+    /// marked text remains owned by the IME until composition has completed.
+    private struct ChannelPanelSearchField: UIViewRepresentable {
+        @Binding var text: String
+        let onFocusChanged: (Bool) -> Void
+
+        func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+        func makeUIView(context: Context) -> UITextField {
+            let field = UITextField(frame: .zero)
+            field.delegate = context.coordinator
+            field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+            field.placeholder = "搜索频道、片源或分组…"
+            field.font = UIFont.preferredFont(forTextStyle: .body)
+            field.textColor = .label
+            field.tintColor = .systemGreen
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.spellCheckingType = .no
+            field.returnKeyType = .done
+            field.clearButtonMode = .never
+            field.accessibilityIdentifier = "home.channelPanel.search"
+            return field
+        }
+
+        func updateUIView(_ field: UITextField, context: Context) {
+            context.coordinator.parent = self
+            if field.markedTextRange == nil, field.text != text { field.text = text }
+        }
+
+        final class Coordinator: NSObject, UITextFieldDelegate {
+            var parent: ChannelPanelSearchField
+            init(_ parent: ChannelPanelSearchField) { self.parent = parent }
+
+            @objc func changed(_ field: UITextField) {
+                parent.text = field.text ?? ""
+            }
+
+            func textFieldDidBeginEditing(_ textField: UITextField) {
+                parent.onFocusChanged(true)
+            }
+
+            func textFieldDidEndEditing(_ textField: UITextField) {
+                parent.onFocusChanged(false)
+            }
+
+            func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+                textField.resignFirstResponder()
+                return true
+            }
+        }
+    }
+    #endif
+
     /// Own the query and focus state alongside the TextField. Keystrokes only update this panel,
     /// never re-render the presenting HomeView/sheet builder and risk resigning first responder.
     private struct ChannelPanelScrollView<Content: View>: View {
@@ -775,6 +834,12 @@ struct HomeView: View {
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(STVTheme.tertiary)
                         .accessibilityHidden(true)
+                    #if os(iOS)
+                    ChannelPanelSearchField(text: $query) { focused in
+                        searchFocused = focused
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    #else
                     TextField("搜索频道、片源或分组…", text: $query)
                         .font(.body)
                         .foregroundStyle(STVTheme.text)
@@ -786,6 +851,7 @@ struct HomeView: View {
                         .onSubmit { searchFocused = false }
                         .accessibilityIdentifier("home.channelPanel.search")
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    #endif
                     if searchFocused && !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")

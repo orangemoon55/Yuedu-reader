@@ -872,8 +872,26 @@ private struct GroupedSearchGrid: View {
     @Environment(\.layoutMetrics) private var layout
     @Environment(\.zoomNS) private var ns
 
-    private var landscape: Bool { groups.first?.primary.isLandscapeCover ?? false }
-    private var cols: [GridItem] { landscape ? layout.wideGridItems(spacing: 10) : layout.posterGridItems(spacing: 10) }
+    // A mixed search uses one portrait cell shape; a wide image must not shorten
+    // only its own cell. The all-wide case retains the original landscape grid.
+    private var landscape: Bool { !groups.isEmpty && groups.allSatisfy { $0.primary.isLandscapeCover } }
+
+    /// Search posters need a readable size rather than inheriting the denser home-grid
+    /// breakpoints. In particular, a 600–759pt split/iPad viewport now stays at three
+    /// columns, matching the poster proportions used by the search result cards.
+    private var searchPosterColumns: Int {
+        if layout.width < 760 { return 3 }
+        if layout.width < 1180 { return 4 }
+        return 5
+    }
+
+    private var posterCols: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: searchPosterColumns)
+    }
+
+    private var cols: [GridItem] {
+        landscape ? layout.wideGridItems(spacing: 10) : posterCols
+    }
 
     var body: some View {
         let trigger = groups.dropLast(max(0, min(groups.count - 1, cols.count * 3))).last?.id
@@ -916,7 +934,7 @@ private struct GroupedSearchGrid: View {
         let series = g.primary
         return VStack(alignment: .leading, spacing: 6) {
             Color.clear
-                .aspectRatio(series.isLandscapeCover ? 16/10 : 3/4, contentMode: .fit)
+                .aspectRatio(landscape ? 16/10 : 3/4, contentMode: .fit)
                 .overlay { CoverView(url: series.cover, corner: 0, maxPixelSize: series.isLandscapeCover ? CoverPixels.wide : CoverPixels.poster) }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
@@ -950,7 +968,8 @@ private struct GroupedSearchGrid: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .zoomSource(series.id, ns)
-            Text(series.title).font(.subheadline.weight(.medium)).foregroundStyle(STVTheme.text).lineLimit(series.isLandscapeCover ? 2 : 1)
+            Text(series.title).font(.subheadline.weight(.medium)).foregroundStyle(STVTheme.text)
+                .lineLimit(2, reservesSpace: true)
                 .multilineTextAlignment(.leading)
         }
         .contentShape(Rectangle())

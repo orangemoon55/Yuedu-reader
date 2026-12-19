@@ -4633,3 +4633,6 @@
 "同步调整" = "Adjust synchronization";
 "自动优先高音质" = "Automatic: prefer high quality";
 "自动模式优先请求歌曲原平台声明的高音质；手动档位不可用时优先选择较低档位。档位不代表实测码率或无损，实际音质取决于音源和输出设备。" = "Automatic mode prefers high quality declared by the song’s original platform. If a manual tier is unavailable, a lower tier is preferred. Tiers are not measured bitrates or a lossless guarantee; actual quality depends on the source and output device.";
+
+/* Reading video danmaku */
+"彈幕" = "Danmaku";

@@ -66,11 +66,30 @@ class PlayerChrome59Tests(unittest.TestCase):
         controls = self.player.split('private var controls: some View {', 1)[1].split('// MARK: Top row', 1)[0]
         self.assertIn('landscapeEdgeInset', controls)
         self.assertIn('landscapeVerticalInset', controls)
-        self.assertIn('landscapeRowSpacing', controls)
+        self.assertIn('VStack(spacing: isLandscapePlayer ? DSPlayerChrome.landscapeTimelineSpacing : 0)', controls)
+        self.assertNotIn('landscapeRowSpacing', controls)
+        self.assertRegex(self.player, r'static let landscapeTimelineSpacing:\s*CGFloat\s*=\s*4\b')
+        bottom = self.player.split('private var landscapeBottomControls: some View {', 1)[1].split('private var landscapePrimaryActions:', 1)[0]
+        self.assertIn('.padding(.top, DSPlayerChrome.landscapeTimelineSpacing)', bottom)
         tools = self.player.split('private var landscapeQuickTools: some View {', 1)[1].split('private var landscapeMoreMenu', 1)[0]
         self.assertLessEqual(tools.count('landscapePanelButton('), 5)
         menu = self.player.split('private var landscapeMoreMenu: some View {', 1)[1].split('private var landscapeTitle:', 1)[0]
         self.assertIn('$0 == .subtitle', menu)
+
+    def test_hidden_background_and_exit_clear_transient_panels(self):
+        # Check the mounted modifier chain, not an unused cleanup helper.
+        presentations = self.player.split('private var playbackPresentations: some View {', 1)[1].split('private struct OrientationSample:', 1)[0]
+        self.assertIn('playbackPresentations', self.player.split('private var playbackPresentations:', 1)[0])
+        self.assertRegex(presentations, r'\.appOnChange\(of: chromeVisible\)\s*\{\s*_, visible in\s*if !visible\s*\{\s*localPanel = nil; keyboardTop = nil\s*\}')
+        self.assertRegex(presentations, r'\.appOnChange\(of: scenePhase\)\s*\{\s*_, phase in\s*if phase != \.active\s*\{\s*localPanel = nil; keyboardTop = nil\s*\}')
+        disappearance = presentations.split('.onDisappear {', 1)[1]
+        for action in ('localPanel = nil', 'keyboardTop = nil', 'hold(false)'):
+            self.assertIn(action, disappearance)
+        panel_change = presentations.split('.appOnChange(of: localPanel)', 1)[1].split('.appOnChange(of: chromeVisible)', 1)[0]
+        self.assertIn('hold(panel != nil)', panel_change)
+        self.assertIn('if panel == nil { keyboardTop = nil }', panel_change)
+        self.assertIn('.allowsHitTesting(chromeVisible && !locked && localPanel != nil)', self.player)
+        self.assertNotRegex(presentations, r'(?:session|engine)\.(?:pause|play|stop|shutdown|seek)\(')
 
     def test_transport_and_engine_sources_are_untouched(self):
         import subprocess

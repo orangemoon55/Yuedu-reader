@@ -27,17 +27,134 @@ public enum FilmSearchAggregation {
     }
 
     public static func groups(_ items: [SearchVideoResult]) -> [SearchVideoGroup] {
-        var seen = Set<String>(), indices: [String: Int] = [:]
-        var buckets: [[SearchVideoResult]] = []
+        var seen = Set<String>()
+        var titleIndices: [String: Int] = [:]
+        var titleBuckets: [(title: String, resources: [SearchVideoResult])] = []
         for item in items where seen.insert(item.id).inserted {
-            let key = titleKey(item.video).map { "title:\(PluginChecksum.sha256(Data($0.utf8)))" } ?? "resource:\(item.id)"
-            if let index = indices[key] { buckets[index].append(item) }
-            else { indices[key] = buckets.count; buckets.append([item]) }
+            let key = titleKey(item.video).map { "title:\($0)" } ?? "resource:\(item.id)"
+            if let index = titleIndices[key] { titleBuckets[index].resources.append(item) }
+            else {
+                titleIndices[key] = titleBuckets.count
+                titleBuckets.append((key, [item]))
+            }
         }
-        return buckets.compactMap { resources in
-            guard let first = resources.first else { return nil }
-            let key = titleKey(first.video).map { "title:\(PluginChecksum.sha256(Data($0.utf8)))" } ?? "resource:\(first.id)"
-            return SearchVideoGroup(id: key, representative: first, resources: resources)
+
+        var result: [SearchVideoGroup] = []
+        for bucket in titleBuckets {
+            let keyed = bucket.resources.map { (resource: $0, identity: Identity(video: $0.video)) }
+            var identityIndices: [Identity: Int] = [:]
+            var identities: [Identity] = []
+            var identityResources: [[SearchVideoResult]] = []
+            for entry in keyed {
+                if let index = identityIndices[entry.identity] { identityResources[index].append(entry.resource) }
+                else {
+                    identityIndices[entry.identity] = identities.count
+                    identities.append(entry.identity)
+                    identityResources.append([entry.resource])
+                }
+            }
+
+            // Unknown year/type/season can join a uniquely identified work, but never bridge
+            // two contradictory candidates (e.g. same title from two release years).
+            var roots = Array(identities.indices)
+            let specificFirst = identities.indices.sorted {
+                identities[$0].specificity == identities[$1].specificity
+                    ? $0 < $1 : identities[$0].specificity > identities[$1].specificity
+            }
+            for index in specificFirst where identities[index].specificity < 3 {
+                // Only add evidence: a target must retain every known field of
+                // this identity. Merely non-conflicting partial identities can
+                // otherwise bridge 2020 -> unknown year -> 2021 transitively.
+                let candidates = Set(identities.indices.compactMap { candidate -> Int? in
+                    guard identities[candidate].specificity > identities[index].specificity else { return nil }
+                    let root = roots[candidate]
+                    return identities[index].isRefined(by: identities[root]) ? root : nil
+                })
+                if candidates.count == 1, let target = candidates.first { roots[index] = target }
+            }
+            // Resolve links only after every identity has been considered.
+            for index in roots.indices {
+                var root = roots[index]
+                while roots[root] != root { root = roots[root] }
+                roots[index] = root
+            }
+
+            var grouped: [Int: [SearchVideoResult]] = [:]
+            for (index, resources) in identityResources.enumerated() {
+                grouped[roots[index], default: []].append(contentsOf: resources)
+            }
+            let orderedRoots = identities.indices.map { roots[$0] }.reduce(into: [Int]()) { values, root in
+                if !values.contains(root) { values.append(root) }
+            }
+            for root in orderedRoots {
+                guard let resources = grouped[root], let first = resources.first else { continue }
+                let identity = identities[root]
+                let title = bucket.resources.first.flatMap { titleKey($0.video) } ?? first.id
+                let groupKey = "\(title)|year:\(identity.year ?? "?")|type:\(identity.mediaType ?? "?")|season:\(identity.season ?? "?")"
+                let posterOwner = resources.first { resource in
+                    PosterPresentation.imageURL(resource.video.poster,
+                                                excluding: [resource.video.id] + resource.video.episodes.map(\.address)) != nil
+                } ?? first
+                let id = "title:\(PluginChecksum.sha256(Data(groupKey.utf8)))"
+                result.append(SearchVideoGroup(id: id, representative: posterOwner, resources: resources))
+            }
+        }
+        return result
+    }
+
+    private struct Identity: Hashable {
+        let year: String?
+        let mediaType: String?
+        let season: String?
+
+        init(video: Video) {
+            let value = video.year?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            year = value.utf8.count == 4 && value.utf8.allSatisfy { (48...57).contains($0) } ? value : nil
+            mediaType = Self.mediaType(video.category)
+            season = Self.season(video.name + " " + video.remarks)
+        }
+
+        var specificity: Int { [year, mediaType, season].compactMap { $0 }.count }
+
+        func isRefined(by other: Identity) -> Bool {
+            (year == nil || year == other.year)
+                && (mediaType == nil || mediaType == other.mediaType)
+                && (season == nil || season == other.season)
+        }
+
+        private static func mediaType(_ category: String?) -> String? {
+            let known: [String: String] = [
+                "movie": "movie", "film": "movie", "电影": "movie", "電影": "movie",
+                "tv": "series", "series": "series", "剧集": "series", "劇集": "series",
+                "电视剧": "series", "電視劇": "series", "番剧": "series", "番劇": "series",
+                "anime": "anime", "动漫": "anime", "動畫": "anime", "动画": "anime",
+                "variety": "variety", "综艺": "variety", "綜藝": "variety",
+                "documentary": "documentary", "纪录片": "documentary", "紀錄片": "documentary",
+                "short drama": "short-drama", "短剧": "short-drama", "短劇": "short-drama"
+            ]
+            let parts = (category ?? "").components(separatedBy: CharacterSet(charactersIn: ",，、/／;；|"))
+            return parts.compactMap { known[$0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] }.first
+        }
+
+        private static func season(_ value: String) -> String? {
+            let bounded = String(decoding: value.utf16.prefix(1_024), as: UTF16.self)
+            let patterns = [
+                #"(?i)\bS0*(\d{1,3})\b"#,
+                #"(?i)\bSEASON\s+0*(\d{1,3})\b"#,
+                #"第\s*([0-9一二三四五六七八九十百]+)\s*季"#
+            ]
+            for pattern in patterns {
+                guard let expression = try? NSRegularExpression(pattern: pattern),
+                      let match = expression.firstMatch(in: bounded, range: NSRange(bounded.startIndex..., in: bounded)),
+                      let range = Range(match.range(at: 1), in: bounded) else { continue }
+                let number = String(bounded[range])
+                if let integer = Int(number) { return "season:\(integer)" }
+                let chinese: [String: Int] = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10]
+                if let value = chinese[number] { return "season:\(value)" }
+                if number.hasPrefix("十"), let unit = chinese[String(number.dropFirst())] { return "season:\(10 + unit)" }
+                return "season-label:\(number)"
+            }
+            return nil
         }
     }
 }

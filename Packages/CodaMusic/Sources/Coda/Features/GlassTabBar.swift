@@ -202,10 +202,21 @@ struct GlassTabBar: View {
             }
     }
 
+    /// Embedded music uses the same solid navigation glyph vocabulary as Reading,
+    /// Short Drama and Film. Standalone Coda retains its original outline symbols.
+    private func navigationSymbol(_ item: GlassTabBar.Item) -> String {
+        guard hostMetrics != nil else { return item.icon }
+        switch item.tab {
+        case .home: return "chart.bar.fill"
+        case .search: return "magnifyingglass"
+        case .library: return "person.crop.circle.fill"
+        }
+    }
+
     private func itemLabel(_ item: GlassTabBar.Item) -> some View {
         let iconSize = hostMetrics?.iconSize ?? 23
         return VStack(spacing: hostMetrics == nil ? 3 : 2) {
-            Image(systemName: item.icon)
+            Image(systemName: navigationSymbol(item))
                 .font(.system(size: iconSize, weight: .regular))
                 .frame(width: iconSize, height: iconSize)
                 .accessibilityHidden(true)

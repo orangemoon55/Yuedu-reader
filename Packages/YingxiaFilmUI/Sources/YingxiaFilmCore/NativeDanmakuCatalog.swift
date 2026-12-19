@@ -112,14 +112,42 @@ public struct NativeDanmakuCatalog: Sendable {
     public let context: PlaybackHistoryContext?
     public let http: DanmakuHTTP
     private let binding: CatPawDanmaku.Binding?
+    private let externalClient: CatalogClient?
     public init(context: PlaybackHistoryContext?, http: DanmakuHTTP = .init()) {
         self.context = context; self.http = http
         binding = context.flatMap { CatPawDanmaku.binding(for: $0) }
+        externalClient = nil
+    }
+    /// No player/session ownership. Only the selected, persisted subscription is read.
+    /// Missing copies remain unavailable until the existing Film source UI restores them.
+    public init(embeddedTitle title: String, episodeTitle: String, http: DanmakuHTTP = .init()) {
+        externalClient = EmbeddedDanmakuCatalog.client()
+        binding = nil; self.http = http
+        context = PlaybackHistoryContext(origin: externalClient?.origin ?? URL(string: "https://reader.invalid")!,
+            sourceKey: externalClient?.site.sourceKey ?? "reader", sourceName: "Reader",
+            videoID: title, videoName: title, episodeID: episodeTitle, episodeName: episodeTitle, episodeFlag: "")
+    }
+    private var catalogIsCurrent: Bool {
+        if let externalClient {
+            guard let current = EmbeddedDanmakuCatalog.client() else { return false }
+            return current.origin == externalClient.origin && current.site == externalClient.site
+        }
+        return binding?.isCurrent == true
+    }
+    private func catalogRequest(_ params: [String: String]) async throws -> [String: JSONValue] {
+        if let externalClient {
+            guard catalogIsCurrent else { throw CancellationError() }
+            let result = try await externalClient.catPawRequest(params)
+            try Task.checkCancellation()
+            guard catalogIsCurrent else { throw CancellationError() }
+            return result
+        }
+        guard let binding else { throw TVError.unsupported("当前来源没有弹幕目录") }
+        return try await binding.request(params)
     }
     private func route(_ path: String, params: [String: String] = [:]) async throws -> [String: JSONValue] {
         try Task.checkCancellation()
-        guard let binding else { throw TVError.unsupported("当前来源没有弹幕目录") }
-        let result = try await binding.request(["catDanmakuRoute": path, "routeParams": String(data: try JSONEncoder().encode(params), encoding: .utf8)!, "catDanmakuFeed": path.hasSuffix("/comment") ? "1" : ""])
+        let result = try await catalogRequest(["catDanmakuRoute": path, "routeParams": String(data: try JSONEncoder().encode(params), encoding: .utf8)!, "catDanmakuFeed": path.hasSuffix("/comment") ? "1" : ""])
         try Task.checkCancellation()
         return result
     }
@@ -181,25 +209,25 @@ public struct NativeDanmakuCatalog: Sendable {
             .map { NativeDanmakuCatalogSource(id: $0.id, name: $0.name, address: $0.url, enabled: $0.enabled) }
         let builtinEnabled = LocalDanmakuPreferences.builtinEnabled()
         guard includeDisabled || builtinEnabled else { return sources }
-        guard let binding, binding.isCurrent else { return sources }
-        let config = try? await binding.request(["catConfig": "1"])
+        guard catalogIsCurrent, let client = externalClient ?? binding?.client else { return sources }
+        let config = try? await catalogRequest(["catConfig": "1"])
         let video = config?["video"]?.object ?? config?["data"]?.object?["video"]?.object ?? [:]
-        let identity = Self.subscriptionID(binding.client)
+        let identity = Self.subscriptionID(client)
         if let configured = video["danmuSearchUrl"]?.string,
-           let website = try? await binding.request(["catWebsite": "1"]),
+           let website = try? await catalogRequest(["catWebsite": "1"]),
            let base = website["url"]?.string.flatMap({ URL(string: $0) }),
            let url = Self.configurationURL(configured, base: base),
            url.scheme == base.scheme, url.host == base.host, url.port == base.port,
            ["/danmusearch", "/danmusearch/"].contains(url.path) {
             sources.insert(NativeDanmakuCatalogSource(id: identity, name: "内置", address: nil,
-                publicCatalog: true, subscriptionID: identity, catalogRevision: binding.revision, enabled: builtinEnabled), at: 0)
+                publicCatalog: true, subscriptionID: identity, catalogRevision: binding?.revision, enabled: builtinEnabled), at: 0)
             return sources
         }
         if let setting = try? await route("/website/danmu/setting") {
             if let code = setting["code"], ![0, 200].contains(code.int ?? -1) { return sources }
             if let address = Self.aggregateAddress(setting) {
                 sources.insert(NativeDanmakuCatalogSource(id: identity, name: "内置", address: address,
-                    headers: ["x-yingxia-host": "1"], subscriptionID: identity, catalogRevision: binding.revision, enabled: builtinEnabled), at: 0)
+                    headers: ["x-yingxia-host": "1"], subscriptionID: identity, catalogRevision: binding?.revision, enabled: builtinEnabled), at: 0)
             }
         }
         return sources
@@ -236,6 +264,10 @@ public struct NativeDanmakuCatalog: Sendable {
     }
     private func validate(_ source: NativeDanmakuCatalogSource) throws {
         guard let identity = source.subscriptionID else { return }
+        if let externalClient {
+            guard catalogIsCurrent, Self.subscriptionID(externalClient) == identity else { throw CancellationError() }
+            return
+        }
         guard let binding, binding.isCurrent,
               source.catalogRevision == nil || source.catalogRevision == binding.revision,
               Self.subscriptionID(binding.client) == identity else { throw CancellationError() }
@@ -334,8 +366,8 @@ public struct NativeDanmakuCatalog: Sendable {
         let source = try await current(result.source)
         if source.publicCatalog {
             _ = try await route("/danmuput", params: ["id": episode.id, "url": episode.url ?? ""])
-            guard let context, let binding else { throw TVError.unsupported("来源已改变") }
-            let response = try await binding.request(["catDanmaku": "1", "name": context.videoName, "episode": context.episodeName])
+            guard let context else { throw TVError.unsupported("来源已改变") }
+            let response = try await catalogRequest(["catDanmaku": "1", "name": context.videoName, "episode": context.episodeName])
             guard let url = response["url"]?.string else { throw TVError.unsupported("来源没有返回弹幕地址") }
             return url
         }

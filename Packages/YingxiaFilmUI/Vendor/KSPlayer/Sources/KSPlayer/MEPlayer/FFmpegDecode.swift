@@ -40,13 +40,43 @@ class FFmpegDecode: DecodeProtocol {
             completionHandler(.failure(NSError(description: "The media decoder could not be opened.")))
             return
         }
-        let sendResult = avcodec_send_packet(codecContext, packet.corePacket)
-        if sendResult < 0, sendResult != AVError.tryAgain.code {
-            if shouldResynchronizeAudio(mediaType: packet.assetTrack.mediaType, error: sendResult) { return }
-            completionHandler(.failure(NSError(errorCode: packet.assetTrack.mediaType == .audio ? .codecAudioReceiveFrame : .codecVideoReceiveFrame, avErrorCode: sendResult)))
-            return
+        // EAGAIN means the packet was NOT accepted. Drain the queued output,
+        // then submit this same packet once; returning here silently loses a
+        // reference frame and can turn later packets into decode failures.
+        let outputFailure = FrameOutputFailure()
+        let sendResult = Self.submitPacket(send: {
+            avcodec_send_packet(codecContext, packet.corePacket)
+        }, drain: {
+            self.receiveFrames(from: packet, codecContext: codecContext, failure: outputFailure, completionHandler: completionHandler)
+        })
+        let result = sendResult < 0 ? sendResult : receiveFrames(from: packet, codecContext: codecContext, failure: outputFailure, completionHandler: completionHandler)
+        // Conversion errors are not codec invalid-data and must never be swallowed
+        // by the audio resynchronization allowance or reported twice.
+        if let error = outputFailure.error { completionHandler(.failure(error)); return }
+        if result < 0 {
+            if shouldResynchronizeAudio(mediaType: packet.assetTrack.mediaType, error: result) { return }
+            let error = NSError(errorCode: packet.assetTrack.mediaType == .audio ? .codecAudioReceiveFrame : .codecVideoReceiveFrame, avErrorCode: result)
+            KSLog(error)
+            completionHandler(.failure(error))
         }
+    }
 
+    /// FFmpeg guarantees input can progress after output has been drained.
+    /// A second EAGAIN is surfaced, not spun on: this is packet backpressure,
+    /// not a network reopen, decoder fallback, or permission to drop input.
+    static func submitPacket(send: () -> Int32, drain: () -> Int32) -> Int32 {
+        let result = send()
+        guard result == AVError.tryAgain.code else { return result }
+        let drainResult = drain()
+        guard drainResult == 0 else { return drainResult }
+        return send()
+    }
+
+    private final class FrameOutputFailure { var error: Error? }
+
+    private func receiveFrames(from packet: Packet, codecContext: UnsafeMutablePointer<AVCodecContext>,
+                               failure: FrameOutputFailure,
+                               completionHandler: @escaping (Result<MEFrame, Error>) -> Void) -> Int32 {
         // 需要avcodec_send_packet之后，properties的值才会变成FF_CODEC_PROPERTY_CLOSED_CAPTIONS
         if packet.assetTrack.mediaType == .video {
             if Int32(codecContext.pointee.properties) & FF_CODEC_PROPERTY_CLOSED_CAPTIONS != 0, packet.assetTrack.closedCaptionsTrack == nil {
@@ -155,6 +185,7 @@ class FFmpegDecode: DecodeProtocol {
                 }
 
                 filter.filter(options: options, inputFrame: inputFrame) { avframe in
+                    guard failure.error == nil else { return }
                     do {
                         var frame = try frameChange.change(avframe: avframe)
                         if let videoFrame = frame as? VideoVTBFrame, let pixelBuffer = videoFrame.corePixelBuffer {
@@ -187,22 +218,21 @@ class FFmpegDecode: DecodeProtocol {
                         bestEffortTimestamp = timestamp &+ frame.duration
                         completionHandler(.success(frame))
                     } catch {
-                        completionHandler(.failure(error))
+                        failure.error = error
                     }
                 }
+                // filter's callback is synchronous. Return a nonzero drain result
+                // before submitPacket can resend; decodeFrame reports the original Error.
+                if failure.error != nil { return AVError.exit.code }
             } else {
                 if result == AVError.eof.code {
                     avcodec_flush_buffers(codecContext)
                     filter.flush()
-                    break
+                    return 0
                 } else if result == AVError.tryAgain.code {
-                    break
+                    return 0
                 } else {
-                    if shouldResynchronizeAudio(mediaType: packet.assetTrack.mediaType, error: result) { break }
-                    let error = NSError(errorCode: packet.assetTrack.mediaType == .audio ? .codecAudioReceiveFrame : .codecVideoReceiveFrame, avErrorCode: result)
-                    KSLog(error)
-                    completionHandler(.failure(error))
-                    break
+                    return result
                 }
             }
         }

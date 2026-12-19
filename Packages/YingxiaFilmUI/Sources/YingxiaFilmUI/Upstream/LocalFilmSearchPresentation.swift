@@ -88,7 +88,7 @@ struct LocalFilmSearchPresentation: Sendable {
             let labels = [primary.type, primary.year].compactMap { $0 } + Array(primary.categories.prefix(2))
             let detail = labels.joined(separator: " · ")
             qualities.sort { $0.rank == $1.rank ? $0.label < $1.label : $0.rank > $1.rank }
-            let quality = qualities.isEmpty ? "画质待确认" : qualities.prefix(3).map(\.label).joined(separator: " / ")
+            let quality = qualities.isEmpty ? "" : "站点标注：" + qualities.prefix(3).map(\.label).joined(separator: " / ")
             let sourceSummary = "\(sourceIDs.count) 个来源" + (group.resources.count > sourceIDs.count ? " · \(group.resources.count) 个资源" : "")
             result.cards.append(LocalFilmSearchCard(group: group, title: bounded(group.video.name, limit: 256),
                                                     detail: detail, synopsis: synopsis,

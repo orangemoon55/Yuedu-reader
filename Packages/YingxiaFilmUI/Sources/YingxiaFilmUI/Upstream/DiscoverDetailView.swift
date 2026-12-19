@@ -192,6 +192,11 @@ struct DiscoverDetailView: View {
                                         Button(L10n.text("Try Again")) { Task { await model.load(item) } }.padding(.horizontal, 20)
                                     }
                                     #if os(iOS)
+                                    LocalFilmPosterResources(title: details?.name ?? item.name,
+                                                             year: item.year.map(String.init),
+                                                             movie: item.mediaType == .movie,
+                                                             width: width - 40)
+                                        .padding(.horizontal, 20)
                                     if panShown {
                                         PanSearchView(title: details?.name ?? item.name, year: item.year.map(String.init),
                                                       metadataHint: MediaMetadataHint(id: item.id, mediaType: item.mediaType, season: seasonNumber,

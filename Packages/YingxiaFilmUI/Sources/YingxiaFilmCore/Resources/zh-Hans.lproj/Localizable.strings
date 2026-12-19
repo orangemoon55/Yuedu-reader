@@ -1648,3 +1648,10 @@
 "Video Track" = "视频轨道";
 "Audio Track" = "音频轨道";
 "Skip Intro and Outro" = "跳过片头片尾";
+"Embedded danmaku automatic matching is off." = "自动匹配弹幕已关闭。";
+"Embedded danmaku request failed: %@" = "弹幕请求失败：%@";
+"Embedded danmaku found no results." = "没有匹配到弹幕，请手动选择影片与分集。";
+"Embedded danmaku: select a work and episode." = "请选择影片与分集以加载弹幕。";
+"Embedded danmaku episode has no comments." = "该分集没有返回弹幕。";
+"Embedded danmaku is matching…" = "正在匹配弹幕…";
+"Embedded danmaku has no enabled sources. Configure sources in Film settings." = "没有可用的已启用弹幕来源，请在影视设置中配置来源。";

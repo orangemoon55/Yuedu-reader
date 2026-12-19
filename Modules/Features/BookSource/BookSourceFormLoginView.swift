@@ -30,6 +30,7 @@ struct BookSourceFormLoginView: View {
     // Dynamic loginUi is evaluated asynchronously. Start in the same loading state
     // as Legado so the first render never presents an empty form as if it were ready.
     @State private var isLoading = true
+    @State private var hasLoadedForm = false
     @State private var showFanqieLogin = false
     /// Decided when the login opens, from the window's width then: folding or resizing the
     /// window mid-login must not swap a sheet for a cover and drop the page being filled in.
@@ -151,7 +152,11 @@ struct BookSourceFormLoginView: View {
                 }
             }
         }
-        .onAppear { loadUI() }
+        .onAppear {
+            guard !hasLoadedForm else { return }
+            hasLoadedForm = true
+            loadUI()
+        }
         .onReceive(BookSourceStore.shared.sourcesPublisher) { library in
             // The published value: the publisher sends before the store holds it.
             guard let latest = library.first(where: { $0.id == source.id }) else { return }

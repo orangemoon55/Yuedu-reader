@@ -3,7 +3,7 @@
 import hashlib,json,pathlib,re,stat,subprocess,sys,os,importlib.util
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BASE='28d590a6813d2df7f8cc78389ec9f5e710349381'
-MUSIC_CURRENT_SHA='853029d1d209ba1ab8536af7ce874ab1784d207b23afd9c8f0a8485d3b341439'
+MUSIC_CURRENT_SHA='d2859de39803196d94527b7521f0f3ed65181389ecfedb71f5dcd7c547b7be63'
 HISTORICAL={'MUSIC86_ORIGINAL.json':'c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2','MUSIC86.json':'f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06','MUSIC86_AMENDMENT.json':'f807746b5083e944ab764f0d0ad780fe6da52cae1b94af21279d1d109d04eb68','PREREQUISITES17.json':'84467022cc467730c4abb0dcefb604977497f02e705f4fd32f53cb0107bc3e7d'}
 def need(b,s):
  if not b:raise ValueError(s)

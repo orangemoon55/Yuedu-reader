@@ -1,6 +1,8 @@
 import AVFoundation
 import AVKit
 import SwiftUI
+import YingxiaFilmUI
+import ReadccMediaChrome
 
 /// The video player, laid out as Swiftfin and plezy lay theirs out (maintainer, 2026-11-01:
 /// 「照開源的emby player」, 「plezy 這個也算吧」): the picture full screen, and over it a top
@@ -28,11 +30,20 @@ struct VideoPlayerView: View {
     @EnvironmentObject private var store: BookStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var systemControls = VideoSystemControls()
+    @State private var pictureTaps = VideoPictureTaps()
+    @State private var gestureReset = 0
+    @State private var pictureSettling = false
+    @State private var tapSettleGeneration = 0
     @State private var controller: VideoPlaybackController?
     @State private var showsControls = true
     /// Bumped by every interaction; the controls hide a while after the last one.
     @State private var interaction = 0
     @State private var showsEpisodes = false
+    @State private var readingDanmakuEnabled = true
+    @State private var showsReadingDanmakuSettings = false
     /// The time under the finger while the timeline is dragged.
     @State private var scrubTime: Double?
     /// A drag on the picture in progress.
@@ -47,6 +58,10 @@ struct VideoPlayerView: View {
     var body: some View {
         ZStack {
             DSColor.videoPlayerBackground.ignoresSafeArea()
+            VideoVolumeHost(controls: systemControls)
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             if let controller {
                 Group {
                     if controller.usesKSPlayer {
@@ -58,11 +73,24 @@ struct VideoPlayerView: View {
                 }
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+                // A values-only overlay: reading retains its current engine, clock,
+                // audio ownership and subtitle rendering. Keep mounted even when off.
+                FilmEmbeddedDanmaku(title: controller.book.title,
+                                     episodeTitle: controller.episodeTitle,
+                                     episodeNumber: nil,
+                                     position: controller.currentTime,
+                                     isPlaying: controller.phase == .playing && scenePhase == .active,
+                                     isEnabled: $readingDanmakuEnabled,
+                                     showsSettings: $showsReadingDanmakuSettings,
+                                     rate: Double(controller.isLongPressing
+                                         ? VideoPlaybackController.longPressRate : controller.rate))
+                    .allowsHitTesting(false)
                 FilmSubtitleOverlay(parts: controller.ksKernel.subtitleParts).id(controller.subtitleClock)
                     .allowsHitTesting(false)
                 gestureSurface(controller)
                 if showsControls {
                     controls(controller)
+                        .allowsHitTesting(!pictureSettling)
                         .transition(.opacity)
                 }
                 if controller.isLongPressing {
@@ -70,6 +98,9 @@ struct VideoPlayerView: View {
                 }
                 if let pan, pan.kind == .seek, let range = controller.seekableRange {
                     VideoSeekBadge(time: pan.value, end: range.upperBound, delta: pan.value - pan.origin)
+                }
+                if let pan, pan.kind == .brightness || pan.kind == .volume {
+                    VideoLevelBadge(kind: pan.kind, value: pan.value)
                 }
             } else {
                 ProgressView()
@@ -80,7 +111,7 @@ struct VideoPlayerView: View {
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(.hidden)
         .environment(\.colorScheme, .dark)
-        .animation(DSAnimation.fast, value: showsControls)
+        .animation(reduceMotion ? nil : DSAnimation.fast, value: showsControls)
         .task {
             guard controller == nil, let controller = makeController() else { return }
             self.controller = controller
@@ -96,18 +127,53 @@ struct VideoPlayerView: View {
         .task(id: interaction) {
             guard showsControls, !voiceOverEnabled, controller?.phase == .playing else { return }
             try? await Task.sleep(for: DSAnimation.videoControlsAutoHide)
-            guard !Task.isCancelled, scrubTime == nil, !showsEpisodes else { return }
+            guard !Task.isCancelled, scrubTime == nil, pan == nil, !showsEpisodes,
+                  !showsReadingDanmakuSettings, controller?.isLongPressing != true else { return }
             showsControls = false
         }
+        // Gesture recognition interval, not a wait for playback state. As in film's settle(),
+        // a second tap reaches the picture instead of a transport button just revealed by tap one.
+        .task(id: tapSettleGeneration) {
+            guard pictureSettling else { return }
+            try? await Task.sleep(for: .seconds(VideoPictureTaps.interval))
+            guard !Task.isCancelled else { return }
+            pictureSettling = false
+        }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { controller?.saveProgress(force: true) }
+            if phase != .active {
+                resetPictureInteraction(restoreBrightness: true)
+                controller?.saveProgress(force: true)
+            }
+        }
+        .onChange(of: showsEpisodes) { _, shown in
+            if shown { resetPictureInteraction(restoreBrightness: true) }
+            touched()
+        }
+        .onChange(of: showsReadingDanmakuSettings) { _, shown in
+            if shown { resetPictureInteraction(restoreBrightness: true) }
+            touched()
+        }
+        .onChange(of: controller?.chapterIndex) { _, _ in
+            resetPictureInteraction(restoreBrightness: true)
+        }
+        .onChange(of: controller?.phase) { _, phase in
+            if phase != .playing { resetPictureInteraction(restoreBrightness: true) }
+            switch phase {
+            case .loading?, .failed?, .ended?: showsControls = true
+            default: break
+            }
+            touched()
         }
         // The picture's gesture surface is hidden from VoiceOver; the controls are all it can
         // reach, so they come back when it turns on over hidden ones.
         .onChange(of: voiceOverEnabled) { _, enabled in
-            if enabled { showsControls = true }
+            if enabled {
+                resetPictureInteraction(restoreBrightness: true)
+                showsControls = true
+            }
         }
         .onDisappear {
+            resetPictureInteraction(restoreBrightness: true)
             controller?.close()
             if turnsWindow { ReaderOrientationController.shared.restoreDefault(in: window.windowScene) }
         }
@@ -166,52 +232,121 @@ struct VideoPlayerView: View {
     private func gestureSurface(_ controller: VideoPlaybackController) -> some View {
         VideoGestureSurface(
             isLocked: false,
-            onTap: {
-                showsControls.toggle()
+            isEnabled: scenePhase == .active && !showsEpisodes && !showsReadingDanmakuSettings && !voiceOverEnabled,
+            resetID: gestureReset,
+            onTap: { point, size in pictureTapped(point, size, controller) },
+            onLongPress: { pressing in
+                pictureTaps = VideoPictureTaps()
+                controller.setLongPressing(pressing && controller.phase == .playing)
                 touched()
             },
-            onLongPress: { controller.setLongPressing($0) },
             onPan: { panned($0, controller) },
-            // Pinching is not wired in yet (0ac5df7a's pieces); a pinch does nothing.
-            onPinch: { _ in }
+            onPinch: { scale in
+                pictureTaps = VideoPictureTaps()
+                fillsScreen = VideoGestureMath.fill(scale: Double(scale), current: fillsScreen,
+                                                    threshold: Double(DSLayout.videoPinchThreshold))
+                touched()
+            }
         )
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 
+    private func pictureTapped(_ point: CGPoint, _ size: CGSize, _ controller: VideoPlaybackController) {
+        let zone = VideoPictureTaps.zone(x: Double(point.x), width: Double(size.width), seekable: controller.canSkip)
+        switch pictureTaps.tap(at: ProcessInfo.processInfo.systemUptime, in: zone) {
+        case .toggleControls:
+            showsControls.toggle()
+            pictureSettling = showsControls && !voiceOverEnabled
+            tapSettleGeneration += 1
+        case .togglePlayback:
+            pictureSettling = false
+            showsControls.toggle() // Undo the first tap, just like film PictureTaps.
+            controller.togglePlayPause()
+        case .skip(let seconds, _, _):
+            pictureSettling = false
+            showsControls = false
+            controller.skip(by: seconds)
+        }
+        touched()
+    }
+
+    private func resetPictureInteraction(restoreBrightness: Bool) {
+        gestureReset += 1
+        tapSettleGeneration += 1
+        pictureSettling = false
+        pictureTaps = VideoPictureTaps()
+        controller?.setLongPressing(false)
+        pan = nil
+        scrubTime = nil
+        if restoreBrightness { systemControls.restoreBrightness() }
+    }
+
+    private func closePlayer() {
+        resetPictureInteraction(restoreBrightness: true)
+        onClose()
+    }
+
     private func panned(_ event: VideoGestureSurface.PanEvent, _ controller: VideoPlaybackController) {
         switch event {
         case .began(let start, let translation, let size):
+            pictureTaps = VideoPictureTaps()
             let kind = VideoPanKind(start: start, translation: translation, in: size)
-            // A stream with nothing to seek in (live, or still loading) ignores a swipe across.
-            guard kind != .seek || controller.seekableRange != nil else { return }
-            pan = VideoPan(kind: kind, origin: controller.currentTime, value: controller.currentTime)
+            guard kind != .seek || controller.canSkip else { return }
+            guard kind != .episodes || hasEpisodes(controller) else { return }
+            let origin: Double
+            switch kind {
+            case .seek, .episodes: origin = controller.currentTime
+            case .brightness: origin = systemControls.brightness
+            case .volume: origin = systemControls.volume
+            }
+            pan = VideoPan(kind: kind, origin: origin, value: origin)
+            updatePan(translation, size: size, controller)
             touched()
         case .changed(let translation, let size):
-            guard var current = pan, current.kind == .seek, let range = controller.seekableRange else { return }
-            current.value = VideoPan.seekTime(origin: current.origin, translation: translation.width,
-                                              width: size.width, in: range)
-            pan = current
-            scrubTime = current.value
-        case .ended(let translation, _):
+            updatePan(translation, size: size, controller)
+        case .ended(let translation, let size, _):
+            // UIKit can coalesce the final movement until touch-up.
+            updatePan(translation, size: size, controller)
             guard let finished = pan else { return }
             pan = nil
             switch finished.kind {
             case .seek:
                 controller.seek(to: finished.value)
                 scrubTime = nil
-            // The edges' brightness and volume are not wired in yet: an up-down drag anywhere
-            // keeps opening the episodes, as it did before the seek.
-            case .episodes, .brightness, .volume:
+            case .episodes:
                 if hasEpisodes(controller), translation.height < -DSLayout.videoSwipeThreshold {
                     showsEpisodes = true
                 }
+            case .brightness, .volume:
+                break // Edge slides must NEVER open episodes.
             }
             touched()
         case .cancelled:
             pan = nil
             scrubTime = nil
+            controller.setLongPressing(false)
+            systemControls.restoreBrightness()
+            touched()
         }
+    }
+
+    private func updatePan(_ translation: CGSize, size: CGSize, _ controller: VideoPlaybackController) {
+        guard var current = pan else { return }
+        switch current.kind {
+        case .seek:
+            guard let range = controller.seekableRange else { return }
+            current.value = VideoPan.seekTime(origin: current.origin, translation: translation.width,
+                                              width: size.width, in: range)
+            scrubTime = current.value
+        case .brightness, .volume:
+            current.value = VideoPan.level(origin: current.origin, translation: translation.height, height: size.height)
+            if current.kind == .brightness { systemControls.setBrightness(current.value) }
+            else { systemControls.setVolume(current.value) }
+        case .episodes:
+            break
+        }
+        pan = current
     }
 
     private var longPressBadge: some View {
@@ -259,51 +394,49 @@ struct VideoPlayerView: View {
     }
 
     private func topBar(_ controller: VideoPlaybackController) -> some View {
-        HStack(spacing: DSSpacing.md) {
-            Button(action: onClose) {
+        HStack(spacing: DSSpacing.sm) {
+            Button(action: closePlayer) {
                 Image(systemName: "xmark")
                     .font(DSFont.toolbarIconLarge)
                     .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
             }
             .accessibilityLabel(localized("關閉"))
-            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                Text(controller.book.title)
-                    .font(DSFont.headline)
-                    .lineLimit(1)
-                Text(subtitle(controller) + " · " + controller.kernelName)
-                    .font(DSFont.caption)
-                    .opacity(DSLayout.cardSecondaryTextOpacity)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            speedMenu(controller)
-            // The system's button names itself to VoiceOver.
-            AirPlayButton()
-                .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
+            Text(controller.book.title)
+                .font(DSFont.headline)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(subtitle(controller))
+                .accessibilityShowsLargeContentViewer()
             Button {
-                fillsScreen.toggle()
+                showsReadingDanmakuSettings = true
                 touched()
             } label: {
-                Image(systemName: fillsScreen
-                      ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                Image(systemName: "text.bubble")
                     .font(DSFont.toolbarIcon)
                     .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
             }
-            .accessibilityLabel(fillsScreen ? localized("完整畫面") : localized("填滿螢幕"))
-            if let orientation {
-                rotateButton(from: orientation)
-            }
-            if hasEpisodes(controller) {
+            .accessibilityLabel(localized("彈幕"))
+            .accessibilityIdentifier("video.danmaku.settings")
+            // Native route picker must stay a real view (it cannot work inside a Menu).
+            AirPlayButton()
+                .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
+            Menu {
                 Button {
-                    showsEpisodes = true
+                    fillsScreen.toggle()
+                    touched()
                 } label: {
-                    Image(systemName: "list.bullet")
-                        .font(DSFont.toolbarIcon)
-                        .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
+                    Label(fillsScreen ? localized("完整畫面") : localized("填滿螢幕"),
+                          systemImage: fillsScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 }
-                .accessibilityLabel(localized("選集"))
+                if let orientation { rotateButton(from: orientation) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(DSFont.toolbarIcon)
+                    .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
             }
+            .accessibilityLabel(localized("更多"))
+            .accessibilityIdentifier("video.more")
         }
     }
 
@@ -315,9 +448,8 @@ struct VideoPlayerView: View {
             turn(to: toPortrait ? .portrait : .landscape)
             touched()
         } label: {
-            Image(systemName: toPortrait ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
-                .font(DSFont.toolbarIcon)
-                .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
+            Label(toPortrait ? localized("轉為直向") : localized("轉為橫向"),
+                  systemImage: toPortrait ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
         }
         .accessibilityLabel(toPortrait ? localized("轉為直向") : localized("轉為橫向"))
     }
@@ -354,7 +486,7 @@ struct VideoPlayerView: View {
     }
 
     private func centerControls(_ controller: VideoPlaybackController) -> some View {
-        HStack(spacing: DSSpacing.xxl) {
+        HStack(spacing: dynamicTypeSize.isAccessibilitySize ? DSSpacing.sm : DSSpacing.xxl) {
             VideoSkipButton(direction: .backward) { seconds in
                 controller.skip(by: seconds)
                 touched()
@@ -410,24 +542,66 @@ struct VideoPlayerView: View {
     }
 
     private func bottomBar(_ controller: VideoPlaybackController) -> some View {
-        VideoTimelineBar(
-            shown: scrubTime ?? controller.currentTime,
-            end: controller.seekableRange?.upperBound ?? controller.duration,
-            range: controller.seekableRange,
-            onScrub: { time in
-                if scrubTime == nil || time == nil { touched() }
-                scrubTime = time
-            },
-            onSeek: { time in
-                controller.seek(to: time)
-                scrubTime = nil
-                touched()
-            },
-            onSkip: { seconds in
-                controller.skip(by: seconds)
-                touched()
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            VideoTimelineBar(
+                shown: scrubTime ?? controller.currentTime,
+                end: controller.seekableRange?.upperBound ?? controller.duration,
+                range: controller.seekableRange,
+                resetID: "\(controller.chapterIndex)|\(gestureReset)",
+                isInteractive: scenePhase == .active && !showsEpisodes && !showsReadingDanmakuSettings && pan == nil,
+                onScrub: { time in
+                    if scrubTime == nil || time == nil { touched() }
+                    scrubTime = time
+                },
+                onSeek: { time in
+                    controller.seek(to: time)
+                    scrubTime = nil
+                    touched()
+                },
+                onSkip: { seconds in
+                    controller.skip(by: seconds)
+                    touched()
+                }
+            )
+            ViewThatFits(in: .horizontal) {
+                bottomActions(controller, compact: false)
+                bottomActions(controller, compact: true)
             }
-        )
+        }
+    }
+
+    private func bottomActions(_ controller: VideoPlaybackController, compact: Bool) -> some View {
+        HStack(spacing: DSSpacing.sm) {
+            if !compact, !subtitle(controller).isEmpty, subtitle(controller) != controller.book.title {
+                Text(subtitle(controller))
+                    .font(DSFont.caption)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            Spacer(minLength: 0)
+            speedMenu(controller)
+            if hasEpisodes(controller) {
+                Button {
+                    showsEpisodes = true
+                    touched()
+                } label: {
+                    Group {
+                        if compact {
+                            Image(systemName: "list.bullet")
+                                .accessibilityHidden(true)
+                        } else {
+                            Label(localized("選集"), systemImage: "list.bullet")
+                                .labelStyle(.titleAndIcon)
+                        }
+                    }
+                    .font(DSFont.subheadline)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: DSLayout.minimumTapTarget, minHeight: DSLayout.minimumTapTarget)
+                }
+                .accessibilityLabel(localized("選集"))
+                .accessibilityIdentifier("video.episodes")
+            }
+        }
     }
 }
 
@@ -442,7 +616,7 @@ enum VideoTransportLayout {
     static let primaryGlyphSize: CGFloat = 28
 }
 
-/// A local, testable transport button. Episode selection remains in the top bar and its sheet.
+/// A local, testable transport button. Episode selection lives in the bottom bar and its sheet.
 struct VideoSkipButton: View {
     enum Direction: Equatable {
         case backward
@@ -481,49 +655,41 @@ struct VideoSkipButton: View {
 
 // MARK: - Timeline
 
-/// 播放進度 under the picture: the timeline and its two times.
-///
-/// A `ScrubSlider`, not SwiftUI's `Slider` (FB-175): on iOS 27.2 the `Slider` opened one editing
-/// session on the first drag and never closed it, so `onEditingChanged(false)` never came and no
-/// drag ever sought — the times showed the finger's while the picture played on.
+/// Film-style timeline: time labels flank a 44pt track. The shared component previews
+/// while dragging and calls the existing reader transport only once, on a normal release.
 struct VideoTimelineBar: View {
-    /// The thumb's time: the finger's while it drags, the player's otherwise.
     let shown: Double
     let end: Double
-    /// Where the timeline can seek; nil while nothing is seekable.
+    /// Keep the reader's real live/DVR seek window; metadata duration is not a substitute.
     let range: ClosedRange<Double>?
-    /// The time under the finger; nil once the drag is cancelled.
+    var resetID = ""
+    var isInteractive = true
     let onScrub: (Double?) -> Void
-    /// The time the finger was lifted at.
     let onSeek: (Double) -> Void
-    /// VoiceOver's swipe up / down: seconds to move by.
     let onSkip: (Double) -> Void
 
     var body: some View {
-        VStack(spacing: DSSpacing.xxs) {
-            ScrubSlider(
+        HStack(spacing: DSSpacing.xs) {
+            Text(VideoPlayerFormat.time(shown))
+                .lineLimit(1).fixedSize().accessibilityHidden(true)
+            MediaSeekTrack(
                 value: shown,
-                bounds: range ?? 0...max(shown, 1),
-                tint: DSColor.accent,
+                bounds: range ?? 0...max(shown.isFinite ? shown : 1, 1),
+                tint: DSColor.textOnFixedFill,
+                resetID: resetID,
                 onScrub: onScrub,
                 onCommit: onSeek,
                 onIncrement: { onSkip(VideoPan.jumpSeconds) },
                 onDecrement: { onSkip(-VideoPan.jumpSeconds) }
             )
-            // Disabled only while nothing is seekable — a live stream with no window, or one
-            // still loading. A playlist with no duration still seeks in its seekable ranges.
-            .disabled(range == nil)
+            .disabled(range == nil || !isInteractive)
             .accessibilityLabel(localized("播放進度"))
             .accessibilityValue(VideoPlayerFormat.position(shown, of: end))
-            HStack {
-                Text(VideoPlayerFormat.time(shown))
-                Spacer()
-                Text(VideoPlayerFormat.time(end))
-            }
-            .font(DSFont.caption.monospacedDigit())
-            .opacity(DSLayout.cardSecondaryTextOpacity)
-            .accessibilityHidden(true)
+            .accessibilityIdentifier("video.seek")
+            Text(VideoPlayerFormat.time(end))
+                .lineLimit(1).fixedSize().accessibilityHidden(true)
         }
+        .font(DSFont.caption.monospacedDigit())
     }
 }
 

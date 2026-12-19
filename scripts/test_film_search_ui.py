@@ -9,6 +9,10 @@ UI = ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream"
 VIEW = (UI / "DiscoveryView.swift").read_text()
 PRESENTATION = (UI / "LocalFilmSearchPresentation.swift").read_text()
 RESULTS = (UI / "LocalFilmSearchResults.swift").read_text()
+DESTINATION = (UI / "LocalFilmGroupDestination.swift").read_text()
+DETAIL = (UI / "SitesView.swift").read_text()
+RESOURCES = (UI / "LocalFilmResourcesView.swift").read_text()
+AGGREGATION = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/FilmSearchAggregation.swift").read_text()
 
 
 def between(source, first, last):
@@ -79,60 +83,97 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertIn('&& (filters.year.isEmpty || year == filters.year)', matches)
         self.assertIn('facets.first(where: { $0.matches(filters) })', PRESENTATION)
 
-    def test_same_title_groups_keep_every_source_and_direct_play_quality(self):
-        aggregation = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/FilmSearchAggregation.swift").read_text()
-        destination = (UI / "LocalFilmGroupDestination.swift").read_text()
-        self.assertIn("public static func titleKey(_ video: Video) -> String?", aggregation)
-        self.assertIn("guard video.action == nil, !video.isFolder else { return nil }", aggregation)
-        self.assertIn("video.name.precomposedStringWithCanonicalMapping", aggregation)
-        self.assertIn("resources: resources", aggregation)
-        self.assertIn("public static func bestLabel(for video: Video)", aggregation)
-        self.assertIn("choices[resource.id] = choice", PRESENTATION)
-        self.assertIn("choices: choices", PRESENTATION)
-        self.assertIn("sourceOptions: sourceOptions", destination)
-        self.assertIn("preferredFlag: selectedSource.preferredFlag", destination)
-        self.assertIn("preferredEpisode: selectedSource.preferredEpisode", destination)
-        self.assertIn("onSelectSource: { id in selectedResourceID = id }", destination)
-        self.assertIn("VideoDetailView(", destination)
-        self.assertNotIn("RouteLink {", destination)
-        self.assertNotIn("autoPlayOnOpen: true", destination)
+    def test_same_title_groups_keep_every_source_without_snapshot_preselection(self):
+        for token in ('public static func titleKey(_ video: Video) -> String?',
+                      'guard video.action == nil, !video.isFolder else { return nil }',
+                      'video.name.precomposedStringWithCanonicalMapping', 'resources: resources'):
+            self.assertIn(token, AGGREGATION)
+        options = between(DESTINATION, 'private var sourceOptions:', 'private var sites:')
+        for token in ('group.resources.map', 'id: resource.id, video: resource.video, site: resource.site',
+                      'origin: origin, jarURL: jarURL'):
+            self.assertIn(token, options)
+        self.assertIn('CatalogClient(site: site, origin: origin, jarURL: jarURL)', DESTINATION)
+        route = between(DESTINATION, 'var body: some View {', '.accessibilityIdentifier("search.titleGroup.')
+        for token in ('VideoDetailView(', 'video: selectedSource.video', 'client: selectedSource.client',
+                      'autoPlayOnOpen: false', 'sourceOptions: sourceOptions', 'sourceSites: sites',
+                      'selectedSourceID: selectedSource.id', 'onSelectSource: { id in selectedResourceID = id }',
+                      'onSelectSite: selectSite', '.id("\\(group.id)#\\(selectedSource.id)")'):
+            self.assertIn(token, route)
+        self.assertNotIn('RouteLink {', route)
+        self.assertNotIn('autoPlayOnOpen: true', route)
+        # Search quality/line/file guesses may be displayed, never used to choose playback.
+        self.assertNotRegex(DESTINATION, r'preferred(?:Quality|Flag|Episode)|card\.choices|FilmResourceQuality\.best\(')
 
-    def test_quality_sort_returns_an_integer_for_every_branch(self):
-        destination = (UI / "LocalFilmGroupDestination.swift").read_text()
-        # Quality ordering moved to FilmResourceQuality, shared by home/search/detail;
-        # the destination must not maintain a second, stale sorter.
-        self.assertNotIn("private func qualitySort(", destination)
-        self.assertIn("FilmResourceQuality.best(for: resource.video)", destination)
+    def test_search_quality_is_optional_site_annotation_not_site_name_inference(self):
+        self.assertNotIn('private func qualitySort(', DESTINATION)
+        self.assertIn('FilmResourceQuality.best(for: resource.video)', PRESENTATION)
+        self.assertIn('if rank > 0, seenQuality.insert(quality).inserted', PRESENTATION)
+        self.assertIn('let quality = qualities.isEmpty ? "" : "站点标注："', PRESENTATION)
+        self.assertNotIn('画质待确认', PRESENTATION + RESULTS)
+        # Both row and grid must omit the label when no quality metadata exists.
+        self.assertEqual(RESULTS.count('if !card.qualitySummary.isEmpty {'), 2)
+        self.assertEqual(RESULTS.count('Text(card.qualitySummary)'), 2)
+        quality_rules = AGGREGATION.split('public enum FilmResourceQuality {', 1)[1]
+        self.assertIn('bounded(video.remarks) + " " + bounded(video.name)', quality_rules)
+        self.assertNotRegex(quality_rules + PRESENTATION, r'(?:resource\.)?site\.name|SourceLabel\(')
 
-    def test_shared_detail_surface_contains_inline_resource_section(self):
-        detail = (UI / "SitesView.swift").read_text()
-        catalog = between(detail, "struct CatalogDestination: View {", "/// A plugin setting")
-        self.assertIn("LocalFilmSourceOption(", catalog)
-        self.assertIn("sourceOptions: [option]", catalog)
-        self.assertIn("VideoDetailView(video: video", catalog)
-        mobile = between(detail, "private var mobileDetailPage", "private var localSourceGroups")
-        self.assertIn("episodePanel", mobile)
-        self.assertIn("localSourcePicker", mobile)
-        picker = between(detail, "private var localSourcePicker", "private var mobileDetailTools")
-        for token in ["播放资源：", "展开媒体信息", "detail.sources", "detail.source.mediaInfo"]:
+    def test_shared_detail_surface_mounts_resources_before_detail_loading_branch(self):
+        catalog = between(DETAIL, 'struct CatalogDestination: View {', '/// A plugin setting')
+        for token in ('LocalFilmSourceOption(', 'sourceOptions: [option]', 'VideoDetailView(video: video'):
+            self.assertIn(token, catalog)
+        mobile = between(DETAIL, 'private var mobileDetailPage:', 'private var mobileDetailHeader:')
+        # Picker is a sibling BEFORE the success/error/skeleton branch, so a failed
+        # or still-loading site never traps the user on that source.
+        self.assertRegex(mobile, r'header\s+localSourcePicker\s+if detail != nil\s*\{\s*episodePanel')
+        self.assertIn('else if let error { errorCard(error)', mobile)
+        self.assertIn('else { DetailSkeleton() }', mobile)
+        self.assertNotRegex(mobile, r'\.disabled\((?:busy|detail == nil)\)')
+        picker = between(DETAIL, 'private var localSourcePicker:', 'private var mobileDetailTools:')
+        for token in ('LocalFilmResourcesView(options: sourceOptions, sites: sourceSites',
+                      'selectedID: selectedSourceID', 'selectResource: select, selectSite: onSelectSite'):
             self.assertIn(token, picker)
-        for token in ["return [\"4K\", \"其他\"].filter", "sourceOptions.map(\\.qualityGroup)"]:
-            self.assertIn(token, detail)
-        self.assertNotIn("decoderChoices", picker)
+        self.assertNotRegex(picker, r'\bbusy\b|if let detail|\.disabled\(')
 
+    def test_source_site_count_then_work_resources_use_real_selection(self):
+        sites = between(DESTINATION, 'private var sites:', 'private var activeSiteID:')
+        self.assertIn('counts[option.site.id, default: 0] += 1', sites)
+        select = between(DESTINATION, 'private func selectSite(', 'var body: some View {')
+        self.assertIn('sourceOptions.first(where: { $0.site.id == id })', select)
+        self.assertIn('selectedResourceID = first.id', select)
+        self.assertIn('return options.filter { $0.site.id == siteID }', RESOURCES)
+        self.assertIn('guard let siteID = selected?.site.id', RESOURCES)
+        self.assertLess(RESOURCES.index('ForEach(sites)'), RESOURCES.index('ForEach(visibleOptions)'))
+        for token in ('Text("\\(site.name) \\(site.count)")', 'selectSite(site.id)',
+                      'selectResource(option.id)', 'Text(option.resourceTitle)', 'Text(option.label)',
+                      'detail.sourceSite.', 'detail.source.', 'detail.sources', 'detail.source.mediaInfo'):
+            self.assertIn(token, RESOURCES)
+        self.assertNotRegex(RESOURCES, r'qualityGroup|decoderChoices|preferredEpisode|preferredFlag|\.play\(')
+        # Search-resource cards do not fabricate file/line rows: those are detail-backed.
+        panel = between(DETAIL, '@ViewBuilder private var episodePanel:', '#if os(iOS)\n    private func mobileEpisodePanel')
+        self.assertIn('if let detail', panel)
+        self.assertIn('detail.episodes.isEmpty', panel)
+        self.assertIn('let items = activeEpisodes', panel)
+        self.assertIn('mobileEpisodePanel(items)', panel)
+        active = between(DETAIL, 'private var activeEpisodes:', 'private var ')
+        self.assertIn('(detail?.episodes ?? []).filter { $0.flag == flag }', active)
 
-        model = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/SearchModel.swift").read_text()
-        self.assertIn("publicationRevision &+= 1; invalidateResults()", model)
-        self.assertIn("publicationRevision == other.publicationRevision", PRESENTATION)
-        self.assertIn("publicationRevision: model.publicationRevision", VIEW)
+    def test_header_does_not_mount_obsolete_tools_strip(self):
+        header = between(DETAIL, 'private var mobileDetailHeader:', 'private var localSourcePicker:')
+        self.assertIn('mobileDetailHeader', between(DETAIL, 'private var header:', 'private var mobileDetailPage:'))
+        for token in ('LocalCatalogDetailTitle(', 'LocalCatalogMetadataPills(', 'playControl', 'playbackBanner'):
+            self.assertIn(token, header)
+        for obsolete in ('mobileDetailTools', 'LocalCatalogArtworkControls', 'detail.match', '.overlay'):
+            self.assertNotIn(obsolete, header)
+        # The old declaration may remain unused; only references outside its body
+        # could mount it. Do not treat that declaration as a visible overlay.
+        without_tools = re.sub(r'private var mobileDetailTools: some View.*?(?=private var mobileTMDBStatus:)', '', DETAIL, flags=re.S)
+        self.assertNotIn('mobileDetailTools', without_tools)
 
-    def test_detail_type_label_handles_missing_source_metadata(self):
-        detail = (UI / "SitesView.swift").read_text()
-        tools = between(detail, "private var mobileDetailTools: some View", "private var mobileTMDBStatus:")
-        self.assertIn('Text(tmdb.details.map { $0.mediaType == .movie ? "电影" : "剧集" } ?? mobileSourceMetadata.type ?? "")', tools)
-        self.assertNotIn('mobileSourceMetadata.type!', tools)
-        # Missing category is unknown, not an invented movie/series classification.
-        self.assertNotRegex(tools, r'mobileSourceMetadata\.type\s*\?\?\s*"[^"\s]+"')
+    def test_result_revision_still_tracks_model_publications(self):
+        model = (ROOT / 'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/SearchModel.swift').read_text()
+        self.assertIn('publicationRevision &+= 1; invalidateResults()', model)
+        self.assertIn('publicationRevision == other.publicationRevision', PRESENTATION)
+        self.assertIn('publicationRevision: model.publicationRevision', VIEW)
 
     def test_detail_loading_caches_bounded_text_and_retries_auto_play(self):
         detail = (UI / "SitesView.swift").read_text()

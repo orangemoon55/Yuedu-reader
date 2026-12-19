@@ -6,6 +6,11 @@ struct DiscoverySourceCategoryPage: View {
     let page: HomePage?
     let sources: [BookSource]
     @State private var showsSources = false
+    @State private var feed: DiscoverViewModel?
+    // The frozen login request belongs above the source-keyed controls. Source
+    // revisions and loading/empty-state transitions must never re-present it.
+    @State private var loginSource: BookSource?
+    @State private var loginPresentationActive = false
 
     private var active: BookSource? {
         guard let activation = model.activeSource else { return nil }
@@ -23,6 +28,12 @@ struct DiscoverySourceCategoryPage: View {
                     onReload: { values, items, error, refreshBooks in
                         model.reconcileSource(values: values, items: items,
                                               error: error, refreshBooks: refreshBooks, activation: activation)
+                    }, onModelReady: { feed = $0 },
+                    isLoginPresented: loginPresentationActive,
+                    onOpenLogin: { source in
+                        guard !loginPresentationActive, loginSource == nil else { return }
+                        loginPresentationActive = true
+                        loginSource = source
                     }) {
                     if !model.catalog.isEmpty {
                         DiscoveryCategoryBar(catalog: model.catalog, selection: model.current?.reference) {
@@ -39,6 +50,13 @@ struct DiscoverySourceCategoryPage: View {
         .task(id: prepareKey) {
             model.prepare(configuration: configuration, page: page, sources: sources)
         }
+        .sheet(item: $loginSource, onDismiss: {
+            // Refresh controls only after UIKit has completed dismissal, not
+            // while credentials/variables are being written by the login script.
+            loginPresentationActive = false
+        }) { source in
+            BookSourceLoginSheet(source: source) { loginSource = nil }
+        }
         .sheet(isPresented: $showsSources) {
             DiscoverySearchSourcePicker(sources: sources, selectedURL: model.activeSource?.sourceURL,
                 choose: { source in
@@ -54,8 +72,12 @@ struct DiscoverySourceCategoryPage: View {
 
     @ViewBuilder private var content: some View {
         if let source = active, let choice = model.current, choice.reference.sourceURL == source.bookSourceUrl {
-            DiscoveryBookList(model: model.list(for: choice, source: source))
-                .id(choice.id)
+            if let feed, feed.selectedSource?.id == source.id {
+                // Keep one source runtime for filters, login and the mixed discovery feed.
+                SearchDiscoveryShowcasePage(discover: feed, selectedCategory: choice.reference)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } else if model.isLoadingCatalog {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -69,6 +91,22 @@ struct DiscoverySourceCategoryPage: View {
                     .accessibilityIdentifier("discovery.category.changeEmpty")
             }
         }
+    }
+}
+
+/// Search keeps its existing source toolbar above this feed; only the feed body is shared
+/// with Explore's source-owned charts and cover shelves.
+private struct SearchDiscoveryShowcasePage: View {
+    @ObservedObject var discover: DiscoverViewModel
+    let selectedCategory: ExploreCategoryReference
+
+    var body: some View {
+        DiscoverShowcaseView(
+            discover: discover,
+            showsSourceControls: false,
+            scrollToCategory: selectedCategory,
+            showsControlsRow: false
+        )
     }
 }
 

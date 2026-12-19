@@ -9,6 +9,16 @@ extension View {
     func playerPanel(_ corner: CGFloat = 28) -> some View {
         liquidGlass(corner: corner, tone: .panel, onMedia: true).environment(\.colorScheme, .dark)
     }
+
+    /// The chrome is a sibling of the episode feed. Catch empty/disabled control-area touches here,
+    /// never on the full-screen VStack (which must leave the video free for vertical paging).
+    func playerControlShield() -> some View {
+        background {
+            Color.black.opacity(0.001).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { _ in })
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 // MARK: Tech strip
@@ -57,42 +67,93 @@ struct PlayerDecodeSummary: View {
 
 // MARK: Centre controls
 
-/// ⟲10 · ▶ · ⟳10 as three glass buttons; the ring around ▶ doubles as buffer / loading progress. Live: ▶ only.
-struct PlayerCenterControls: View {
-    let co: PlaybackCoordinator
-    let onInteract: () -> Void
-    var spacing: CGFloat = 44
-
+struct PlayerCinemaIconButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
     var body: some View {
-        let loading = co.readyIndex == nil || ((!co.hasFirstFrame || co.waitingForMedia) && !co.paused)
-        LiquidGlassGroup(spacing: 12) {
-            HStack(spacing: spacing) {
-                if !co.isLive { skip(-10, "gobackward.10", "快退10秒", "player.back10") }
-                Button { co.togglePause(); onInteract() } label: {
-                    Image(systemName: co.paused ? "play.fill" : "pause.fill").font(.system(size: 27, weight: .regular))
-                        .offset(x: co.paused ? 2 : 0)
-                        .compatSymbolReplace()
-                        .frame(width: 72, height: 72)
-                        .overlay { PlayerBufferRing(clock: co.clock, loading: loading).padding(1) }
-                        .liquidGlass(Circle(), tone: .clear, interactive: true, onMedia: true)
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel(co.paused ? "播放" : "暂停").accessibilityIdentifier("player.playPause")
-                if !co.isLive { skip(10, "goforward.10", "快进10秒", "player.fwd10") }
-            }
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: PlayerTransportLayout.toolbarGlyphSize, weight: .medium))
+                .frame(width: PlayerTransportLayout.toolbarHitSide, height: PlayerTransportLayout.toolbarHitSide)
+                .contentShape(Rectangle()).accessibilityHidden(true)
         }
-        .buttonStyle(PressScale(scale: 0.92))
-        .foregroundStyle(.white)
+        .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel(label)
+    }
+}
+
+/// Reader-sized ±15 s transport, rendered as plain white cinema controls. Live has play/pause only.
+struct PlayerCenterControls: View {
+    @ObservedObject var co: PlaybackCoordinator
+    let onInteract: () -> Void
+    var spacing: CGFloat = PlayerTransportLayout.spacing
+
+    private var operable: Bool {
+        PlayerTransportPolicy.canOperate(ready: co.current != nil && co.readyIndex == co.current,
+            firstFrame: co.hasFirstFrame, buffering: co.waitingForMedia,
+            failed: co.current.flatMap { co.errors[$0] } != nil)
     }
 
-    private func skip(_ s: Double, _ symbol: String, _ label: String, _ id: String) -> some View {
-        Button { co.seek(by: s); onInteract() } label: {
-            Image(systemName: symbol).font(.system(size: 24, weight: .regular))
-                .frame(width: 52, height: 52)
-                .liquidGlass(Circle(), tone: .clear, interactive: true, onMedia: true)
-                .contentShape(Circle())
+    var body: some View {
+        HStack(spacing: spacing) {
+            if !co.isLive { skip(-PlayerTransportPolicy.transportSeconds, "gobackward.15", "快退15秒", "player.seekBackward15") }
+            Button { guard operable else { return }; co.togglePause(); onInteract() } label: {
+                Image(systemName: co.paused ? "play.fill" : "pause.fill")
+                    .font(.system(size: PlayerTransportLayout.primaryGlyphSize))
+                    .offset(x: co.paused ? 2 : 0)
+                    .compatSymbolReplace()
+                    .frame(width: PlayerTransportLayout.primaryVisibleSide, height: PlayerTransportLayout.primaryVisibleSide)
+                    .frame(width: PlayerTransportLayout.primaryHitSide, height: PlayerTransportLayout.primaryHitSide)
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
+            }
+            .disabled(!operable)
+            .accessibilityLabel(co.paused ? "播放" : "暂停").accessibilityIdentifier("player.playPause")
+            if !co.isLive { skip(PlayerTransportPolicy.transportSeconds, "goforward.15", "快进15秒", "player.seekForward15") }
         }
-        .accessibilityLabel(label).accessibilityIdentifier(id)
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.7), radius: 3)
+        .playerControlShield()
+    }
+
+    private func skip(_ seconds: Double, _ symbol: String, _ label: String, _ id: String) -> some View {
+        PlayerSkipControl(co: co, seconds: seconds, symbol: symbol, label: label, identifier: id,
+                          operable: operable, onInteract: onInteract)
+    }
+}
+
+/// Observe only the clock for seek availability; the entire screen needn't redraw on every sample.
+private struct PlayerSkipControl: View {
+    let co: PlaybackCoordinator
+    let seconds: Double
+    let symbol: String
+    let label: String
+    let identifier: String
+    let operable: Bool
+    let onInteract: () -> Void
+    @ObservedObject private var clock: PlaybackClock
+
+    init(co: PlaybackCoordinator, seconds: Double, symbol: String, label: String, identifier: String,
+         operable: Bool, onInteract: @escaping () -> Void) {
+        self.co = co; self.seconds = seconds; self.symbol = symbol; self.label = label
+        self.identifier = identifier; self.operable = operable; self.onInteract = onInteract
+        _clock = ObservedObject(wrappedValue: co.clock)
+    }
+
+    var body: some View {
+        let fraction = PlayerTransportPolicy.seekFraction(time: clock.sample.time, delta: seconds, duration: clock.sample.duration)
+        Button {
+            guard operable, !co.isLive, let fraction else { return }
+            co.seek(fraction: fraction); onInteract()
+        } label: {
+            Image(systemName: symbol).font(.system(size: PlayerTransportLayout.skipGlyphSize, weight: .semibold))
+                .frame(width: PlayerTransportLayout.skipVisibleSide, height: PlayerTransportLayout.skipVisibleSide)
+                .frame(width: PlayerTransportLayout.skipHitSide, height: PlayerTransportLayout.skipHitSide)
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+        }
+        .disabled(!operable || co.isLive || fraction == nil)
+        .accessibilityLabel(label).accessibilityIdentifier(identifier)
     }
 }
 
@@ -341,11 +402,10 @@ struct PlayerPortraitDock: View {
 struct PlayerActionChips: View {
     let actions: [PlayerAction]
     var body: some View {
-        LiquidGlassGroup(spacing: 8) {
-            HStack(spacing: 8) {
-                ForEach(actions) { PlayerChip(action: $0) }
-            }
+        HStack(spacing: 8) {
+            ForEach(actions) { PlayerChip(action: $0) }
         }
+        .playerControlShield()
     }
 }
 
@@ -361,10 +421,9 @@ struct PlayerChip: View {
                  + Text(action.value.map { " " + $0 } ?? "").fontWeight(.semibold).foregroundColor(on ? PlayerPalette.signal : .white))
                     .font(.system(size: 13)).lineLimit(1).fixedSize()
             }
-            .padding(.horizontal, 13).frame(height: 36)
-            .liquidGlassCapsule(tone: .clear, interactive: true, onMedia: true)
+            .padding(.horizontal, 8).frame(minWidth: PlayerTransportLayout.toolbarHitSide, minHeight: PlayerTransportLayout.toolbarHitSide)
             .opacity(action.dimmed ? 0.45 : 1)
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
             .animation(DS.select, value: on)
         }
         .buttonStyle(PressScale())

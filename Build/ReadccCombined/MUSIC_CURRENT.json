@@ -166,9 +166,9 @@
       "sha256": "e20dcece4c9191cf0953b20a2c41dc546a78d31fd5effc5dd7524038e1a133c3"
     },
     "Modules/Features/Music/CodaMusicDestination.swift": {
-      "bytes": 5670,
+      "bytes": 5696,
       "mode": 420,
-      "sha256": "b2fc670e79d8a2371d7b8b7b066a1c2f9445f9fdb95fcac718ca20c0de6cf5c3"
+      "sha256": "543da1b4bc896d88268481e36c035e460346106c6e59918a787a7aaab8f0695d"
     },
     "Modules/Features/Music/MediaHubKind.swift": {
       "bytes": 1672,
@@ -1871,9 +1871,9 @@
       "sha256": "b1a8a71252b5fc07c1fd75a3243cdcd1afe6516f3e8e114abafa2d71f16f8327"
     },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
-      "bytes": 15872,
+      "bytes": 16373,
       "mode": 420,
-      "sha256": "2350b7e1ec16a23f0eee2b4a69ff4774f55a2a2198db1b00859e87ffce2ad8df"
+      "sha256": "6eb30983ff73653ebbff4866ffad4f5277e3dd3adc706040f795f5b6656ecd01"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeBrowseView.swift": {
       "bytes": 4421,
@@ -5316,15 +5316,15 @@
       "reason": "Approved full UI/restoration/lease/routing source in completed 88a2e8bc transaction; exact SHA retained"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/SettingsView.swift": {
-      "original": {
-        "bytes": 5314,
-        "mode": 420,
-        "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b"
-      },
       "current": {
         "bytes": 4779,
         "mode": 420,
         "sha256": "111d88ee5300ced504875bbdb40f0bae73c5923a1436a75941302842385ea76a"
+      },
+      "original": {
+        "bytes": 5314,
+        "mode": 420,
+        "sha256": "02a63677a06aad726c4dba21f38855e413f008c66d124ae8f66ed9f4a2cab65b"
       },
       "reason": "User-authorized ReadCC 59 WIP: guest-accessible daily discovery and removal of the obsolete music/source settings row; guarded by scripts/test_coda_device_media_offline.py and source-review manifest."
     }

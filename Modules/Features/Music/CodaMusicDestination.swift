@@ -21,7 +21,7 @@ struct CodaMusicDestination: View {
                       onDeclineDisclaimer: onClose,
                       onReturnToReading: onClose,
                       onReturnToBookshelf: onReturnToBookshelf,
-                      embeddedTabBarMetrics: ReadccTabBarMetrics(iconSize: tabBarIconSize,
+                      embeddedTabBarMetrics: ReadccTabBarMetrics(iconSize: FloatingRootTabBarLayout.defaultIconSize,
                           labelLineHeight: labelLineHeight, showsLabels: !tabBarHidesLabels,
                           accessibilityText: dynamicTypeSize.isAccessibilitySize))
     }

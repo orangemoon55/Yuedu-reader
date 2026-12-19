@@ -83,7 +83,7 @@
       "category": "build",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "853029d1d209ba1ab8536af7ce874ab1784d207b23afd9c8f0a8485d3b341439"
+      "sha256": "d2859de39803196d94527b7521f0f3ed65181389ecfedb71f5dcd7c547b7be63"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -226,18 +226,18 @@
       "sha256": "f9c6c944e7ada0c94efe1ac29e9a81d2c23231a5e288f1d590b589403ab1aa43"
     },
     "Build/ReadccUnified/READCC59_LOCAL_TESTS.md": {
-      "sha256": "3e7ce418ccaaf4c738534f3f6c55f6d1c09c59ebc76bd3a5ecf123c4b8f8a52d",
       "bytes": 5409,
-      "mode": 420,
       "category": "build",
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation."
+      "mode": 420,
+      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
+      "sha256": "3e7ce418ccaaf4c738534f3f6c55f6d1c09c59ebc76bd3a5ecf123c4b8f8a52d"
     },
     "Build/ReadccUnified/READCC59_SOURCE_REVIEW.json": {
-      "sha256": "42a46d1ebefa84d697cdfe11657049a0b47a318ad81b5eaedc83c5eb61901844",
       "bytes": 4822,
-      "mode": 420,
       "category": "build",
-      "reason": "Record ReadCC 59 scope, confirmed code risks, local regression evidence, unconfirmed crash root cause, and device/native checks still pending."
+      "mode": 420,
+      "reason": "Record ReadCC 59 scope, confirmed code risks, local regression evidence, unconfirmed crash root cause, and device/native checks still pending.",
+      "sha256": "42a46d1ebefa84d697cdfe11657049a0b47a318ad81b5eaedc83c5eb61901844"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -268,11 +268,25 @@
       "sha256": "942965e1db863cc059af3c70ecacd98ce613308dac1c5005406c8d557affcb37"
     },
     "COMBINED_SOURCE_SCOPE.md": {
-      "bytes": 55766,
+      "bytes": 57697,
       "category": "license",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "a862a57a4dc4df2513b3c85853b75592f58f1a54da11a0275560e7e927208df6"
+      "sha256": "8e5e4baf598ee5cec65d68c3018bd3cfbfef1194e0b1a8f0a31d36bc092fa781"
+    },
+    "Modules/Core/BookSource/BookSourceStore.swift": {
+      "bytes": 71254,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "a885694034cd15394575cbb6d32c591b602068675ea82a498a82656b64407256"
+    },
+    "Modules/Core/BookSource/SharedImportQueueDrainer.swift": {
+      "bytes": 38656,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "af27ca2dccfc651fe7adc62e5d4baa9655132b86c706f34317dfe89ff6e75c9c"
     },
     "Modules/Core/TTS/AudiobookPlayer.swift": {
       "bytes": 77938,
@@ -301,6 +315,20 @@
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "ef0c488305902201b054cd035e376dd300426a814b818a62e43e7530eea36744"
+    },
+    "Modules/Features/BookSource/BookSourceAddFlow.swift": {
+      "bytes": 19513,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "fd8c5d0c831c3342228e87596b6184f612aea4077a8fc63ff4a9344f9f895500"
+    },
+    "Modules/Features/BookSource/BookSourceFormLoginView.swift": {
+      "bytes": 49010,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "b13f9b13ac425c8508e5af5f328e089109fc47d0a40c306e770748b84effe93b"
     },
     "Modules/Features/CatVod/CatVodMoviePage.swift": {
       "bytes": 3136,
@@ -337,12 +365,47 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "7a025db805b89c05a3e2b3e8aa4de4dccbcfe81e97bb387b901ca934ba3c7f2e"
     },
+    "Modules/Features/Explore/DiscoverShowcaseView.swift": {
+      "bytes": 37130,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "edc689cae75d15f489c700e88ebdda1edcba10927c5e1adb9f03fbd3a4780f49"
+    },
+    "Modules/Features/Explore/DiscoverSourceQuickActions.swift": {
+      "bytes": 4217,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "236c6f711710c8bca40e417fbdd0fc936ac221ed1730d33588e9258d90b74af2"
+    },
+    "Modules/Features/Explore/Home/DiscoveryFiveCategoryPage.swift": {
+      "bytes": 7920,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "bad7155cd638f66435e06197be7d559fbcd122aea8d767f402ec67c26a996e20"
+    },
+    "Modules/Features/Explore/Home/DiscoverySourceControls.swift": {
+      "bytes": 8187,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "7779f7d9e8d804abaeade51b612e376ff1a97b22b36ae163886a77d7349f9112"
+    },
+    "Modules/Features/FixedPageReader/FixedPageReaderView.swift": {
+      "bytes": 49021,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "4bafec9e9224c99e7225641d7d46ee36cca27ccda5b8e6d984e51ae144b39435"
+    },
     "Modules/Features/Music/CodaMusicDestination.swift": {
-      "bytes": 5670,
+      "bytes": 5696,
       "category": "integration",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "b2fc670e79d8a2371d7b8b7b066a1c2f9445f9fdb95fcac718ca20c0de6cf5c3"
+      "sha256": "543da1b4bc896d88268481e36c035e460346106c6e59918a787a7aaab8f0695d"
     },
     "Modules/Features/Music/MediaHubKind.swift": {
       "bytes": 1672,
@@ -372,6 +435,20 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "c92e581d624ac1c368dd0f398c3bcfbd65342dd5ff79b361121d20b8b2ed622c"
     },
+    "Modules/Features/Reader/Video/VideoGesturePolicy.swift": {
+      "bytes": 3675,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "2a9fe55f1e075f782f5e4553c2bb228a2ef5dd08a4c40bb69a730e7d33a5c5df"
+    },
+    "Modules/Features/Reader/Video/VideoGestures.swift": {
+      "bytes": 14298,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "fcc6952e653416dd95764d171a3cc51869fc7e6b9b9d5f331f1949ee747ad518"
+    },
     "Modules/Features/Reader/Video/VideoPlaybackController.swift": {
       "bytes": 29066,
       "category": "film",
@@ -379,12 +456,19 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "cc55d706b4e24228cc260c088f2ebe96163481b639c7cd218f288fada4869489"
     },
+    "Modules/Features/Reader/Video/VideoPlayerChrome.swift": {
+      "bytes": 1243,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "ad5881075d9b9974dc88e1579452ef222a6600b1027fefe981228ba61d7b269d"
+    },
     "Modules/Features/Reader/Video/VideoPlayerView.swift": {
-      "bytes": 27341,
+      "bytes": 35214,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "0af847c18e69336b49e473b2a507b4b680a2816c1d8220a892ab9c14a5676738"
+      "sha256": "a65214d12b9583fb4533bfb2267a461061a4ae8dfb6da46184b59470b5b22178"
     },
     "Modules/Features/Reader/Video/YingxiaReadccSubtitleInfo.swift": {
       "bytes": 764,
@@ -448,6 +532,20 @@
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "90f4f027729ad3ab4aa588126ed21df9dc7501838a10921a75a8867d883861fb"
+    },
+    "Modules/Services/Online/DiscoverQuickActions.swift": {
+      "bytes": 8050,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "202e7cebb41c2b79a62d4f1073952b94b022aa9504b4909d1dce0be7e252f141"
+    },
+    "Modules/Services/Online/DiscoverViewModel.swift": {
+      "bytes": 61967,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "1f2bee318333ee18aec53f2ba9bd86b8eaf2770b7558c17bfcb5b857dfcf9358"
     },
     "Modules/Services/RSS/RSSNotificationManager.swift": {
       "bytes": 11362,
@@ -653,11 +751,11 @@
       "sha256": "def2716fa304d134af783f647512b81e6c7f405f1b9c8eccd2a6e72e3cfa6dc2"
     },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
-      "bytes": 15872,
+      "bytes": 16373,
       "category": "integration",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "2350b7e1ec16a23f0eee2b4a69ff4774f55a2a2198db1b00859e87ffce2ad8df"
+      "sha256": "6eb30983ff73653ebbff4866ffad4f5277e3dd3adc706040f795f5b6656ecd01"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeView.swift": {
       "bytes": 48441,
@@ -700,6 +798,13 @@
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "2feed5784fd503b7d6f4fa989eef39c28480bded361db88bb40d9344543e2758"
+    },
+    "Packages/CodaMusic/Sources/Coda/Features/Pages/DailySongsView.swift": {
+      "bytes": 6566,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "4501e7d41b0ba422b3fa59a02f09bce030c4c615e6b9cddab1f4f6d5e028fb46"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Pages/IDJMusicSourcesSettingsView.swift": {
       "bytes": 5064,
@@ -2619,6 +2724,13 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "189029285f8f22b183df4151eec85930d7bcf45e540d10a456fa18d5cf75cc73"
     },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Plugins/PluginCallContinuation.swift": {
+      "bytes": 1449,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "6508fcdaa950cce3c1223bef3df6dd1267446cc4959397a2ba72e369f75975b9"
+    },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Plugins/PluginCrypto.swift": {
       "bytes": 11281,
       "category": "film",
@@ -3263,6 +3375,20 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "267b7580a9fb2186eb3bf16e0d0e51853d1cd5d531b5aa482685043be2f5db15"
     },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/DramaSourceSearchCoordinator.swift": {
+      "bytes": 5765,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "e01afe867a08b77133c9601d9aec84033bdeb3abfed740cc3534d917f346dfb0"
+    },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/DramaSourceSearchProvider.swift": {
+      "bytes": 931,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "f1842772a15739fc9dd2e09bc9a15b7d3edce59ee4441212a836ae7fc9391e62"
+    },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/GlassKit.swift": {
       "bytes": 12497,
       "category": "film",
@@ -3292,18 +3418,18 @@
       "sha256": "9db46f527795e106575be9bfc199d8434f156c8411f45633c485256b8978acc6"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomePagerState.swift": {
-      "sha256": "4bd750db8664bb6affef8571dc5cd4ca8277ecb70de4fe32f3309b0bf69ab996",
       "bytes": 4626,
-      "mode": 420,
       "category": "short-drama-gpl",
-      "reason": "Value-only pager state with stable deduplication, scroll-feedback fencing, reorder/removal preservation, and transaction-completion guards."
+      "mode": 420,
+      "reason": "Value-only pager state with stable deduplication, scroll-feedback fencing, reorder/removal preservation, and transaction-completion guards.",
+      "sha256": "4bd750db8664bb6affef8571dc5cd4ca8277ecb70de4fe32f3309b0bf69ab996"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 80504,
+      "bytes": 83087,
       "category": "film",
       "mode": 420,
       "reason": "Synchronize the top channel selection with the outer paged source using a typed, fenced ID and fixed clipped page shells while preserving lazy page state.",
-      "sha256": "3b21b2bff1cbe4202d98496fa6611d88ed29231475470fe0c25c430b54587941"
+      "sha256": "946de07b819f0b9424d4a56e62021708f0c3e8e7bae8c6df9f29819380a71a06"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,
@@ -3341,11 +3467,11 @@
       "sha256": "f9c570f6931877178963a3267f427623b7afbe9729712fa015de1d86ea2ea5ef"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PlayerChrome.swift": {
-      "bytes": 18960,
+      "bytes": 19370,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "3ae1418c0db44da71b024f883deda617cb471989dffb312edaed1fc47c224231"
+      "sha256": "2c3bda12464bb6f336818d40c72d50523abfe7cbd92cce3175bb45e51fae1cdf"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PlayerLive.swift": {
       "bytes": 15755,
@@ -3354,12 +3480,26 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "0c663ac05c6b7d41194d3d85e7149441cf4593f9a8112b15efcf1983d1bf1f43"
     },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PlayerTouchCatcher.swift": {
+      "bytes": 11741,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "a0588798188add6870272480bd2f5e2e5c8037df75ce0430d1e246d152ab831b"
+    },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PlayerTransportPolicy.swift": {
+      "bytes": 2341,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "0d226f5d001411f3d4efb63ea373ae83f4fe5d6128d8d50ff6f31cc94a718e84"
+    },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PlayerV3.swift": {
-      "bytes": 46112,
+      "bytes": 48989,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "444dcdde27113cd2e4ac4e3020832a50d257247d79628b500817b991d50764b3"
+      "sha256": "8a060d14d5670c20a5a240af61df7801d103b8b90fbf1518bf908b26a9113496"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/PluginDetailAndLoginViews.swift": {
       "bytes": 53829,
@@ -3389,12 +3529,19 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "a9abadb3441961b91e7f704506c954d461a6a1de8191829b364f2f061e7f60ea"
     },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SearchSourcePager.swift": {
+      "bytes": 2392,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "90644ab957f75bbdcdc657dec510d08d0bae4171db1629962dd1e0e679ce16cd"
+    },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SearchView.swift": {
-      "bytes": 59002,
+      "bytes": 59735,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "313a9e63a0d7b0cefa792b9743ea6841d2abe888d35567c3430719c87aab2d98"
+      "sha256": "414874c9e6d73948d9c2d644d12bbd749770baccf65d50e969ff821059142f21"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SharedViews.swift": {
       "bytes": 13670,
@@ -3432,18 +3579,18 @@
       "sha256": "e50f2611aa7161ad087c9b3184d1c8ede57d14213bf4470cb7fe1f236e205dfc"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/VerticalPlayerComponents.swift": {
-      "bytes": 25806,
+      "bytes": 13990,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "481963ae0e5379cd03007fe499ae826281929cd3cfef565109756a5ea76a077a"
+      "sha256": "ff4f0ef8b8cdd574e8cfec7d9606f00a910fe85dcafc9785ce8913d8907fd685"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/VerticalPlayerView.swift": {
-      "bytes": 80302,
+      "bytes": 79530,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "9f3f9c25c676ca982520e930347ad798b049af346cddba41843c8fc58fc6b68a"
+      "sha256": "7c89db247c0cc7fea349b0e16cdc242cf7ed9bf1bcf1133c8596155015834108"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/WebDAVSyncView.swift": {
       "bytes": 8065,
@@ -4425,6 +4572,20 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "b8f87b1249f1f3d005d05fc32c4b20c78d2d0caf1ee966bee747da1b59f0c2ca"
     },
+    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingKeyboardObserver.swift": {
+      "bytes": 4218,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "a815a510068d668cf2441a983eceeffd4d1723915f2cc00f656d1ded4149bef7"
+    },
+    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingTabBar.swift": {
+      "bytes": 13956,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "b2af911a1d88fbc46204dd87c623fd89d8612db4a512e35e9e8759a406731b29"
+    },
     "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaGlass.swift": {
       "bytes": 6080,
       "category": "build",
@@ -4432,12 +4593,47 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "180974557c8e21dc6f7332648f413d17391438fbe1d401ba42f381ba1e15681b"
     },
+    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaGlassSelection.swift": {
+      "bytes": 5033,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "3a54a57f5afa442d09f893ca8d5a4ba1870b672910daccc4b2d7201e55b77eea"
+    },
     "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaPlaybackBroker.swift": {
       "bytes": 3165,
       "category": "build",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "34e75c23002075b27d80ac6ead63adf9d840407211a8009d57105165db724bdb"
+    },
+    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaSeekPolicy.swift": {
+      "bytes": 5087,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "37f2a2764cefd6a206ad2a1085a19c536989b3f413654f84dc8cc7fa699bf7ac"
+    },
+    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaSeekTrack.swift": {
+      "bytes": 5244,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "c75905b6ea71e91571b6c5bb1149b4e1b213c6a84d210737018aa73ef47b0284"
+    },
+    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaSeekTrackGestures.swift": {
+      "bytes": 4136,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "611f656db44810cbb6cc29e2c5eff45e5303d5ad129e0f43e9030cb153f39e73"
+    },
+    "Packages/ReadccMediaChrome/Tests/ReadccMediaChromeTests/MediaFloatingTabBarTests.swift": {
+      "bytes": 3308,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "8db38c1c8af1e14dc735dc6e97969b30ac86ebd781fc79440309359ab3a46271"
     },
     "Packages/ReadccMediaChrome/Tests/ReadccMediaChromeTests/MediaPlaybackBrokerTests.swift": {
       "bytes": 3002,
@@ -7393,6 +7589,13 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "0533a9e19c7014cc17e1abae834039406524eee82a5eba705e7f23826a92fee4"
     },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/EmbeddedDanmakuCatalog.swift": {
+      "bytes": 1626,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "0a7d49420c73c7e4dd326e31ce29a6968bb407f69e03f79311d71213316a12d0"
+    },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/EmbeddedJarHost.swift": {
       "bytes": 19880,
       "category": "film",
@@ -7485,11 +7688,11 @@
       "sha256": "e6efe716e2a8f33527ca22ab20b9f5b69bc3e5faf93bb1c97f6e8885bb1c55d3"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/FilmSearchAggregation.swift": {
-      "sha256": "779eba118d2a07481cd7306d645594d92ba7ed003740c72594612a322197f889",
-      "bytes": 6365,
-      "mode": 420,
+      "bytes": 12846,
       "category": "film",
-      "reason": "Group exact normalized same-title film results while retaining every source-scoped resource; derive only bounded provider-declared quality hints."
+      "mode": 420,
+      "reason": "Group exact normalized same-title film results while retaining every source-scoped resource; derive only bounded provider-declared quality hints.",
+      "sha256": "54e46c7a54403e7193f09b7a0b7c8c00434d2a07b0a750f956208d479d97f079"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/GitHubMirrors.swift": {
       "bytes": 4958,
@@ -8017,11 +8220,11 @@
       "sha256": "a842d6e2c66db8ae3023f71839fe4c036bce7c2f3f60b42c5f91e3335027849b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/NativeDanmakuCatalog.swift": {
-      "bytes": 25358,
+      "bytes": 27113,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "2fb3ace31e2af8802b2030f516e27942d51b82f9bce7315fbbb69a19cd220bb9"
+      "sha256": "65b31c3750a98910f6649ca16fab05e46e623f5cf28128b44ba9946dc7dd589c"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Network.swift": {
       "bytes": 2776,
@@ -8332,32 +8535,32 @@
       "sha256": "afbb32f3e6c43998e649c286d538d352c04882ee7d7b28cc0a3bd4b5058f592c"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/en.lproj/Localizable.strings": {
-      "bytes": 106882,
+      "bytes": 107544,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "1c3d248327345796d7d6122b2b8f69d810e08b96ff54b9269a2c281dd4d44258"
+      "sha256": "0812e3013300af7ba7f6681072209e704a0458d48a278c1335dd5ae18b103537"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/ja.lproj/Localizable.strings": {
-      "bytes": 130902,
+      "bytes": 131697,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "cc39d460a040d33194cd7170a309a1179623934c9c76dc990f21bf11678b6888"
+      "sha256": "edbfa5ee55e78c8724228700c58c3331ca6380141df63779bbbcea2866b343c4"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/zh-Hans.lproj/Localizable.strings": {
-      "bytes": 104895,
+      "bytes": 105540,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "44cefc493ecbab54b42ae1e01076a35c970ec4b866f43873d99aa4d625044e8c"
+      "sha256": "13e8f78e56ca0e13d5769888d459789642ef37c11473a1b916ac96e337023fb0"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/zh-Hant.lproj/Localizable.strings": {
-      "bytes": 105371,
+      "bytes": 106016,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "fd008914f11618ef88d32f4f07b5b559628782b9ccd5572fecd9f94eaa1c748f"
+      "sha256": "63890af223cd25716d66557fdd793da8a6ff377e40136ec546ec0c186dda5677"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Rewrap.swift": {
       "bytes": 8197,
@@ -9618,6 +9821,27 @@
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "84365b736c4d64f046b429109f010608848f3744c6f90b860d3bb312d515f6e3"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/FilmEmbeddedDanmaku.swift": {
+      "bytes": 9235,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "872780ba0055c8e138408113e3c431a6ed34b8f5e7f4124511bb2217e72849db"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/FilmEmbeddedDanmakuClock.swift": {
+      "bytes": 1569,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "db9d9459868ac8e5f972f6ec5ec7ba6a6b74e836da545da126f07ef18a718605"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/FilmEmbeddedDanmakuModel.swift": {
+      "bytes": 9824,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "7efeebffef9ef598a2d002f63ad40d431aca4699a5e0ca852dc7e63f0b2657e3"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/PrivacyInfo.xcprivacy": {
       "bytes": 3166,
@@ -13890,11 +14114,11 @@
       "sha256": "ac1ceb2bba068dfc067a56c8d4fc4ff3bae41edd2fb97e7517e7333bcc1d9477"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DanmakuView.swift": {
-      "bytes": 61632,
+      "bytes": 62977,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "5883d0c9e292147b2b71251e88e28a6a170cd6a19e0b3feabc1200b2f382203e"
+      "sha256": "8853646394a65cbc6d9c1a4b04ccfd40ef466405bd78e8714b1b2b972ebd7691"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DetailAurora.swift": {
       "bytes": 1625,
@@ -13939,11 +14163,11 @@
       "sha256": "7b78a8a3e8c7409054341e86f5a7c9c999739b181e9f813aec4d710803f735d1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverDetailView.swift": {
-      "bytes": 61403,
+      "bytes": 61834,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "0c7a02a47ff9c9a4195f7eb2705f7f2d787653229de7cb663ea5ba5601ba435d"
+      "sha256": "af02b46d26d0dd787aab6bb7feda8bf473e36a6c9e1973426ae3fed2dfef939b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverHomeSearchView.swift": {
       "bytes": 8126,
@@ -14149,11 +14373,11 @@
       "sha256": "0af73a385627eddd7741afec3a82d117103904ae5f9deb6e0a081631328aee40"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalCatalogBoundedPresentation.swift": {
-      "sha256": "e04293cf5c828497c66b6ceaafccf05ff4946cceb11d2cfc7d658e5769d2e408",
       "bytes": 15722,
-      "mode": 420,
       "category": "film",
-      "reason": "Bound and normalize source/TMDB detail text before display; prepare Sendable snapshots off-main and reject unsafe runtime conversions."
+      "mode": 420,
+      "reason": "Bound and normalize source/TMDB detail text before display; prepare Sendable snapshots off-main and reject unsafe runtime conversions.",
+      "sha256": "e04293cf5c828497c66b6ceaafccf05ff4946cceb11d2cfc7d658e5769d2e408"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalCatalogDetailRules.swift": {
       "bytes": 2760,
@@ -14177,11 +14401,11 @@
       "sha256": "4503f65ac7b279f3dc979f6400961388204b6a68f39f4a014878ff19eed942bb"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalCatalogSearchResults.swift": {
-      "sha256": "85fdf885452ab6ee5a80d20c3355c2979f031a7802d934606d77023c763a1a92",
       "bytes": 528,
-      "mode": 420,
       "category": "film",
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation."
+      "mode": 420,
+      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
+      "sha256": "85fdf885452ab6ee5a80d20c3355c2979f031a7802d934606d77023c763a1a92"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalDanmakuAPISettings.swift": {
       "bytes": 2781,
@@ -14239,26 +14463,47 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "95309a2a62973212d78fa7a1600dcb634fb804a75826c51fdd1c5def8eb1e87b"
     },
-    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmGroupDestination.swift": {
-      "sha256": "a34d2f99e992371c274bd84e32c1c18a5ccbd87bc2e056bada339092cd20a77c",
-      "bytes": 3793,
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmDetailChrome.swift": {
+      "bytes": 667,
+      "category": "build",
       "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "fc36808d472a2e9ed17971b33f0c61f4ab1ee3282ab35470473593baa30cb2a9"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmGroupDestination.swift": {
+      "bytes": 4074,
       "category": "film",
-      "reason": "Freeze grouped resources and let the viewer choose a source/quality; selection routes through the existing detail/player with a preferred line and episode."
+      "mode": 420,
+      "reason": "Freeze grouped resources and let the viewer choose a source/quality; selection routes through the existing detail/player with a preferred line and episode.",
+      "sha256": "4b8a7b6a646375257d5729b6b3007d399d1fb8bfd665ccf788ca128364a26889"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmPosterResources.swift": {
+      "bytes": 7713,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "31295465ac6dd4e73bdfbec83624cbb189837aa1097311120a7abc56b46af66c"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmResourcesView.swift": {
+      "bytes": 5227,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "6b17351b5d6e7a46e32266f3a047a7aec20d4f1e816696ff5101db8b27cbb013"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmSearchPresentation.swift": {
-      "sha256": "f93a9ae7cb8ae02d9eb2f31b1ad1d7b62c0f7ccd2a6c6273fa8406fc0dc17b6c",
-      "bytes": 8673,
-      "mode": 420,
+      "bytes": 8678,
       "category": "film",
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation."
+      "mode": 420,
+      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
+      "sha256": "6b276d52be8205112e9767de347313742b63200db087df4351bafdb5956f1773"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmSearchResults.swift": {
-      "sha256": "7971086b3bc6f2815269a300d5b7a6a7a39ba6b89cd97b9064053b07a5036cd2",
-      "bytes": 3742,
-      "mode": 420,
+      "bytes": 3882,
       "category": "film",
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation."
+      "mode": 420,
+      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
+      "sha256": "652dcd1e3f290fb48230adf87300ca2f06fbe3a7152dac2078dcc5327173a98b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalGlassControls.swift": {
       "bytes": 6382,
@@ -14324,11 +14569,11 @@
       "sha256": "2303c7b2536a52121d204307def6452c8cd499d74e876dced2d2b046fffa3d2b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalHomeSourcePicker.swift": {
-      "sha256": "909a20e986a61644ce0603318c5ecd3266a753d6319a35f4248fa8b5e35a7367",
       "bytes": 2001,
-      "mode": 420,
       "category": "film",
-      "reason": "Keep source-picker ownership stable outside source-keyed stacks and expose an independent upper-right source-list control."
+      "mode": 420,
+      "reason": "Keep source-picker ownership stable outside source-keyed stacks and expose an independent upper-right source-list control.",
+      "sha256": "909a20e986a61644ce0603318c5ecd3266a753d6319a35f4248fa8b5e35a7367"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalHomeSourceSelection.swift": {
       "bytes": 2140,
@@ -14366,11 +14611,11 @@
       "sha256": "78c072894ced9607ac9d20c6237c3d821c2873fdb1c21f5a54b4029be962c92d"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalNavigation.swift": {
-      "bytes": 23584,
+      "bytes": 26182,
       "category": "film",
       "mode": 420,
       "reason": "Commit source changes only after native sheet dismissal; keep Python selection inside the film navigation host and expose the HTML-home fallback control.",
-      "sha256": "a1959787e5edb5cffb54349d9b9e4b46d4f99a825a3bf4ad01021505a396a225"
+      "sha256": "82cb7c8d9b137133a0536a7ef4a44129d11b3fef856e9914207a894f465a6f2f"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalOnlineSubtitlePanel.swift": {
       "bytes": 15882,
@@ -14499,11 +14744,11 @@
       "sha256": "54285bad6c03432d2e71977d690295d5ea64d8744ccd10e6580d9bebde932ca1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift": {
-      "bytes": 140658,
+      "bytes": 141430,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "c834a2c0eb0024d29acacb7eed894d644cd005459d15fa965e1e0200dfee12df"
+      "sha256": "81113bdfaa9fb769c5523758a6142c525f54f4ad1e7b3667604726acd8f882b5"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MoreView.swift": {
       "bytes": 21705,
@@ -15052,11 +15297,11 @@
       "sha256": "34b1db80e9413147a9fba22c566957a9b72eb437666133699dd1d0fe8cccd8a1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/RootView.swift": {
-      "bytes": 36069,
+      "bytes": 36098,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "66a0aae8e9477531ddd4b9c44af9ed41db1a8c88f095772ae7fa84446c580d54"
+      "sha256": "217d91174d1bd55a5346c93720f614cc5d339ff7de576a87b39a0a098fb9428f"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/RuntimeView.swift": {
       "bytes": 3435,
@@ -15073,11 +15318,11 @@
       "sha256": "599b71378ef1bb03a729d55e177a4fcbda981e6e2d4f64286de2bf959c6378fb"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift": {
-      "bytes": 205873,
+      "bytes": 198823,
       "category": "film",
       "mode": 420,
       "reason": "Cache bounded detail presentation off-main, safely load/retry and autoplay the selected source line, and avoid force-unwrapping the selected playback flag.",
-      "sha256": "7c35a98ce2f20723f72a56665db43d613c82bcda4ae4fa1bcb654150dd48fa1b"
+      "sha256": "e6542468b817087c4c75d306794e2d509de212bd79bdf57d58ccbe34eb839079"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift": {
       "bytes": 90914,
@@ -15239,6 +15484,20 @@
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "af89ab55dba45e7223deaab856d1fc945258aaf73e349d9bdb694ddf8802bc7d"
+    },
+    "Packages/YingxiaFilmUI/Tests/PlaybackRegression/packet-submission-cases.json": {
+      "bytes": 1067,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "865493ae97892be5ebced16986f923189099694561b6fc14121eac66d4cb4ce0"
+    },
+    "Packages/YingxiaFilmUI/Tests/PlaybackRegression/test_ffmpeg_packet_submission.py": {
+      "bytes": 15912,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "ecc8d3bbdf745d5d62c6261c480cbd21e2e6a8c9c9d5cdcd599f35f39152a35f"
     },
     "Packages/YingxiaFilmUI/UPSTREAM-SOURCE-MANIFEST.json": {
       "bytes": 246425,
@@ -15857,11 +16116,11 @@
       "sha256": "6bc5cc55a7a92639c7697b1dc4860d949836fd09f45d37979479f7f4f2a98a7a"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/FFmpegDecode.swift": {
-      "bytes": 14988,
+      "bytes": 16688,
       "category": "film",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "e5cd379f97c2579daef92a0764d40d59dc379a7c151e0bcbff21a57ca92c7071"
+      "sha256": "6902daba0023f427cee8408de7861d450b4da053e479f2cc701d516406f08357"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/Filter.swift": {
       "bytes": 8342,
@@ -16528,6 +16787,41 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "872fca61dfb5ee14a81516949be54c547872759ededcbaa8d7faace4bcdfa258"
     },
+    "Resources/en.lproj/Localizable.strings": {
+      "bytes": 300831,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "2921a2b49b8336377d3757583d767fd18f604ffae8ca83ccfce2a6d29640cde7"
+    },
+    "Resources/ja.lproj/Localizable.strings": {
+      "bytes": 361229,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "4e190eefc37bbb21d87dca2d583e1c8ceff92817c82476a74f9bf3b4ecc07bd9"
+    },
+    "Resources/ko.lproj/Localizable.strings": {
+      "bytes": 335420,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "42c2e665ec743455b5f83a865928c6236c799bd72a98b18bc32ad068329aac37"
+    },
+    "Resources/zh-Hans.lproj/Localizable.strings": {
+      "bytes": 299823,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "8ad6de739fc60cd6b8014b82fe1a84fa602a6e8fd4aabf046806f38f0d57ee34"
+    },
+    "Resources/zh-Hant.lproj/Localizable.strings": {
+      "bytes": 297693,
+      "category": "build",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "14186e0171059cbe9a1ca649496dd861740e11251e3b9d1b8bfe5a936436ac3e"
+    },
     "Targets/Yuedu/SharedApp/ContentView.swift": {
       "bytes": 53561,
       "category": "integration",
@@ -16542,12 +16836,33 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "57f4b69f3d15d761e62c4cfb904bdf8865f33cc8fb453220877eb5b3d6a04bea"
     },
+    "Tests/iOS-UI/DetailReaderBackSwipeUITests.swift": {
+      "bytes": 109038,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "438f5c83b8acd926a0b13cdcf808506eca9c8a402143031098bb9f024a9efc5a"
+    },
     "Tests/iOS/yuedu appTests/AddedFilmRemovalTests.swift": {
       "bytes": 1327,
       "category": "test",
       "mode": 420,
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "925257fd63aa4faa416d13b04891a5737729a2a0e4c61e244694a416ab61f8e5"
+    },
+    "Tests/iOS/yuedu appTests/BookSourceAddFlowTests.swift": {
+      "bytes": 6263,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "85ce74f856bf4afbc35a60496b47ad7296779f62c4b1eef6169e42dd7ceaa44c"
+    },
+    "Tests/iOS/yuedu appTests/DiscoverViewModelReloadTests.swift": {
+      "bytes": 6269,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "1b64213f13003f9fccb8787ff8a4fd8b1e3ceb0d618dd65ed272bbf908d9e8fc"
     },
     "Tests/iOS/yuedu appTests/FilmPlaybackOwnershipTests.swift": {
       "bytes": 3665,
@@ -16591,6 +16906,13 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "0d8bd88cd2aa6551f289d1053feec35165769a962602bffb46f12d447b17abb0"
     },
+    "Tests/iOS/yuedu appTests/SharedImportQueueDrainerTests.swift": {
+      "bytes": 18441,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "ecce3c90d18e7e39ceb65976ca38a27a03ab22fec2588963625570934a83ef18"
+    },
     "Yuedu-Reader.xcodeproj/project.pbxproj": {
       "bytes": 68726,
       "category": "integration",
@@ -16619,6 +16941,13 @@
       "reason": "Run the full new local film/source/pager safety suites and both player-layout regressions before native Xcode packaging.",
       "sha256": "74544657b2c970647d99a9d21bce6d494f655f3dd97ca12c872af0ec3be1ca38"
     },
+    "scripts/check_media_fixes_syntax.py": {
+      "bytes": 1813,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "24a6e0a558cf269678dbf45273dfca7ceecd5c3e1a9b8903ff56a1f7d6dd90e3"
+    },
     "scripts/embed-python-runtime.sh": {
       "bytes": 494,
       "category": "build",
@@ -16626,33 +16955,96 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "d5d1d5a1175b0d0c1199d935affe7515b04701c6ec3a9fd5b29dff34a468965f"
     },
-    "scripts/fixtures/film_metadata_safety/cases.json": {
-      "sha256": "30c6eec84e6a50e614696c53413d497fe434d50ed8042a7b9bc140775d54eb37",
-      "bytes": 4329,
+    "scripts/ensure_metal_toolchain.sh": {
+      "bytes": 1671,
+      "category": "integration",
       "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "442b14f3d64e5937c51ee0ff3c70e32dc2036cefcd261961cdfa01899cd7c144"
+    },
+    "scripts/fixtures/ShortDramaPlayerUIFixtures.swift": {
+      "bytes": 3162,
       "category": "test",
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence."
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "f79dc4787ec70f6c47ee842ee994140ae90069d2f0361affa4810e5c3ce1024f"
+    },
+    "scripts/fixtures/book_source_file_import/main.swift": {
+      "bytes": 2357,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "922db31e4a647ca44f1a885544affff7ab7c89ae61ec53635ebf9d9f570810ab"
+    },
+    "scripts/fixtures/coda_daily_recommendation.swift": {
+      "bytes": 10572,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "1ebb198d288c77ce24b5c1910ed744a2ec243a421e6c1becd2b7cd78e2650886"
+    },
+    "scripts/fixtures/film_metadata_safety/cases.json": {
+      "bytes": 4329,
+      "category": "test",
+      "mode": 420,
+      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
+      "sha256": "30c6eec84e6a50e614696c53413d497fe434d50ed8042a7b9bc140775d54eb37"
     },
     "scripts/fixtures/film_metadata_safety/main.swift": {
-      "sha256": "a9f602229c582058a6b244b310154f2464633b9e49410f318aee78ba2f1e3dae",
       "bytes": 5788,
-      "mode": 420,
       "category": "test",
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence."
+      "mode": 420,
+      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
+      "sha256": "a9f602229c582058a6b244b310154f2464633b9e49410f318aee78ba2f1e3dae"
+    },
+    "scripts/fixtures/film_search_identity.swift": {
+      "bytes": 3824,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "e4d6cbae0503d2c9621f44d7f7fd1264b1b330c58ceaec705d28f7c9d210f829"
     },
     "scripts/fixtures/film_source_picker_lifecycle.swift": {
-      "sha256": "0dc43abf9aab0d2caaad88b309942d4cd99d7b5cbfc1bea3f51e251a2f966934",
       "bytes": 1971,
-      "mode": 420,
       "category": "test",
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence."
+      "mode": 420,
+      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
+      "sha256": "0dc43abf9aab0d2caaad88b309942d4cd99d7b5cbfc1bea3f51e251a2f966934"
+    },
+    "scripts/fixtures/idj_plugin_call_cancellation.swift": {
+      "bytes": 1878,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "eefddb89a5a8344371cf850bac06f033b5456bb7220f947c839bc54316595f06"
+    },
+    "scripts/fixtures/idj_search_coordinator_harness.swift": {
+      "bytes": 3523,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "78dc34fff0f410e44ef3fab748503428c5051c8b63effcffe058f40f59decebe"
     },
     "scripts/fixtures/local_catalog_presentation/main.swift": {
-      "sha256": "68545f40533a53691611cc52bf4e0123de673c47b9a317e4c4512393bfb4589b",
       "bytes": 9991,
-      "mode": 420,
       "category": "test",
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence."
+      "mode": 420,
+      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
+      "sha256": "68545f40533a53691611cc52bf4e0123de673c47b9a317e4c4512393bfb4589b"
+    },
+    "scripts/fixtures/reading_player_gestures.swift": {
+      "bytes": 2744,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "b3e0677b76bf92a7e0d7c1a1f0a9db9b6083cbb7d140d934c0ffb62207aba107"
+    },
+    "scripts/fixtures/reading_video_danmaku_clock.swift": {
+      "bytes": 1230,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "2474734ef643552153731cddd5b58b386d9d183702cfd0dd7ee28fd2a7de189d"
     },
     "scripts/native4-data/INPUTS.lock.json": {
       "bytes": 20634,
@@ -16815,12 +17207,33 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "fe82e596bb1f630260ceb7bfa8dc17ffa500e59200fdc8c00bf696ae8aa92348"
     },
+    "scripts/run_media_feedback_checks.py": {
+      "bytes": 3876,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "151cd9e05c0d4a4d1300cf505ee7a4b4f2c4220262b6040d78d0dca9b417ac63"
+    },
+    "scripts/test_book_source_file_import.py": {
+      "bytes": 4652,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "fc80a963bd2d4087979d5b287b2eb42fdc4c57d4efe1d806302ea9314df8e00a"
+    },
     "scripts/test_cat55.mjs": {
       "bytes": 9788,
       "category": "test",
       "mode": 420,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
       "sha256": "cc80f228cf5c8e329c9e1fcead959045ed1090ef53167df46c49aabb138e3aac"
+    },
+    "scripts/test_coda_daily_recommendation.py": {
+      "bytes": 6088,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "95f0c145d077ef5a52b0996f38feb6e616911f0630e86c44553d0a4df6dc82cb"
     },
     "scripts/test_coda_device_media_offline.py": {
       "bytes": 15625,
@@ -16837,32 +17250,39 @@
       "sha256": "f451f7a76cb6794ad5fc92527351ceae7279cb26ca0b1d0aba0876dfcf0cf41b"
     },
     "scripts/test_film_metadata_safety.py": {
-      "sha256": "f16742ea946991340a299826df01e08d7061611e0b7acc007a78b2133cac89eb",
       "bytes": 8595,
-      "mode": 420,
       "category": "test",
-      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
+      "mode": 420,
+      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
+      "sha256": "f16742ea946991340a299826df01e08d7061611e0b7acc007a78b2133cac89eb"
     },
     "scripts/test_film_search_ui.py": {
-      "sha256": "32aaf63543f29b5e56ca7a932addd8a155d90adbdeabe2ce1b3a80707f835e0e",
-      "bytes": 11300,
-      "mode": 420,
+      "bytes": 14966,
       "category": "test",
-      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
+      "mode": 420,
+      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
+      "sha256": "e29582226356a63038a8c4a39a7c8f0c10f117e19f70fbf94cf6b7dc2a49dfac"
     },
     "scripts/test_film_source_navigation.py": {
-      "sha256": "3897ef0c9c4bf497959f3f33e09f14fc60ada124fee1bddde4ce686c8761666a",
-      "bytes": 7583,
-      "mode": 420,
+      "bytes": 8279,
       "category": "test",
-      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
+      "mode": 420,
+      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
+      "sha256": "7cdc30179297ab41aebf288223481265348407c80820f255e0c43623b2d8436b"
+    },
+    "scripts/test_idj_source_search.py": {
+      "bytes": 5816,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "b51d2e1f91d72f5a94cda0138e0d8a442c8a1aa7245ab6fe0ab158a99ab169ed"
     },
     "scripts/test_local_catalog_presentation.py": {
-      "sha256": "411768c140cb300882894b0e188a2c6a16c53afbff706d75e028cf918dddb05c",
       "bytes": 4732,
-      "mode": 420,
       "category": "test",
-      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
+      "mode": 420,
+      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
+      "sha256": "411768c140cb300882894b0e188a2c6a16c53afbff706d75e028cf918dddb05c"
     },
     "scripts/test_login_redirect_policy.py": {
       "bytes": 20242,
@@ -16870,6 +17290,20 @@
       "mode": 420,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
       "sha256": "da4a8066130dd1f3ad3db65e5d7f11f2fd9cb0f49caaa28c7c2626661ea8f475"
+    },
+    "scripts/test_media_feedback_fixes.py": {
+      "bytes": 8082,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "5aaf150f8577435c285c777ade8ed600da78876e5ebeb188ea3294e20a32c97e"
+    },
+    "scripts/test_media_floating_bar.py": {
+      "bytes": 13470,
+      "category": "integration",
+      "mode": 420,
+      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
+      "sha256": "c7b08f9028449168d4e2797dba7511d7ecb5b3819cfdec4bb456355f8295de08"
     },
     "scripts/test_native_test_evidence.py": {
       "bytes": 5335,
@@ -16886,11 +17320,11 @@
       "sha256": "42fb1ec2a674b9ebd9d5b4fa228addf8763f5ded891b4f21bc10ad11e3c3617f"
     },
     "scripts/test_player_ui59.py": {
-      "sha256": "7b5c0ac91855f38d8230d533b0b530143cf78dbb1858c5ea5b32ae3f5aa9b95c",
-      "bytes": 5184,
-      "mode": 420,
+      "bytes": 7032,
       "category": "test",
-      "reason": "Assert current build-59 player badge reachability, spacing, and existing controls without claiming device UI evidence."
+      "mode": 420,
+      "reason": "Assert current build-59 player badge reachability, spacing, and existing controls without claiming device UI evidence.",
+      "sha256": "5c50a44276d381bb552b9cda344ca6fe664ddbe0de89437cd1ce41c8ed8992fb"
     },
     "scripts/test_python56.py": {
       "bytes": 6331,
@@ -16920,6 +17354,20 @@
       "reason": "Retain earlier feature contracts and assert build-59 identity plus mandatory source regression commands.",
       "sha256": "c713eec9d4db04c5fc9f3e3396e8a110297b73740962df3f78a58bd0adf2a507"
     },
+    "scripts/test_reading_player_ui.py": {
+      "bytes": 7150,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "75d313215d9f8cae3597c6c29020c135a182a4f32fb0066902d9fcbce560ec6d"
+    },
+    "scripts/test_reading_video_danmaku.py": {
+      "bytes": 6109,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "155ed48eea1c7632f21e7645d7a3e24b900d8f48b05fe13c12dafd7079b6ff77"
+    },
     "scripts/test_shaderc_bundle_id.py": {
       "bytes": 7233,
       "category": "test",
@@ -16933,6 +17381,13 @@
       "mode": 493,
       "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
       "sha256": "4ec8bf1a9ec020c9d417afea9a8ca3d4241881143788275631feabb609d42e5a"
+    },
+    "scripts/test_shortdrama_player_ui.py": {
+      "bytes": 7935,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
+      "sha256": "1025bbf6fd22082042493ecf29aac696ca9e2f3db2af0d49f2983be733cc4a0c"
     },
     "scripts/test_trollstore_packaging.py": {
       "bytes": 19062,
@@ -16949,25 +17404,25 @@
       "sha256": "5188f9ae8eadae04c9c3303bd9bda92dbb8c91a65b22eb630ddc647f1afee664"
     },
     "scripts/tests/fixtures/idj_home_pager/cases.json": {
-      "sha256": "5fe3eed7648921875ebc4d9d85c1491d8ab418c8ab06d845ba9ae832ac51d7d6",
       "bytes": 8619,
-      "mode": 420,
       "category": "test",
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence."
+      "mode": 420,
+      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
+      "sha256": "5fe3eed7648921875ebc4d9d85c1491d8ab418c8ab06d845ba9ae832ac51d7d6"
     },
     "scripts/tests/fixtures/idj_home_pager/main.swift": {
-      "sha256": "e729d31cde6c5d20e842c243799f30d391032ab863f280cbc3b7e2ca3cb0b2f3",
       "bytes": 2961,
-      "mode": 420,
       "category": "test",
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence."
+      "mode": 420,
+      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
+      "sha256": "e729d31cde6c5d20e842c243799f30d391032ab863f280cbc3b7e2ca3cb0b2f3"
     },
     "scripts/tests/idj_home_pager_test.py": {
-      "sha256": "7e44724268b661f93861067629613c278b6baca78112cbad8e251026763b6465",
       "bytes": 10209,
-      "mode": 420,
       "category": "test",
-      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable."
+      "mode": 420,
+      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
+      "sha256": "7e44724268b661f93861067629613c278b6baca78112cbad8e251026763b6465"
     },
     "scripts/unsigned_policy.py": {
       "bytes": 6191,
@@ -16988,7 +17443,7 @@
       "category": "build",
       "mode": 420,
       "reason": "Lock project metadata to build 59 and retain the exact BASE allowlist, provenance, and pending-native-evidence gates.",
-      "sha256": "e8e8ddc1fa518eed995d3f58b6aed447984648f75c97a9b40b215a7bd1771897"
+      "sha256": "231ad9c43e60f3621e474b07915d1d8ef9e6b703a20ffedb5fbeb0e9fa2e136e"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -17003,223 +17458,6 @@
       "mode": 420,
       "reason": "Set shared app and extension build number to 59.",
       "sha256": "5d43f6cb064464e35eee99eeef042b884a55a22ab04db78e481c18217aa07c71"
-    },
-    "Packages/CodaMusic/Sources/Coda/Features/Pages/DailySongsView.swift": {
-      "bytes": 6566,
-      "mode": 420,
-      "sha256": "4501e7d41b0ba422b3fa59a02f09bce030c4c615e6b9cddab1f4f6d5e028fb46",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Core/BookSource/BookSourceStore.swift": {
-      "bytes": 71254,
-      "mode": 420,
-      "sha256": "a885694034cd15394575cbb6d32c591b602068675ea82a498a82656b64407256",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Core/BookSource/SharedImportQueueDrainer.swift": {
-      "bytes": 38656,
-      "mode": 420,
-      "sha256": "af27ca2dccfc651fe7adc62e5d4baa9655132b86c706f34317dfe89ff6e75c9c",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Features/BookSource/BookSourceAddFlow.swift": {
-      "bytes": 19513,
-      "mode": 420,
-      "sha256": "fd8c5d0c831c3342228e87596b6184f612aea4077a8fc63ff4a9344f9f895500",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Features/Explore/DiscoverShowcaseView.swift": {
-      "bytes": 35351,
-      "mode": 420,
-      "sha256": "96c6a830b98f3160bc6941d9439acb7122e7b17cda2057c1c8c0a937701bc7ad",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Features/Explore/DiscoverSourceQuickActions.swift": {
-      "bytes": 4217,
-      "mode": 420,
-      "sha256": "236c6f711710c8bca40e417fbdd0fc936ac221ed1730d33588e9258d90b74af2",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Features/Explore/Home/DiscoverySourceControls.swift": {
-      "bytes": 7508,
-      "mode": 420,
-      "sha256": "dca9208daf7f17ff8dcff77a620d1acc54e686c1e5198feadfd78f6f8ed2bdb5",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Features/FixedPageReader/FixedPageReaderView.swift": {
-      "bytes": 49021,
-      "mode": 420,
-      "sha256": "4bafec9e9224c99e7225641d7d46ee36cca27ccda5b8e6d984e51ae144b39435",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Services/Online/DiscoverQuickActions.swift": {
-      "bytes": 8050,
-      "mode": 420,
-      "sha256": "202e7cebb41c2b79a62d4f1073952b94b022aa9504b4909d1dce0be7e252f141",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Modules/Services/Online/DiscoverViewModel.swift": {
-      "bytes": 61967,
-      "mode": 420,
-      "sha256": "1f2bee318333ee18aec53f2ba9bd86b8eaf2770b7558c17bfcb5b857dfcf9358",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Plugins/PluginCallContinuation.swift": {
-      "bytes": 1449,
-      "mode": 420,
-      "sha256": "6508fcdaa950cce3c1223bef3df6dd1267446cc4959397a2ba72e369f75975b9",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/DramaSourceSearchCoordinator.swift": {
-      "bytes": 5765,
-      "mode": 420,
-      "sha256": "e01afe867a08b77133c9601d9aec84033bdeb3abfed740cc3534d917f346dfb0",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/DramaSourceSearchProvider.swift": {
-      "bytes": 931,
-      "mode": 420,
-      "sha256": "f1842772a15739fc9dd2e09bc9a15b7d3edce59ee4441212a836ae7fc9391e62",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/SearchSourcePager.swift": {
-      "bytes": 2392,
-      "mode": 420,
-      "sha256": "90644ab957f75bbdcdc657dec510d08d0bae4171db1629962dd1e0e679ce16cd",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingKeyboardObserver.swift": {
-      "bytes": 4218,
-      "mode": 420,
-      "sha256": "a815a510068d668cf2441a983eceeffd4d1723915f2cc00f656d1ded4149bef7",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingTabBar.swift": {
-      "bytes": 13956,
-      "mode": 420,
-      "sha256": "b2af911a1d88fbc46204dd87c623fd89d8612db4a512e35e9e8759a406731b29",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaGlassSelection.swift": {
-      "bytes": 5033,
-      "mode": 420,
-      "sha256": "3a54a57f5afa442d09f893ca8d5a4ba1870b672910daccc4b2d7201e55b77eea",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Packages/ReadccMediaChrome/Tests/ReadccMediaChromeTests/MediaFloatingTabBarTests.swift": {
-      "bytes": 3308,
-      "mode": 420,
-      "sha256": "8db38c1c8af1e14dc735dc6e97969b30ac86ebd781fc79440309359ab3a46271",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Tests/iOS-UI/DetailReaderBackSwipeUITests.swift": {
-      "bytes": 109038,
-      "mode": 420,
-      "sha256": "438f5c83b8acd926a0b13cdcf808506eca9c8a402143031098bb9f024a9efc5a",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Tests/iOS/yuedu appTests/BookSourceAddFlowTests.swift": {
-      "bytes": 6263,
-      "mode": 420,
-      "sha256": "85ce74f856bf4afbc35a60496b47ad7296779f62c4b1eef6169e42dd7ceaa44c",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Tests/iOS/yuedu appTests/DiscoverViewModelReloadTests.swift": {
-      "bytes": 6269,
-      "mode": 420,
-      "sha256": "1b64213f13003f9fccb8787ff8a4fd8b1e3ceb0d618dd65ed272bbf908d9e8fc",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "Tests/iOS/yuedu appTests/SharedImportQueueDrainerTests.swift": {
-      "bytes": 18441,
-      "mode": 420,
-      "sha256": "ecce3c90d18e7e39ceb65976ca38a27a03ab22fec2588963625570934a83ef18",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/fixtures/book_source_file_import/main.swift": {
-      "bytes": 2357,
-      "mode": 420,
-      "sha256": "922db31e4a647ca44f1a885544affff7ab7c89ae61ec53635ebf9d9f570810ab",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/fixtures/idj_plugin_call_cancellation.swift": {
-      "bytes": 1878,
-      "mode": 420,
-      "sha256": "eefddb89a5a8344371cf850bac06f033b5456bb7220f947c839bc54316595f06",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/fixtures/idj_search_coordinator_harness.swift": {
-      "bytes": 3523,
-      "mode": 420,
-      "sha256": "78dc34fff0f410e44ef3fab748503428c5051c8b63effcffe058f40f59decebe",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/test_book_source_file_import.py": {
-      "bytes": 4652,
-      "mode": 420,
-      "sha256": "fc80a963bd2d4087979d5b287b2eb42fdc4c57d4efe1d806302ea9314df8e00a",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/test_idj_source_search.py": {
-      "bytes": 5816,
-      "mode": 420,
-      "sha256": "b51d2e1f91d72f5a94cda0138e0d8a442c8a1aa7245ab6fe0ab158a99ab169ed",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/test_media_floating_bar.py": {
-      "bytes": 13470,
-      "mode": 420,
-      "sha256": "c7b08f9028449168d4e2797dba7511d7ecb5b3819cfdec4bb456355f8295de08",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/ensure_metal_toolchain.sh": {
-      "bytes": 1671,
-      "mode": 420,
-      "sha256": "442b14f3d64e5937c51ee0ff3c70e32dc2036cefcd261961cdfa01899cd7c144",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/fixtures/coda_daily_recommendation.swift": {
-      "bytes": 10572,
-      "mode": 420,
-      "sha256": "1ebb198d288c77ce24b5c1910ed744a2ec243a421e6c1becd2b7cd78e2650886",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
-    },
-    "scripts/test_coda_daily_recommendation.py": {
-      "bytes": 6088,
-      "mode": 420,
-      "sha256": "95f0c145d077ef5a52b0996f38feb6e616911f0630e86c44553d0a4df6dc82cb",
-      "category": "integration",
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build."
     }
   },
   "schema": 1,

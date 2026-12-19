@@ -54,8 +54,10 @@ private struct LocalFilmSearchCardView: View {
                     Text(card.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 // Video has no rating field: no stars, zero score or guessed rating is rendered.
-                Text(card.qualitySummary).font(.caption.weight(.medium)).foregroundStyle(Brand.accent)
-                    .lineLimit(2)
+                if !card.qualitySummary.isEmpty {
+                    Text(card.qualitySummary).font(.caption.weight(.medium)).foregroundStyle(Brand.accent)
+                        .lineLimit(2)
+                }
                 if !card.synopsis.isEmpty {
                     Text(card.synopsis).font(.footnote).foregroundStyle(.secondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 3)
@@ -79,7 +81,9 @@ private struct LocalFilmSearchCardView: View {
             if !card.detail.isEmpty {
                 Text(card.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            Text(card.qualitySummary).font(.caption2).foregroundStyle(Brand.accent).lineLimit(1)
+            if !card.qualitySummary.isEmpty {
+                Text(card.qualitySummary).font(.caption2).foregroundStyle(Brand.accent).lineLimit(1)
+            }
             Text(card.sourceSummary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
