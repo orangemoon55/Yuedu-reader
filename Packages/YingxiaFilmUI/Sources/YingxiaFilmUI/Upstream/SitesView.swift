@@ -1142,11 +1142,15 @@ struct SiteView: View {
     @Environment(\.isLocalPageActive) private var localPageActive
     @Environment(\.localDockInset) private var localDockInset
     @Environment(\.openLocalHomeSources) private var openHomeSources
+    @Environment(\.localDiscoverRuntime) private var discoverRuntime
+    @Environment(\.chooseLocalDiscoverRuntime) private var chooseRuntime
     #endif
     let site: Site
     let origin: URL
     let jarURL: URL?
     var initialQuery: String = ""
+    /// Only LocalAppNavigation's root catalog owns the discover source/runtime controls.
+    var discoveryRoot = false
     /// A drive source's folder: the page lists it in place of the source's home.
     var folder: Video? = nil
     /// The source's home as another page already has it (Watch Now's recommendations): shown at once, then refreshed.
@@ -1352,49 +1356,24 @@ struct SiteView: View {
     private var mobileSiteHeader: some View {
         WithPerceptionTracking {
             HStack(spacing: 4) {
-                Button { openHomeSources?() } label: {
-                    HStack(spacing: 4) {
-                        Text(folder?.name ?? SourceLabel(site.name).text).font(.headline).lineLimit(2)
-                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                    }
-                    .frame(minWidth: 48, idealWidth: 86, maxWidth: 132, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+                if discoveryRoot {
+                    LocalDiscoverSiteButton(title: SourceLabel(site.name).text)
+                        .layoutPriority(1)
                 }
-                .buttonStyle(.plain).accessibilityLabel("选择来源，" + SourceLabel(site.name).text)
-                .accessibilityIdentifier("site.sources")
-                Button {
-                    landscapePosters.toggle()
-                    YingxiaFilmStorage.defaults.set(landscapePosters, forKey: posterStyleKey)
-                } label: {
-                    Image(systemName: landscapePosters ? "rectangle.grid.1x2" : "square.grid.2x2")
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(landscapePosters ? "切换为竖版海报网格" : "切换为横版海报网格")
-                .accessibilityValue(landscapePosters ? "横版海报" : "竖版海报")
-                .accessibilityIdentifier("site.layout")
                 HStack(spacing: 5) {
                     Image(systemName: "magnifyingglass").font(.caption).foregroundStyle(.secondary)
-                    TextField("搜索当前站点", text: Binding(get: { query }, set: { value in
+                    LocalDiscoverSearchField(placeholder: "搜索当前站点", text: Binding(get: { query }, set: { value in
                         query = value
                         if value.isEmpty && !browser.query.isEmpty { startRequest { await home() } }
-                    }))
-                        .font(.subheadline).submitLabel(.search)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                        .onSubmit { startRequest { await search() } }
-                        .accessibilityIdentifier("site.search")
-                    if !query.isEmpty {
-                        Button {
-                            query = ""
-                            if !browser.query.isEmpty { startRequest { await home() } }
-                        } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 28, minHeight: 44) }
-                            .buttonStyle(.plain).accessibilityLabel("清除站点搜索")
-                    }
+                    }), identifier: "site.search", submit: { startRequest { await search() } })
                 }
-                .padding(.horizontal, 9).frame(minWidth: 98, minHeight: 44)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 10).frame(minWidth: 72, maxWidth: .infinity).frame(height: 44)
+                .localGlassInputSurface(cornerRadius: 16)
+                if discoveryRoot, let runtime = discoverRuntime {
+                    LocalDiscoverRuntimeButton(runtime: runtime) { chooseRuntime?($0) }
+                }
                 Button { showsSiteActions = true } label: {
-                    Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(width: 44, height: 44)
+                    Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
                     .buttonStyle(.plain)

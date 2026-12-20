@@ -50,7 +50,7 @@ jobs:
         run: |
           brew install ripgrep pkg-config rsync autoconf automake libtool nasm cmake
           python3 -m venv "$RUNNER_TEMP/readcc-build-tools"
-          "$RUNNER_TEMP/readcc-build-tools/bin/python" -m pip install 'meson==1.9.1' 'ninja==1.13.2'
+          "$RUNNER_TEMP/readcc-build-tools/bin/python" -m pip install 'meson==1.9.1' 'ninja==1.13.2' 'tree-sitter==0.27.0' 'tree-sitter-swift==0.7.4'
           export PATH="$RUNNER_TEMP/readcc-build-tools/bin:$PATH"
           echo "$RUNNER_TEMP/readcc-build-tools/bin" >> "$GITHUB_PATH"
           python3 -B scripts/readcc_fetch_inputs.py --cache "$READCC_NATIVE_CACHE" --repo "$GITHUB_WORKSPACE"
@@ -61,6 +61,9 @@ jobs:
           python3 -m unittest discover -s scripts -p test_native_test_evidence.py -v
           python3 -m unittest discover -s scripts -p test_shaderc_bundle_id.py -v
           python3 -m unittest discover -s scripts -p test_login_redirect_policy.py -v
+          python3 -B -m unittest discover -s scripts -p test_channel_search_native.py -v
+          python3 -B -m unittest discover -s scripts -p test_readcc61_validation_runner.py -v
+          python3 -B -m unittest discover -s scripts -p test_readcc61_manifest.py -v
       - name: Run real native Short Drama package tests before packaging
         run: bash scripts/test_short_drama.sh
       - name: Compile the unified application and enforce strictly unsigned output
@@ -91,6 +94,10 @@ jobs:
             trollstore-output/short-drama-summary.json
             trollstore-output/short-drama-evidence.json
             trollstore-output/short-drama.xcresult
+            trollstore-output/readcc61-validation/summary.json
+            trollstore-output/readcc61-validation/*.json
+            trollstore-output/readcc61-validation/*.log
+            trollstore-output/channel-search-native/
             build/Native4/work/BUILD_RECEIPT.json
             build/Native4/work/builder-*.log
             build/Native4/work/diagnostics/

@@ -1654,4 +1654,10 @@
 "Embedded danmaku: select a work and episode." = "作品とエピソードを選択して弾幕を読み込みます。";
 "Embedded danmaku episode has no comments." = "このエピソードの弾幕はありません。";
 "Embedded danmaku is matching…" = "弾幕を検索中…";
+"Recently Opened" = "最近開いた作品";
+"Remove Search" = "検索履歴を削除";
+"Remove Recently Viewed" = "閲覧履歴から削除";
+"Decoder" = "デコード方式";
+"Hardware Decoder" = "ハードウェア（VideoToolbox）";
+"Software Decoder" = "ソフトウェア（FFmpeg）";
 "Embedded danmaku has no enabled sources. Configure sources in Film settings." = "利用できる弾幕ソースがありません。映像設定でソースを設定してください。";

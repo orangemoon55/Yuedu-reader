@@ -91,16 +91,23 @@ class PlayerChrome59Tests(unittest.TestCase):
         self.assertIn('.allowsHitTesting(chromeVisible && !locked && localPanel != nil)', self.player)
         self.assertNotRegex(presentations, r'(?:session|engine)\.(?:pause|play|stop|shutdown|seek)\(')
 
-    def test_transport_and_engine_sources_are_untouched(self):
+    def test_ios_decoder_recovery_is_session_owned_and_other_platform_is_untouched(self):
+        # The follow-up explicitly changes iOS decoder recovery. The old
+        # UI-only 'all engine files untouched' assertion is no longer valid.
         import subprocess
-        for name in ('PlaybackView.swift', 'IOSPlaybackSession.swift', 'KSPlaybackEngine.swift'):
-            path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/' + name
-            self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path]).returncode, 0, path)
+        path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/'
+        self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path + 'PlaybackView.swift']).returncode, 0)
+        session = src(path + 'IOSPlaybackSession.swift')
+        engine = src(path + 'KSPlaybackEngine.swift')
+        self.assertIn('decoderPolicy.next(after: kind, available: availableDecoders)', session)
+        self.assertIn('func chooseDecoder(_ choice: PlaybackDecoderChoice)', session)
+        self.assertIn('self.openID == activeOpen', engine)
+        self.assertIn('options.allowsVideoSoftwareFallback = false', engine)
 
-    def test_build_60_player_chrome_contracts(self):
-        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'60'})
-        self.assertIn('CURRENT_PROJECT_VERSION = 60', self.config)
-        self.assertIn('"build": "60"', self.metadata)
+    def test_build_61_player_chrome_contracts(self):
+        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'61'})
+        self.assertIn('CURRENT_PROJECT_VERSION = 61', self.config)
+        self.assertIn('"build": "61"', self.metadata)
         for lang in ('en', 'zh-Hans', 'zh-Hant', 'ja'):
             text = src(f'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/{lang}.lproj/Localizable.strings')
             for key in ('Player Speed', 'Aspect Ratio', 'Video Track', 'Audio Track', 'Skip Intro and Outro'):

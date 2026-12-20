@@ -1,8 +1,8 @@
 # Readcc Music + Short Drama + Film: exact source scope
 
 Base: `28d590a6813d2df7f8cc78389ec9f5e710349381`. Build context: `readcc-unified-20261207-2218`.
-Historical paths below retain prior review. The 2026-12-08 sign-settings amendment is PENDING_MAIN_REVIEW, not source accepted. Music86 is preserved byte-for-byte.
-Prior source review alone does not accept the new amendment. Main review is required before one native CI. Native XCTest, full App build, device use and runtime service availability are not implied.
+Historical sections below retain their dated decisions and are not the current61 acceptance. The current candidate is ReadCC 1.0.3(61), reviewed for native validation only; see the final 2026-12-21 section and READCC61_SOURCE_REVIEW.json. Music86 and existing approved Music exceptions remain unchanged.
+Source acceptance does not imply Swift/iOS test success, App/device usability, or permission to spend on CI; remote dispatch requires separate user approval.
 This scope file has no self-digest; its exact digest is stored in the manifest. The manifest digest is sealed in external transaction/CI receipts.
 
 | Path | Category | Owner | Reason |
@@ -330,3 +330,91 @@ The user requested fixes across reading, short drama and film: a stable single o
 Included changes are limited to the exact path records in `COMBINED_SOURCE_MANIFEST.json`. `MUSIC86_ORIGINAL.json` and the other 85 original music paths remain byte/mode exact; only the two previously approved UI files (`CodaMusicDestination.swift`, `GlassTabBar.swift`) were refreshed in `MUSIC_CURRENT.json` for the dock glyph/size alignment. The three new `ReadccMediaChrome` files are a value-only seek policy and 44 pt track; they do not own a player, audio session or transport.
 
 Offline source contracts passed; there was no `swiftc`, Xcode build, simulator or device run in this container. The new Swift fixtures and the real short-drama XCTest remain for the workflow. The unsigned IPA is a test artifact and does not prove installation, IME behaviour, gesture arbitration, playback, danmaku matching or the user-reported mid-play decode failure is fixed.
+
+## 2026-12-21 ReadCC61 reviewed source candidate (native pending)
+
+The user requested Rex-inspired search, stable 46pt channel input, removal of book genre controls, native discover site selection and measured player glyphs/bounded decoder recovery. The later instruction removes HTML entirely from active UI/runtime targets: only cat/Python remain. Existing HTML storage/DTO files are retained, but startup/history do not instantiate their retired UI or cold resolver. Ordinary website configuration/login/URL playback is preserved.
+
+The required-Swift CI runner and native UIKit component harness are NEW AND NOT EXECUTED ON THIS LINUX DEVICE. Their future results must be same-run/head/manifest evidence. The component harness does not cover the full App sheet or physical keyboard/IME behaviour. Full App simulator UI, real media decode/network recovery and device validation remain pending; old60 XCTest/build results are not reused. The local evidence explicitly distinguishes pass/skip and portable helper tests.
+
+| Path | Category | Review owner | Current reason |
+|---|---|---|---|
+| `.github/workflows/trollstore-test.yml` | build | main61 source executor | ReadCC61 exact build/test wiring: trollstore-test.yml; retain unsigned policy, full source gate and same-run evidence. |
+| `.gitignore` | build | main61 source executor | Exclude generated Python bytecode and CI artifact outputs, never product inputs, from source membership. |
+| `Build/ReadccUnified/BUILD_METADATA.json` | build | main61 source executor | ReadCC61 exact build/test wiring: BUILD_METADATA.json; retain unsigned policy, full source gate and same-run evidence. |
+| `Build/ReadccUnified/READCC61_BUILD_REVIEW.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_BUILD_REVIEW.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_CI_READINESS.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_CI_READINESS.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_HTML_REVIEW.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_HTML_REVIEW.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_LOCAL_TESTS.json` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_LOCAL_TESTS.json; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_LOG_REDACTION_FIX.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_LOG_REDACTION_FIX.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_NATIVE_COMPONENT_READINESS.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_NATIVE_COMPONENT_READINESS.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_PLAYER_REVIEW.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_PLAYER_REVIEW.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_SEARCH_REVIEW.md` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_SEARCH_REVIEW.md; never substitutes historical or future native results. |
+| `Build/ReadccUnified/READCC61_SOURCE_REVIEW.json` | provenance | main61 source executor | Current source-only61 review/evidence READCC61_SOURCE_REVIEW.json; never substitutes historical or future native results. |
+| `COMBINED_SOURCE_SCOPE.md` | provenance | main61 source executor | Append current reviewed61 ownership and precise native/device coverage boundaries; retain historical records. |
+| `Modules/Features/Explore/Home/DiscoveryFiveCategoryPage.swift` | integration | main61 source executor | Remove the book-source genre strip and its dedicated vertical slot; keep real source search. |
+| `Modules/Features/Explore/Home/DiscoverySourceControls.swift` | integration | main61 source executor | Remove the unused book-search classification control while keeping source controls. |
+| `Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/ChannelPanelSearchField.swift` | short-drama-gpl | main61 source executor | Add production UIKit channel editor with marked-text preservation and native clear/Done. |
+| `Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift` | short-drama-gpl | main61 source executor | Use stable channel-search ownership and a 46pt UIKit field without keyboard-dependent view identity. |
+| `Packages/YingxiaFilmUI/Package.swift` | film | main61 source executor | Exclude six retired HTML-only UI/runtime files and SDK JS from the actual linked film target. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalHomeDestination.swift` | integration | main61 source executor | Hide lastHTML startup choice and decode the retired saved raw value as native home. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/PlaybackDecoderPolicy.swift` | integration | main61 source executor | Bound automatic hardware-to-software attempts; preserve fixed manual choice and deny non-codec failures. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/PlaybackDropRecovery.swift` | integration | main61 source executor | Use structured normalized native IO causes and platform POSIX network values for bounded recovery. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/en.lproj/Localizable.strings` | film | main61 source executor | Add decoder labels and state text for the existing language resource without changing its other keys. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/ja.lproj/Localizable.strings` | film | main61 source executor | Add decoder labels and state text for the existing language resource without changing its other keys. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/zh-Hans.lproj/Localizable.strings` | film | main61 source executor | Add decoder labels and state text for the existing language resource without changing its other keys. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/zh-Hant.lproj/Localizable.strings` | film | main61 source executor | Add decoder labels and state text for the existing language resource without changing its other keys. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverDetailView.swift` | integration | main61 source executor | Use real optional dates/ratings in detail metadata without fabricating values. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverHomeSearchView.swift` | integration | main61 source executor | Separate idle people, recently opened catalog items and historical terms in the Rex-inspired layout. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverSearchView.swift` | integration | main61 source executor | Wire compact bottom search, result groups and IME-safe committed input. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverView.swift` | integration | main61 source executor | Keep real film/person grouping and search presentation routing. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/IOSPlaybackSession.swift` | integration | main61 source executor | Integrate manual and bounded automatic decoder switching with generation and resume-state protection. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/KSPlaybackEngine.swift` | integration | main61 source executor | Apply explicit decoder choice and normalize actual KS native error wrappers at the engine boundary. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalCatalogSearchPolicy.swift` | integration | main61 source executor | Provide real typed catalog grouping/history/metadata search policy. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalDiscoverSourcePicker.swift` | integration | main61 source executor | Provide glass native site picker for cat/Python only with visible-anchor ownership. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalDiscoverSourcePolicy.swift` | integration | main61 source executor | Limit runtime choices to cat/Python and safely fall back retired saved HTML values. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmSearchHub.swift` | integration | main61 source executor | Own catalog cover presentation and current source-search routing without reopen loops. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalHomeSourcePanel.swift` | integration | main61 source executor | Remove HTML source segments/import/management while retaining ordinary website configuration. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalHomeSourcePicker.swift` | integration | main61 source executor | Keep once-only selection lifecycle and only native cat/Python runtime actions. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalNavigation.swift` | integration | main61 source executor | Use native home and retained cat/Python discover stacks; remove HTML mounting and implicit startup restore. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift` | integration | main61 source executor | Remove HTML settings and identify this candidate as build61; preserve ordinary configuration/login. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift` | integration | main61 source executor | Use measured toolbar glyphs and expose actual decoder choices in embedded and failure controls. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlaybackFailureDiagnostics.swift` | integration | main61 source executor | Classify known normalized numeric error causes without logging media URLs. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlayerDecoderMenu.swift` | integration | main61 source executor | Expose real automatic/VideoToolbox/FFmpeg choice with availability and accessibility state. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlayerToolbarGlyph.swift` | integration | main61 source executor | Normalize actual symbol graphic boxes separately from 44pt hit targets. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlayerView.swift` | integration | main61 source executor | Use the shared five-glyph toolbar and manual decoder entry in fullscreen/failure views. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/RootView.swift` | integration | main61 source executor | Route the film search tab through the owned native search hub while preserving source-search intent. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift` | integration | main61 source executor | Use site capsule, current-site search, cat/Python runtime selector and existing action sheet; remove four-grid. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/Store.swift` | integration | main61 source executor | Reject legacy HTML history before resolution and preserve true source-search intent and ordinary local playback. |
+| `Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/AVPlayer/KSOptions.swift` | integration | main61 source executor | Allow the film session to disable implicit fallback while preserving defaults for other consumers. |
+| `Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/AVPlayer/KSPlayerErrorNormalization.swift` | integration | main61 source executor | Preserve actual Swift AVError numeric causes before bridging to NSError with depth/cycle bounds. |
+| `Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/FFmpegAssetTrack.swift` | integration | main61 source executor | Expose existing read-only native-backend requirements for decoder availability policy. |
+| `Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/MEPlayerItemTrack.swift` | integration | main61 source executor | Respect explicit backend choice and report structured decoder errors without hidden fallback. |
+| `Tests/iOS-UI/ChannelPanelSearchUITests.swift` | test | main61 source executor | Add App UI scenarios for channel search; full App simulator execution remains pending. |
+| `Tests/iOS-UI/DiscoveryFiveCategoryUITests.swift` | test | main61 source executor | Update App discovery UI expectations for the removed book genre strip; execution pending. |
+| `Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift` | test | main61 source executor | Exercise the actual UIKit field for redraw/responder, marked draft, clear and Done. |
+| `Yuedu-Reader.xcodeproj/project.pbxproj` | build | main61 source executor | ReadCC61 exact build/test wiring: project.pbxproj; retain unsigned policy, full source gate and same-run evidence. |
+| `scripts/build_trollstore_test.sh` | build | main61 source executor | ReadCC61 exact build/test wiring: build_trollstore_test.sh; retain unsigned policy, full source gate and same-run evidence. |
+| `scripts/channel_search_native_evidence.py` | build | main61 source executor | ReadCC61 exact build/test wiring: channel_search_native_evidence.py; retain unsigned policy, full source gate and same-run evidence. |
+| `scripts/fixtures/player_decoder_policy.swift` | test | main61 source executor | Compile the production player_decoder_policy.swift fixture in required-Swift CI; local Linux skip is not PASS. |
+| `scripts/fixtures/player_native_error_wrapper.swift` | test | main61 source executor | Compile the production player_native_error_wrapper.swift fixture in required-Swift CI; local Linux skip is not PASS. |
+| `scripts/fixtures/rex_search_policy.swift` | test | main61 source executor | Compile the production rex_search_policy.swift fixture in required-Swift CI; local Linux skip is not PASS. |
+| `scripts/run_readcc61_validation.py` | build | main61 source executor | ReadCC61 exact build/test wiring: run_readcc61_validation.py; retain unsigned policy, full source gate and same-run evidence. |
+| `scripts/test_channel_panel_search.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_channel_panel_search.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_channel_search_native.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_channel_search_native.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_channel_search_native.sh` | build | main61 source executor | ReadCC61 exact build/test wiring: test_channel_search_native.sh; retain unsigned policy, full source gate and same-run evidence. |
+| `scripts/test_discover_page_ui.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_discover_page_ui.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_film_source_navigation.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_film_source_navigation.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_html_history_removal.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_html_history_removal.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_html_settings_removal.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_html_settings_removal.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_media_feedback_fixes.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_media_feedback_fixes.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_player_decoder_policy.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_player_decoder_policy.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_player_ui58.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_player_ui58.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_player_ui59.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_player_ui59.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_readcc61_manifest.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_readcc61_manifest.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_readcc61_validation_runner.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_readcc61_validation_runner.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_readcc_56.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_readcc_56.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/test_rex_search_ui.py` | test | main61 source executor | ReadCC61 reviewed regression entry test_rex_search_ui.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/tests/book_search_layout_contract_test.py` | test | main61 source executor | ReadCC61 reviewed regression entry book_search_layout_contract_test.py; preserves negative cases and records source-vs-native limits. |
+| `scripts/verify_combined_manifest.py` | build | main61 source executor | ReadCC61 exact build/test wiring: verify_combined_manifest.py; retain unsigned policy, full source gate and same-run evidence. |
+| `xcconfig/Yuedu-reader_version.xcconfig` | build | main61 source executor | ReadCC61 exact build/test wiring: Yuedu-reader_version.xcconfig; retain unsigned policy, full source gate and same-run evidence. |

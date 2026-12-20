@@ -6,6 +6,8 @@ import YingxiaFilmCore
 /// Full-height touch targets, horizontal 136-point cards and circular people rails.
 struct DiscoverSearchView: View {
     @Environment(\.dismiss) private var dismiss
+    var returnToTab: (() -> Void)? = nil
+    var chooseSources: ((String) -> Void)? = nil
     @State private var model = DiscoverSearchModel()
     @State private var path = NavigationPath()
     @State private var query = ""
@@ -15,8 +17,10 @@ struct DiscoverSearchView: View {
     @State private var expanded: Set<TMDBCatalog.SearchKind> = []
     @State private var focused = false
     @State private var revision = 0
-    private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var request: DiscoverSearchRequest { .init(keyword: keyword, feed: feed, filter: filter, revision: revision) }
+    @State private var recentExpanded = false
+    private var keyword: String { LocalCatalogSearchPolicy.keyword(query) }
+    private var isLanding: Bool { LocalCatalogSearchPolicy.isLanding(keyword: keyword, hasFilters: filter != nil) }
+    private var request: DiscoverSearchRequest { .init(keyword: keyword, feed: feed, filter: filter, revision: revision, recentLanding: true) }
     private let sections: [DiscoverFilterSection] = [.type, .genres, .years, .sort, .platform, .language, .region, .keywords]
 
     var body: some View {
@@ -30,14 +34,17 @@ struct DiscoverSearchView: View {
                                     WithPerceptionTracking {
                                         LazyVStack(alignment: .leading, spacing: 0) {
                                             WithPerceptionTracking {
-                                                if keyword.isEmpty && filter == nil && !model.history.isEmpty { history.padding(.bottom, 12) }
                                                 if model.loading && model.groups.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 50) }
                                                 ForEach([TMDBCatalog.SearchKind.person, .movie, .tv], id: \.self) { kind in
                                                     WithPerceptionTracking {
                                                         if let group = model.groups[kind], group.count > 0 || (filter != nil && group.hasMore) { results(group, kind: kind, width: geometry.size.width) }
                                                     }
                                                 }
-                                                if model.isEmpty && !model.loading && !model.failed {
+                                                if isLanding {
+                                                    if !model.opened.isEmpty { recentlyOpened(width: geometry.size.width) }
+                                                    else if !model.history.isEmpty { history.padding(.top, 12) }
+                                                }
+                                                if !isLanding && model.isEmpty && !model.loading && !model.failed {
                                                     EmptyResults(symbol: "magnifyingglass", title: L10n.text("No Results"), message: L10n.text("Try another title or change your filters."),
                                                                      action: filter == nil ? nil : L10n.text("Reset Filters"), actionSymbol: "xmark") { filter = nil }
                                                         .accessibilityIdentifier("discover.search.empty")
@@ -130,15 +137,30 @@ struct DiscoverSearchView: View {
         FilterChipLabel(title: section.chipTitle(filter))
     }
     private var bottomChrome: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if focused && !model.history.isEmpty { editingHistory }
+            bottomInputBar
+        }
+    }
+
+    /// This bar has a stable structural identity while its side buttons change.
+    /// The input itself is never moved between an idle/editing conditional branch.
+    private var bottomInputBar: some View {
         HStack(spacing: 8) {
             if !focused && filter == nil {
-                Button { dismiss() } label: { Image(systemName: "safari.fill").font(.system(size: 26)).frame(width: 48, height: 48).glassSurface(.regular, in: Circle()) }
+                Button { if let returnToTab { returnToTab() } else { dismiss() } } label: { Image(systemName: "safari.fill").font(.system(size: 26)).frame(width: 48, height: 48).glassSurface(.regular, in: Circle()) }
                     .accessibilityLabel(L10n.text("Close")).accessibilityIdentifier("discover.search.close")
             }
             HStack(spacing: 12) {
                 if filter == nil {
                     Menu {
                         WithPerceptionTracking {
+                            if let chooseSources {
+                                Button { focused = false; chooseSources(keyword) } label: {
+                                    Label(L10n.text("Search Sources"), systemImage: "puzzlepiece.extension")
+                                }
+                                Divider()
+                            }
                             ForEach(TMDBCatalog.SearchFeed.allCases, id: \.self) { value in
                                 WithPerceptionTracking {
                                     Button { feed = value } label: { if feed == value { Label(value.title, systemImage: "checkmark") } else { Text(value.title) } }
@@ -163,6 +185,75 @@ struct DiscoverSearchView: View {
             }
         }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
     }
+    private var editingHistory: some View {
+        ScrollView(.horizontal) {
+            WithPerceptionTracking {
+                HStack(spacing: 8) {
+                    ForEach(model.history, id: \.self) { text in
+                        WithPerceptionTracking {
+                            HStack(spacing: 0) {
+                                Button { query = text; model.remember(text); focused = false } label: {
+                                    Text(text).font(.subheadline.weight(.medium)).lineLimit(1).padding(.leading, 14).padding(.trailing, 4).frame(height: 36)
+                                }
+                                Button { model.removeHistory(text) } label: {
+                                    Image(systemName: "xmark").font(.caption.weight(.semibold)).frame(width: 36, height: 36)
+                                }.accessibilityLabel(L10n.text("Remove Search") + " " + text)
+                            }.buttonStyle(.plain).glassSurface(.regular, in: Capsule())
+                        }
+                    }
+                }.padding(.horizontal, 20)
+            }
+        }.scrollIndicators(.hidden).accessibilityIdentifier("discover.search.historyChips")
+    }
+
+    private func recentlyOpened(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Button {
+                    recentExpanded.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(L10n.text("Recently Opened")).font(.system(size: 16, weight: .semibold))
+                        Image(systemName: "arrow.up.and.down.square").font(.system(size: 15))
+                    }.frame(minHeight: 44)
+                }.buttonStyle(.plain).accessibilityIdentifier("discover.search.recentLayout")
+                Spacer()
+                Button(L10n.text("Clear")) { model.clearOpened() }
+                    .font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
+                    .accessibilityLabel(L10n.text("Clear Recently Viewed"))
+                    .accessibilityIdentifier("discover.search.clearOpened")
+            }.padding(.horizontal, 16)
+            if recentExpanded {
+                ForEach(model.opened, id: \.key) { item in
+                    WithPerceptionTracking { recentButton(item).padding(.horizontal, 16) }
+                }
+            } else {
+                ScrollView(.horizontal) {
+                    WithPerceptionTracking {
+                        LazyHStack(spacing: 10) {
+                            ForEach(model.opened, id: \.key) { item in
+                                WithPerceptionTracking { recentButton(item).frame(width: min(280, width - 32)) }
+                            }
+                        }.padding(.horizontal, 16)
+                    }
+                }.scrollIndicators(.hidden).frame(height: 136)
+            }
+        }.padding(.bottom, 12).accessibilityIdentifier("discover.search.recentlyOpened")
+    }
+
+    private func recentButton(_ item: TMDBCatalog.Item) -> some View {
+        Button { focused = false; model.rememberOpened(item); path.append(item) } label: {
+            DiscoverSearchRow(item: item, compactRating: true)
+        }.buttonStyle(.plain)
+            .accessibilityIdentifier("discover.search.opened.\(item.key)")
+            .contextMenu {
+                Button(role: .destructive) { model.removeOpened(item) } label: {
+                    Label(L10n.text("Remove Recently Viewed"), systemImage: "trash")
+                }
+            }
+            .accessibilityAction(named: Text(L10n.text("Remove Recently Viewed"))) { model.removeOpened(item) }
+    }
+
     private var history: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -215,7 +306,7 @@ struct DiscoverSearchView: View {
                     WithPerceptionTracking {
                         LazyHStack(spacing: 10) {
                             WithPerceptionTracking {
-                                ForEach(group.items, id: \.key) { item in WithPerceptionTracking { titleButton(item).frame(width: min(265.333, width - 32)) } }
+                                ForEach(group.items, id: \.key) { item in WithPerceptionTracking { titleButton(item).frame(width: min(280, width - 32)) } }
                             }
                         }.padding(.horizontal, 16)
                     }
@@ -234,7 +325,7 @@ struct DiscoverSearchView: View {
                 }
             } label: {
                 HStack(spacing: 5) {
-                    Text(filter == nil ? kind.title : L10n.text("Filtered Results")).font(.system(size: 16, weight: .semibold))
+                    Text(kind.title).font(.system(size: 16, weight: .semibold))
                     if kind != .person && filter == nil {
                         Image(systemName: expanded.contains(kind) ? "rectangle.split.2x1" : "list.bullet")
                             .font(.system(size: 15, weight: .medium))
@@ -254,15 +345,16 @@ struct DiscoverSearchView: View {
 struct DiscoverSearchRow: View {
     @Environment(\.colorScheme) private var colorScheme
     let item: TMDBCatalog.Item
+    var compactRating = false
     var body: some View {
         WithPerceptionTracking {
             HStack(spacing: 10) {
                 PosterImage(url: item.poster).frame(width: 80, height: 120).clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(item.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
-                    Text(([L10n.text(item.mediaType == .tv ? "Series" : "Movies"), item.year.map(String.init), item.genreNames.isEmpty ? nil : item.genreNames.replacingOccurrences(of: " / ", with: " · ")]).compactMap { $0 }.joined(separator: " · "))
+                    Text(([L10n.text(item.mediaType == .tv ? "Series" : "Movies"), LocalCatalogSearchPolicy.date(item.date, year: item.year), item.genreNames.isEmpty ? nil : item.genreNames.replacingOccurrences(of: " / ", with: " · ")]).compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
-                    if let rating = item.rating {
+                    if let rating = LocalCatalogSearchPolicy.rating(item.rating) {
                         HStack(spacing: 5) {
                             HStack(spacing: 1) {
                                 ForEach(0..<5) { index in
@@ -272,8 +364,8 @@ struct DiscoverSearchRow: View {
                                     }
                                 }
                             }
-                            Text(rating, format: .number.precision(.fractionLength(1))).font(.system(size: 13)).foregroundStyle(.yellow)
-                        }.frame(height: 18).accessibilityElement(children: .ignore).accessibilityLabel("TMDB \(rating.formatted(.number.precision(.fractionLength(1))))")
+                            Text(ratingText(rating)).font(.system(size: 13)).foregroundStyle(.yellow)
+                        }.frame(height: 18).accessibilityElement(children: .ignore).accessibilityLabel("TMDB \(ratingText(rating))")
                     }
                     Text(item.overview.isEmpty ? " " : item.overview).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).lineSpacing(2)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 4)
@@ -282,6 +374,12 @@ struct DiscoverSearchRow: View {
                 .overlay { WithPerceptionTracking { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(colorScheme == .dark ? 0.07 : 0.45), lineWidth: 0.5) } }
                 .contentShape(RoundedRectangle(cornerRadius: 20))
         }
+    }
+
+    private func ratingText(_ rating: Double) -> String {
+        compactRating
+            ? rating.formatted(.number.precision(.fractionLength(1)))
+            : rating.formatted(.number.precision(.fractionLength(0...3)))
     }
 }
 private struct DiscoverSearchPersonRow: View {
@@ -358,6 +456,9 @@ struct DiscoverSearchRequest: Equatable {
     let feed: TMDBCatalog.SearchFeed
     let filter: TMDBCatalog.Filter?
     let revision: Int
+    // Mobile empty search shows recommended people and local recently-opened titles.
+    // Desktop/TV keep their full recommendation feeds.
+    var recentLanding = false
 }
 struct DiscoverSearchGroup {
     var items: [TMDBCatalog.Item] = []
@@ -392,7 +493,12 @@ struct DiscoverSearchGroup {
         do {
             if !request.keyword.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
             try Task.checkCancellation()
-            let kinds = request.filter.map { [$0.kind] } ?? TMDBCatalog.SearchKind.allCases
+            let kinds: [TMDBCatalog.SearchKind]
+            if request.recentLanding && LocalCatalogSearchPolicy.isLanding(keyword: request.keyword, hasFilters: request.filter != nil) {
+                kinds = [.person]
+            } else {
+                kinds = request.filter.map { [$0.kind] } ?? TMDBCatalog.SearchKind.allCases
+            }
             await withTaskGroup(of: (TMDBCatalog.SearchKind, TMDBCatalog.SearchPage?).self) { group in
                 for kind in kinds {
                     group.addTask {
@@ -428,13 +534,17 @@ struct DiscoverSearchGroup {
         }
     }
     func remember(_ keyword: String) {
-        guard !keyword.isEmpty else { return }
-        history.removeAll { $0.caseInsensitiveCompare(keyword) == .orderedSame }; history.insert(String(keyword.prefix(100)), at: 0)
-        history = Array(history.prefix(12)); YingxiaFilmStorage.defaults.set(history, forKey: "discover.search.keywords")
+        guard !LocalCatalogSearchPolicy.keyword(keyword).isEmpty else { return }
+        history = LocalCatalogSearchPolicy.remembering(keyword, in: history)
+        YingxiaFilmStorage.defaults.set(history, forKey: "discover.search.keywords")
     }
     func clearHistory() { history = []; YingxiaFilmStorage.defaults.removeObject(forKey: "discover.search.keywords") }
+    func removeHistory(_ keyword: String) {
+        history.removeAll { $0 == keyword }
+        YingxiaFilmStorage.defaults.set(history, forKey: "discover.search.keywords")
+    }
     func rememberOpened(_ item: TMDBCatalog.Item) {
-        opened.removeAll { $0.key == item.key }; opened.insert(item, at: 0); opened = Array(opened.prefix(12)); saveOpened()
+        opened = LocalCatalogSearchPolicy.remembering(item, in: opened, by: \.key); saveOpened()
     }
     func clearOpened() { opened = []; saveOpened() }
     func removeOpened(_ item: TMDBCatalog.Item) { opened.removeAll { $0.key == item.key }; saveOpened() }
@@ -659,6 +769,7 @@ private struct DiscoverSearchInput: UIViewRepresentable {
         field.textColor = .label
         field.tintColor = .label
         field.placeholder = L10n.text("Search")
+        field.text = text
         field.returnKeyType = .search
         field.autocorrectionType = .no
         field.autocapitalizationType = .none
@@ -668,29 +779,50 @@ private struct DiscoverSearchInput: UIViewRepresentable {
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
     }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? uiView.intrinsicContentSize.width, height: 44)
+    }
     func updateUIView(_ field: UITextField, context: Context) {
-        context.coordinator.parent = self
-        if field.markedTextRange == nil && field.text != text { field.text = text }
-        if !focused && field.isFirstResponder {
-            field.window?.endEditing(true)
-        } else if focused && !field.isFirstResponder {
-            DispatchQueue.main.async { [weak field, weak coordinator = context.coordinator] in
-                guard let field, let coordinator, coordinator.parent.focused, field.window != nil else { return }
-                field.becomeFirstResponder()
-            }
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        if coordinator.lastPublished != text, field.markedTextRange == nil {
+            coordinator.applyingModel = true
+            if field.text != text { field.text = text }
+            coordinator.lastPublished = text
+            coordinator.applyingModel = false
         }
+        if coordinator.lastFocus != focused {
+            coordinator.lastFocus = focused
+            if !focused { field.resignFirstResponder() }
+        }
+        // User taps start editing. Never reassert first responder during redraws.
+    }
+
+    static func dismantleUIView(_ field: UITextField, coordinator: Coordinator) {
+        field.delegate = nil
+        field.removeTarget(coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        field.resignFirstResponder()
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: DiscoverSearchInput
-        init(_ parent: DiscoverSearchInput) { self.parent = parent }
+        var lastPublished: String
+        var lastFocus = false
+        var applyingModel = false
+        init(_ parent: DiscoverSearchInput) { self.parent = parent; lastPublished = parent.text }
         @objc func changed(_ field: UITextField) {
-            guard field.markedTextRange == nil else { return }
-            parent.text = String((field.text ?? "").prefix(100))
+            guard !applyingModel, field.markedTextRange == nil else { return }
+            let committed = String((field.text ?? "").prefix(100))
+            lastPublished = committed
+            if parent.text != committed { parent.text = committed }
         }
-        func textFieldDidBeginEditing(_ field: UITextField) { if !parent.focused { parent.focused = true } }
-        func textFieldDidEndEditing(_ field: UITextField) { changed(field); if parent.focused { parent.focused = false } }
-        func textFieldShouldReturn(_ field: UITextField) -> Bool { changed(field); field.window?.endEditing(true); parent.submit(); return true }
+        func textFieldDidChangeSelection(_ field: UITextField) { changed(field) }
+        func textFieldDidBeginEditing(_ field: UITextField) { lastFocus = true; if !parent.focused { parent.focused = true } }
+        func textFieldDidEndEditing(_ field: UITextField) { changed(field); lastFocus = false; if parent.focused { parent.focused = false } }
+        func textFieldShouldReturn(_ field: UITextField) -> Bool {
+            guard field.markedTextRange == nil else { return false }
+            changed(field); field.resignFirstResponder(); parent.submit(); return true
+        }
     }
 }
 #else

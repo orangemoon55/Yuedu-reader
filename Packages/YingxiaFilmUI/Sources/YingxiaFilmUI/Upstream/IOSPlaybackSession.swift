@@ -52,7 +52,9 @@ import YingxiaFilmCore
     @PerceptionIgnored private var needsVideoCacheActivation = false
     @PerceptionIgnored private var recovery: Task<Void, Never>?
     @PerceptionIgnored private var recoveryAttempts = 0
-    @PerceptionIgnored private var decoderRecoveryAttempts = 0
+    private(set) var decoderPolicy = PlaybackDecoderPolicy()
+    var decoderChoice: PlaybackDecoderChoice { decoderPolicy.choice }
+    var availableDecoders: Set<PlaybackDecoderChoice> { engine.availableDecoders }
     @PerceptionIgnored private var lastRecovery: Date?
     var onPlaybackEnded: (() -> Void)?
     var onUnplayableFile: (() -> String?)?
@@ -126,6 +128,7 @@ import YingxiaFilmCore
     @PerceptionIgnored private var prefetchWarmID = UUID()
     @PerceptionIgnored private var advancing = false
     @PerceptionIgnored private var keepPausedAfterRestore = false
+    @PerceptionIgnored private var failedPlaybackPaused: Bool?
     private(set) var transfer = Transfer()
     private(set) var steps: [String] = []
     struct Transfer {
@@ -162,7 +165,6 @@ import YingxiaFilmCore
         engine.onReady = { [weak self] in self?.ready() }
         engine.onTick = { [weak self] in self?.updatePictureState(); self?.updateSubtitles() }
         engine.onFinish = { [weak self] error in self?.finished(error) }
-        engine.onDecoderChange = { [weak self] in self?.reopenCurrent() }
         engine.pictureInPictureSubtitleProvider = { [weak self] time in
             guard let self else { return (PlayerSubtitlePresentation(), PlayerSubtitlePresentation()) }
             self.subtitles.updateKS(lines: self.engine.subtitleLines, pictureSize: self.engine.presentationSize)
@@ -277,6 +279,9 @@ import YingxiaFilmCore
         if sourceDanmakuGeneration == active, ownsAudioLease, !Task.isCancelled { sourceDanmakuLoading = nil }
     }
     private func begin(_ channel: Channel) {
+        decoderPolicy.beginMedia()
+        failedPlaybackPaused = nil
+        recoveryAttempts = 0; lastRecovery = nil
         error = nil; loading = true; showsPicture = false; buffering = false; steps = ["正在解析播放地址"]
         preparationStarted = Date()
         transfer = Transfer(); transfer.host = channel.url.host()
@@ -297,6 +302,7 @@ import YingxiaFilmCore
     }
     private func open(_ prepared: Prepared, channel: Channel, selections: KSPlaybackSelections? = nil) {
         guard let audioLease, YingxiaFilmAudio.isCurrent(audioLease) else { return }
+        failedPlaybackPaused = nil
         updateRuntimePlaybackPins(Set([channel.url, prepared.url, prepared.audioURL].compactMap { $0 }))
         error = nil; loading = true; showsPicture = false; buffering = false
         remoteSkip.begin(channel: channel, isLive: isLive)
@@ -309,6 +315,7 @@ import YingxiaFilmCore
         let descriptor = channel.playback
         steps = ["正在连接视频", "等待第一帧画面"]
         Diagnostics.shared.record(.info, "player.startup", "stage=prepared elapsed=\(Date().timeIntervalSince(preparationStarted)) live=\(isLive) format=\(descriptor?.format ?? "")")
+        engine.setDecoder(decoderPolicy.active)
         engine.open(url: prepared.url, headers: prepared.headers, mediaID: generation.uuidString,
                     format: prepared.disc == nil ? descriptor?.format : "mpegts", isLive: isLive,
                     audioURL: prepared.audioURL, audioHeaders: prepared.audioHeaders,
@@ -357,7 +364,7 @@ import YingxiaFilmCore
         }
     }
     private func ready() {
-        guard ownsAudioLease, recovery == nil else { return }
+        guard ownsAudioLease, recovery == nil, engine.mediaID == generation.uuidString else { return }
         buffering = false
         Diagnostics.shared.record(.info, "player.startup", "stage=ready elapsed=\(Date().timeIntervalSince(preparationStarted))")
         if let requested = pendingResume {
@@ -470,15 +477,27 @@ import YingxiaFilmCore
         }
     }
     private func finished(_ failure: Error?) {
-        guard ownsAudioLease, recovery == nil else { return }
+        guard ownsAudioLease, recovery == nil, engine.mediaID == generation.uuidString else { return }
         if let failure {
-            Diagnostics.shared.record(.warning, "player.recovery", "event=failure code=\(PlaybackFailureDiagnostics.codes(failure)) attempts=\(recoveryAttempts) decoderAttempts=\(decoderRecoveryAttempts) \(engine.failureDiagnostic)")
-            if failure is KSPlaybackFailure {
-                // First-open incompatibility needs another line/decoder. Only a
-                // decoder that already presented this input may be rebuilt once.
-                if engine.hasPresentedPicture, decoderRecoveryAttempts == 0,
-                   recoverPlayback(reusePrepared: true) { decoderRecoveryAttempts += 1; return }
-            } else if recoverPlayback() { return }
+            let videoFailure = failure as? KSPlaybackFailure
+            let kind = PlaybackDecoderFailurePolicy.classify(videoFailure?.cause ?? failure as NSError,
+                terminalDecoder: videoFailure?.terminalDecoder == true)
+            Diagnostics.shared.record(.warning, "player.recovery", "event=failure kind=\(kind) code=\(PlaybackFailureDiagnostics.codes(failure)) attempts=\(recoveryAttempts) decoderAttempts=\(decoderPolicy.attempted.count) \(engine.failureDiagnostic)")
+            if kind == .cancelled { return }
+            failedPlaybackPaused = failedPlaybackPaused ?? paused
+            // Confirmed codec incompatibility is external to the app. Reopen the
+            // same prepared input with each available backend at most once. This
+            // can be removed when one backend supports all admitted media formats.
+            if kind == .decoder, playing != nil, currentPrepared != nil,
+               let next = decoderPolicy.next(after: kind, available: availableDecoders) {
+                Diagnostics.shared.record(.info, "player.recovery", "event=decoder-switch backend=\(next.rawValue)")
+                reopenCurrent()
+                return
+            }
+            // Retain the bounded reconnect policy only for documented dropped
+            // connections. HTTP refusals, unknown errors and codec exhaustion
+            // must not reparse or reopen the same failed decoder again.
+            if kind == .network, PlaybackDropRecovery.isDrop(failure), recoverPlayback() { return }
             engine.pause()
             error = failure.localizedDescription; loading = false; buffering = false
             Diagnostics.shared.record(.error, "player.recovery", "event=terminal code=\(PlaybackFailureDiagnostics.codes(failure)) \(engine.failureDiagnostic)")
@@ -523,6 +542,7 @@ import YingxiaFilmCore
                 if let previous = self.currentPrepared { Self.release(channel, previous) }
                 self.pendingResume = savedPosition; self.restoringPosition = false; self.keepPausedAfterRestore = wasPaused
                 self.currentPrepared = prepared; self.quality = requested; self.playing = next
+                self.decoderPolicy.beginMedia()
                 self.externalSubtitles.begin(next, playing: prepared.url)
                 self.open(prepared, channel: next)
                 self.startSampler(generation: active)
@@ -533,15 +553,30 @@ import YingxiaFilmCore
             }
         }
     }
+    /// User selection is authoritative, even when reselecting the same failed
+    /// backend. Automatic explicitly starts a fresh, finite compatibility round.
+    func chooseDecoder(_ choice: PlaybackDecoderChoice) {
+        guard choice == .automatic || availableDecoders.contains(choice) else { return }
+        decoderPolicy.select(choice)
+        reopenCurrent()
+    }
     private func reopenCurrent() {
-        guard let channel = playing, let prepared = currentPrepared else { return }
+        guard ownsAudioLease, let channel = playing, let prepared = currentPrepared else { return }
         cancelDiscSelection()
         recovery?.cancel(); recovery = nil
         preparation?.cancel(); preparation = nil
-        saveHistory(); pendingResume = position; keepPausedAfterRestore = paused
+        cachePreparationID = UUID(); cachePreparation?.cancel(); cachePreparation = nil
+        discardUpcoming()
+        // A first-open failure may precede the history seek. Preserve that
+        // pending position rather than replacing it with the failed core's zero.
+        let resume = pendingResume ?? position, wasPaused = failedPlaybackPaused ?? paused
+        failedPlaybackPaused = nil
+        saveHistory()
         let selections = engine.selections
         externalSubtitles.prepareForReopen()
         generation = UUID()
+        pendingResume = isLive ? nil : resume; keepPausedAfterRestore = wasPaused
+        restoringPosition = false; seekingSegment = false
         open(prepared, channel: channel, selections: selections); startSampler(generation: generation)
     }
     private func activateVideoCache() {
@@ -612,6 +647,7 @@ import YingxiaFilmCore
                                         backingHeaders: previous.backingHeaders, disc: replacement)
                 self.pendingResume = nil; self.restoringPosition = false; self.keepPausedAfterRestore = wasPaused
                 self.currentPrepared = prepared; self.loading = true; self.showsPicture = false; self.error = nil
+                self.decoderPolicy.beginMedia()
                 var descriptor = channel.playback ?? PlaybackDescriptor(format: "iso")
                 descriptor.discPlaylist = Int(playlist)
                 self.playing = channel.withPlayback(descriptor)
@@ -634,7 +670,7 @@ import YingxiaFilmCore
         cancelDiscSelection()
         saveHistory()
         generation = UUID()
-        recovery?.cancel(); recovery = nil; recoveryAttempts = 0; decoderRecoveryAttempts = 0; lastRecovery = nil
+        recovery?.cancel(); recovery = nil; recoveryAttempts = 0; decoderPolicy.beginMedia(); lastRecovery = nil
         enhancementTicker?.cancel(); enhancementTicker = nil; selectingDiscTitle = false
         preparation?.cancel(); preparation = nil; sampler?.cancel(); sampler = nil
         transferTicker?.cancel(); transferTicker = nil
@@ -650,6 +686,7 @@ import YingxiaFilmCore
         if playing != nil { ErrorReports.shared.stoppedPlaying() }
         playing = nil; sourceChannel = nil; activeChannelID = nil; historyContext = nil; pendingResume = nil
         requestedResumePosition = nil; restoredPosition = nil; restoringPosition = false; keepPausedAfterRestore = false
+        failedPlaybackPaused = nil
         skipScope = nil; skipPass = EpisodeSkipPass(); skipSettings = EpisodeSkipSettings()
         editingSkip = false; resumeAfterEditing = false; seekingSegment = false
         transfer = Transfer(); steps = []; switchNotice = nil; orientationPolicy = PlaybackOrientationPolicy()
@@ -664,8 +701,8 @@ import YingxiaFilmCore
         // The cache, HLS proxy and disc reader intentionally use loopback URLs.
         // Returning from PiP changes the surface; it does not invalidate any of those readers.
         engine.resumeAfterForeground()
-        guard !paused else { return }
-        if prepared.disc?.isAvailable == false || error != nil { _ = recoverPlayback() }
+        guard !paused, error == nil else { return }
+        if prepared.disc?.isAvailable == false { _ = recoverPlayback() }
     }
     @discardableResult private func recoverPlayback(reusePrepared: Bool = false) -> Bool {
         guard recovery == nil, recoveryAttempts < 2, !selectingDiscTitle,

@@ -34,19 +34,13 @@ struct DiscoverySourceCategoryPage: View {
                         guard !loginPresentationActive, loginSource == nil else { return }
                         loginPresentationActive = true
                         loginSource = source
-                    }) {
-                    if !model.catalog.isEmpty {
-                        DiscoveryCategoryBar(catalog: model.catalog, selection: model.current?.reference) {
-                            model.select($0, activation: activation)
-                        }
-                    }
-                }
+                    })
                 .id(activation)
             }
 
             content
         }
-        // SearchCategoryHome owns the single navigation title above the field and chips.
+        // SearchCategoryHome owns the title and field; content follows the source controls directly.
         .task(id: prepareKey) {
             model.prepare(configuration: configuration, page: page, sources: sources)
         }

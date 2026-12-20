@@ -9,6 +9,8 @@ import YingxiaFilmCore
     enum Choice {
         case site(Site)
         case home
+        case discoverRuntime(LocalDiscoverRuntime)
+        case manageDiscover(LocalDiscoverRuntime)
     }
 
     var presented: LocalHomeSourceKind?

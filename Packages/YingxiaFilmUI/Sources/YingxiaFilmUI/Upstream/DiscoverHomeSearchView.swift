@@ -146,16 +146,8 @@ struct DiscoverHomeSearchView: View {
 struct DiscoverHomeSearchPresentation: ViewModifier {
     @Binding var isPresented: Bool
     var featured: [TMDBCatalog.Item] = []
-    @Environment(\.openRoute) private var openRoute
     func body(content: Content) -> some View {
-        content.localGlassDialog(isPresented: $isPresented, title: "搜索电影、剧集", maxWidth: 560, maxHeight: 600, layout: .centered) {
-            WithPerceptionTracking {
-                DiscoverHomeSearchView(featured: featured, select: { item in
-                    isPresented = false
-                    openRoute?(Route { AnyView(DiscoverDetailView(item: item)) })
-                })
-            }
-        }
+        content.modifier(DiscoverSearchPresentation(isPresented: $isPresented))
     }
 }
 #endif

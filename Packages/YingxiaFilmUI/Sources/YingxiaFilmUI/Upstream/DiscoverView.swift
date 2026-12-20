@@ -388,16 +388,14 @@ struct DiscoverView: View {
                         .padding(.top, 50)
                 }
             }
-            #else
+            #elseif os(macOS)
             .toolbar { WithPerceptionTracking {
-
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { searchShown = true } label: { Image(systemName: "text.magnifyingglass") }
-                            .accessibilityLabel(L10n.text("Search Catalog"))
-                            .accessibilityIdentifier("discover.home.search")
-                    }
-
-             }}
+                ToolbarItem(placement: .primaryAction) {
+                    Button { searchShown = true } label: { Image(systemName: "text.magnifyingglass") }
+                        .accessibilityLabel(L10n.text("Search Catalog"))
+                        .accessibilityIdentifier("discover.home.search")
+                }
+            }}
             #endif
             #if os(iOS)
             .modifier(DiscoverHomeSearchPresentation(isPresented: $searchShown, featured: featured))

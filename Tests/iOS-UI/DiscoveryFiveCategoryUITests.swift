@@ -96,17 +96,68 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
     }
 
     @MainActor
+    func testBookSourceSearchRemovesGenreBarAndClosesItsLayoutGap() throws {
+        let app = try launch(alternate: true)
+        openSearch(app)
+        let entry = app.textFields["search.keywordField"].firstMatch
+        let more = app.buttons["discovery.source.more"].firstMatch
+        let change = app.buttons["discovery.category.change"].firstMatch
+        let feed = app.scrollViews["discovery.magazine.layout"].firstMatch
+        let firstBook = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分類0-作品1")).firstMatch
+        for item in [entry, more, change, feed, firstBook] {
+            XCTAssertTrue(item.waitForExistence(timeout: 20), app.debugDescription)
+        }
+        func assertCompactHeader() {
+            XCTAssertFalse(app.scrollViews["discovery.category.bar"].exists,
+                           "Remove the genre shortcut view, not just its labels")
+            XCTAssertGreaterThanOrEqual(more.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(change.frame.height, 44)
+            let controlsBottom = max(more.frame.maxY, change.frame.maxY)
+            XCTAssertGreaterThanOrEqual(feed.frame.minY, controlsBottom - 1)
+            XCTAssertLessThanOrEqual(feed.frame.minY - controlsBottom, 8,
+                                     "No reserved genre-height band may remain above the feed")
+        }
+        assertCompactHeader()
+        XCTAssertLessThanOrEqual(entry.frame.maxY, more.frame.minY + 1)
+        entry.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        assertCompactHeader()
+        feed.swipeUp(velocity: .slow)
+        let keyboardGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.keyboards.firstMatch)
+        wait(for: [keyboardGone], timeout: 10)
+        change.tap()
+        let other = app.buttons["discovery.source.choose.https://other.fixture"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 10), app.debugDescription)
+        other.tap()
+        let otherBook = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "B-Short-book")).firstMatch
+        XCTAssertTrue(otherBook.waitForExistence(timeout: 20), app.debugDescription)
+        assertCompactHeader()
+        more.tap()
+        let settings = app.buttons["发现页设置"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
+        settings.tap()
+        let close = app.buttons["discover.settings.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10), app.debugDescription)
+        close.tap()
+        assertCompactHeader()
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "book-source-search-no-genre-bar-natural-flow"
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    @MainActor
     func testSearchFeedUsesCompactRankRows() throws {
         let app = try launch()
         openSearch(app)
-        let first = app.buttons["discovery.book.0"].firstMatch
-        let second = app.buttons["discovery.book.1"].firstMatch
+        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分類0-作品1")).firstMatch
+        let second = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分類0-作品2")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(second.waitForExistence(timeout: 10), app.debugDescription)
         let stride = second.frame.minY - first.frame.minY
         XCTAssertGreaterThan(stride, 90, "Keep space for the 78pt cover and vertical padding")
         XCTAssertLessThan(stride, 104, "Do not use the old 108pt cover plus row padding")
-        XCTAssertTrue(first.label.contains("測試簡介"), first.label)
+        XCTAssertTrue(first.label.contains("測試作者"), first.label)
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = "native-search-compact-rank-rows"
         image.lifetime = .keepAlways
@@ -117,28 +168,13 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
     func testSearchListDoesNotReturnToFirstBookAfterRepeatedUpwardScrolls() throws {
         let app = try launch(bookCount: 48)
         openSearch(app)
-        let list = app.scrollViews["discovery.bookList"].firstMatch
+        let list = app.scrollViews["discovery.magazine.layout"].firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 20), app.debugDescription)
-        let first = app.buttons["discovery.book.0"].firstMatch
+        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分類0-作品1")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 20), app.debugDescription)
-        let filters = app.scrollViews["discovery.source.filters"].firstMatch
-        XCTAssertTrue(filters.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertLessThanOrEqual(filters.frame.height, 64, "Horizontal filters must not absorb the feed height")
-        for id in ["discovery.source.more", "discovery.category.change"] {
-            let control = app.buttons[id].firstMatch
-            XCTAssertTrue(control.exists, app.debugDescription)
-            XCTAssertLessThanOrEqual(control.frame.maxY, filters.frame.minY + 1,
-                                     "The filter row must not overlap \(id)")
-        }
-        let firstCategory = app.buttons["discovery.category.slot.0"].firstMatch
-        XCTAssertTrue(firstCategory.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertLessThanOrEqual(app.buttons["discovery.category.change"].frame.maxY, firstCategory.frame.minY + 1)
-        XCTAssertLessThanOrEqual(firstCategory.frame.maxY, filters.frame.minY + 1)
-        assertActualFilterBounds(app)
-        XCTAssertLessThanOrEqual(first.frame.minY - filters.frame.maxY, 32,
-                                 "No blank spacer band between filters and first book")
-        XCTAssertLessThanOrEqual(first.frame.minY - list.frame.minY, 32,
-                                 "Nested scroll content must not add a second top safe-area gap")
+        assertSourceControlsMeetFeed(app)
+        XCTAssertLessThanOrEqual(first.frame.minY - list.frame.minY, 100,
+                                 "Only the feed's own section title and normal padding precede its first book")
         // Exercise real native inertia/layout, without tapping categories or pulling down.
         // Page 2 repeats this fixture's page 1: deduplication must stop pagination normally.
         for _ in 0..<5 { list.swipeUp(velocity: .slow) }
@@ -152,38 +188,33 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
         add(shot)
     }
 
-    /// Compare the real menu targets with the category, not only the scroll view's outer frame.
+    /// The feed follows real source controls without a hidden category-height slot.
     @MainActor
-    private func assertActualFilterBounds(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let category = app.buttons["discovery.category.slot.0"].firstMatch
-        let viewport = app.scrollViews["discovery.source.filters"].firstMatch
-        XCTAssertTrue(category.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
-        XCTAssertTrue(viewport.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
-        for id in ["性別", "模式"] {
-            let chip = app.descendants(matching: .any)["discovery.source.filter.\(id)"].firstMatch
-            XCTAssertTrue(chip.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
-            let actual = chip.frame
-            XCTAssertGreaterThan(actual.height, 16, "The chip must be visible, not just clipped away", file: file, line: line)
-            XCTAssertGreaterThanOrEqual(actual.minY, category.frame.maxY + 1, "\(id) overlaps the category", file: file, line: line)
-            XCTAssertGreaterThanOrEqual(actual.minY + 1, viewport.frame.minY, file: file, line: line)
-            XCTAssertLessThanOrEqual(actual.maxY, viewport.frame.maxY + 1, file: file, line: line)
+    private func assertSourceControlsMeetFeed(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let more = app.buttons["discovery.source.more"].firstMatch
+        let change = app.buttons["discovery.category.change"].firstMatch
+        let feed = app.scrollViews["discovery.magazine.layout"].firstMatch
+        for item in [more, change, feed] {
+            XCTAssertTrue(item.waitForExistence(timeout: 20), app.debugDescription, file: file, line: line)
         }
+        XCTAssertFalse(app.scrollViews["discovery.category.bar"].exists, file: file, line: line)
+        let sourceBottom = max(more.frame.maxY, change.frame.maxY)
+        XCTAssertGreaterThanOrEqual(feed.frame.minY, sourceBottom - 1, file: file, line: line)
+        XCTAssertLessThanOrEqual(feed.frame.minY - sourceBottom, 8,
+                                 "No blank category spacer may remain", file: file, line: line)
     }
 
     @MainActor
+    // Legacy selector retained; source controls now meet the feed with no category row.
     func testAggregateFiltersStayBelowCategoriesWithAndWithoutKeyboard() throws {
         let app = try launch()
         openSearch(app)
-        assertActualFilterBounds(app)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "native-aggregate-category-filter-spacing"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        assertSourceControlsMeetFeed(app)
         let entry = app.textFields["search.keywordField"].firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 10), app.debugDescription)
         entry.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        assertActualFilterBounds(app)
+        assertSourceControlsMeetFeed(app)
     }
 
     @MainActor
@@ -217,7 +248,7 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
     }
 
     @MainActor
-    func testSwitchSourceReplacesEntireCategoryRowAndRestoresSelection() throws {
+    func testSwitchSourceReplacesFeedWithoutRestoringGenreShortcuts() throws {
         let app = try launch(alternate: true)
         openSearch(app)
         let switcher = app.buttons["discovery.category.change"].firstMatch
@@ -232,81 +263,43 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
             source.tap()
         }
         func expectBook(_ title: String) {
-            let first = app.buttons["discovery.book.0"].firstMatch
-            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", title), evaluatedWith: first)], timeout: 20)
+            let book = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            XCTAssertTrue(book.waitForExistence(timeout: 20), app.debugDescription)
+            assertSourceControlsMeetFeed(app)
         }
-        let firstCategory = app.buttons["discovery.category.slot.0"].firstMatch
-        let thirdCategory = app.buttons["discovery.category.slot.2"].firstMatch
-        pick("https://discovery.fixture")
-        XCTAssertTrue(thirdCategory.waitForExistence(timeout: 20), app.debugDescription)
-        thirdCategory.tap()
-        expectBook("分類2-作品1")
-
+        expectBook("分類0-作品1")
         pick("https://other.fixture")
         expectBook("B-Short-book")
-        XCTAssertEqual(firstCategory.label, "B-Short")
-        XCTAssertEqual(app.buttons["discovery.category.slot.1"].firstMatch.label, "B-Wuxia")
-        XCTAssertFalse(thirdCategory.exists, "The old source must not fill empty slots")
-        XCTAssertLessThanOrEqual(switcher.frame.maxY, firstCategory.frame.minY + 1)
-        app.buttons["discovery.category.slot.1"].firstMatch.tap()
-        expectBook("B-Wuxia-book")
-
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分類0-作品1")).firstMatch.exists)
         pick("https://discovery.fixture")
-        expectBook("分類2-作品1")
-        XCTAssertTrue(thirdCategory.isSelected)
+        expectBook("分類0-作品1")
     }
 
     @MainActor
-    func testFiveGlassCategoriesSwitchActualListsAndRestoreBottomSearch() throws {
+    func testSourceSettingsAndExploreRemainAvailableWithoutGenreBar() throws {
         let app = try launch()
         XCTAssertTrue(app.buttons["explore.more"].waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertFalse(app.buttons["discovery.category.slot.0"].exists, "Discovery must keep its original HomePage")
         openSearch(app)
-        for index in 0..<5 {
-            let button = app.buttons["discovery.category.slot.\(index)"]
-            XCTAssertTrue(button.waitForExistence(timeout: 20), app.debugDescription)
-            button.tap()
-            let row = app.buttons["discovery.book.0"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
-            let shown = NSPredicate(format: "label CONTAINS %@", "分類\(index)-作品1")
-            expectation(for: shown, evaluatedWith: row)
-            waitForExpectations(timeout: 10)
-            XCTAssertTrue(button.isSelected)
-            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-        }
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "discovery-five-glass-categories-native"
-        shot.lifetime = .keepAlways
-        add(shot)
-        XCTAssertFalse(app.buttons["explore.search"].exists)
-        XCTAssertTrue(app.buttons["discovery.category.change"].exists)
+        assertSourceControlsMeetFeed(app)
+        XCTAssertTrue(app.textFields["search.keywordField"].exists)
         app.buttons["discovery.source.more"].tap()
         XCTAssertTrue(app.buttons["发现页设置"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["登录"].exists, app.debugDescription)
-        XCTAssertFalse(app.buttons["所有类型"].exists)
-        XCTAssertFalse(app.buttons["源内搜索"].exists)
         app.buttons["发现页设置"].tap()
-        let settings = app.navigationBars["发现页设置"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
-        settings.buttons["关闭"].firstMatch.tap()
+        let close = app.buttons["discover.settings.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10), app.debugDescription)
+        close.tap()
+        assertSourceControlsMeetFeed(app)
         app.buttons["rootTab.explore"].tap()
         XCTAssertTrue(app.buttons["explore.more"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(app.buttons["discovery.category.slot.0"].exists)
+        XCTAssertFalse(app.scrollViews["discovery.category.bar"].exists)
     }
 
     @MainActor
     func testUnlimitedCategoriesAndSettingsApply() throws {
         let app = try launch()
         openSearch(app)
-        let categories = app.scrollViews["discovery.category.bar"].firstMatch
-        XCTAssertTrue(categories.waitForExistence(timeout: 20), app.debugDescription)
-        let seventh = app.buttons["更多分類"].firstMatch
-        for _ in 0..<6 where !seventh.isHittable { categories.swipeLeft() }
-        XCTAssertTrue(seventh.isHittable, app.debugDescription)
-        seventh.tap()
-        let row = app.buttons["discovery.book.0"].firstMatch
-        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "分類6-作品1"), evaluatedWith: row)], timeout: 20)
+        assertSourceControlsMeetFeed(app)
 
         func settings() {
             let more = app.buttons["discovery.source.more"].firstMatch
@@ -327,9 +320,9 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
         XCTAssertTrue(app.buttons["discover.settings.category.更多分類"].firstMatch.isSelected)
         app.buttons["discover.settings.showAll"].firstMatch.tap()
         app.buttons["discover.settings.close"].firstMatch.tap()
-        let first = app.buttons["月票榜單"].firstMatch
-        for _ in 0..<6 where !first.isHittable { categories.swipeRight() }
-        XCTAssertTrue(first.isHittable, app.debugDescription)
+        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "月票榜單")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20), app.debugDescription)
+        assertSourceControlsMeetFeed(app)
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = "search-unlimited-source-categories-and-effective-custom-settings"
         image.lifetime = .keepAlways
@@ -364,47 +357,20 @@ final class DiscoveryFiveCategoryUITests: XCTestCase {
 
 
     @MainActor
+    // Keep this selector for existing regression suites; genre shortcuts are now absent.
     func testCompactHeaderKeepsEqualReferenceButtonsAndSeparateFilterRow() throws {
         let app = try launch()
         openSearch(app)
+        assertSourceControlsMeetFeed(app)
         let more = app.buttons["discovery.source.more"].firstMatch
         let change = app.buttons["discovery.category.change"].firstMatch
-        let categories = app.scrollViews["discovery.category.bar"].firstMatch
-        let filters = app.scrollViews["discovery.source.filters"].firstMatch
-        let first = app.buttons["discovery.book.0"].firstMatch
-        for item in [more, change, categories, filters, first] {
-            XCTAssertTrue(item.waitForExistence(timeout: 20), app.debugDescription)
-        }
-        // The circles are both 32pt by construction; their accessible targets must
-        // remain 44pt rather than becoming harder to tap as whitespace tightens.
+        // Only the redundant genre row disappears; real source targets stay tappable.
         XCTAssertEqual(more.frame.width, change.frame.width, accuracy: 1)
         XCTAssertEqual(more.frame.height, change.frame.height, accuracy: 1)
         XCTAssertGreaterThanOrEqual(more.frame.width, 44)
         XCTAssertGreaterThanOrEqual(change.frame.height, 44)
-        let sourceBottom = max(more.frame.maxY, change.frame.maxY)
-        XCTAssertGreaterThanOrEqual(categories.frame.minY, sourceBottom)
-        XCTAssertLessThanOrEqual(categories.frame.minY - sourceBottom, 8)
-        XCTAssertGreaterThanOrEqual(filters.frame.minY, categories.frame.maxY)
-        XCTAssertLessThanOrEqual(filters.frame.minY - categories.frame.maxY, 6)
-        XCTAssertLessThanOrEqual(first.frame.minY - filters.frame.maxY, 12)
-        for _ in 0..<4 {
-            filters.swipeLeft()
-            for chip in filters.buttons.allElementsBoundByIndex where chip.isHittable {
-                XCTAssertGreaterThanOrEqual(chip.frame.minY, filters.frame.minY - 1)
-                XCTAssertLessThanOrEqual(chip.frame.maxY, filters.frame.maxY + 1)
-                XCTAssertGreaterThanOrEqual(chip.frame.minX, filters.frame.minX - 1)
-                XCTAssertLessThanOrEqual(chip.frame.maxX, filters.frame.maxX + 1)
-            }
-        }
-        let longName = "MissAV 超長聚合线路名称需完整滚动显示而不覆盖其他分类"
-        let longFilter = app.buttons.matching(NSPredicate(format: "value CONTAINS %@", longName)).firstMatch
-        for _ in 0..<6 where !longFilter.isHittable { filters.swipeLeft() }
-        XCTAssertTrue(longFilter.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(longFilter.isHittable, app.debugDescription)
-        XCTAssertGreaterThanOrEqual(longFilter.frame.minX, filters.frame.minX - 1)
-        XCTAssertLessThanOrEqual(longFilter.frame.maxX, filters.frame.maxX + 1)
         let image = XCTAttachment(screenshot: app.screenshot())
-        image.name = "native-compact-search-equal-32pt-reference-buttons"
+        image.name = "native-compact-search-no-genre-row-equal-buttons"
         image.lifetime = .keepAlways
         add(image)
     }

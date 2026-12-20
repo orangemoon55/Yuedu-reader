@@ -93,22 +93,27 @@ class FilmSourceNavigationTests(unittest.TestCase):
         self.assertIn('.init(id: "discover"', self.nav)
         self.assertIn('accessibilityIdentifier: "local.dock.discover"', self.nav)
 
-    def test_visible_upper_right_toolbar_on_all_film_home_kinds(self):
-        self.assertIn('LocalHomeSourceToolbar(enabled: section == .home || section == .discover || section == .sites || section == .python)', self.nav)
-        self.assertIn('ToolbarItem(placement: .topBarTrailing)', self.owner)
-        self.assertIn('Button { openSources?() }', self.owner)
-        self.assertIn('.accessibilityIdentifier("home.source.list")', self.owner)
-        self.assertIn('.toolbar(enabled ? .visible : .automatic, for: .navigationBar)', self.owner)
-        self.assertIn('if htmlHomeSelected && !sourcePicker.blocksInput', self.nav)
-        self.assertIn('Button { openHomeSources() }', self.nav)
-        self.assertIn('viewport.safeAreaInsets.top + 8', self.nav)
+    def test_source_controls_belong_only_to_discover_root_not_home_or_pushed_posters(self):
+        sites = (UI / 'SitesView.swift').read_text()
+        discover = (UI / 'LocalDiscoverSourcePicker.swift').read_text()
+        self.assertNotIn('.modifier(LocalHomeSourceToolbar(', self.nav)
+        self.assertNotIn('.overlay(alignment: .topTrailing)', self.nav)
+        self.assertNotIn('home.source.list', self.nav)
+        self.assertIn('discoveryRoot: true', block(self.nav, 'private func sourcePage('))
+        self.assertIn('var discoveryRoot = false', sites)
+        header = block(sites, 'private var mobileSiteHeader:')
+        self.assertIn('if discoveryRoot {', header)
+        self.assertIn('LocalDiscoverSiteButton', header)
+        self.assertIn('LocalDiscoverRuntimeButton', header)
+        self.assertIn('.anchorPreference(key: LocalDiscoverSourceAnchorKey.self', discover)
+        self.assertIn('.overlayPreferenceValue(LocalDiscoverSourceAnchorKey.self)', self.nav)
 
     def test_native_searchable_lists_checkmarks_and_stable_row_identity(self):
         for marker in ('List {', '.searchable(text: $query', '.navigationBarTitleDisplayMode(.inline)',
-                       'case sites, python, html', 'if kind == .html { htmlSources }', 'else { siteSources }',
+                       'case sites, python\n', 'siteSources',
                        'ForEach(matches)', 'Image(systemName: "checkmark")', '.isSelected',
                        'sourceKey == remembered.sourceKey', 'LocalHomeSourceSelection.stableOrigin',
-                       'if kind != .html {', 'store.managedSubscriptions(in: sourceGroup)',
+                       'store.managedSubscriptions(in: sourceGroup)',
                        'ProgressView(L10n.text("Loading…"))', 'ContentUnavailableView('):
             self.assertIn(marker, self.panel)
         for marker in ('LazyVGrid', 'TextField(', 'htmlQuery', 'keyboardVisible'):
@@ -130,6 +135,7 @@ class FilmSourceNavigationTests(unittest.TestCase):
         owner = '@MainActor @Observable final class LocalHomeSourcePicker' + owner.split('/// Applied inside each retained', 1)[0]
         fixture = (ROOT / 'scripts/fixtures/film_source_picker_lifecycle.swift').read_text()
         prelude = 'import Observation\nenum LocalHomeSourceKind { case sites, python, html }\nstruct Site { let key: String }\n'
+        prelude += (UI / 'LocalDiscoverSourcePolicy.swift').read_text()
         with tempfile.TemporaryDirectory(prefix='readcc-film-owner-') as tmp:
             swift = Path(tmp) / 'Owner.swift'
             swift.write_text(prelude + owner + fixture)

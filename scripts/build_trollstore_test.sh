@@ -48,6 +48,11 @@ export DEVELOPER_DIR="$(python3 scripts/prepare_trollstore_test.py select-xcode)
 xcodebuild -version
 # Run the iOS import and music regressions with the selected Xcode toolchain.
 test -x "$(command -v swiftc)"
+# ReadCC61: all 13 local suites, real production Swift fixtures, zero SKIP.
+python3 -B scripts/run_readcc61_validation.py --require-swift --root "$ROOT" --output "$OUT/readcc61-validation"
+# Compile the byte-identical channel UIKit field and its three existing XTests on iOS Simulator.
+bash scripts/test_channel_search_native.sh
+python3 -B scripts/channel_search_native_evidence.py verify --root "$ROOT"
 python3 -B -m unittest discover -s scripts -p test_readcc_232.py -v
 python3 -B -m unittest discover -s scripts -p test_readcc_55.py -v
 python3 -B scripts/test_readcc_56.py

@@ -8,6 +8,8 @@ import KSPlayer
 
 struct KSPlaybackFailure: LocalizedError {
     let message: String
+    let terminalDecoder: Bool
+    let cause: NSError?
     var errorDescription: String? { message }
 }
 
@@ -130,7 +132,15 @@ struct KSPlaybackChapter: Identifiable, Equatable {
     private(set) var bytesRead: Int64 = 0
     private(set) var bitrate: Double = 0
     private(set) var frameRate: Double = 0
-    private(set) var decoder = "auto"
+    private(set) var decoder = PlaybackDecoderChoice.hardware
+    var availableDecoders: Set<PlaybackDecoderChoice> {
+        // Native-only Dolby tracks cannot use ordinary software HEVC without
+        // losing their required processing. Never offer it as an automatic retry.
+        let nativeOnly = core?.tracks(mediaType: .video).contains {
+            ($0 as? FFmpegAssetTrack)?.requiresNativeDolbyVision == true && $0.isEnabled
+        } == true
+        return nativeOnly ? [.hardware] : [.hardware, .software]
+    }
     private(set) var currentDecoder = "准备中"
     private(set) var videoSelection: String?
     private(set) var audioSelection: String?
@@ -148,7 +158,6 @@ struct KSPlaybackChapter: Identifiable, Equatable {
     var onReady: (() -> Void)?
     var onTick: (() -> Void)?
     var onFinish: ((Error?) -> Void)?
-    var onDecoderChange: (() -> Void)?
     /// External and AI cues remain owned by the session; PiP samples them at the decoded frame time.
     var pictureInPictureSubtitleProvider: ((Double) -> (primary: PlayerSubtitlePresentation, secondary: PlayerSubtitlePresentation))?
     private(set) var renderingRevision = UUID()
@@ -265,22 +274,23 @@ struct KSPlaybackChapter: Identifiable, Equatable {
                 self.refreshPlaybackInfo()
             }
         }
-        options.onVideoDecoderFailed = { @Sendable [weak self] message in
+        options.onVideoDecoderFailed = { @Sendable [weak self] message, cause in
             Task { @MainActor [weak self] in
                 guard let self, self.audioLease.map({ YingxiaFilmAudio.isCurrent($0) }) == true, self.mediaID == mediaID, self.openID == activeOpen else { return }
-                self.failVideo(message)
+                self.failVideo(message, terminalDecoder: true, cause: cause)
             }
         }
         options.onVideoDecoderError = { @Sendable [weak self] error in
             Task { @MainActor [weak self] in
-                guard let self, self.audioLease.map({ YingxiaFilmAudio.isCurrent($0) }) == true, self.mediaID == mediaID, self.openID == activeOpen,
-                      self.decoderDiagnosticCount < 4 else { return }
+                guard let self, self.audioLease.map({ YingxiaFilmAudio.isCurrent($0) }) == true, self.mediaID == mediaID, self.openID == activeOpen else { return }
+                guard self.decoderDiagnosticCount < 4 else { return }
                 self.decoderDiagnosticCount += 1
                 Diagnostics.shared.record(.warning, "player.decoder", "error=\(PlaybackFailureDiagnostics.codes(error)) \(self.failureDiagnostic)")
             }
         }
-        options.hardwareDecode = decoder != "software"
-        options.asynchronousDecompression = decoder != "software"
+        options.allowsVideoSoftwareFallback = false
+        options.hardwareDecode = decoder == .hardware
+        options.asynchronousDecompression = decoder == .hardware
         options.autoDeInterlace = true
         options.videoDelay = -audioDelay
         options.startPlayTime = max(0, startTime)
@@ -355,7 +365,8 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         core?.delegate = nil; core?.playbackCommand = nil; core?.seekCommand = nil
         core?.pipController?.stopPictureInPicture(); observedPiP = nil
         core?.shutdown(); core?.view?.removeFromSuperview(); core = nil; options = nil
-        failedVideo = false; decoderDiagnosticCount = 0; pictureWatchdog = PlaybackPictureWatchdog(); startupStages = []
+        failedVideo = false; decoderDiagnosticCount = 0
+        pictureWatchdog = PlaybackPictureWatchdog(); startupStages = []
         nextPlaybackInfoSample = 0
         videoBitDepth = nil
         mediaID = nil; position = 0; duration = 0; bufferedPosition = 0
@@ -416,10 +427,9 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         subtitleDelay = min(60, max(-60, value))
         sample()
     }
-    func setDecoder(_ value: String) {
-        let next = ["auto", "hardware", "software"].contains(value) ? value : "auto"
-        guard decoder != next else { return }
-        decoder = next; onDecoderChange?()
+    /// Configuration only. The session owns user intent, retry rounds and reopen.
+    func setDecoder(_ value: PlaybackDecoderChoice) {
+        decoder = value == .automatic ? .hardware : value
     }
     func setContentMode(_ mode: UIView.ContentMode) { core?.contentMode = mode }
     func showOnExternalDisplay(_ host: UIView?) {
@@ -626,6 +636,7 @@ struct KSPlaybackChapter: Identifiable, Equatable {
             decoderStarted: (options?.decodeVideoTime ?? 0) > 0 && (options?.readVideoTime ?? 0) > 0,
             bytes: bytesRead, position: position, inputEnded: player.hasReachedEndOfInput) {
             failVideo("视频没有输出可显示的画面，请切换解码方式或线路。")
+            return // The failure callback may have opened a different core.
         }
         let pip = pipController
         if observedPiP !== pip { observedPiP = pip; renderingRevision = UUID() }
@@ -808,29 +819,33 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         let layer = core?.videoOutput?.displayLayer
         return "decoder=\(currentDecoder) ready=\(isReady) picture=\(hasPicture) everPicture=\(hasPresentedPicture) time=\(position) displayed=\(displayPosition) seeking=\(seeking) playing=\(wantsPlaying) bytes=\(bytesRead) size=\(presentationSize) layer=\(layer?.status.rawValue ?? -1) layerCode=\(layer?.error.map { ($0 as NSError).code } ?? 0)"
     }
-    private func failVideo(_ message: String) {
+    private func failVideo(_ message: String, terminalDecoder: Bool = false, cause: NSError? = nil) {
         guard !failedVideo else { return }
         // Stop the failed output, retaining the viewer's transport intent for a
         // bounded decoder rebuild. An actual user pause still updates that intent.
         failedVideo = true; core?.pause(); buffering = false
         Diagnostics.shared.record(.error, "player.video", "decoder=\(currentDecoder) \(message)")
-        onFinish?(KSPlaybackFailure(message: message))
+        onFinish?(KSPlaybackFailure(message: message, terminalDecoder: terminalDecoder, cause: cause))
     }
     private func owns(_ player: some MediaPlayerProtocol) -> Bool { core === player }
     func readyToPlay(player: some MediaPlayerProtocol) {
         guard owns(player) else { return }
         isReady = true; refreshTracks()
         for track in tracks where track.selected && track.kind != .subtitle { defaultTracks[track.kind.rawValue] = track.id }
-        sample(); renderingRevision = UUID(); onReady?()
-        if wantsPlaying, !seeking { core?.play() }
+        sample()
+        guard owns(player), !failedVideo else { return }
+        renderingRevision = UUID(); onReady?()
+        if owns(player), wantsPlaying, !seeking { core?.play() }
     }
     func changeLoadState(player: some MediaPlayerProtocol) { if owns(player) { sample() } }
     func changeBuffering(player: some MediaPlayerProtocol, progress: Int) { if owns(player) { sample() } }
     func playBack(player: some MediaPlayerProtocol, loopCount: Int) {}
     func finish(player: some MediaPlayerProtocol, error: Error?) {
-        guard owns(player) else { return }
+        guard owns(player), !failedVideo else { return }
         if error == nil { position = duration; wantsPlaying = false; paused = true; buffering = false }
-        onFinish?(error)
+        // formatOpenInput/readFrame wrap a Swift KSPlayer.AVError. Preserve its
+        // native code before either the decoder classifier or reconnect gate.
+        onFinish?(error.map { KSPlayerErrorNormalization.normalize($0) })
     }
 }
 #endif

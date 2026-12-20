@@ -47,7 +47,9 @@ class FeedbackContracts(unittest.TestCase):
         prefix = 'Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/'
         home, search = read(prefix + 'HomeView.swift'), read(prefix + 'SearchView.swift')
         self.assertIn('ChannelPanelSearchField(text: $query)', home)
-        self.assertIn('field.markedTextRange == nil, field.text != text', home)
+        field = read(prefix + 'ChannelPanelSearchField.swift')
+        self.assertIn('lastPublishedText != parent.text, field.markedTextRange == nil', field)
+        self.assertIn('guard !applyingModel, field.markedTextRange == nil', field)
         self.assertIn('channelPanelContent(query: query, allItems: allItems', home)
         self.assertIn('groups.allSatisfy { $0.primary.isLandscapeCover }', search)
         self.assertIn('.aspectRatio(landscape ? 16/10 : 3/4', search)

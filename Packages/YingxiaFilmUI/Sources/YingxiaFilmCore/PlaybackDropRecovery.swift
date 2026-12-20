@@ -29,9 +29,13 @@ public struct PlaybackDropRecovery: Sendable {
     /// The connection dropped, timed out or couldn't be made again, as opposed to a server that refused the link
     /// (HTTP 403/404, which an expired link answers) or media the player can't read.
     public static func isDrop(_ error: Error?) -> Bool {
-        var current = error as NSError?
-        var dropped = false
-        while let error = current {
+        guard let error else { return false }
+        // The same classification vetoes HTTP, cancellation and protected input
+        // even if another wrapper also contains a dropped-connection code.
+        guard PlaybackDecoderFailurePolicy.classify(error) == .network else { return false }
+        var current: NSError? = error as NSError
+        var seen = Set<ObjectIdentifier>(), dropped = false
+        while let error = current, seen.insert(ObjectIdentifier(error)).inserted, seen.count <= 16 {
             switch error.domain {
             case NSURLErrorDomain:
                 guard droppedConnection.contains(error.code) else { return false }
@@ -39,12 +43,24 @@ public struct PlaybackDropRecovery: Sendable {
             case "CoreMediaErrorDomain":
                 guard stalledMedia.contains(error.code) else { return false }
                 dropped = true
+            case "KSPlayer.NativeIO", "KSPlayer.NativeCodec":
+                guard nativeConnectionFailures.contains(error.code) else { return false }
+                dropped = true
             default: break
             }
             current = error.userInfo[NSUnderlyingErrorKey] as? NSError
         }
         return dropped
     }
+
+    /// FFmpeg AVERROR(errno) uses the platform's errno, not Linux literals.
+    /// On Apple, for example, ETIMEDOUT is 60 and ECONNRESET is 54.
+    /// The KS boundary preserves these under NativeIO; codec diagnostics may
+    /// carry the same errno under NativeCodec. Neither HTTP nor EXIT is a drop.
+    static let nativeConnectionFailures: Set<Int> = Set([
+        POSIXErrorCode.ETIMEDOUT, .ECONNRESET, .ECONNABORTED, .ECONNREFUSED,
+        .ENETUNREACH, .EHOSTUNREACH, .ENETDOWN, .ENETRESET, .ENOTCONN, .EPIPE,
+    ].map { -Int($0.rawValue) })
 
     /// Connection lost, timed out, offline, host unreachable or not found, and a TLS handshake that failed: the
     /// stream had already played over the same connection, so a broken network is the likely cause.

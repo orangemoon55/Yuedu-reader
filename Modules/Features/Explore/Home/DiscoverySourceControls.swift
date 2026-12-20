@@ -2,9 +2,8 @@ import Combine
 import SwiftUI
 
 /// The selected source owns its menus and scripts; no app-defined gender/mode controls.
-struct DiscoverySourceControls<Catalog: View>: View {
+struct DiscoverySourceControls: View {
     let source: BookSource
-    let catalog: Catalog
     let onSwitchSource: () -> Void
     let onReload: ([String: String], [DiscoverCardItem], String?, Bool) -> Void
     let onModelReady: ((DiscoverViewModel) -> Void)?
@@ -26,15 +25,13 @@ struct DiscoverySourceControls<Catalog: View>: View {
          onReload: @escaping ([String: String], [DiscoverCardItem], String?, Bool) -> Void,
          onModelReady: ((DiscoverViewModel) -> Void)? = nil,
          isLoginPresented: Bool,
-         onOpenLogin: @escaping (BookSource) -> Void,
-         @ViewBuilder catalog: () -> Catalog) {
+         onOpenLogin: @escaping (BookSource) -> Void) {
         self.source = source
         self.onSwitchSource = onSwitchSource
         self.onReload = onReload
         self.onModelReady = onModelReady
         self.isLoginPresented = isLoginPresented
         self.onOpenLogin = onOpenLogin
-        self.catalog = catalog()
         _discover = StateObject(wrappedValue: DiscoverViewModel(source: source))
     }
 
@@ -89,13 +86,12 @@ struct DiscoverySourceControls<Catalog: View>: View {
             .frame(minHeight: DSLayout.minimumTapTarget)
             .padding(.horizontal, DSSpacing.lg)
             .buttonStyle(.plain)
-            catalog
             if discover.isLoadingItems {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, DSSpacing.xs)
             }
         }
-        // Keep the source buttons and the height-bounded filters in separate rows,
-        // even when the book list or a keyboard compresses the available height.
+        // Keep the real source controls at their intrinsic height even when the
+        // feed or keyboard compresses the available space; no genre slot remains.
         .fixedSize(horizontal: false, vertical: true)
         .sheet(isPresented: $showsSettings, onDismiss: openPendingPage) {
             DiscoverPageSettingsSheet(discover: discover) { pendingAddress = $0 }

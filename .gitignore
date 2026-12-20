@@ -11,6 +11,12 @@ functions/node_modules/
 .worktrees/
 build/
 
+# Python test bytecode and generated CI artifacts are not source inputs.
+__pycache__/
+*.pyc
+*.pyo
+trollstore-output/
+
 # Firebase CLI local state and debug logs
 .firebase/
 *-debug.log

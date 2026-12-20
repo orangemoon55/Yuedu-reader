@@ -112,9 +112,13 @@ open class KSOptions {
     /// Actual decoder selected after session creation or fallback, called on the decode queue.
     public var onVideoDecoderChanged: ((String) -> Void)?
     /// Fatal video failures must reach the app instead of leaving audio running alone.
-    public var onVideoDecoderFailed: ((String) -> Void)?
+    public var onVideoDecoderFailed: ((String, NSError) -> Void)?
     /// Structured native error before fallback/terminal notification, without input URLs.
     public var onVideoDecoderError: ((NSError) -> Void)?
+    /// Hosts with a per-input decoder policy disable the implicit VT -> FFmpeg
+    /// switch, so a manual hardware choice stays authoritative and each backend
+    /// is attempted only once. Other hosts retain the upstream default.
+    public var allowsVideoSoftwareFallback = true
     /// A recovery keeps the selected stream in both ordinary and companion inputs.
     public var preferredAudioTrackID: Int32?
     public var hardwareDecode = KSOptions.hardwareDecode
@@ -374,7 +378,8 @@ open class KSOptions {
      */
     open func process(assetTrack: some MediaPlayerTrack) {
         if assetTrack.mediaType == .video {
-            if [FFmpegFieldOrder.bb, .bt, .tt, .tb].contains(assetTrack.fieldOrder) {
+            if [FFmpegFieldOrder.bb, .bt, .tt, .tb].contains(assetTrack.fieldOrder),
+               allowsVideoSoftwareFallback || !hardwareDecode {
                 // todo 先不要用yadif_videotoolbox，不然会crash。这个后续在看下要怎么解决
                 hardwareDecode = false
                 asynchronousDecompression = false

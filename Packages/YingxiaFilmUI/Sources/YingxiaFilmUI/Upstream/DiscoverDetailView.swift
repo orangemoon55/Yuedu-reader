@@ -252,9 +252,11 @@ struct DiscoverDetailView: View {
         .toolbar { WithPerceptionTracking {
 
                 ToolbarItemGroup(placement: .primaryAction) {
+                    #if !os(iOS)
                     Button { searchShown = true } label: { Image(systemName: "text.magnifyingglass") }
                         .accessibilityLabel(L10n.text("Search Catalog"))
                         .accessibilityIdentifier("discover.detail.search")
+                    #endif
                     #if !os(tvOS)
                     ShareLink(item: details?.link ?? URL(string: "https://www.themoviedb.org/\(item.mediaType.rawValue)/\(item.id)")!) {
                         Image(systemName: "square.and.arrow.up")

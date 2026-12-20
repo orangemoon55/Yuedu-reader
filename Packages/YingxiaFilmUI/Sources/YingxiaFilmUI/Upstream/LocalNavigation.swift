@@ -12,9 +12,7 @@ private struct LocalFloatingDockHeightKey: PreferenceKey {
 private struct LocalDockKey: EnvironmentKey { static let defaultValue = false }
 private struct LocalDockInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
 private struct LocalDockTopKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
-private struct LocalHTMLDockClearanceKey: EnvironmentKey { static let defaultValue: CGFloat = 68 }
 private struct LocalDockVisibleKey: EnvironmentKey { static let defaultValue = true }
-private struct LocalHTMLDockHiddenKey: EnvironmentKey { static let defaultValue = Binding.constant(false) }
 private struct LocalDockScrollEnabledKey: EnvironmentKey { static let defaultValue = false }
 private struct LocalDockActivityKey: EnvironmentKey { static let defaultValue: (@MainActor @Sendable (UUID, Bool) -> Void)? = nil }
 private struct LocalPageActiveKey: EnvironmentKey { static let defaultValue = true }
@@ -32,10 +30,6 @@ extension EnvironmentValues {
         get { self[LocalDockVisibleKey.self] }
         set { self[LocalDockVisibleKey.self] = newValue }
     }
-    var localHTMLDockHidden: Binding<Bool> {
-        get { self[LocalHTMLDockHiddenKey.self] }
-        set { self[LocalHTMLDockHiddenKey.self] = newValue }
-    }
     var openLocalHomeSources: (@MainActor @Sendable () -> Void)? {
         get { self[LocalHomeSourcePanelKey.self] }
         set { self[LocalHomeSourcePanelKey.self] = newValue }
@@ -49,11 +43,6 @@ extension EnvironmentValues {
     var localDockTop: CGFloat? {
         get { self[LocalDockTopKey.self] }
         set { self[LocalDockTopKey.self] = newValue }
-    }
-    /// Full dock clearance, including the music strip, even while the dock is hidden.
-    var localHTMLDockClearance: CGFloat {
-        get { self[LocalHTMLDockClearanceKey.self] }
-        set { self[LocalHTMLDockClearanceKey.self] = newValue }
     }
     var isLocalPageActive: Bool {
         get { self[LocalPageActiveKey.self] }
@@ -71,26 +60,28 @@ struct LocalAppNavigation: View {
     @State private var visited: Set<AppSection> = [.home]
     @State private var sourcePicker = LocalHomeSourcePicker()
     @State private var pickedSites: [AppSection: Site] = [:]
-    /// Discover is a stable tab, but subscription and Python keep independent remembered sites.
-    /// This value only selects which of those two persisted runtimes is currently displayed.
-    @State private var discoverSourceGroup: LocalSourceGroup = .subscription
+    /// Discover keeps independent remembered sites and never routes Python through Home.
+    @State private var discoverSourceGroup: LocalDiscoverRuntime = .subscription
+    @State private var showsDiscoverSitePicker = false
+    @State private var discoverPickerOwnsPresentation = false
+    @State private var discoverManager: LocalDiscoverRuntime?
+    @State private var discoverFailure = ""
     @State private var sourcePickerDestination: AppSection = .home
     @State private var metadataRevision = TMDBServiceSettings.identity
     @State private var keyboardVisible = false
     @State private var measuredDockHeight: CGFloat = 0
     @State private var dockHiddenByScroll = false
     @State private var activeScrollObservers: Set<UUID> = []
-    @State private var htmlDockHidden = false
     @State private var restoredDestination = false
-    @State private var preparedHomeSource = false
     @State private var homeRevision = 0
     @State private var homeResetID: UUID?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(LocalHTMLHomeStore.key) private var htmlHomeData = Data()
     let page: (AppSection) -> AnyView
     @Environment(\.filmCategoryMenu) private var categoryMenu
-    private static let discoverSourceGroupKey = "local.discover.sourceGroup"
+    private static let discoverSourceGroupKey = LocalDiscoverRuntime.storageKey
+    private var isDiscoverSection: Bool { current == .discover || current == .sites || current == .python }
+    private var discoverRuntime: LocalDiscoverRuntime { current == .python ? .python : current == .sites ? .subscription : discoverSourceGroup }
     private var current: AppSection {
         switch store.section {
         case .live: .home
@@ -98,11 +89,7 @@ struct LocalAppNavigation: View {
         default: store.section
         }
     }
-    private var htmlHomeSelected: Bool {
-        _ = htmlHomeData
-        return current == .home && LocalHTMLHomeStore.load().active != nil
-    }
-    private var dockVisible: Bool { !keyboardVisible && !dockHiddenByScroll && !(htmlHomeSelected && htmlDockHidden) }
+    private var dockVisible: Bool { !keyboardVisible && !dockHiddenByScroll }
 
     var body: some View {
         WithPerceptionTracking {
@@ -115,14 +102,13 @@ struct LocalAppNavigation: View {
                                     WithPerceptionTracking {
                                         if section == .sites || section == .python || section == .discover {
                                             sourcePage(section)
-                                        } else if section == .home {
-                                            if preparedHomeSource { LocalHTMLHomeContent { page(section) } }
-                                            else { Color.clear }
                                         } else { page(section) }
                                     }
-                                    .modifier(LocalHomeSourceToolbar(enabled: section == .home || section == .discover || section == .sites || section == .python))
                                 }
                                 .frame(width: viewport.size.width, height: viewport.size.height)
+                                .environment(\.localDiscoverRuntime, section == .discover ? discoverSourceGroup : section == .python ? .python : section == .sites ? .subscription : nil)
+                                .environment(\.localDiscoverAnchorActive, current == section)
+                                .environment(\.chooseLocalDiscoverRuntime, { chooseDiscoverRuntime($0) })
                                 .environment(\.isLocalPageActive, current == section && !sourcePicker.blocksInput)
                                 .environment(\.localDockInset, keyboardVisible ? 0 : dockInset)
                                 .id(stackIdentity(section))
@@ -136,25 +122,6 @@ struct LocalAppNavigation: View {
                     }
                     .environment(\.localDockTop, keyboardVisible ? nil : viewport.frame(in: .global).maxY - dockInset)
                     .frame(width: viewport.size.width, height: viewport.size.height)
-                    // HTML home intentionally hides the native navigation bar; keep its
-                    // independent source switch visible outside the WKWebView either way.
-                    .overlay(alignment: .topTrailing) {
-                        if htmlHomeSelected && !sourcePicker.blocksInput {
-                            Button { openHomeSources() } label: {
-                                Image(systemName: "list.bullet")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .frame(width: 44, height: 44)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .overlay { Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1) }
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L10n.text("Sources"))
-                            .accessibilityIdentifier("home.source.list")
-                            .padding(.top, viewport.safeAreaInsets.top + 8)
-                            .padding(.trailing, 18)
-                        }
-                    }
                     .overlay(alignment: .bottom) {
                         WithPerceptionTracking {
                             if dockVisible {
@@ -187,15 +154,20 @@ struct LocalAppNavigation: View {
                     }
                 }
             }
+            .overlayPreferenceValue(LocalDiscoverSourceAnchorKey.self) { anchor in
+                GeometryReader { viewport in
+                    if showsDiscoverSitePicker {
+                        discoverSourceOverlay(anchor: anchor.map { viewport[$0] }, viewport: viewport)
+                    }
+                }
+            }
             .environment(\.usesLocalDock, true)
             .environment(\.localDockVisible, dockVisible)
-            .environment(\.localHTMLDockClearance, dockInset)
-            .environment(\.localHTMLDockHidden, $htmlDockHidden)
             .environment(\.localDockScrollEnabled, !keyboardVisible && !sourcePicker.blocksInput)
             .environment(\.localDockActivity, { id, active in scrolled(id: id, active: active) })
             .environment(\.openLocalHomeSources, { openHomeSources() })
-            .onAppear { prepareHomeDestination(); visited.insert(current); revealDock() }
-            .task(id: sourceRevision) { prepareHomeDestination(); synchronizeSources() }
+            .onAppear { visited.insert(current); revealDock() }
+            .task(id: sourceRevision) { synchronizeSources() }
             .appOnChange(of: store.section) { _, _ in
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 visited.insert(current)
@@ -213,7 +185,7 @@ struct LocalAppNavigation: View {
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
                 metadataRevision = TMDBServiceSettings.identity
             }
-            .sheet(item: Binding(get: { sourcePicker.presented }, set: { if $0 == nil { sourcePicker.close() } }),
+            .sheet(item: Binding(get: { discoverPickerOwnsPresentation ? nil : sourcePicker.presented }, set: { if $0 == nil && !discoverPickerOwnsPresentation { sourcePicker.close() } }),
                    onDismiss: completeSourceSelection) { kind in
                 RouteStack {
                     WithPerceptionTracking {
@@ -225,6 +197,24 @@ struct LocalAppNavigation: View {
                 .environment(store)
                 .presentationDetents([.large])
             }
+            .appOnChange(of: showsDiscoverSitePicker) { _, shown in
+                guard !shown, discoverPickerOwnsPresentation else { return }
+                // The old overlay is removed before any source-keyed stack changes.
+                discoverPickerOwnsPresentation = false
+                completeSourceSelection()
+            }
+            .sheet(item: $discoverManager, onDismiss: { synchronizeSources() }) { runtime in
+                RouteStack {
+                    LocalSourceSettingsView(kind: runtime == .python ? .python : .subscription)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("完成") { discoverManager = nil } }
+                    }
+                }
+                .environment(store)
+            }
+            .alert("站点切换失败", isPresented: Binding(get: { !discoverFailure.isEmpty }, set: { if !$0 { discoverFailure = "" } })) {
+                Button("好", role: .cancel) { discoverFailure = "" }
+            } message: { Text(discoverFailure) }
             .onDisappear { revealDock() }
             .fullScreenCover(isPresented: Binding(get: { store.music.presentsPlayer }, set: { store.music.presentsPlayer = $0 })) {
                 MusicNowPlayingScreen().environment(store)
@@ -254,7 +244,7 @@ struct LocalAppNavigation: View {
 
     @ViewBuilder private func sourcePage(_ section: AppSection) -> some View {
         if let site = site(for: section), let config = store.subscription {
-            SiteView(site: site, origin: config.origin, jarURL: config.spiderURL)
+            SiteView(site: site, origin: config.origin, jarURL: config.spiderURL, discoveryRoot: true)
                 .id(site.key + "|" + site.origin(or: config.origin).absoluteString)
         } else {
             VStack(spacing: 18) {
@@ -262,6 +252,13 @@ struct LocalAppNavigation: View {
                 Text(section == .python ? "选择 python 来源" : section == .discover ? "选择发现来源" : "选择站点").font(.title2)
                 Button("选择来源") { presentSources(sourceKind(for: section), destination: section) }.buttonStyle(.borderedProminent)
             }.frame(maxWidth: .infinity, maxHeight: .infinity).screenBackdrop()
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    HStack(spacing: 8) {
+                        LocalDiscoverSiteButton(title: "选择站点")
+                        Spacer(minLength: 0)
+                        LocalDiscoverRuntimeButton(runtime: discoverRuntime) { chooseDiscoverRuntime($0) }
+                    }.padding(.horizontal, 16).padding(.vertical, 6).background(.regularMaterial)
+                }
         }
     }
 
@@ -275,19 +272,6 @@ struct LocalAppNavigation: View {
         }.joined(separator: "\n")
     }
 
-    private func prepareHomeDestination() {
-        guard !preparedHomeSource else { return }
-        var home = LocalHTMLHomeStore.load()
-        let previous = home
-        let preference = LocalHomeDestination(rawValue: YingxiaFilmStorage.defaults.string(forKey: LocalHomeDestination.key) ?? "") ?? .home
-        home.restoreStartup(preference)
-        if home != previous {
-            do { try home.save() }
-            catch { Diagnostics.shared.record(.warning, "home", "startup home could not be saved") }
-        }
-        preparedHomeSource = true
-    }
-
     private func selection(for site: Site, origin: URL) -> LocalHomeSourceSelection {
         LocalHomeSourceSelection(origin: site.origin(or: origin).absoluteString, sourceKey: site.sourceKey, python: store.localSourceGroup(for: site) == .python)
     }
@@ -299,13 +283,8 @@ struct LocalAppNavigation: View {
         let defaults = YingxiaFilmStorage.defaults
         let sites = store.subscription.map { config in store.orderedSites(config).filter { !$0.isBuiltIn } } ?? []
         let preference = defaults.string(forKey: "local.home.defaultDestination") ?? "home"
-        if let savedGroup = LocalSourceGroup(rawValue: defaults.string(forKey: Self.discoverSourceGroupKey) ?? "") {
-            discoverSourceGroup = savedGroup
-        } else if preference == "lastPython" {
-            // Migrate the existing default-destination choice into Discover's active
-            // runtime without changing either group's remembered source.
-            discoverSourceGroup = .python
-        }
+        let savedRuntime = defaults.string(forKey: Self.discoverSourceGroupKey)
+        discoverSourceGroup = LocalDiscoverSourcePolicy.restoredRuntime(saved: savedRuntime, preference: preference)
         if let config = store.subscription {
             for section in [AppSection.sites, .python] {
                 let remembered = pickedSites[section].map { selection(for: $0, origin: config.origin) }
@@ -313,13 +292,9 @@ struct LocalAppNavigation: View {
                 pickedSites[section] = sites.first { selection(for: $0, origin: config.origin) == remembered }
             }
         } else { pickedSites = [:] }
-        if discoverSite == nil {
-            let fallback: LocalSourceGroup? = pickedSites[.sites] != nil ? .subscription : pickedSites[.python] != nil ? .python : nil
-            if let fallback {
-                discoverSourceGroup = fallback
-                defaults.set(fallback.rawValue, forKey: Self.discoverSourceGroupKey)
-            }
-        }
+        discoverSourceGroup = LocalDiscoverSourcePolicy.fallbackRuntime(
+            current: discoverSourceGroup, hasSavedRuntime: savedRuntime.flatMap(LocalDiscoverRuntime.init(rawValue:)) != nil,
+            hasSubscription: pickedSites[.sites] != nil, hasPython: pickedSites[.python] != nil)
         guard !restoredDestination else { return }
         guard current == .home, preference == "lastSite" || preference == "lastPython",
               LocalHomeSourceSelection.saved(python: preference == "lastPython", defaults: defaults) != nil else {
@@ -350,7 +325,7 @@ struct LocalAppNavigation: View {
         if let config = store.subscription { selection(for: site, origin: config.origin).save() }
         let destination = sourcePickerDestination == .home || sourcePickerDestination == .discover ? AppSection.discover : sourcePickerDestination
         if destination == .discover {
-            discoverSourceGroup = group
+            discoverSourceGroup = group == .python ? .python : .subscription
             YingxiaFilmStorage.defaults.set(group.rawValue, forKey: Self.discoverSourceGroupKey)
         }
         store.section = destination
@@ -365,16 +340,16 @@ struct LocalAppNavigation: View {
         switch choice {
         case .site(let site): select(site)
         case .home: selectHome()
+        case .discoverRuntime(let runtime): chooseDiscoverRuntime(runtime)
+        case .manageDiscover(let runtime): discoverManager = runtime
         case nil: break
         }
     }
 
     private func selectHome() {
         store.cancelResume()
-        // HTML selection has already been saved by the selector. Its source.id
-        // controls actual source changes; returning to it preserves web history.
-        // Explicit native Home still resets a pushed native detail stack.
-        if LocalHTMLHomeStore.load().active == nil { homeRevision += 1 }
+        // Home is always native, including for a retired saved HTML preference.
+        homeRevision += 1
         homeResetID = UUID()
         store.section = .home
         visited.insert(.home)
@@ -384,7 +359,7 @@ struct LocalAppNavigation: View {
         switch section {
         case .python: .python
         case .discover: discoverSourceGroup == .python ? .python : .sites
-        case .home: htmlHomeSelected ? .html : .sites
+        case .home: .sites
         default: .sites
         }
     }
@@ -392,7 +367,29 @@ struct LocalAppNavigation: View {
     private func openHomeSources() {
         restoredDestination = true
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        presentSources(sourceKind(for: current), destination: current)
+        if isDiscoverSection {
+            guard !sourcePicker.blocksInput else { return }
+            sourcePickerDestination = .discover
+            discoverPickerOwnsPresentation = true
+            sourcePicker.present(sourceKind(for: current))
+            showsDiscoverSitePicker = true
+        } else { presentSources(sourceKind(for: current), destination: current) }
+    }
+
+    private func chooseDiscoverRuntime(_ runtime: LocalDiscoverRuntime) {
+        guard !sourcePicker.blocksInput else { return }
+        restoredDestination = true
+        store.cancelResume()
+        discoverSourceGroup = runtime
+        YingxiaFilmStorage.defaults.set(runtime.rawValue, forKey: Self.discoverSourceGroupKey)
+        visited.insert(.discover)
+        store.section = .discover
+    }
+
+    private func closeDiscoverPicker(_ choice: LocalHomeSourcePicker.Choice? = nil) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        if let choice { sourcePicker.choose(choice) } else { sourcePicker.close() }
+        showsDiscoverSitePicker = false
     }
 
     private func presentSources(_ kind: LocalHomeSourceKind, destination: AppSection) {
@@ -400,6 +397,27 @@ struct LocalAppNavigation: View {
         sourcePickerDestination = destination
         // The owner retains its pending choice until the actual dismissal completion.
         sourcePicker.present(kind)
+    }
+
+    @ViewBuilder private func discoverSourceOverlay(anchor: CGRect?, viewport: GeometryProxy) -> some View {
+        let width = min(340, max(1, viewport.size.width - 28))
+        let x = min(max(14, anchor?.minX ?? 16), max(14, viewport.size.width - width - 14))
+        let y = max(8, anchor?.maxY ?? viewport.safeAreaInsets.top + 50) + 6
+        let height = max(120, min(500, viewport.size.height - y - 14))
+        ZStack(alignment: .topLeading) {
+            Color.black.opacity(0.035).ignoresSafeArea().contentShape(Rectangle())
+                .onTapGesture { closeDiscoverPicker() }.accessibilityHidden(true)
+            LocalDiscoverSourcePanel(runtime: discoverRuntime, selected: site(for: current)) { closeDiscoverPicker($0) }
+                .frame(width: width, height: height)
+                .localGlassSurface(cornerRadius: 25)
+                .environment(store)
+                .environment(\.localGlassSharedBackdrop, false)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { closeDiscoverPicker() }
+                .offset(x: x, y: y)
+        }
+        // Keyboard notifications may resize this overlay, but never key/recreate its input or the retained stack.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var dockInset: CGFloat {

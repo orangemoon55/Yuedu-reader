@@ -393,6 +393,7 @@ struct PlaybackView: View {
                         Label(L10n.text("Try Again"), systemImage: "arrow.clockwise")
                     }
                     .controlButton(prominent: true).tint(Brand.accent).controlSize(.small).padding(.top, 2)
+                    PlayerDecoderMenu(session: session, used: poke).controlButton().controlSize(.small)
                 }
                 .foregroundStyle(.white).padding(.horizontal, 24).padding(.top, 36)
                 .environment(\.colorScheme, .dark)
@@ -420,6 +421,7 @@ struct PlaybackView: View {
                         }
                     }
                     .controlSize(.large).padding(.top, 30)
+                    PlayerDecoderMenu(session: session, used: poke).controlButton().padding(.top, 12)
                 }
                 .foregroundStyle(.white)
                 .padding(32)

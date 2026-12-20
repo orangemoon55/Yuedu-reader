@@ -1654,4 +1654,10 @@
 "Embedded danmaku: select a work and episode." = "請選擇影片與分集以載入彈幕。";
 "Embedded danmaku episode has no comments." = "此分集沒有傳回彈幕。";
 "Embedded danmaku is matching…" = "正在比對彈幕…";
+"Recently Opened" = "最近開啟";
+"Remove Search" = "刪除搜尋紀錄";
+"Remove Recently Viewed" = "移除瀏覽紀錄";
+"Decoder" = "解碼方式";
+"Hardware Decoder" = "硬體解碼（VideoToolbox）";
+"Software Decoder" = "軟體解碼（FFmpeg）";
 "Embedded danmaku has no enabled sources. Configure sources in Film settings." = "沒有可用的已啟用彈幕來源，請在影視設定中設定來源。";

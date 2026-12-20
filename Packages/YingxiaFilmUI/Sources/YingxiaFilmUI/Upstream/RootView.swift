@@ -393,7 +393,12 @@ struct RootView: View {
             HomeView()
             #endif
         case .discover: DiscoverView()
-        case .search: GlobalSearchView()
+        case .search:
+            #if os(iOS)
+            LocalFilmSearchHub()
+            #else
+            GlobalSearchView()
+            #endif
         case .live:
             #if os(iOS)
             DiscoverView()

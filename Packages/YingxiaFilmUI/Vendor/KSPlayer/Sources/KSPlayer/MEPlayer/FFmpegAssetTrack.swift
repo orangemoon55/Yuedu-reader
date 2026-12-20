@@ -37,7 +37,7 @@ public class FFmpegAssetTrack: MediaPlayerTrack {
     public internal(set) var isDolbyVisionEnhancementLayer = false
     public internal(set) var hasDolbyVisionEnhancementLayer = false
     public internal(set) var convertsDolbyVisionP7ToP81 = false
-    var requiresNativeDolbyVision: Bool { dovi?.dv_profile == 5 || convertsDolbyVisionP7ToP81 }
+    public var requiresNativeDolbyVision: Bool { dovi?.dv_profile == 5 || convertsDolbyVisionP7ToP81 }
     public let fieldOrder: FFmpegFieldOrder
     public let formatDescription: CMFormatDescription?
     var closedCaptionsTrack: FFmpegAssetTrack?

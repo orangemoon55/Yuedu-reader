@@ -1,0 +1,130 @@
+{
+  "bash_syntax_passed": true,
+  "build_identity": {
+    "base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+    "branch": "feat/readcc-media-fixes-20261219",
+    "build": "61",
+    "distribution": "UNSIGNED_NO_TEAM",
+    "goal_id": "readcc-61-search-discover-no-html-decoder-20261221",
+    "music_reference_commit": "9e55c5ed11c2664cdce939964c05569fa40dc633",
+    "music_reference_tree": "460374b24ccafbe4889a026417148ca3ff67d8fa",
+    "version": "1.0.3"
+  },
+  "component_tests_executed_here": 0,
+  "component_tests_expected_in_workflow": 3,
+  "device_tested": false,
+  "git_diff_check_passed": true,
+  "identity_limit": "Local checks precede final manifest refresh and are NOT same-run native acceptance. The workflow must re-run with exact run/head/manifest identity.",
+  "native_compilation": false,
+  "negative_runtime_checks": {
+    "linux_uikit_guard_rejected": true,
+    "missing_swift_rejected": true,
+    "required_swift_suites_executed": 0
+  },
+  "portable_suites": {
+    "test_channel_search_native": {
+      "kind": "offline portable source/helper checks, not native execution",
+      "log_sha256": "35ffd6c4908a6d064a64cb5afb725cae24bae14a07f16f47dfdf8d400234cc66",
+      "passed": 10,
+      "skipped": 0,
+      "tests": 10
+    },
+    "test_readcc61_manifest": {
+      "kind": "offline portable source/helper checks, not native execution",
+      "log_sha256": "7260f506a8a44979fcdd2a092217dd93150419e6fd1ebf8f80b208d87bd6f2d5",
+      "passed": 9,
+      "skipped": 0,
+      "tests": 9
+    },
+    "test_readcc61_validation_runner": {
+      "kind": "offline portable source/helper checks, not native execution",
+      "log_sha256": "52ec867b00660fdc91199f4b2d43defdb7b25cbe35dfd5663768d1a3059175a2",
+      "passed": 16,
+      "skipped": 0,
+      "tests": 16
+    },
+    "test_readcc_56": {
+      "kind": "offline portable source/helper checks, not native execution",
+      "log_sha256": "826d954d6213da159dc8487e7c841ba126e9f6d296cd2dc1797aa8b9b039366e",
+      "passed": 8,
+      "skipped": 0,
+      "tests": 8
+    }
+  },
+  "product_suites": {
+    "acceptance": "LOCAL_PARTIAL_NOT_NATIVE_PASS",
+    "passed": 133,
+    "skipped": 9,
+    "skips": [
+      {
+        "id": "test_rex_search_ui.RexSearchContracts.test_production_swift_policy_fixture",
+        "reason": "swiftc unavailable: real Swift search policy fixture NOT compiled or executed",
+        "status": "skipped",
+        "suite": "rex-search"
+      },
+      {
+        "id": "test_discover_page_ui.DiscoverPageUITests.test_production_policy_executable",
+        "reason": "swiftc unavailable; production pure policy runtime NOT executed",
+        "status": "skipped",
+        "suite": "discover-page"
+      },
+      {
+        "id": "test_film_source_navigation.FilmSourceNavigationTests.test_real_owner_lifecycle_fixture",
+        "reason": "No installed Swift compiler; owner runtime fixture not executed",
+        "status": "skipped",
+        "suite": "source-navigation"
+      },
+      {
+        "id": "test_html_settings_removal.HTMLSettingsRemovalTests.test_real_startup_enum_and_legacy_dto_fixture",
+        "reason": "No Swift compiler: runtime fixture not executed",
+        "status": "skipped",
+        "suite": "html-settings-removal"
+      },
+      {
+        "id": "test_film_metadata_safety.MetadataSafetyContracts.test_real_swift_numeric_and_identity_fixtures",
+        "reason": "swiftc not installed: real Swift numeric/identity fixture NOT executed",
+        "status": "skipped",
+        "suite": "metadata-safety"
+      },
+      {
+        "id": "test_media_feedback_fixes.FeedbackContracts.test_actual_aggregation_declaration_with_identity_fixtures",
+        "reason": "swiftc unavailable; aggregation Swift fixture NOT executed",
+        "status": "skipped",
+        "suite": "media-feedback"
+      },
+      {
+        "id": "test_player_decoder_policy.PlayerDecoderContracts.test_production_swift_fixture",
+        "reason": "swiftc unavailable: production Swift fixture NOT compiled or executed; no native playback/UI evidence",
+        "status": "skipped",
+        "suite": "player-all"
+      },
+      {
+        "id": "test_player_decoder_policy.PlayerDecoderContracts.test_real_native_wrapper_swift_fixture",
+        "reason": "swiftc unavailable: REAL KSPlayer Swift AVError wrapper fixture NOT compiled or executed",
+        "status": "skipped",
+        "suite": "player-all"
+      },
+      {
+        "id": "test_reading_player_ui.ReadingPlayerUIRegression.test_swift_fixture",
+        "reason": "swiftc unavailable: Swift fixture NOT compiled or executed",
+        "status": "skipped",
+        "suite": "reading-player"
+      }
+    ],
+    "suites": 13,
+    "summary_sha256": "98c945be5a2cc319b6e76ff866d886431ad1bc140cb3ee22f85ce85ad432ed43",
+    "tests": 142
+  },
+  "recorded_at": "2026-12-21T01:44:57.751326+08:00",
+  "remote_actions": "No commit, push or cloud dispatch at record time.",
+  "schema": 1,
+  "status": "LOCAL_SOURCE_CHECKS_NATIVE_PENDING",
+  "suite_failures": [],
+  "swift_parser": {
+    "files": 40,
+    "native_compilation": false,
+    "new_parser_diagnostics": false,
+    "report_sha256": "fbcafe6001e2c71195b48c5b0952950bbe5cab23f8a35be6ac0c58d939b0b6f3"
+  },
+  "uikit_executed": false
+}

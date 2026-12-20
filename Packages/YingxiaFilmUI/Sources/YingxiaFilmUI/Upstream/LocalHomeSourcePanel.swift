@@ -4,17 +4,15 @@ import YingxiaFilmCore
 
 #if os(iOS)
 enum LocalHomeSourceKind: String, CaseIterable, Identifiable {
-    case sites, python, html
+    case sites, python
     var id: String { rawValue }
 }
 
 /// All homepage destinations live in the same compact dock selector.
 struct LocalHomeSourcePanel: View {
     @Environment(Store.self) private var store
-    @AppStorage(LocalHTMLHomeStore.key) private var htmlHomeData = Data()
     @State private var kind: LocalHomeSourceKind
     @State private var websiteShown = false
-    @State private var htmlFailure = ""
     @State private var query = ""
     let pickedSites: [AppSection: Site]
     let homeSelected: Bool
@@ -33,7 +31,6 @@ struct LocalHomeSourcePanel: View {
 
     private var sourceGroup: LocalSourceGroup { kind == .python ? .python : .subscription }
     private var activeSubscription: SubscriptionEntry? { store.managedSubscriptions(in: sourceGroup).first(where: \.enabled) }
-    private var htmlHomes: LocalHTMLHomeStore { _ = htmlHomeData; return .load() }
     private var websiteSite: Site? {
         guard let activeSubscription, let document = store.documents[activeSubscription.address] else { return nil }
         return document.sites.first { $0.raw["catPawOpen"] != nil }
@@ -46,15 +43,13 @@ struct LocalHomeSourcePanel: View {
                     Picker(L10n.text("Sources"), selection: $kind) {
                         Text(L10n.text("Subscriptions")).tag(LocalHomeSourceKind.sites)
                         Text("Python").tag(LocalHomeSourceKind.python)
-                        Text("HTML").tag(LocalHomeSourceKind.html)
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("home.source.kind")
                     header
                 }
                 .listRowBackground(Color.clear)
-                if kind == .html { htmlSources }
-                else { siteSources }
+                siteSources
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
@@ -92,49 +87,38 @@ struct LocalHomeSourcePanel: View {
     private var header: some View {
         WithPerceptionTracking {
             HStack(spacing: 0) {
-                if kind != .html {
-                    Menu {
-                        ForEach(store.managedSubscriptions(in: sourceGroup)) { entry in
-                            Button {
-                                Task { await store.setSubscription(entry, enabled: true) }
-                            } label: {
-                                if entry.enabled { Label(entry.title, systemImage: "checkmark") }
-                                else { Text(entry.title) }
-                            }
+                Menu {
+                    ForEach(store.managedSubscriptions(in: sourceGroup)) { entry in
+                        Button {
+                            Task { await store.setSubscription(entry, enabled: true) }
+                        } label: {
+                            if entry.enabled { Label(entry.title, systemImage: "checkmark") }
+                            else { Text(entry.title) }
                         }
-                        if store.managedSubscriptions(in: sourceGroup).isEmpty { Text("尚未导入订阅") }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(activeSubscription?.title ?? "选择订阅")
-                                .font(.subheadline.weight(.semibold)).lineLimit(2)
-                            Image(systemName: "chevron.down").font(.caption.weight(.semibold))
-                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                     }
-                    .disabled(store.importing)
-                    .accessibilityLabel("切换订阅，" + (activeSubscription?.title ?? "尚未选择"))
-                    .accessibilityIdentifier("home.source.subscription")
-                } else {
-                    Spacer(minLength: 0).frame(minHeight: 44)
+                    if store.managedSubscriptions(in: sourceGroup).isEmpty { Text("尚未导入订阅") }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(activeSubscription?.title ?? "选择订阅")
+                            .font(.subheadline.weight(.semibold)).lineLimit(2)
+                        Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }
+                .disabled(store.importing)
+                .accessibilityLabel("切换订阅，" + (activeSubscription?.title ?? "尚未选择"))
+                .accessibilityIdentifier("home.source.subscription")
                 if kind == .sites && websiteSite != nil {
                     Button { websiteShown = true } label: { SettingsIcon(symbol: "globe", tint: Brand.teal).frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("website").accessibilityIdentifier("home.source.website")
                 }
                 RouteLink {
-                    if kind == .html {
-                        ScrollView { LocalHTMLHomeSettingsSection().padding(16) }
-                            .navigationTitle("HTML 首页").navigationBarTitleDisplayMode(.inline)
-                            .toolbar(.visible, for: .navigationBar)
-                            .localGlassBackdrop()
-                    } else {
-                        LocalSourceSettingsView(kind: sourceGroup)
-                            .toolbar(.visible, for: .navigationBar)
-                    }
+                    LocalSourceSettingsView(kind: sourceGroup)
+                        .toolbar(.visible, for: .navigationBar)
                 } label: {
                     SettingsIcon(symbol: "slider.horizontal.3", tint: Brand.indigo).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel(kind == .html ? "HTML 首页设置" : kind == .python ? "python 设置" : "订阅设置")
-                .accessibilityIdentifier("home.source.settings." + (kind == .html ? "html" : kind == .python ? "python" : "subscription"))
+                .accessibilityLabel(kind == .python ? "python 设置" : "订阅设置")
+                .accessibilityIdentifier("home.source.settings." + (kind == .python ? "python" : "subscription"))
             }
             .buttonStyle(.plain).font(.system(size: 17, weight: .medium))
             .padding(.horizontal, 16).padding(.bottom, 4)
@@ -152,7 +136,7 @@ struct LocalHomeSourcePanel: View {
         let remembered = pickedSites[python ? .python : .sites]
         return Section {
             if !python && (term.isEmpty || L10n.text("Watch Now").localizedStandardContains(term)) {
-                selectionRow(L10n.text("Watch Now"), symbol: "house", selected: homeSelected && htmlHomes.active == nil) { chooseHome("builtin") }
+                selectionRow(L10n.text("Watch Now"), symbol: "house", selected: homeSelected, action: home)
                     .accessibilityIdentifier("home.source.builtin")
             }
             ForEach(matches) { site in
@@ -180,24 +164,6 @@ struct LocalHomeSourcePanel: View {
         ContentUnavailableView(L10n.text(empty ? "No Sources Yet" : "No Results"), systemImage: "magnifyingglass")
     }
 
-    private var htmlSources: some View {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = htmlHomes.sources.filter {
-            term.isEmpty || $0.name.localizedStandardContains(term) || ($0.address?.localizedStandardContains(term) ?? false)
-        }
-        return Section {
-            ForEach(matches) { source in
-                selectionRow(source.name, symbol: source.isFile ? "doc.text" : "globe",
-                             selected: homeSelected && htmlHomes.activeID == source.id) { chooseHome(source.id) }
-                    .accessibilityIdentifier("home.source.html." + source.id)
-            }
-            if matches.isEmpty { emptyRow(empty: htmlHomes.sources.isEmpty) }
-            if !htmlFailure.isEmpty { Text(htmlFailure).foregroundStyle(.secondary) }
-        }
-        .listRowBackground(Color.clear)
-        .accessibilityIdentifier("home.source.html")
-    }
-
     private func selectionRow(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
@@ -208,13 +174,6 @@ struct LocalHomeSourcePanel: View {
             .foregroundStyle(.primary)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func chooseHome(_ id: String) {
-        var next = htmlHomes
-        next.select(id)
-        do { try next.save(); home() }
-        catch { htmlFailure = error.localizedDescription }
     }
 }
 #endif

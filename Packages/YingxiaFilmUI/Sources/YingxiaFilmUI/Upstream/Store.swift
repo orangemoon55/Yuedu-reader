@@ -5,6 +5,8 @@ import YingxiaFilmCore
 @MainActor @Perceptible final class Store {
     static let defaultURL = "https://raw.githubusercontent.com/qist/tvbox/master/fty.json"
     let searchModel = SearchModel()
+    /// A new explicit source-search intent, including while the Search tab is already active.
+    var sourceSearchIntent: UUID?
     /// Song search and the music player; both outlive the Music page, so a song keeps playing elsewhere in the app.
     /// The Mac and Apple TV list every kind at once, in rows; a phone or iPad starts on songs.
     /// Music extensions the listener imported search alongside the catalogs; with none, they answer nothing at once.
@@ -998,6 +1000,7 @@ import YingxiaFilmCore
         searchModel.search(keyword, config: config) { [hiddenSources] site in
             hiddenSources.contains(site, origin: config.origin)
         }
+        sourceSearchIntent = UUID()
         section = .search
     }
     func toggleFavorite(_ channel: Channel) { favorites.toggle(.live(channel)) }
@@ -1250,10 +1253,22 @@ import YingxiaFilmCore
         episodeTask?.cancel(); episodeTask = nil; resolvingEpisode = nil
     }
 
+    private static let removedHTMLHistoryMessage = "HTML 来源已移除，这条观看记录无法继续播放。观看记录和来源数据已保留。"
+
+    /// Keep old HTML DTOs and files readable, but never revive their document or reuse a
+    /// saved temporary media URL. The ID also covers legacy rows whose DTO is missing.
+    private func isRemovedHTMLHistory(_ context: PlaybackHistoryContext) -> Bool {
+        guard context.origin == LocalMediaLibrary.origin, LocalMediaLibrary.isLocalSource(context.sourceKey) else { return false }
+        if context.videoID.hasPrefix("html-media-") { return true }
+        guard let record = LocalMediaLibrary.shared.record(sourceKey: context.sourceKey, id: context.videoID) else { return false }
+        return record.requiresHTMLSelection == true || record.htmlHome != nil
+    }
+
     /// Resumes a watched title. Choosing another title while one is still being prepared switches
     /// to it: the earlier request is cancelled, which also stops its plugin call.
     func resume(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode = .resume) {
         guard entry.context.libraryScope == historyScope else { error = "订阅已切换，请刷新观看记录"; return }
+        guard !isRemovedHTMLHistory(entry.context) else { cancelResume(); error = Self.removedHTMLHistoryMessage; return }
         guard historySourceEnabled(entry.context) else { error = L10n.text("This history source is no longer in the current subscription. Restore that subscription to continue."); return }
         resumeTask?.cancel()
         resumingHistoryID = entry.id
@@ -1268,7 +1283,8 @@ import YingxiaFilmCore
     /// The source a watched title came from. Any enabled subscription can hold it: it is found by its own origin
     /// and original key. Nil for Cloud Files, and once the source is gone.
     func historyClient(_ entry: PlaybackHistoryEntry) -> CatalogClient? {
-        guard entry.context.libraryScope == historyScope, historySourceEnabled(entry.context) else { return nil }
+        guard entry.context.libraryScope == historyScope, historySourceEnabled(entry.context),
+              !isRemovedHTMLHistory(entry.context) else { return nil }
         if entry.context.origin == LocalMediaLibrary.origin, let client = LocalMediaLibrary.shared.client(sourceKey: entry.context.sourceKey, videoID: entry.context.videoID) {
             return subscription.map { client.applying($0) } ?? client
         }
@@ -1284,6 +1300,7 @@ import YingxiaFilmCore
 
     func resumeHistory(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode = .resume) async {
         guard entry.context.libraryScope == historyScope else { error = "订阅已切换，请刷新观看记录"; return }
+        guard !isRemovedHTMLHistory(entry.context) else { cancelResume(); error = Self.removedHTMLHistoryMessage; return }
         guard historySourceEnabled(entry.context) else { error = L10n.text("This history source is no longer in the current subscription. Restore that subscription to continue."); return }
         let sourceStarted = Date(), startupRequest = UUID()
         Diagnostics.shared.record(.info, "player.startup", "entry=history request=\(startupRequest) stage=resolve-begin resume=\(mode == .resume)")
@@ -1293,7 +1310,7 @@ import YingxiaFilmCore
         if entry.context.sourceKey == CloudFiles.sourceKey {
             return resumeFile(PlaybackHistoryEntry(context: entry.context, position: entry.position(for: mode), duration: entry.duration, updatedAt: entry.updatedAt))
         }
-        guard var client = historyClient(entry) else {
+        guard let client = historyClient(entry) else {
             error = L10n.text("This history source is no longer in the current subscription. Restore that subscription to continue.")
             return
         }
@@ -1302,16 +1319,6 @@ import YingxiaFilmCore
         let selectedScope = historyScope
         let previousPlayback = playing
         do {
-            var htmlResolution = false
-            #if os(iOS)
-            if entry.context.origin == LocalMediaLibrary.origin,
-               let record = LocalMediaLibrary.shared.record(sourceKey: entry.context.sourceKey, id: entry.context.videoID),
-               record.requiresHTMLSelection == true {
-                client = try LocalHTMLHomeActions.restoredClient(record)
-                if let config = subscription { client = client.applying(config) }
-                htmlResolution = true
-            }
-            #endif
             // Plugin/API sources resolve an episode again. Direct-file APIs must refresh
             // their detail first so an expiring media address never becomes a resume shortcut.
             var video = try await client.detail(entry.context.videoID, cached: site.type == 3 || site.type == 4)
@@ -1322,10 +1329,6 @@ import YingxiaFilmCore
             do { channel = try await client.playback(episode) }
             catch {
                 try Task.checkCancellation()
-                // The HTML resolver already refetched its original page with
-                // a bounded deadline. Retrying its identical cached catalog
-                // doubles a failed/source-verification wait without new input.
-                if htmlResolution { throw error }
                 video = try await client.detail(entry.context.videoID)
                 guard let refreshed = entry.context.episode(in: video.episodes) else { throw error }
                 episode = refreshed

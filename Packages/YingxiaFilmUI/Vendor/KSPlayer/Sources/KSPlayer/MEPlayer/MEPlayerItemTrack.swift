@@ -198,19 +198,18 @@ class SyncPlayerItemTrack<Frame: MEFrame>: PlayerItemTrackProtocol, CustomString
                 }
             } catch {
                 KSLog("Decoder did Failed : \(error)")
-                if self.mediaType == .video {
-                    let failure = error as NSError
-                    // AVError is a Swift value: bridging it directly to NSError
-                    // loses its native status. Preserve that numeric code only.
-                    var details: [String: Any] = [:]
-                    if let cause = failure.userInfo[NSUnderlyingErrorKey] as? AVError {
-                        details[NSUnderlyingErrorKey] = NSError(domain: "KSPlayer.NativeCodec", code: Int(cause.code))
-                    } else if let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError {
-                        details[NSUnderlyingErrorKey] = NSError(domain: cause.domain, code: cause.code)
-                    }
-                    self.options.onVideoDecoderError?(NSError(domain: failure.domain, code: failure.code, userInfo: details))
+                let failure = error as NSError
+                // AVError is a Swift value: bridging it directly to NSError
+                // loses its native status. Preserve that numeric code only.
+                var details: [String: Any] = [:]
+                if let cause = failure.userInfo[NSUnderlyingErrorKey] as? AVError {
+                    details[NSUnderlyingErrorKey] = NSError(domain: "KSPlayer.NativeCodec", code: Int(cause.code))
+                } else if let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError {
+                    details[NSUnderlyingErrorKey] = NSError(domain: cause.domain, code: cause.code)
                 }
-                if decoder is VideoToolboxDecode, !packet.assetTrack.requiresNativeDolbyVision {
+                let diagnostic = NSError(domain: failure.domain, code: failure.code, userInfo: details)
+                if self.mediaType == .video { self.options.onVideoDecoderError?(diagnostic) }
+                if decoder is VideoToolboxDecode, self.options.allowsVideoSoftwareFallback, !packet.assetTrack.requiresNativeDolbyVision {
                     let replacement = FFmpegDecode(assetTrack: packet.assetTrack, options: self.options)
                     let changed = self.outputRenderQueue.perform(ifGeneration: generation) {
                         self.decoderMap[packet.assetTrack.trackID] = replacement
@@ -225,7 +224,7 @@ class SyncPlayerItemTrack<Frame: MEFrame>: PlayerItemTrackProtocol, CustomString
                     if self.mediaType == .video {
                         let message = packet.assetTrack.requiresNativeDolbyVision
                             ? "当前设备无法解码这条杜比视界视频，请选择其他画质或线路。" : "视频解码失败，请切换解码方式或线路。"
-                        self.options.onVideoDecoderFailed?(message)
+                        self.options.onVideoDecoderFailed?(message, diagnostic)
                     }
                 }
             }
@@ -354,6 +353,16 @@ final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
     }
 }
 
+private final class UnavailableHardwareDecode: DecodeProtocol {
+    func decode() {}
+    func doFlushCodec() {}
+    func shutdown() {}
+    func decodeFrame(from packet: Packet, completionHandler: @escaping (Result<MEFrame, Error>) -> Void) {
+        completionHandler(.failure(NSError(domain: "KSPlayer.NativeCodec", code: -12906,
+            userInfo: [NSLocalizedDescriptionKey: "The hardware decoder is unavailable for this stream."])))
+    }
+}
+
 private final class UnavailableDolbyVisionDecode: DecodeProtocol {
     func decode() {}
     func doFlushCodec() {}
@@ -398,6 +407,10 @@ extension SyncPlayerItemTrack {
                     // P5 and converted P8.1 require their native Dolby/RPU
                     // processing; ordinary software HEVC would lose that work.
                     return UnavailableDolbyVisionDecode()
+                } else if mediaType == .video, options.hardwareDecode, !options.allowsVideoSoftwareFallback {
+                    // Session-managed compatibility retries must observe a failed
+                    // hardware attempt, not silently run software under its name.
+                    return UnavailableHardwareDecode()
                 } else {
                     if mediaType == .video { options.onVideoDecoderChanged?("FFmpeg") }
                     return FFmpegDecode(assetTrack: assetTrack, options: options)

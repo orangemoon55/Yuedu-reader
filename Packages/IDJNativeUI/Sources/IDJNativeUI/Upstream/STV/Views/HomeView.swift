@@ -165,7 +165,9 @@ struct HomeView: View {
     }
 
     var body: some View {
-        pagerContent
+        // The sheet belongs to this stable shell, never a page ID, geometry task
+        // or a conditional pager branch. Keyboard layout must not own its lifetime.
+        ZStack { pagerContent }
         // Pages run under the floating tab bar and dissolve behind its lower edge. The pager stops at the home indicator:
         // iOS 26 centres pages in the UIKit safe region, so overlapping the indicator lifts every page by half its inset.
         .overlay(alignment: .bottom) {
@@ -758,67 +760,15 @@ struct HomeView: View {
         .buttonStyle(PressScale(scale: 0.98))
     }
 
-    #if os(iOS)
-    /// UIKit owns the editing session independently from the filtered result tree.
-    /// Updating a query must not recreate or explicitly refocus this UITextField;
-    /// marked text remains owned by the IME until composition has completed.
-    private struct ChannelPanelSearchField: UIViewRepresentable {
-        @Binding var text: String
-        let onFocusChanged: (Bool) -> Void
-
-        func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-        func makeUIView(context: Context) -> UITextField {
-            let field = UITextField(frame: .zero)
-            field.delegate = context.coordinator
-            field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-            field.placeholder = "搜索频道、片源或分组…"
-            field.font = UIFont.preferredFont(forTextStyle: .body)
-            field.textColor = .label
-            field.tintColor = .systemGreen
-            field.autocapitalizationType = .none
-            field.autocorrectionType = .no
-            field.spellCheckingType = .no
-            field.returnKeyType = .done
-            field.clearButtonMode = .never
-            field.accessibilityIdentifier = "home.channelPanel.search"
-            return field
-        }
-
-        func updateUIView(_ field: UITextField, context: Context) {
-            context.coordinator.parent = self
-            if field.markedTextRange == nil, field.text != text { field.text = text }
-        }
-
-        final class Coordinator: NSObject, UITextFieldDelegate {
-            var parent: ChannelPanelSearchField
-            init(_ parent: ChannelPanelSearchField) { self.parent = parent }
-
-            @objc func changed(_ field: UITextField) {
-                parent.text = field.text ?? ""
-            }
-
-            func textFieldDidBeginEditing(_ textField: UITextField) {
-                parent.onFocusChanged(true)
-            }
-
-            func textFieldDidEndEditing(_ textField: UITextField) {
-                parent.onFocusChanged(false)
-            }
-
-            func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-                textField.resignFirstResponder()
-                return true
-            }
-        }
-    }
-    #endif
-
-    /// Own the query and focus state alongside the TextField. Keystrokes only update this panel,
-    /// never re-render the presenting HomeView/sheet builder and risk resigning first responder.
+    /// Query and editing feedback live in the presented subtree, not HomeView.
+    /// On iOS this is ordinary State, NEVER an unbound SwiftUI FocusState that
+    /// competes with the UIKit responder when the sheet's focus scope changes.
     private struct ChannelPanelScrollView<Content: View>: View {
         @State private var query = ""
+        @State private var searchEditing = false
+        #if !os(iOS)
         @FocusState private var searchFocused: Bool
+        #endif
         let isDragging: Bool
         private let content: (Binding<String>) -> Content
 
@@ -835,10 +785,11 @@ struct HomeView: View {
                         .foregroundStyle(STVTheme.tertiary)
                         .accessibilityHidden(true)
                     #if os(iOS)
-                    ChannelPanelSearchField(text: $query) { focused in
-                        searchFocused = focused
+                    ChannelPanelSearchField(text: $query) { editing in
+                        searchEditing = editing
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 46)
                     #else
                     TextField("搜索频道、片源或分组…", text: $query)
                         .font(.body)
@@ -849,34 +800,40 @@ struct HomeView: View {
                         .autocorrectionDisabled()
                         .submitLabel(.done)
                         .onSubmit { searchFocused = false }
+                        .compatOnChange(of: searchFocused) { searchEditing = $0 }
                         .accessibilityIdentifier("home.channelPanel.search")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    #endif
                     if searchFocused && !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 15))
                                 .foregroundStyle(STVTheme.tertiary)
-                                .frame(width: 30, height: 30)
+                                .frame(width: 44, height: 46)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("清除搜索")
                     }
+                    #endif
                 }
                 .padding(.leading, 14).padding(.trailing, 8)
-                .frame(minHeight: 46)
+                .frame(height: 46)
                 .background(STVTheme.glass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(searchFocused ? STVTheme.accentLine : STVTheme.glassBorder, lineWidth: 1)
+                        .strokeBorder(searchEditing ? STVTheme.accentLine : STVTheme.glassBorder, lineWidth: 1)
                 }
                 .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
 
                 ScrollView { content($query) }
                     .scrollDisabled(isDragging)
                     .scrollDismissesKeyboard(.never)
+                    .accessibilityIdentifier("home.channelPanel.results")
             }
+            // An accidental drag while choosing Chinese candidates must not start
+            // the sheet's interactive dismissal. Done re-enables swipe-to-close;
+            // the explicit close button remains available throughout editing.
+            .interactiveDismissDisabled(searchEditing)
         }
     }
 
@@ -905,6 +862,9 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.channelPanel")
+        // Set the sheet-wide environment too: nested horizontal chips must not
+        // inherit an ancestor's interactive keyboard-dismiss policy.
+        .scrollDismissesKeyboard(.never)
         .dsSheetChrome([.large])
     }
 

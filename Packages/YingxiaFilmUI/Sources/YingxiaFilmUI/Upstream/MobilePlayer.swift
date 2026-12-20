@@ -826,6 +826,7 @@ struct MobilePlayerView: View {
     /// Secondary actions are still reachable, without making the transport row scroll off screen.
     private var landscapeMoreMenu: some View {
         Menu {
+            PlayerDecoderMenu(session: session, used: poke)
             let previous = store.step(back: true, from: channel, session: session)
             Button { previous?.go(); poke() } label: {
                 Label(L10n.text("Previous Episode"), systemImage: "backward.end.fill")
@@ -854,10 +855,7 @@ struct MobilePlayerView: View {
                 }.accessibilityIdentifier("player.panel." + panel.rawValue)
             }
         } label: {
-            Image(systemName: "ellipsis.circle").font(DSPlayerChrome.iconFont)
-                .frame(width: DSPlayerChrome.landscapeControlSize, height: DSPlayerChrome.landscapeControlSize)
-                .contentShape(Rectangle())
-                .accessibilityHidden(true)
+            PlayerToolbarGlyph(symbol: "ellipsis.circle")
         }
         .buttonStyle(PlayerToolbarButtonStyle())
         .accessibilityLabel(L10n.text("More"))
@@ -884,10 +882,7 @@ struct MobilePlayerView: View {
 
     private func landscapePanelButton(_ panel: LocalPlayerPanel, symbol: String, identifier: String? = nil) -> some View {
         Button { togglePanel(panel) } label: {
-            Image(systemName: symbol).font(DSPlayerChrome.iconFont)
-                .frame(width: DSPlayerChrome.landscapeControlSize, height: DSPlayerChrome.landscapeControlSize)
-                .contentShape(Rectangle())
-                .accessibilityHidden(true)
+            PlayerToolbarGlyph(symbol: symbol)
         }
         .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == panel))
         .accessibilityLabel(panel.localizedTitle)
@@ -1260,6 +1255,9 @@ struct MobilePlayerView: View {
 
     private var panelButtons: some View {
         HStack(spacing: 3) {
+            PlayerDecoderMenu(session: session, used: poke)
+                .labelStyle(.iconOnly).playerControlTarget()
+                .buttonStyle(PlayerToolbarButtonStyle())
             ForEach(availablePanels) { panel in
                 Button { togglePanel(panel) } label: {
                     HStack(spacing: 4) {

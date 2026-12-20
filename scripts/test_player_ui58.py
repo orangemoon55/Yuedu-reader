@@ -63,11 +63,13 @@ class PlayerChrome58Tests(unittest.TestCase):
         self.assertIn('$0 == .subtitle', menu)
         self.assertIn('$0 == .video', menu)
 
-    def test_transport_and_engine_sources_are_untouched(self):
+    def test_ios_decoder_recovery_is_session_owned_and_other_platform_is_untouched(self):
+        # Decoder follow-up supersedes the original UI-only engine restriction.
         import subprocess
-        for name in ('PlaybackView.swift', 'IOSPlaybackSession.swift', 'KSPlaybackEngine.swift'):
-            path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/' + name
-            self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path]).returncode, 0, path)
+        path = 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/'
+        self.assertEqual(subprocess.run(['git', 'diff', '--quiet', '--', path + 'PlaybackView.swift']).returncode, 0)
+        self.assertIn('decoderPolicy.next(after: kind, available: availableDecoders)', src(path + 'IOSPlaybackSession.swift'))
+        self.assertIn('options.allowsVideoSoftwareFallback = false', src(path + 'KSPlaybackEngine.swift'))
 
     def test_58_layout_contract_survives_later_builds(self):
         versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project))

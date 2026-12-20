@@ -1654,4 +1654,10 @@
 "Embedded danmaku: select a work and episode." = "Select a work and episode to load comments.";
 "Embedded danmaku episode has no comments." = "This episode returned no comments.";
 "Embedded danmaku is matching…" = "Matching danmaku…";
+"Recently Opened" = "Recently Opened";
+"Remove Search" = "Remove Search";
+"Remove Recently Viewed" = "Remove Recently Viewed";
+"Decoder" = "Decoder";
+"Hardware Decoder" = "Hardware (VideoToolbox)";
+"Software Decoder" = "Software (FFmpeg)";
 "Embedded danmaku has no enabled sources. Configure sources in Film settings." = "No enabled danmaku sources are available. Configure sources in Film settings.";
