@@ -11,7 +11,7 @@
   },
   "candidate_baseline": "b7655d4cd725474db9b00b8a67d7a0427a6eb3b1",
   "input_delta_definition": "Canonical SHA256 of baseline-to-worktree source inputs, excluding self/manifest; only receipt-validated Node raw representation may normalize to the unchanged pinned gzip baseline/HEAD/index object.",
-  "input_delta_sha256": "3fc91c70b6e6e21741d6a8e07065542b15b4c58b1ec973d81c47ec6bd1016401",
+  "input_delta_sha256": "0f86be4030b6d58a0765ffd226b15c9995f1463144afa2ee4d1b4cee4a173501",
   "inputs": {
     ".github/workflows/trollstore-test.yml": {
       "bytes": 4987,
@@ -354,9 +354,9 @@
       "sha256": "f3c902fde25aeff9bacac03045a79a5c2db876589193eaa266fe29f0d7aa9dcc"
     },
     "scripts/test_html_settings_removal.py": {
-      "bytes": 8983,
+      "bytes": 9729,
       "mode": 420,
-      "sha256": "b73c2d16bde0d8072af677d4a9842069844051d093cc41d69e4c1be65621b9e5"
+      "sha256": "98883a7d322fb81fe83bfb2052d66ed70152095902e9f6818ccd56253b42e68e"
     },
     "scripts/test_media_feedback_fixes.py": {
       "bytes": 8243,
@@ -416,59 +416,18 @@
   },
   "known_source_blockers": [],
   "local_validation": {
-    "bash_syntax_passed": true,
-    "build_identity": {
-      "base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
-      "branch": "feat/readcc-media-fixes-20261219",
-      "build": "61",
-      "distribution": "UNSIGNED_NO_TEAM",
-      "goal_id": "readcc-61-search-discover-no-html-decoder-20261221",
-      "music_reference_commit": "9e55c5ed11c2664cdce939964c05569fa40dc633",
-      "music_reference_tree": "460374b24ccafbe4889a026417148ca3ff67d8fa",
-      "version": "1.0.3"
+    "fixture_access_wip": {
+      "base_head": "e75b001a0812e15a2f556a225175eee3a3886708",
+      "changed_paths": [
+        "scripts/test_html_settings_removal.py"
+      ],
+      "internal_stub_negative_guard_rejected": true,
+      "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+      "passed": 9,
+      "swift_fixture_skipped": 1,
+      "tests": 10
     },
-    "component_tests_executed_here": 0,
-    "component_tests_expected_in_workflow": 3,
-    "device_tested": false,
-    "git_diff_check_passed": true,
-    "identity_limit": "Local checks precede final manifest refresh and are NOT same-run native acceptance. The workflow must re-run with exact run/head/manifest identity.",
-    "native_compilation": false,
-    "negative_runtime_checks": {
-      "linux_uikit_guard_rejected": true,
-      "missing_swift_rejected": true,
-      "required_swift_suites_executed": 0
-    },
-    "portable_suites": {
-      "test_channel_search_native": {
-        "kind": "offline portable source/helper checks, not native execution",
-        "log_sha256": "35ffd6c4908a6d064a64cb5afb725cae24bae14a07f16f47dfdf8d400234cc66",
-        "passed": 10,
-        "skipped": 0,
-        "tests": 10
-      },
-      "test_readcc61_manifest": {
-        "kind": "offline portable source/helper checks plus real temporary Git states, not native execution",
-        "log_sha256": "43891e7ebefa494b94d47cd20a8f20cb8757530cf5adb4f1d0304276f039b234",
-        "passed": 23,
-        "skipped": 0,
-        "tests": 23
-      },
-      "test_readcc61_validation_runner": {
-        "kind": "offline portable source/helper checks, not native execution",
-        "log_sha256": "52ec867b00660fdc91199f4b2d43defdb7b25cbe35dfd5663768d1a3059175a2",
-        "passed": 16,
-        "skipped": 0,
-        "tests": 16
-      },
-      "test_readcc_56": {
-        "kind": "offline portable source/helper checks, not native execution",
-        "log_sha256": "826d954d6213da159dc8487e7c841ba126e9f6d296cd2dc1797aa8b9b039366e",
-        "passed": 8,
-        "skipped": 0,
-        "tests": 8
-      }
-    },
-    "product_suites": {
+    "previous_suite_result": {
       "acceptance": "LOCAL_PARTIAL_NOT_NATIVE_PASS",
       "passed": 133,
       "skipped": 9,
@@ -531,23 +490,11 @@
       "suites": 13,
       "summary_sha256": "4824f5878e72f5b11212070197c47b0a92eff958dab609ac08ec82f5194fc146",
       "tests": 142
-    },
-    "recorded_at": "2026-12-21T01:44:57.751326+08:00",
-    "remote_actions": "No commit, push or cloud dispatch at record time.",
-    "schema": 1,
-    "status": "LOCAL_SOURCE_CHECKS_NATIVE_PENDING",
-    "suite_failures": [],
-    "swift_parser": {
-      "files": 40,
-      "native_compilation": false,
-      "new_parser_diagnostics": false,
-      "report_sha256": "fbcafe6001e2c71195b48c5b0952950bbe5cab23f8a35be6ac0c58d939b0b6f3"
-    },
-    "uikit_executed": false
+    }
   },
   "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
   "remote_actions_at_review_time": "Original approved run50659733793/attempt1 failed; this local follow-up is not committed, pushed or dispatched.",
-  "reviewed_at": "2026-12-21T02:18:00.022220+08:00",
+  "reviewed_at": "2026-12-21T07:39:52.950107+08:00",
   "reviewer": "main project executor (current source-only review)",
   "runtime_limits": [
     "No local swiftc/Xcode/iOS SDK.",
@@ -561,8 +508,10 @@
       "Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json",
       "Build/ReadccUnified/READCC61_NODE_GATE_FIX.md"
     ],
+    "fixture_access": "Test-only stub visibility aligned with the already-public production storage API; no production Swift change.",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
-    "reason": "Node restore representation false positive"
+    "reason": "Node restore representation false positive",
+    "third_cloud_run_authorized_by_user_continue": true
   },
   "status": "ACCEPTED_FOR_NATIVE_VALIDATION"
 }

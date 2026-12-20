@@ -1,8 +1,8 @@
 {
   "acceptance": {
     "blockers": [],
-    "main_readiness_evidence_sha256": "4d14c71ea86d1aaa17feb47ca1f3a14d20b0afd152189826cd129f8b5c9f390d",
-    "metadata_input_delta_sha256": "3fc91c70b6e6e21741d6a8e07065542b15b4c58b1ec973d81c47ec6bd1016401",
+    "main_readiness_evidence_sha256": "5124fd8d1aea3b4d25afeaf5f57699166da66869de9319de6b3632fb9f97e4a9",
+    "metadata_input_delta_sha256": "0f86be4030b6d58a0765ffd226b15c9995f1463144afa2ee4d1b4cee4a173501",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -341,12 +341,12 @@
       "sha256": "55858809318bbdb18a49bdb064da5803b09f9c87e52328e8345244452d0f667c"
     },
     "Build/ReadccUnified/READCC61_SOURCE_REVIEW.json": {
-      "bytes": 23128,
+      "bytes": 21055,
       "category": "provenance",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "Current source-only61 review/evidence READCC61_SOURCE_REVIEW.json; never substitutes historical or future native results.",
-      "sha256": "4d14c71ea86d1aaa17feb47ca1f3a14d20b0afd152189826cd129f8b5c9f390d"
+      "sha256": "5124fd8d1aea3b4d25afeaf5f57699166da66869de9319de6b3632fb9f97e4a9"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -17589,12 +17589,12 @@
       "sha256": "f3c902fde25aeff9bacac03045a79a5c2db876589193eaa266fe29f0d7aa9dcc"
     },
     "scripts/test_html_settings_removal.py": {
-      "bytes": 8983,
+      "bytes": 9729,
       "category": "test",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "ReadCC61 reviewed regression entry test_html_settings_removal.py; preserves negative cases and records source-vs-native limits.",
-      "sha256": "b73c2d16bde0d8072af677d4a9842069844051d093cc41d69e4c1be65621b9e5"
+      "sha256": "98883a7d322fb81fe83bfb2052d66ed70152095902e9f6818ccd56253b42e68e"
     },
     "scripts/test_idj_source_search.py": {
       "bytes": 5816,
@@ -18609,6 +18609,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc61-local-nodegate-correction:3fc91c70b6e6e21741d6a8e07065542b15b4c58b1ec973d81c47ec6bd1016401",
+  "snapshot_created": "readcc61-fixture-access-wip:0f86be4030b6d58a0765ffd226b15c9995f1463144afa2ee4d1b4cee4a173501",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

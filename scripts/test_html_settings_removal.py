@@ -27,6 +27,16 @@ def block(text, marker):
     return text[opening + 1:cursor - 1]
 
 
+# Keep this isolation-only stub's API visibility aligned with the public
+# production YingxiaFilmStorage referenced by public default arguments.
+HTML_STORAGE_STUB = '''
+public enum YingxiaFilmStorage {
+    public static let defaults = UserDefaults(suiteName: "readcc.html-removal.fixture")!
+    public static func scoped(_ url: URL) -> URL { url }
+}
+'''
+
+
 class HTMLSettingsRemovalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -85,6 +95,14 @@ class HTMLSettingsRemovalTests(unittest.TestCase):
         self.assertIn('"local.home.defaultDestination"', self.destination)
 
     def test_no_data_or_preference_deletion_was_added(self):
+        # Public production default arguments must not be compiled against an
+        # internal-only fixture dependency. Check this even without swiftc.
+        production_storage = (CORE / 'YingxiaFilmStorage.swift').read_text()
+        for marker in ('public enum YingxiaFilmStorage {',
+                       'public static let defaults', 'public static func scoped('):
+            with self.subTest(storage_api=marker):
+                self.assertIn(marker, production_storage)
+                self.assertIn(marker, HTML_STORAGE_STUB)
         for source in (self.settings, self.panel, self.destination):
             for marker in ('removeObject(', 'removeItem(', 'removePersistentDomain(',
                            'LocalHTMLHomeStore.directory', 'defaults.set('):
@@ -129,12 +147,7 @@ class HTMLSettingsRemovalTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('swiftc'), 'No Swift compiler: runtime fixture not executed')
     def test_real_startup_enum_and_legacy_dto_fixture(self):
-        stub = '''
-enum YingxiaFilmStorage {
-    static let defaults = UserDefaults(suiteName: "readcc.html-removal.fixture")!
-    static func scoped(_ url: URL) -> URL { url }
-}
-'''
+        stub = HTML_STORAGE_STUB
         fixture = r'''
 let defaults = YingxiaFilmStorage.defaults
 let key = LocalHomeDestination.key
