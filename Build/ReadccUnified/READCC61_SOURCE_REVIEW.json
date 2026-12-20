@@ -10,8 +10,8 @@
     "version": "1.0.3"
   },
   "candidate_baseline": "b7655d4cd725474db9b00b8a67d7a0427a6eb3b1",
-  "input_delta_definition": "SHA256 of canonical sort_keys/separators=(comma,colon) JSON input records; all PARENT-to-worktree paths except the manifest and this review to avoid self-digests.",
-  "input_delta_sha256": "4fac4f2c9526a9ab5f60825eee75834d5e25370d98fd0340ce8918fdcb23cd61",
+  "input_delta_definition": "Canonical SHA256 of baseline-to-worktree source inputs, excluding self/manifest; only receipt-validated Node raw representation may normalize to the unchanged pinned gzip baseline/HEAD/index object.",
+  "input_delta_sha256": "3fc91c70b6e6e21741d6a8e07065542b15b4c58b1ec973d81c47ec6bd1016401",
   "inputs": {
     ".github/workflows/trollstore-test.yml": {
       "bytes": 4987,
@@ -44,9 +44,9 @@
       "sha256": "41fa1140614c508bd864ff7c929a53a5fadcf9051261099a032a6a267328ba15"
     },
     "Build/ReadccUnified/READCC61_LOCAL_TESTS.json": {
-      "bytes": 5205,
+      "bytes": 5238,
       "mode": 420,
-      "sha256": "c411bb6509b383689ef3320bffc29f56fa499b145b8591fb884bdc2fcaf62a17"
+      "sha256": "52d976d7e89b0922f2c10752c1b89b6915a1d5d89f63373a2d3202b9fa1719ca"
     },
     "Build/ReadccUnified/READCC61_LOG_REDACTION_FIX.md": {
       "bytes": 2610,
@@ -57,6 +57,16 @@
       "bytes": 2947,
       "mode": 420,
       "sha256": "8bc01081007a385597d2f309932853504402dbcbb9e9065369b4b1b746835e7b"
+    },
+    "Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json": {
+      "bytes": 3453,
+      "mode": 420,
+      "sha256": "b6e2ba5a495fd4b1c1645a272bc53e554dcd0d1f3c6f18e1385d90942c963321"
+    },
+    "Build/ReadccUnified/READCC61_NODE_GATE_FIX.md": {
+      "bytes": 3571,
+      "mode": 420,
+      "sha256": "719f9eee29161eea63268a35563413a9483fb172414ccd5793f964f3894f885d"
     },
     "Build/ReadccUnified/READCC61_PLAYER_REVIEW.md": {
       "bytes": 9209,
@@ -69,9 +79,9 @@
       "sha256": "55858809318bbdb18a49bdb064da5803b09f9c87e52328e8345244452d0f667c"
     },
     "COMBINED_SOURCE_SCOPE.md": {
-      "bytes": 75375,
+      "bytes": 76667,
       "mode": 420,
-      "sha256": "090ac8bc8a54782b3705bd38fe2741afc1d2f7b737b2dbb41d56456b786a2e9e"
+      "sha256": "91f85609a09c0a47ecf1b767d5361773434fa3b082ade5046bc7957b378bd1a6"
     },
     "Modules/Features/Explore/Home/DiscoveryFiveCategoryPage.swift": {
       "bytes": 7639,
@@ -369,9 +379,9 @@
       "sha256": "e7c2e2eb65325f21dd798902ff9819f275e68cad9117e8fa917a8476dd884689"
     },
     "scripts/test_readcc61_manifest.py": {
-      "bytes": 5432,
+      "bytes": 12673,
       "mode": 420,
-      "sha256": "6c0eb68b03773a8a36312f1a8d67bce9fa610e1345c896b0f7924ff054c90a1a"
+      "sha256": "def38ce65610e41a54fbff0334aaa2738b09073d930ead0b208d91ae24dcc143"
     },
     "scripts/test_readcc61_validation_runner.py": {
       "bytes": 8998,
@@ -394,9 +404,9 @@
       "sha256": "29f89bc403c5092e4f8ce5d58e92f0a7a66f89ab67b5b401e626a3d5d57e6620"
     },
     "scripts/verify_combined_manifest.py": {
-      "bytes": 9241,
+      "bytes": 10613,
       "mode": 420,
-      "sha256": "90050eaa4086b2775ccfec2927bbc55cb01150d44483a1efe31ad2e3fac2e639"
+      "sha256": "d538c17f85f87c33e5082daca4fc12f359634b219555043b254f5853a04d268c"
     },
     "xcconfig/Yuedu-reader_version.xcconfig": {
       "bytes": 252,
@@ -437,11 +447,11 @@
         "tests": 10
       },
       "test_readcc61_manifest": {
-        "kind": "offline portable source/helper checks, not native execution",
-        "log_sha256": "7260f506a8a44979fcdd2a092217dd93150419e6fd1ebf8f80b208d87bd6f2d5",
-        "passed": 9,
+        "kind": "offline portable source/helper checks plus real temporary Git states, not native execution",
+        "log_sha256": "43891e7ebefa494b94d47cd20a8f20cb8757530cf5adb4f1d0304276f039b234",
+        "passed": 23,
         "skipped": 0,
-        "tests": 9
+        "tests": 23
       },
       "test_readcc61_validation_runner": {
         "kind": "offline portable source/helper checks, not native execution",
@@ -519,7 +529,7 @@
         }
       ],
       "suites": 13,
-      "summary_sha256": "98c945be5a2cc319b6e76ff866d886431ad1bc140cb3ee22f85ce85ad432ed43",
+      "summary_sha256": "4824f5878e72f5b11212070197c47b0a92eff958dab609ac08ec82f5194fc146",
       "tests": 142
     },
     "recorded_at": "2026-12-21T01:44:57.751326+08:00",
@@ -536,8 +546,8 @@
     "uikit_executed": false
   },
   "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
-  "remote_actions_at_review_time": "No commit, push or workflow dispatch performed.",
-  "reviewed_at": "2026-12-21T01:45:01.158002+08:00",
+  "remote_actions_at_review_time": "Original approved run50659733793/attempt1 failed; this local follow-up is not committed, pushed or dispatched.",
+  "reviewed_at": "2026-12-21T02:18:00.022220+08:00",
   "reviewer": "main project executor (current source-only review)",
   "runtime_limits": [
     "No local swiftc/Xcode/iOS SDK.",
@@ -546,5 +556,13 @@
     "The new native component harness must run in the workflow; it is not a full App test."
   ],
   "schema": 1,
+  "source_followup": {
+    "evidence": [
+      "Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json",
+      "Build/ReadccUnified/READCC61_NODE_GATE_FIX.md"
+    ],
+    "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+    "reason": "Node restore representation false positive"
+  },
   "status": "ACCEPTED_FOR_NATIVE_VALIDATION"
 }

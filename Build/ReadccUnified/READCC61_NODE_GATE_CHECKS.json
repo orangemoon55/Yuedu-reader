@@ -1,0 +1,115 @@
+{
+  "cloud_result": "FAILURE_BEFORE_NATIVE_TESTS_OR_APP_BUILD",
+  "extra_cloud_dispatches": 0,
+  "failed_attempt": 1,
+  "failed_cloud_run": 50659733793,
+  "failed_commit": "a0b0b5774c96641cf1c110fae3f634fb17192339",
+  "followup_pushed": false,
+  "local_failure_reproduction": {
+    "conclusion": "EXACT_CLOUD_GATE_FAILURE_REPRODUCED",
+    "native_execution": false,
+    "network_calls": 0,
+    "results": [
+      {
+        "log": "local-before-gzip.log",
+        "returncode": 0
+      },
+      {
+        "log": "local-node24-restore.log",
+        "returncode": 0
+      },
+      {
+        "log": "local-node24-check.log",
+        "returncode": 0
+      },
+      {
+        "log": "local-restored-failure.log",
+        "returncode": 1
+      }
+    ]
+  },
+  "native_execution": false,
+  "product_rerun": {
+    "acceptance": "LOCAL_PARTIAL_NOT_NATIVE_PASS",
+    "passed": 133,
+    "skipped": 9,
+    "summary_sha256": "4824f5878e72f5b11212070197c47b0a92eff958dab609ac08ec82f5194fc146",
+    "tests": 142
+  },
+  "real_pinned_node_probes": {
+    "cases": [
+      {
+        "name": "pinned raw content plus real external receipt",
+        "outcome": "PASS"
+      },
+      {
+        "name": "baseline HEAD and index are exact gzip objects",
+        "outcome": "PASS"
+      },
+      {
+        "error": "Restored Node requires external receipt",
+        "name": "raw without receipt",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "error": "Missing/stale/foreign receipt or receipt identity mismatch",
+        "name": "foreign receipt root",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "error": "Missing/stale/foreign receipt or receipt identity mismatch",
+        "name": "false receipt result",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "error": "Node exact mode/link drift",
+        "name": "raw imprecise executable permission",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "error": "Node is neither pinned gzip transport nor pinned real binary",
+        "name": "raw one byte corrupted",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "error": "Node is neither pinned gzip transport nor pinned real binary",
+        "name": "raw appended byte",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "error": "Node exact mode/link drift",
+        "name": "raw additional hardlink",
+        "outcome": "EXPECTED_REJECT"
+      },
+      {
+        "name": "raw symbolic path",
+        "outcome": "NOT_EXECUTED_PLATFORM_REFUSAL",
+        "reason": "symlink creation returned Operation not permitted; not a PASS"
+      },
+      {
+        "name": "real Git raw delta normalizes after complete receipt validation",
+        "outcome": "PASS"
+      },
+      {
+        "name": "extra source remains in actual Git delta",
+        "outcome": "PASS"
+      },
+      {
+        "name": "pinned raw remains intact after negative probes",
+        "outcome": "PASS"
+      }
+    ],
+    "native_execution": false,
+    "network_calls": 0
+  },
+  "real_probe_report_sha256": "87892e040f6ec1fd68e301459adf5610e2bad2a238dc991f0a54a0779215fdf1",
+  "recorded_at": "2026-12-21T02:17:31.260295+08:00",
+  "revised_gate_tests": {
+    "log_sha256": "43891e7ebefa494b94d47cd20a8f20cb8757530cf5adb4f1d0304276f039b234",
+    "passed": 23,
+    "skipped": 0,
+    "tests": 23
+  },
+  "schema": 1,
+  "scope": "Local source-only gate correction. Full checks follow the sealed source. Original run stays failed."
+}

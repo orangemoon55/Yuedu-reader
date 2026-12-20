@@ -21,8 +21,11 @@ def native(n):
 def record(n):
  p=native(n);b=p.read_bytes();mode=493 if p.stat().st_mode & 0o111 else 420
  return {'sha256':sha(b),'bytes':len(b),'mode':mode}
+NODE24='Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile'
+NODE24_GIT_BLOB='cae5301ebf8b219f0d55741cff691932dc42b604'
 def node_transport(paths):
- n='Build/ReadccUnified/Film/NodeMobile.framework/NodeMobile'
+ n=NODE24
+ info=native(n).stat();need(stat.S_IMODE(info.st_mode)==0o755 and info.st_nlink==1,'Node exact mode/link drift')
  r=read('Build/ReadccUnified/NODE24_TRANSPORT.json')
  need(r['path']==n and r['transport']['encoding']=='gzip' and r['transport']['bytes']<100000000,'Node transport identity')
  t=r['transport']; raw=r['restored']; actual=record(n)
@@ -43,6 +46,26 @@ def source_delta(base):
 
 REVIEW61='Build/ReadccUnified/READCC61_SOURCE_REVIEW.json'
 REVIEW61_BASE='b7655d4cd725474db9b00b8a67d7a0427a6eb3b1'
+def verify_node_transport_source():
+ # Only a worktree representation change is eligible; committed/index Node
+ # content must remain the original executable gzip in both frozen revisions.
+ env=dict(os.environ,GIT_OPTIONAL_LOCKS='0',GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0')
+ def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args],env=env)
+ tree=('100755 blob '+NODE24_GIT_BLOB+'\t'+NODE24+'\0').encode()
+ for rev in (REVIEW61_BASE,'HEAD'):
+  need(git('ls-tree','-z',rev,'--',NODE24)==tree,'Node restored representation source drift: '+rev)
+ index=('100755 '+NODE24_GIT_BLOB+' 0\t'+NODE24+'\0').encode()
+ need(git('ls-files','--stage','-z','--',NODE24)==index,'Node restored representation index drift')
+def reviewed_delta61(inputs,paths):
+ delta=source_delta(REVIEW61_BASE)-{'COMBINED_SOURCE_MANIFEST.json',REVIEW61}
+ if NODE24 in delta:
+  node,expected,state=node_transport(paths)
+  if state=='restored-device-Mach-O':
+   need(node==NODE24 and NODE24 not in inputs,'Node restoration cannot mask a reviewed Node candidate change')
+   verify_node_transport_source()
+   delta.remove(NODE24)
+ return delta
+
 def verify_review61(m,paths):
  need(REVIEW61 in paths,'ReadCC61 owned source review missing')
  raw=native(REVIEW61).read_bytes();review=json.loads(raw);a=m['acceptance']
@@ -52,7 +75,8 @@ def verify_review61(m,paths):
  need(review.get('native_validation')=='PENDING_REQUIRED_IN_WORKFLOW','ReadCC61 native validation must remain pending')
  need(review.get('build_identity')==read('Build/ReadccUnified/BUILD_METADATA.json'),'ReadCC61 review/build identity drift')
  inputs=review.get('inputs');need(isinstance(inputs,dict) and inputs,'ReadCC61 reviewed inputs missing')
- need(set(inputs)==source_delta(REVIEW61_BASE)-{'COMBINED_SOURCE_MANIFEST.json',REVIEW61},'ReadCC61 reviewed input set mismatch')
+ delta=reviewed_delta61(inputs,paths)
+ need(set(inputs)==delta,'ReadCC61 reviewed input set mismatch extra='+repr(sorted(delta-set(inputs)))+' missing='+repr(sorted(set(inputs)-delta)))
  digest=sha(json.dumps(inputs,sort_keys=True,separators=(',',':')).encode())
  need(review.get('input_delta_sha256')==digest and a.get('metadata_input_delta_sha256')==digest,'ReadCC61 input-delta seal drift')
  for n,e in inputs.items():

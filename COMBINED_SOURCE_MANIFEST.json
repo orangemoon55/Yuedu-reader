@@ -1,8 +1,8 @@
 {
   "acceptance": {
     "blockers": [],
-    "main_readiness_evidence_sha256": "79132b49ed39381c467057fa5aa11c30c5b758eedb6e108e0b4372e7a5f057ad",
-    "metadata_input_delta_sha256": "4fac4f2c9526a9ab5f60825eee75834d5e25370d98fd0340ce8918fdcb23cd61",
+    "main_readiness_evidence_sha256": "4d14c71ea86d1aaa17feb47ca1f3a14d20b0afd152189826cd129f8b5c9f390d",
+    "metadata_input_delta_sha256": "3fc91c70b6e6e21741d6a8e07065542b15b4c58b1ec973d81c47ec6bd1016401",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -42,7 +42,9 @@
         "Build/ReadccUnified/READCC61_NATIVE_COMPONENT_READINESS.md",
         "Build/ReadccUnified/READCC61_PLAYER_REVIEW.md",
         "Build/ReadccUnified/READCC61_SEARCH_REVIEW.md",
-        "Build/ReadccUnified/READCC61_SOURCE_REVIEW.json"
+        "Build/ReadccUnified/READCC61_SOURCE_REVIEW.json",
+        "Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json",
+        "Build/ReadccUnified/READCC61_NODE_GATE_FIX.md"
       ],
       "reviewer": "main project executor (current source-only review)",
       "status": "ACCEPTED"
@@ -283,12 +285,12 @@
       "sha256": "41fa1140614c508bd864ff7c929a53a5fadcf9051261099a032a6a267328ba15"
     },
     "Build/ReadccUnified/READCC61_LOCAL_TESTS.json": {
-      "bytes": 5205,
+      "bytes": 5238,
       "category": "provenance",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "Current source-only61 review/evidence READCC61_LOCAL_TESTS.json; never substitutes historical or future native results.",
-      "sha256": "c411bb6509b383689ef3320bffc29f56fa499b145b8591fb884bdc2fcaf62a17"
+      "sha256": "52d976d7e89b0922f2c10752c1b89b6915a1d5d89f63373a2d3202b9fa1719ca"
     },
     "Build/ReadccUnified/READCC61_LOG_REDACTION_FIX.md": {
       "bytes": 2610,
@@ -305,6 +307,22 @@
       "owner": "main61 source executor",
       "reason": "Current source-only61 review/evidence READCC61_NATIVE_COMPONENT_READINESS.md; never substitutes historical or future native results.",
       "sha256": "8bc01081007a385597d2f309932853504402dbcbb9e9065369b4b1b746835e7b"
+    },
+    "Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json": {
+      "bytes": 3453,
+      "category": "provenance",
+      "mode": 420,
+      "owner": "main61 local correction executor",
+      "reason": "Local follow-up to failed Node-gate run: pinned restoration correction, tests and truthful execution limits.",
+      "sha256": "b6e2ba5a495fd4b1c1645a272bc53e554dcd0d1f3c6f18e1385d90942c963321"
+    },
+    "Build/ReadccUnified/READCC61_NODE_GATE_FIX.md": {
+      "bytes": 3571,
+      "category": "provenance",
+      "mode": 420,
+      "owner": "main61 local correction executor",
+      "reason": "Local follow-up to failed Node-gate run: pinned restoration correction, tests and truthful execution limits.",
+      "sha256": "719f9eee29161eea63268a35563413a9483fb172414ccd5793f964f3894f885d"
     },
     "Build/ReadccUnified/READCC61_PLAYER_REVIEW.md": {
       "bytes": 9209,
@@ -323,12 +341,12 @@
       "sha256": "55858809318bbdb18a49bdb064da5803b09f9c87e52328e8345244452d0f667c"
     },
     "Build/ReadccUnified/READCC61_SOURCE_REVIEW.json": {
-      "bytes": 22336,
+      "bytes": 23128,
       "category": "provenance",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "Current source-only61 review/evidence READCC61_SOURCE_REVIEW.json; never substitutes historical or future native results.",
-      "sha256": "79132b49ed39381c467057fa5aa11c30c5b758eedb6e108e0b4372e7a5f057ad"
+      "sha256": "4d14c71ea86d1aaa17feb47ca1f3a14d20b0afd152189826cd129f8b5c9f390d"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -359,12 +377,12 @@
       "sha256": "942965e1db863cc059af3c70ecacd98ce613308dac1c5005406c8d557affcb37"
     },
     "COMBINED_SOURCE_SCOPE.md": {
-      "bytes": 75375,
+      "bytes": 76667,
       "category": "provenance",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "Append current reviewed61 ownership and precise native/device coverage boundaries; retain historical records.",
-      "sha256": "090ac8bc8a54782b3705bd38fe2741afc1d2f7b737b2dbb41d56456b786a2e9e"
+      "sha256": "91f85609a09c0a47ecf1b767d5361773434fa3b082ade5046bc7957b378bd1a6"
     },
     "Modules/Core/BookSource/BookSourceStore.swift": {
       "bytes": 71254,
@@ -17653,12 +17671,12 @@
       "sha256": "e354b8847944e2486bece128160b1d37d86b0c938123bb431cc376d5979131c0"
     },
     "scripts/test_readcc61_manifest.py": {
-      "bytes": 5432,
+      "bytes": 12673,
       "category": "test",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "ReadCC61 reviewed regression entry test_readcc61_manifest.py; preserves negative cases and records source-vs-native limits.",
-      "sha256": "6c0eb68b03773a8a36312f1a8d67bce9fa610e1345c896b0f7924ff054c90a1a"
+      "sha256": "def38ce65610e41a54fbff0334aaa2738b09073d930ead0b208d91ae24dcc143"
     },
     "scripts/test_readcc61_validation_runner.py": {
       "bytes": 8998,
@@ -17791,12 +17809,12 @@
       "sha256": "82436fc5ad65dcb3586da584600dac266cb270f21c718cb84efa0f32d42cd507"
     },
     "scripts/verify_combined_manifest.py": {
-      "bytes": 9241,
+      "bytes": 10613,
       "category": "build",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "ReadCC61 exact build/test wiring: verify_combined_manifest.py; retain unsigned policy, full source gate and same-run evidence.",
-      "sha256": "90050eaa4086b2775ccfec2927bbc55cb01150d44483a1efe31ad2e3fac2e639"
+      "sha256": "d538c17f85f87c33e5082daca4fc12f359634b219555043b254f5853a04d268c"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -18591,6 +18609,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc61-reviewed-source-only:4fac4f2c9526a9ab5f60825eee75834d5e25370d98fd0340ce8918fdcb23cd61",
+  "snapshot_created": "readcc61-local-nodegate-correction:3fc91c70b6e6e21741d6a8e07065542b15b4c58b1ec973d81c47ec6bd1016401",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

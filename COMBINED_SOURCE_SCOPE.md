@@ -418,3 +418,14 @@ The required-Swift CI runner and native UIKit component harness are NEW AND NOT 
 | `scripts/tests/book_search_layout_contract_test.py` | test | main61 source executor | ReadCC61 reviewed regression entry book_search_layout_contract_test.py; preserves negative cases and records source-vs-native limits. |
 | `scripts/verify_combined_manifest.py` | build | main61 source executor | ReadCC61 exact build/test wiring: verify_combined_manifest.py; retain unsigned policy, full source gate and same-run evidence. |
 | `xcconfig/Yuedu-reader_version.xcconfig` | build | main61 source executor | ReadCC61 exact build/test wiring: Yuedu-reader_version.xcconfig; retain unsigned policy, full source gate and same-run evidence. |
+## ReadCC61 local Node representation correction after run50659733793
+
+The single approved run at a0b0b577 failed after real Node restore/check PASS and before any native tests. The source-only correction retains pinned content and receipt checks and normalizes only an unchanged baseline/HEAD/index Node gzip object restored to its verified raw representation. No broad path exclusion, dirty-tree omission or ignore change is allowed. 23 local gate tests pass; 12 actual payload probes complete with one additional symbolic-link case explicitly unavailable, not passed. Product rerun is 133 pass/9 Swift skip. This does not authorize another public push or cloud run.
+
+| Path | Follow-up purpose |
+|---|---|
+| `scripts/verify_combined_manifest.py` | Owned local Node-gate fix/negative tests/evidence; native pending |
+| `scripts/test_readcc61_manifest.py` | Owned local Node-gate fix/negative tests/evidence; native pending |
+| `Build/ReadccUnified/READCC61_LOCAL_TESTS.json` | Owned local Node-gate fix/negative tests/evidence; native pending |
+| `Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json` | Owned local Node-gate fix/negative tests/evidence; native pending |
+| `Build/ReadccUnified/READCC61_NODE_GATE_FIX.md` | Owned local Node-gate fix/negative tests/evidence; native pending |
