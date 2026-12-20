@@ -4615,11 +4615,11 @@
       "sha256": "37f2a2764cefd6a206ad2a1085a19c536989b3f413654f84dc8cc7fa699bf7ac"
     },
     "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaSeekTrack.swift": {
-      "bytes": 5246,
+      "bytes": 5199,
       "category": "build",
       "mode": 420,
       "reason": "ReadCC 60 media-fix source required for the reviewed feature and its offline validation.",
-      "sha256": "e81a0872fcafa6c9c03d511e4c3110d2dcd5ef98b8f44fa0441ccd441dabe94a"
+      "sha256": "81ad303648a76114d1d12a9d79424f851addf019063a5a4c9fc2af2ad95453e3"
     },
     "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaSeekTrackGestures.swift": {
       "bytes": 4136,

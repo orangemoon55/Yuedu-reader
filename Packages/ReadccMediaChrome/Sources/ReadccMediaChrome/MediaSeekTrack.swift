@@ -71,7 +71,6 @@ public struct MediaSeekTrack: View {
         }
         .frame(height: CGFloat(MediaSeekPolicy.trackHitHeight))
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isAdjustable)
         .accessibilityAdjustableAction { direction in
             guard acceptsInput else { return }
             if direction == .increment { onIncrement?() }
