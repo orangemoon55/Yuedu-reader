@@ -1,8 +1,8 @@
 {
   "acceptance": {
     "blockers": [],
-    "main_readiness_evidence_sha256": "5124fd8d1aea3b4d25afeaf5f57699166da66869de9319de6b3632fb9f97e4a9",
-    "metadata_input_delta_sha256": "0f86be4030b6d58a0765ffd226b15c9995f1463144afa2ee4d1b4cee4a173501",
+    "main_readiness_evidence_sha256": "73761a3de69f0e6767860c217d0b33ae53e77b3ecee40ec25f1cba9e59873bc1",
+    "metadata_input_delta_sha256": "1caff2023f05b31d432e77b0c0f33380bdb6353edead1c04be3a6d1e897942ec",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -341,12 +341,12 @@
       "sha256": "55858809318bbdb18a49bdb064da5803b09f9c87e52328e8345244452d0f667c"
     },
     "Build/ReadccUnified/READCC61_SOURCE_REVIEW.json": {
-      "bytes": 21055,
+      "bytes": 21120,
       "category": "provenance",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "Current source-only61 review/evidence READCC61_SOURCE_REVIEW.json; never substitutes historical or future native results.",
-      "sha256": "5124fd8d1aea3b4d25afeaf5f57699166da66869de9319de6b3632fb9f97e4a9"
+      "sha256": "73761a3de69f0e6767860c217d0b33ae53e77b3ecee40ec25f1cba9e59873bc1"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -17085,12 +17085,12 @@
       "sha256": "85ce74f856bf4afbc35a60496b47ad7296779f62c4b1eef6169e42dd7ceaa44c"
     },
     "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift": {
-      "bytes": 3800,
+      "bytes": 4227,
       "category": "test",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "Exercise the actual UIKit field for redraw/responder, marked draft, clear and Done.",
-      "sha256": "d2d3026d424520c642d3a07325724ad3a64ad93270e21dbced3c6cd07c9ab4c9"
+      "sha256": "1ed7b376a3d036c25d4afc86d1d297f7dfbeedf67ac2e2d9170217ea404e5867"
     },
     "Tests/iOS/yuedu appTests/DiscoverViewModelReloadTests.swift": {
       "bytes": 6269,

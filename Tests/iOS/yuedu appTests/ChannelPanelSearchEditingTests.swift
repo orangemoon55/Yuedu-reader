@@ -79,7 +79,12 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertTrue(editor.becomeFirstResponder())
         editor.insertText("红果")
         let clear = editor.rightView as! UIButton
-        clear.sendActions(for: .touchUpInside)
+        // A hostless XCTest has no UIApplicationMain, so UIKit cannot dispatch a
+        // control event (`UIApp is nil`). Verify the real wiring, then invoke the
+        // same target action directly. This covers clearQuery, not event routing.
+        XCTAssertTrue(clear.allTargets.contains(editor))
+        XCTAssertEqual(clear.actions(forTarget: editor, forControlEvent: .touchUpInside), ["clearQuery"])
+        _ = editor.perform(NSSelectorFromString("clearQuery"))
         XCTAssertEqual(model.query, "")
         XCTAssertEqual(editor.text, "")
         XCTAssertTrue(editor.isFirstResponder)

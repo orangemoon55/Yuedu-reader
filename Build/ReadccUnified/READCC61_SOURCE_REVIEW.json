@@ -11,7 +11,7 @@
   },
   "candidate_baseline": "b7655d4cd725474db9b00b8a67d7a0427a6eb3b1",
   "input_delta_definition": "Canonical SHA256 of baseline-to-worktree source inputs, excluding self/manifest; only receipt-validated Node raw representation may normalize to the unchanged pinned gzip baseline/HEAD/index object.",
-  "input_delta_sha256": "0f86be4030b6d58a0765ffd226b15c9995f1463144afa2ee4d1b4cee4a173501",
+  "input_delta_sha256": "1caff2023f05b31d432e77b0c0f33380bdb6353edead1c04be3a6d1e897942ec",
   "inputs": {
     ".github/workflows/trollstore-test.yml": {
       "bytes": 4987,
@@ -284,9 +284,9 @@
       "sha256": "90b0bd8c7aa17920f98b769c3537e052417d581e49dd7df1c4f6530de7bfa610"
     },
     "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift": {
-      "bytes": 3800,
+      "bytes": 4227,
       "mode": 420,
-      "sha256": "d2d3026d424520c642d3a07325724ad3a64ad93270e21dbced3c6cd07c9ab4c9"
+      "sha256": "1ed7b376a3d036c25d4afc86d1d297f7dfbeedf67ac2e2d9170217ea404e5867"
     },
     "Yuedu-Reader.xcodeproj/project.pbxproj": {
       "bytes": 68726,
@@ -508,7 +508,7 @@
       "Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json",
       "Build/ReadccUnified/READCC61_NODE_GATE_FIX.md"
     ],
-    "fixture_access": "Test-only stub visibility aligned with the already-public production storage API; no production Swift change.",
+    "fixture_access": "Hostless XCTest cannot dispatch a control event (UIApp is nil); the test verifies clear-button target wiring and invokes the same action directly. Not event-routing coverage.",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "reason": "Node restore representation false positive",
     "third_cloud_run_authorized_by_user_continue": true
