@@ -46,12 +46,15 @@ def native_source():
     model = (UI / 'DiscoverSearchView.swift').read_text()
     types = ['public enum TMDBMatch {', declaration(match, 'public enum MediaType:'), '}',
              'public enum TMDBCatalog {', declaration(catalog, 'public struct Item:'),
+             declaration(catalog, 'public struct Person:'), declaration(catalog, 'public struct Brand:'),
+             declaration(catalog, 'public struct Collections:'),
              declaration(search, 'public struct SearchPerson:'), declaration(search, 'public struct Keyword:'),
              declaration(search, 'public struct SearchPage:'), '}']
     guards = runtime_guard(episodes, 'if let runtime = value.info?.runtime,', 'localEpisodeMinutes')
     guards += runtime_guard(views, 'else if let runtime,', 'tmdbFactsMinutes')
     guards += runtime_guard(views, 'if let runtime = info?.runtime,', 'tmdbEpisodeMinutes')
-    return '\n'.join(['import Foundation', *types, (UI / 'LocalCatalogSearchResults.swift').read_text(),
+    return '\n'.join(['import Foundation', *types, (CORE / 'TMDBDomesticPeoplePolicy.swift').read_text(),
+                      (UI / 'LocalCatalogSearchResults.swift').read_text(),
                       declaration(model, 'struct DiscoverSearchGroup {'), guards,
                       (FIXTURES / 'main.swift').read_text()])
 
@@ -115,6 +118,31 @@ class MetadataSafetyContracts(unittest.TestCase):
         self.assertIn('ForEach(group.items, id: \\.key)', self.model)
         self.assertNotIn('ForEach(group.items.indices', self.model)
         self.assertNotIn('ForEach(group.people.indices', self.model)
+
+    def test_people_recommendations_require_mainland_birthplace_evidence(self):
+        discover = (UI / 'DiscoverView.swift').read_text()
+        policy = (CORE / 'TMDBDomesticPeoplePolicy.swift').read_text()
+        catalog = (CORE / 'TMDBCatalog.swift').read_text()
+        custom = (CORE / 'CustomTMDBService.swift').read_text()
+        search = (CORE / 'TMDBCatalogSearch.swift').read_text()
+        self.assertIn('peopleFailed', discover)
+        self.assertIn('startPeopleResolution(fresh.people)', discover)
+        self.assertIn('resolveMainlandPeople', catalog)
+        self.assertIn('private actor BirthplaceCache', catalog)
+        self.assertIn('for _ in 0..<min(4, candidates.count)', catalog)
+        self.assertIn('TMDBDomesticPeoplePolicy.filter(candidates, birthplaces: birthplaces.0)', catalog)
+        self.assertIn('TMDBCatalog.builtInPerson(id, language: language, session: session, timeoutInterval: 8)', catalog)
+        self.assertIn('URLQueryItem(name: "mode", value: "profile")', search)
+        self.assertIn('URLQueryItem(name: "id", value: String(id))', search)
+        self.assertIn('timeoutInterval: timeout', search)
+        self.assertIn('settings.serviceIdentity + "|" + language', catalog)
+        self.assertIn('fetchBirthplace(candidate.id, settings: settings, service: service', catalog)
+        self.assertIn('"中国香港"', (ROOT / 'scripts/fixtures/film_metadata_safety/main.swift').read_text())
+        self.assertIn('guard !outsideMainland.contains(where: { value.contains($0) }) else { return false }', policy)
+        self.assertIn('"中国"', policy)
+        self.assertIn('"beijing"', policy)
+        self.assertIn('"北京"', policy)
+        self.assertIn('birthplace: json["place_of_birth"] as? String ?? ""', custom)
 
     def test_fixtures_cover_numeric_boundaries_and_duplicate_first_page(self):
         names = {case['name'] for case in self.cases['mapping']}

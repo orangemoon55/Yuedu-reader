@@ -50,6 +50,8 @@ private enum FilmHomeResults {
     private(set) var failures = Set<TMDBCatalog.Feed>()
     private(set) var collections: TMDBCatalog.Collections?
     private(set) var collectionsFailed = false
+    private(set) var people: [TMDBCatalog.Person]?
+    private(set) var peopleFailed = false
     private(set) var loading = false
     /// A resolved carousel snapshot. Shelf responses never replace it while its own request is pending.
     private(set) var featured: [TMDBCatalog.Item] = []
@@ -61,6 +63,8 @@ private enum FilmHomeResults {
     @PerceptionIgnored private var doubanTask: Task<Void, Never>?
     private var loadGeneration = UUID()
     private var loadTask: Task<Void, Never>?
+    @PerceptionIgnored private var peopleTask: Task<Void, Never>?
+    @PerceptionIgnored private var peopleGeneration = UUID()
     private var carouselLoading = false
     private var serviceIdentity = TMDBServiceSettings.identity + "|" + TMDBMatch.language
     /// This week's airing calendars (the Airing Today shelves). One that fails is just left out.
@@ -96,7 +100,9 @@ private enum FilmHomeResults {
         let changedService = identity != serviceIdentity
         if identity != serviceIdentity {
             serviceIdentity = identity
-            pages = [:]; collections = nil; calendar = [:]; failures = []
+            peopleTask?.cancel(); peopleTask = nil; peopleGeneration = UUID()
+            people = nil; peopleFailed = false
+            pages = [:]; collections = nil; collectionsFailed = false; calendar = [:]; failures = []
             featured = []; featuredSource = nil; refreshedAt = [:]
         }
         // Coalesce only while the carousel itself is pending. A slow shelf or calendar
@@ -107,7 +113,8 @@ private enum FilmHomeResults {
         // Unrelated shelves retain their normal lifetime; overlapping activations coalesce above.
         let carousel: Set<TMDBCatalog.Feed> = [.featured, .trending]
         let pending = Self.feeds.filter { refresh || carousel.contains($0) || pages[$0] == nil || expired.contains($0) }
-        guard !pending.isEmpty || collections == nil || collectionsFailed else { return }
+        guard !pending.isEmpty || collections == nil || collectionsFailed || peopleFailed ||
+                (collections != nil && people == nil && peopleTask == nil) else { return }
         loadTask?.cancel()
         let generation = UUID()
         loadGeneration = generation
@@ -166,8 +173,10 @@ private enum FilmHomeResults {
                 if let week = weeks.series { calendar[.tv] = week }
             }
             if !Task.isCancelled, loadGeneration == generation {
-                if let fresh { collections = fresh; collectionsFailed = false }
-                else { collectionsFailed = true }
+                if let fresh {
+                    collections = fresh; collectionsFailed = false
+                    startPeopleResolution(fresh.people)
+                } else { collectionsFailed = true }
             }
         }
         loadTask = task
@@ -175,8 +184,25 @@ private enum FilmHomeResults {
         if loadGeneration == generation { loadTask = nil }
     }
 
+    private func startPeopleResolution(_ candidates: [TMDBCatalog.Person]) {
+        peopleTask?.cancel()
+        peopleGeneration = UUID()
+        let generation = peopleGeneration
+        people = nil
+        peopleFailed = false
+        let task = Task {
+            let result = await TMDBCatalog.resolveMainlandPeople(candidates)
+            guard !Task.isCancelled, peopleGeneration == generation else { return }
+            people = result.people
+            peopleFailed = result.lookupFailures > 0
+            peopleTask = nil
+        }
+        peopleTask = task
+    }
+
     func cancelCatalog() {
         loadTask?.cancel()
+        peopleTask?.cancel(); peopleTask = nil; peopleGeneration = UUID()
         cancelDouban()
     }
 
@@ -287,7 +313,7 @@ struct DiscoverView: View {
                                         #if os(iOS)
                                         if !heroShown { LocalContinueWatching() }
                                         #endif
-                                        if !model.failures.isEmpty || model.collectionsFailed {
+                                        if !model.failures.isEmpty || model.collectionsFailed || model.peopleFailed {
                                             Button { Task { await model.load() } } label: {
                                                 Label(L10n.text("Some lists couldn't load. Try again."), systemImage: "arrow.clockwise")
                                                     #if !os(tvOS)
@@ -304,7 +330,7 @@ struct DiscoverView: View {
                                         if !model.loading, model.pages.values.allSatisfy({ $0.items.isEmpty }) {
                                             EmptyResults(symbol: "film", title: L10n.text("No Titles Available"), message: L10n.text("Please try again later."),
                                                          // The failure row above already offers a retry.
-                                                         action: model.failures.isEmpty && !model.collectionsFailed ? L10n.text("Try Again") : nil) { Task { await model.load() } }
+                                                         action: model.failures.isEmpty && !model.collectionsFailed && !model.peopleFailed ? L10n.text("Try Again") : nil) { Task { await model.load() } }
                                         }
                                         Button { editing = true } label: {
                                             Label(L10n.text("Edit Layout"), systemImage: "slider.horizontal.3")
@@ -593,7 +619,7 @@ struct DiscoverView: View {
     }
 
     @ViewBuilder private var people: some View {
-        if let people = model.collections?.people, !people.isEmpty {
+        if let people = model.people, !people.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 sectionHeading(L10n.text("People"))
                 #if os(tvOS)
@@ -1110,6 +1136,10 @@ private struct DiscoverHeroCarousel: View {
     @State private var hovering = false
     @Environment(\.openRoute) private var openRoute
     #endif
+    #if os(iOS)
+    @State private var dragStartID: String?
+    @State private var dragGeneration = UUID()
+    #endif
     #if os(tvOS)
     var tvFocus: FocusState<DiscoverTVFocus?>.Binding
     #endif
@@ -1176,14 +1206,48 @@ private struct DiscoverHeroCarousel: View {
                 // SwiftUI owns the paging/data-source lifecycle; no collection-view cell can
                 // outlive a catalogue refresh or index into a newer item snapshot.
                 .simultaneousGesture(DragGesture(minimumDistance: 4)
-                    .onChanged { _ in state.setDragging(true) }
-                    .onEnded { _ in
+                    .onChanged { _ in
+                        if dragStartID == nil {
+                            // Any fresh gesture supersedes a queued one-page fallback,
+                            // including short drags and attempts beyond either edge.
+                            dragGeneration = UUID()
+                            dragStartID = state.id ?? items.first?.key
+                        }
+                        state.setDragging(true)
+                    }
+                    .onEnded { value in
+                        let start = dragStartID
+                        dragStartID = nil
+                        if let start, abs(value.translation.width) >= max(48, width * 0.12),
+                           abs(value.translation.width) > abs(value.translation.height),
+                           state.id == start, let index = items.firstIndex(where: { $0.key == start }), items.count > 1 {
+                            let targetIndex = index + (value.translation.width < 0 ? 1 : -1)
+                            if items.indices.contains(targetIndex) {
+                                // Native paging remains primary. If a nested RouteLink consumes the drag
+                                // before ScrollView settles, advance exactly one page after its settle window.
+                                let ticket = UUID()
+                                let generation = state.generation
+                                dragGeneration = ticket
+                                let target = items[targetIndex].key
+                                Task {
+                                    try? await Task.sleep(for: .milliseconds(180))
+                                    guard !Task.isCancelled, dragGeneration == ticket,
+                                          state.generation == generation, state.id == start,
+                                          state.items.contains(where: { $0.key == start }),
+                                          let resolved = state.items.firstIndex(where: { $0.key == target }) else { return }
+                                    withAnimation(.easeInOut(duration: 0.28)) {
+                                        state.pageProgress = CGFloat(resolved)
+                                        state.id = target
+                                    }
+                                }
+                            }
+                        }
                         if let key = state.id, let index = items.firstIndex(where: { $0.key == key }) {
                             state.pageProgress = CGFloat(index)
                         }
                         state.setDragging(false)
                     })
-                .onDisappear { state.setDragging(false) }
+                .onDisappear { dragStartID = nil; dragGeneration = UUID(); state.setDragging(false) }
                 #endif
                 #endif
                 #if os(tvOS)

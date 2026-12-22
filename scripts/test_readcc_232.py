@@ -53,6 +53,10 @@ class SourceContracts(unittest.TestCase):
             self.assertIn(item, strip)
         self.assertNotIn('UnderlineTabLabel', strip)
         self.assertNotIn('.mask(', strip)
+        source_button = strip.split('case .source(let s):', 1)[1].split('case .folder(let f, let members):', 1)[0]
+        self.assertIn('LazyHStack(alignment: .center, spacing: 8)', strip)
+        self.assertIn('siteTitle(s.label, selected: on)\n                                    .padding(.horizontal, 12)', source_button)
+        self.assertIn('.contentShape(Rectangle())', source_button)
 
 class NativeMD5Fixtures(unittest.TestCase):
     @unittest.skipUnless(shutil.which('swiftc'), 'Swift compiler unavailable; run on macOS before packaging')

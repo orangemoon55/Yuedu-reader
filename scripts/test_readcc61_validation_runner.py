@@ -152,11 +152,14 @@ class ReadCC61RunnerTests(unittest.TestCase):
         self.assertNotIn('https://', data['reason'])
         self.assertIn('[URL REDACTED]', data['reason'])
 
-    def test_fixed_thirteen_suites_and_both_decoder_fixtures_present(self):
-        self.assertEqual(len(subject.SUITES), 13)
+    def test_fixed_fourteen_suites_and_both_decoder_fixtures_present(self):
+        self.assertEqual(len(subject.SUITES), 14)
         self.assertEqual(dict(subject.SUITES)['player-all'], 'discover:test_player*.py')
+        self.assertEqual(dict(subject.SUITES)['film-resolution'], 'scripts/test_film_resource_resolution.py')
         self.assertEqual(len(subject.REQUIRED_SWIFT['player-all']), 2)
-        self.assertEqual(sum(map(len, subject.REQUIRED_SWIFT.values())), 9)
+        self.assertEqual(len(subject.REQUIRED_SWIFT['film-search']), 1)
+        self.assertEqual(len(subject.REQUIRED_SWIFT['film-resolution']), 1)
+        self.assertEqual(sum(map(len, subject.REQUIRED_SWIFT.values())), 11)
 
 
 if __name__ == '__main__':

@@ -429,3 +429,59 @@ The single approved run at a0b0b577 failed after real Node restore/check PASS an
 | `Build/ReadccUnified/READCC61_LOCAL_TESTS.json` | Owned local Node-gate fix/negative tests/evidence; native pending |
 | `Build/ReadccUnified/READCC61_NODE_GATE_CHECKS.json` | Owned local Node-gate fix/negative tests/evidence; native pending |
 | `Build/ReadccUnified/READCC61_NODE_GATE_FIX.md` | Owned local Node-gate fix/negative tests/evidence; native pending |
+
+## ReadCC62 source-only candidate
+
+Current candidate: ReadCC 1.0.3(62), based on frozen61 commit 90e236b3ced53dc8b084bc61137ff2b921aa7fcc. Historical61 records above remain historical. See READCC62_BUILD_REVIEW.md and READCC62_SOURCE_REVIEW.json. PiP black-video resolution, Swift type checking, native fixtures and device playback remain unverified. No older native result is reused.
+
+| Path | Category | Current62 purpose |
+|---|---|---|
+| `Build/ReadccUnified/BUILD_METADATA.json` | build | Set unsigned ReadCC 1.0.3(62) identity. |
+| `Build/ReadccUnified/READCC62_BUILD_REVIEW.md` | provenance | Current62 source-only scope/review/test evidence; native and device acceptance remain pending. |
+| `Build/ReadccUnified/READCC62_LOCAL_TESTS.json` | provenance | Current62 source-only scope/review/test evidence; native and device acceptance remain pending. |
+| `Build/ReadccUnified/READCC62_SOURCE_REVIEW.json` | provenance | Current62 source-only scope/review/test evidence; native and device acceptance remain pending. |
+| `COMBINED_SOURCE_SCOPE.md` | provenance | Current62 source-only scope/review/test evidence; native and device acceptance remain pending. |
+| `Modules/Features/Reader/Video/VideoPlayerView.swift` | integration | Scale AirPlay image inside its existing native control. |
+| `Modules/Features/Search/DiscoverySourcePickerList.swift` | integration | Show selected source highlight and checkmark. |
+| `Modules/Features/Settings/ProfileView.swift` | integration | Simplify About title without dropping navigation. |
+| `Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeComponents.swift` | short-drama-gpl | Expand channel-title hit area without changing channel action. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CloudDriveRoutePolicy.swift` | integration | Keep CatPawOpen source-owned login while honoring known drive credential rules. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CustomTMDBService.swift` | integration | Use bounded custom birthplace request with captured service configuration. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/FilmResourceResolution.swift` | integration | Index display labels into resolution groups, preserving unknowns and source/resource identity. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/PlaybackQualityRegistry.swift` | integration | Auto restores original source selection; unknown explicit IDs fail. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBCatalog.swift` | integration | Resolve bounded birthplace candidates separately, cache evidence, stop canceled fan-out. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBCatalogSearch.swift` | integration | Restore built-in profile mode/id/language and sanitize timeout. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBDomesticPeoplePolicy.swift` | integration | Conservatively classify mainland birthplace evidence; not nationality identification. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverDetailView.swift` | integration | Restore iOS title sharing. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverView.swift` | integration | Load people independently; reject stale people and delayed hero-page updates by generation. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/IOSPlaybackSession.swift` | integration | Load actual DASH quality options before URL preprocessing, preserving virtual master. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/KSCompositedPictureInPicture.swift` | integration | Candidate PiP color fix: tone-map only transfer-function-marked PQ/HLG input; device fix unproven. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalDiscoverSourcePicker.swift` | integration | Show current source count and selected state. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmGroupDestination.swift` | integration | Share the resolution/resource screen rather than duplicate old capsule UI. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmPosterResources.swift` | integration | Bound category parsing and filter only explicit movie/TV conflicts. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmResourcesView.swift` | integration | Display resolution filters over real cross-source resources; never auto-select playback. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalNavigation.swift` | integration | Size the source selector to current viewport without keyboard identity changes. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift` | integration | Identify About as revision62. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift` | integration | Use real quality selector only with multiple choices and adjust existing native controls. |
+| `Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift` | integration | Reduce mobile header gap while retaining safe area; preserve source-owned cloud login. |
+| `RESOLUTION-GROUPING-ALGORITHM.md` | provenance | Document display-only cross-source resolution grouping and limitations. |
+| `Yuedu-Reader.xcodeproj/project.pbxproj` | build | Synchronize all target build numbers to 62. |
+| `scripts/fixtures/film_metadata_safety/main.swift` | test | Current62 regression/build gate: main.swift; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/fixtures/film_resource_resolution.swift` | test | Current62 regression/build gate: film_resource_resolution.swift; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/run_readcc61_validation.py` | build | Current62 regression/build gate: run_readcc61_validation.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_book_source_file_import.py` | test | Current62 regression/build gate: test_book_source_file_import.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_discover_page_ui.py` | test | Current62 regression/build gate: test_discover_page_ui.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_film_metadata_safety.py` | test | Current62 regression/build gate: test_film_metadata_safety.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_film_resource_resolution.py` | test | Current62 regression/build gate: test_film_resource_resolution.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_film_search_ui.py` | test | Current62 regression/build gate: test_film_search_ui.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_film_source_navigation.py` | test | Current62 regression/build gate: test_film_source_navigation.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_media_feedback_fixes.py` | test | Current62 regression/build gate: test_media_feedback_fixes.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_player_ui59.py` | test | Current62 regression/build gate: test_player_ui59.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_readcc61_manifest.py` | test | Current62 regression/build gate: test_readcc61_manifest.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_readcc61_validation_runner.py` | test | Current62 regression/build gate: test_readcc61_validation_runner.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_readcc_232.py` | test | Current62 regression/build gate: test_readcc_232.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_readcc_56.py` | test | Current62 regression/build gate: test_readcc_56.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_reading_player_ui.py` | test | Current62 regression/build gate: test_reading_player_ui.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/test_website_links.py` | test | Current62 regression/build gate: test_website_links.py; keep fail-closed cases and distinguish source from native tests. |
+| `scripts/verify_combined_manifest.py` | build | Current62 regression/build gate: verify_combined_manifest.py; keep fail-closed cases and distinguish source from native tests. |
+| `xcconfig/Yuedu-reader_version.xcconfig` | build | Synchronize App and extension version source to 62. |

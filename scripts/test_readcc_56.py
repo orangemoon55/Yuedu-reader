@@ -57,20 +57,20 @@ class DockTests(unittest.TestCase):
         self.assertIn('tabBarHidesLabels: shouldHideRootTabLabels', host)
 
 class BuildIdentityTests(unittest.TestCase):
-    def test_build_61_is_consistent_without_relaxing_native_evidence(self):
-        # Build 61 adds reviewed search/discover changes, no-HTML routing and decoder policy.
+    def test_build_62_is_consistent_without_relaxing_native_evidence(self):
+        # Build 62 follows the reviewed 61 baseline and adds current source fixes.
         project = src('Yuedu-Reader.xcodeproj/project.pbxproj')
         versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', project))
-        self.assertEqual(versions, {'61'})
+        self.assertEqual(versions, {'62'})
         config = src('xcconfig/Yuedu-reader_version.xcconfig')
         self.assertIn('MARKETING_VERSION = 1.0.3', config)
-        self.assertIn('CURRENT_PROJECT_VERSION = 61', config)
+        self.assertIn('CURRENT_PROJECT_VERSION = 62', config)
         build = json.loads(src('Build/ReadccUnified/BUILD_METADATA.json'))
         self.assertEqual((build['branch'], build['version'], build['build']),
-                         ('feat/readcc-media-fixes-20261219', '1.0.3', '61'))
+                         ('fixes/readcc-62-pip-render', '1.0.3', '62'))
         about = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift')
-        self.assertIn('ReadCC · 61 · iOS 17+', about)
-        self.assertIn('film.about.revision.61', about)
+        self.assertIn('ReadCC · 62 · iOS 17+', about)
+        self.assertIn('film.about.revision.62', about)
         ci = src('scripts/build_trollstore_test.sh')
         self.assertIn('scripts/native_test_evidence.py verify', ci)
         for name in ('test_readcc_56.py', 'test_film_source_navigation.py', 'test_media_floating_bar.py',

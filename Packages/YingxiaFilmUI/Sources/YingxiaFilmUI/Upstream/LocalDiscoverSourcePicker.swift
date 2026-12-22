@@ -141,12 +141,22 @@ struct LocalDiscoverSourcePanel: View {
     let selected: Site?
     let choose: (LocalHomeSourcePicker.Choice) -> Void
     private var group: LocalSourceGroup { runtime == .python ? .python : .subscription }
+    private var availableSiteCount: Int {
+        guard let config = store.subscription else { return 0 }
+        return store.homeSourceSites(config).filter { !$0.isBuiltIn && store.localSourceGroup(for: $0) == group }.count
+    }
 
     var body: some View {
         WithPerceptionTracking {
             VStack(spacing: 8) {
                 HStack {
                     Text("选择站点").font(.headline)
+                    Text("\(availableSiteCount)")
+                        .font(.caption.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                        .accessibilityLabel("\(availableSiteCount) 个可用站点")
                     Spacer()
                     Button("管理") { choose(.manageDiscover(runtime)) }
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.accent)

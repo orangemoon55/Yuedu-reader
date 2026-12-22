@@ -1316,7 +1316,7 @@ struct SiteView: View {
                                     VStack(alignment: .leading, spacing: 18) {
                                         Color.clear.frame(height: 0).id("site.top")
                                         siteRows
-                                    }.pageContainer()
+                                    }.padding(.horizontal, Layout.gutter).padding(.bottom, Layout.gutter)
                                         .frame(width: viewport.size.width, alignment: .topLeading)
                                 }
                             }
@@ -1379,7 +1379,7 @@ struct SiteView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("站点更多操作").accessibilityIdentifier("site.menu")
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .padding(.horizontal, 16).padding(.vertical, 4)
             .background(.regularMaterial)
         }
     }
@@ -1739,12 +1739,11 @@ struct CatalogDestination: View {
                     origin: client.origin,
                     jarURL: client.jarURL
                 )
-                let siteOption = LocalFilmSiteOption(id: client.site.id, name: SourceLabel(client.site.name).text, count: 1)
                 VideoDetailView(video: video, client: client, autoPlayOnOpen: autoPlayOnOpen,
                                 preferredFlag: preferredFlag ?? choice.flag,
                                 preferredEpisode: preferredEpisode ?? choice.episodeID,
-                                sourceOptions: [option], selectedSourceID: option.id, sourceSites: [siteOption],
-                                onSelectSource: { _ in }, onSelectSite: { _ in })
+                                sourceOptions: [option], selectedSourceID: option.id,
+                                onSelectSource: { _ in })
             }
         }
     }
@@ -2363,9 +2362,7 @@ struct VideoDetailView: View {
     var embeddedResourcesOnly = false
     var sourceOptions: [LocalFilmSourceOption] = []
     var selectedSourceID: String? = nil
-    var sourceSites: [LocalFilmSiteOption] = []
     var onSelectSource: ((String) -> Void)? = nil
-    var onSelectSite: ((String) -> Void)? = nil
     #if os(iOS)
     @Environment(\.isLocalPageActive) private var localPageActive
     @Environment(\.localDockInset) private var localDockInset
@@ -2419,7 +2416,7 @@ struct VideoDetailView: View {
     /// A drive sign-in the source's CatPawOpen bundle runs itself, with its own code (`CatPawSignIn`).
     @State private var bundleSignIn: BundleSignIn?
     @State private var choosingDownloads = false
-    /// How many episodes were just queued, shown briefly under the header.
+    @State private var cloudDriveRevision = ""
     @State private var queuedNotice: Int?
     @State private var tmdb = TMDBLookup()
     #if os(iOS)
@@ -2436,8 +2433,13 @@ struct VideoDetailView: View {
     }
     #endif
     private var flags: [String] {
+        _ = cloudDriveRevision
+        let accounts = (try? CloudDriveAccounts.load()) ?? CloudDriveAccounts()
         var seen = Set<String>()
-        return (detail?.episodes ?? []).map(\.flag).filter { seen.insert($0).inserted }
+        return (detail?.episodes ?? []).map(\.flag).filter {
+            CloudDriveRoutePolicy.isAvailable(flag: $0, accounts: accounts,
+                                               allowSourceSignIn: client.site.isCatPawOpen) && seen.insert($0).inserted
+        }
     }
     private var activeFlag: String {
         if let selectedFlag, flags.contains(selectedFlag) { return selectedFlag }
@@ -2518,6 +2520,9 @@ struct VideoDetailView: View {
             #endif
             .task(id: detail?.id) { if !embeddedResourcesOnly { await startTMDB() } }
             .task(id: artworkDecisionID) { if !embeddedResourcesOnly { await retainMatchedArtwork() } }
+            .onReceive(NotificationCenter.default.publisher(for: CloudFiles.drivesChanged)) { _ in
+                cloudDriveRevision = CloudDriveAccounts.revision
+            }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
                 tmdb = TMDBLookup(); loadedBackdrop = nil
                 Task { await startTMDB() }
@@ -3225,9 +3230,8 @@ struct VideoDetailView: View {
     @ViewBuilder
     private var localSourcePicker: some View {
         if !sourceOptions.isEmpty, let select = onSelectSource {
-            LocalFilmResourcesView(options: sourceOptions, sites: sourceSites,
-                                   selectedID: selectedSourceID, width: containerWidth,
-                                   selectResource: select, selectSite: onSelectSite)
+            LocalFilmResourcesView(options: sourceOptions, selectedID: selectedSourceID,
+                                   width: containerWidth, selectResource: select)
         }
     }
 

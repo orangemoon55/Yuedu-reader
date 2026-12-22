@@ -251,7 +251,7 @@ struct SettingsView: View {
                             AboutSupportView(appVersion: appVersion)
                         } label: {
                             HStack {
-                                Label("关于 \(PersonalBuildFeatures.appDisplayName)", systemImage: "info.circle.fill")
+                                Label("关于", systemImage: "info.circle.fill")
                                     .foregroundColor(DSColor.textPrimary)
                                     .labelStyle(IconConsistentLabelStyle())
                                 Spacer(minLength: 12)
@@ -384,10 +384,6 @@ private struct AboutSupportView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 4)
 
-                    Text(PersonalBuildFeatures.appDisplayName)
-                        .font(DSFont.title3.weight(.semibold))
-                        .foregroundStyle(DSColor.textPrimary)
-
                     Text(localized("版本資訊"))
                         .font(DSFont.footnote)
                         .foregroundColor(DSColor.textSecondary)
@@ -445,7 +441,7 @@ private struct AboutSupportView: View {
 
         }
         .softScrollEdges()
-        .navigationTitle("关于 \(PersonalBuildFeatures.appDisplayName)")
+        .navigationTitle("关于")
         .toolbarTitleDisplayMode(.inline)
         .themedAppSurface(for: .settings)
     }

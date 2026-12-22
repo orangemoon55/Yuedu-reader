@@ -303,10 +303,6 @@ struct DiscoverDetailView: View {
                 Button { panSettingsShown = true } label: {
                     Image(systemName: "slider.horizontal.3").font(.headline)
                 }.controlButton().controlSize(.large).accessibilityLabel("盘搜设置").accessibilityIdentifier("discover.panSettings")
-                Button { store.searchVideos(details?.name ?? item.name) } label: {
-                    Image(systemName: "magnifyingglass").font(.headline)
-                }.controlButton().controlSize(.large).disabled(store.subscription == nil)
-                    .accessibilityLabel("搜索当前作品").accessibilityIdentifier("discover.findSources")
             }
             #else
             Text(metadata).font(.system(size: 13)).multilineTextAlignment(.center).opacity(0.88)

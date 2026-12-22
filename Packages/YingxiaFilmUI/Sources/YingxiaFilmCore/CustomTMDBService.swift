@@ -3,8 +3,11 @@ import Foundation
 /// Native TMDB v3 response adapter; matching rules are shared with the built-in service.
 enum CustomTMDBService {
     static func object(_ path: String, _ parameters: [String: String] = [:], config: TMDBServiceSettings,
-                       session: URLSession, refresh: Bool = false) async throws -> [String: Any] {
+                       session: URLSession, refresh: Bool = false, timeoutInterval: TimeInterval? = nil) async throws -> [String: Any] {
         var request = try config.request(path: path, parameters: parameters)
+        if let timeoutInterval, timeoutInterval.isFinite, timeoutInterval > 0 {
+            request.timeoutInterval = timeoutInterval
+        }
         if refresh {
             request.cachePolicy = .reloadIgnoringLocalCacheData
             request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
@@ -182,6 +185,12 @@ enum CustomTMDBService {
         return TMDBCatalog.SearchPage(items: items, people: people, keywords: keywords ? result.compactMap { value in
             guard let id = value["id"] as? Int, let name = value["name"] as? String else { return nil }; return TMDBCatalog.Keyword(id: id, name: name)
         } : [], page: json["page"] as? Int ?? page, totalPages: min(500, json["total_pages"] as? Int ?? 1))
+    }
+
+    static func birthplace(_ id: Int, language: String, config: TMDBServiceSettings, session: URLSession) async throws -> String {
+        let json = try await object("person/\(id)", ["language": language], config: config, session: session,
+                                    timeoutInterval: 8)
+        return json["place_of_birth"] as? String ?? ""
     }
 
     static func person(_ id: Int, language: String, config: TMDBServiceSettings, session: URLSession) async throws -> TMDBCatalog.PersonProfile {

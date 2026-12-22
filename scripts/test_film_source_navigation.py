@@ -108,6 +108,16 @@ class FilmSourceNavigationTests(unittest.TestCase):
         self.assertIn('.anchorPreference(key: LocalDiscoverSourceAnchorKey.self', discover)
         self.assertIn('.overlayPreferenceValue(LocalDiscoverSourceAnchorKey.self)', self.nav)
 
+    def test_discover_top_spacing_is_compact_without_ignoring_safe_area(self):
+        sites = (UI / 'SitesView.swift').read_text()
+        content = block(sites, 'private var mobileSiteContent:')
+        header = block(sites, 'private var mobileSiteHeader:')
+        self.assertIn('.safeAreaInset(edge: .top, spacing: 0) { mobileSiteHeader }', content)
+        self.assertIn('.padding(.horizontal, Layout.gutter).padding(.bottom, Layout.gutter)', content)
+        self.assertNotIn('.pageContainer()', content)
+        self.assertIn('.padding(.horizontal, 16).padding(.vertical, 4)', header)
+        self.assertIn('.frame(height: 44)', header)
+
     def test_native_searchable_lists_checkmarks_and_stable_row_identity(self):
         for marker in ('List {', '.searchable(text: $query', '.navigationBarTitleDisplayMode(.inline)',
                        'case sites, python\n', 'siteSources',

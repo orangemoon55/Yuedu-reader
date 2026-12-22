@@ -420,7 +420,9 @@ struct VideoPlayerView: View {
             .accessibilityIdentifier("video.danmaku.settings")
             // Native route picker must stay a real view (it cannot work inside a Menu).
             AirPlayButton()
+                .scaleEffect(0.78)
                 .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
+                .contentShape(Rectangle())
             Menu {
                 Button {
                     fillsScreen.toggle()

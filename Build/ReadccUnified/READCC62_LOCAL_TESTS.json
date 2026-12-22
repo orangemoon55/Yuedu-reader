@@ -1,0 +1,37 @@
+{
+  "all_python": {
+    "failures": 0,
+    "log_sha256": "489749da36a8b976ca880c0dbabf6b841f6a99fde0d01c51c3d9190be23ff24a",
+    "skipped": 21,
+    "tests_run": 374
+  },
+  "build_identity": {
+    "base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+    "branch": "fixes/readcc-62-pip-render",
+    "build": "62",
+    "distribution": "UNSIGNED_NO_TEAM",
+    "goal_id": "readcc-62-pip-render-20261222",
+    "music_reference_commit": "9e55c5ed11c2664cdce939964c05569fa40dc633",
+    "music_reference_tree": "460374b24ccafbe4889a026417148ca3ff67d8fa",
+    "version": "1.0.3"
+  },
+  "device_tested": false,
+  "grouped": {
+    "acceptance": "LOCAL_PARTIAL_NOT_NATIVE_PASS",
+    "native_fixture_pass": false,
+    "skipped": 11,
+    "suites": 14,
+    "summary_sha256": "9b676cde9d0d73c4d68b63cda14fd42cfc7ed857b97a9c7d7d0018a935d8836c",
+    "tests_run": 161
+  },
+  "native_compilation": false,
+  "schema": 1,
+  "scope": "Local pre-seal source checks; old manifest identity in grouped outputs is not a current native seal.",
+  "suite_failures": [],
+  "syntax": {
+    "native_compilation": false,
+    "new_parser_diagnostics": false,
+    "report_sha256": "08254071b9053b851894460fa1c5e491060aaa50e9a99bed4854a4ca79e735fc"
+  },
+  "uikit_tested": false
+}

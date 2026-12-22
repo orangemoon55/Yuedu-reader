@@ -106,7 +106,7 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .center, spacing: 22) {
+                LazyHStack(alignment: .center, spacing: 8) {
                     if entries.isEmpty {
                         Text("暂无可用站点，请在频道中管理").font(.subheadline)
                             .foregroundStyle(STVTheme.secondary).lineLimit(1).fixedSize()
@@ -118,7 +118,8 @@ struct HomeTopChannelBar<SourceMenu: View, FolderMenu: View>: View {
                         case .source(let s):
                             Button { onSelectSource(s) } label: {
                                 siteTitle(s.label, selected: on)
-                                    .frame(height: 44, alignment: .center)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 44)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)

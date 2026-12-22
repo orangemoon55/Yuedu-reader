@@ -78,7 +78,10 @@ class FeedbackContracts(unittest.TestCase):
         self.assertIn('let sites: [Site]', text)
         self.assertIn('let jarURL: URL?', text)
         self.assertIn('loadedScope == scope', text)
-        self.assertIn('currentSites[$0.site.id] == $0.site', text)
+        self.assertIn('guard let currentSite = currentSites[$0.site.id], currentSite == $0.site,', text)
+        self.assertIn('currentSite.provenance == $0.site.provenance', text)
+        self.assertIn('hiddenRevision: store.hiddenSources.revision', text)
+        self.assertIn('let provenance: [String]', text)
         self.assertIn('search.currentCatalog = { [weak owner] in owner?.subscription }', text)
         self.assertIn('requestedScope == scope, loadedScope == requestedScope', text)
 

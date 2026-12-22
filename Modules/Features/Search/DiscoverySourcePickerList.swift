@@ -157,18 +157,29 @@ struct DiscoverySourcePickerList: View {
     private func row(_ source: BookSource) -> some View {
         let selected = source.bookSourceUrl == selectedURL
         return Button { choose(source) } label: {
-            HStack {
+            HStack(spacing: 12) {
                 if store.pinRecord(for: source.id)?.position == .top {
                     Image(systemName: "pin.fill")
                         .foregroundStyle(DSColor.accent)
                         .accessibilityHidden(true)
                 }
                 Text(BookSourceDisplayName.title(source.bookSourceName))
+                    .fontWeight(selected ? .semibold : .regular)
                     .lineLimit(2)
                 Spacer()
-                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? DSColor.accent : DSColor.textSecondary.opacity(0.42))
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(DSColor.textPrimary)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(selected ? DSColor.accent.opacity(0.11) : .clear,
+                        in: RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                    .strokeBorder(selected ? DSColor.accent.opacity(0.45) : .clear, lineWidth: 1)
+            }
             .contentShape(Rectangle())
         }
         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))

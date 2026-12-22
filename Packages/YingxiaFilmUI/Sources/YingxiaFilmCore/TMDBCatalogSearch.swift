@@ -94,13 +94,22 @@ extension TMDBCatalog {
         public let instagram: String?
         public let works: [PersonWork]
     }
-    public static func person(_ id: Int, language: String = TMDBMatch.language, session: URLSession = .shared) async throws -> PersonProfile {
+    public static func person(_ id: Int, language: String = TMDBMatch.language, session: URLSession = .shared,
+                              timeoutInterval: TimeInterval = 30) async throws -> PersonProfile {
         if let custom = TMDBServiceSettings.load().custom {
             return try await CustomTMDBService.person(id, language: language, config: custom, session: session)
         }
+        return try await builtInPerson(id, language: language, session: session, timeoutInterval: timeoutInterval)
+    }
+
+    static func builtInPerson(_ id: Int, language: String, session: URLSession,
+                              timeoutInterval: TimeInterval) async throws -> PersonProfile {
         var parts = URLComponents(url: TMDBMatch.base.appending(path: "catalog/search"), resolvingAgainstBaseURL: false)!
-        parts.queryItems = [URLQueryItem(name: "mode", value: "profile"), URLQueryItem(name: "id", value: String(id)), URLQueryItem(name: "language", value: language)]
-        let (data, response) = try await session.data(for: URLRequest(url: parts.url!, timeoutInterval: 30))
+        parts.queryItems = [URLQueryItem(name: "mode", value: "profile"),
+                            URLQueryItem(name: "id", value: String(id)),
+                            URLQueryItem(name: "language", value: language)]
+        let timeout = timeoutInterval.isFinite && timeoutInterval > 0 ? timeoutInterval : 30
+        let (data, response) = try await session.data(for: URLRequest(url: parts.url!, timeoutInterval: timeout))
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(PersonProfile.self, from: data)
     }

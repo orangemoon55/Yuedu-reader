@@ -400,7 +400,7 @@ struct LocalAppNavigation: View {
     }
 
     @ViewBuilder private func discoverSourceOverlay(anchor: CGRect?, viewport: GeometryProxy) -> some View {
-        let width = min(340, max(1, viewport.size.width - 28))
+        let width = min(320, max(1, viewport.size.width - 28))
         let x = min(max(14, anchor?.minX ?? 16), max(14, viewport.size.width - width - 14))
         let y = max(8, anchor?.maxY ?? viewport.safeAreaInsets.top + 50) + 6
         let height = max(120, min(500, viewport.size.height - y - 14))

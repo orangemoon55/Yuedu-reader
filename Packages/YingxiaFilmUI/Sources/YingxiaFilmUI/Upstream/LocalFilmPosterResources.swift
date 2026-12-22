@@ -28,29 +28,28 @@ struct LocalFilmPosterResources: View {
         let importedAt: Date?
         let sites: [Site]
         let jarURL: URL?
+        let hiddenRevision: Int
+        let provenance: [String]
     }
     private var scope: ResourceScope {
         let config = store.subscription
         return ResourceScope(title: title, year: year, movie: movie, active: pageActive,
                              origin: config?.origin, importedAt: config?.importedAt,
-                             sites: config?.sites ?? [], jarURL: config?.spiderURL)
+                             sites: config?.sites ?? [], jarURL: config?.spiderURL,
+                             hiddenRevision: store.hiddenSources.revision,
+                             provenance: (config?.sites ?? []).map { site in
+                                 "\(site.id)|\(site.provenance?.origin.absoluteString ?? "")|\(site.provenance?.spider?.absoluteString ?? "")"
+                             })
     }
     private var options: [LocalFilmSourceOption] {
         guard let config = store.subscription, loadedScope == scope else { return [] }
         let currentSites = Dictionary(config.sites.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return cards.flatMap { $0.group.resources }.compactMap {
-            guard currentSites[$0.site.id] == $0.site else { return nil }
+            guard let currentSite = currentSites[$0.site.id], currentSite == $0.site,
+                  currentSite.provenance == $0.site.provenance else { return nil }
             return LocalFilmSourceOption(id: $0.id, video: $0.video, site: $0.site,
                                          origin: config.origin, jarURL: config.spiderURL)
         }
-    }
-    private var sites: [LocalFilmSiteOption] {
-        var order: [String] = [], names: [String: String] = [:], counts: [String: Int] = [:]
-        for option in options {
-            if counts[option.site.id] == nil { order.append(option.site.id); names[option.site.id] = option.label }
-            counts[option.site.id, default: 0] += 1
-        }
-        return order.map { LocalFilmSiteOption(id: $0, name: names[$0] ?? $0, count: counts[$0] ?? 0) }
     }
     private var selected: LocalFilmSourceOption? {
         options.first { $0.id == selectedID }
@@ -68,16 +67,15 @@ struct LocalFilmPosterResources: View {
                 if store.subscription == nil {
                     Text("添加站点后可搜索此作品的播放资源。").font(.footnote).foregroundStyle(.secondary)
                 } else if let selected {
-                    LocalFilmResourcesView(options: options, sites: sites, selectedID: selected.id,
-                                           width: width,
-                                           selectResource: { selectedID = $0 }, selectSite: { id in
-                        selectedID = options.first { $0.site.id == id }?.id
-                    })
+                    LocalFilmResourcesView(options: options, selectedID: selected.id,
+                                           width: width, selectResource: { selectedID = $0 },
+                                           showsHeading: false)
                     VideoDetailView(video: selected.video, client: selected.client,
                                     autoPlayOnOpen: false, embeddedResourcesOnly: true)
                         .id(selected.id)
                 } else if !search.busy {
-                    Text("当前站点未找到同名作品资源，可重试或使用全局搜索。").font(.footnote).foregroundStyle(.secondary)
+                    Text("当前站点未找到同名片源，可重试，或使用下方盘搜查找网盘资源。")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 if store.subscription != nil {
                     HStack(spacing: 16) {
@@ -106,9 +104,7 @@ struct LocalFilmPosterResources: View {
                     let matching = items.filter { item in
                         guard Self.key(item.video.name) == wanted, item.video.action == nil, !item.video.isFolder else { return false }
                         if let year, let actual = item.video.year, !actual.isEmpty, actual != year { return false }
-                        let kind = (item.video.category ?? "").lowercased()
-                        if movie && ["tv", "series", "剧集", "电视剧", "電視劇"].contains(kind) { return false }
-                        if !movie && ["movie", "film", "电影", "電影"].contains(kind) { return false }
+                        if Self.conflictsWithMediaType(item.video.category, movie: movie) { return false }
                         return true
                     }
                     return LocalFilmSearchPresentation.build(items: matching, filters: LocalFilmSearchFilters()).cards
@@ -140,6 +136,16 @@ struct LocalFilmPosterResources: View {
         search.selectedSource = nil
         search.selectGroup(nil)
     }
+    nonisolated private static func conflictsWithMediaType(_ category: String?, movie: Bool) -> Bool {
+        // Source metadata is external; cap scalar count before splitting to bound allocations.
+        let bounded = String((category ?? "").unicodeScalars.prefix(512))
+        let parts = bounded.components(separatedBy: CharacterSet(charactersIn: ",，、/／;；|"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        let movies: Set<String> = ["movie", "film", "电影", "電影"]
+        let series: Set<String> = ["tv", "series", "剧集", "劇集", "电视剧", "電視劇", "番剧", "番劇"]
+        return movie ? parts.contains { series.contains($0) } : parts.contains { movies.contains($0) }
+    }
+
     nonisolated private static func key(_ title: String) -> String {
         title.precomposedStringWithCanonicalMapping
             .folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))

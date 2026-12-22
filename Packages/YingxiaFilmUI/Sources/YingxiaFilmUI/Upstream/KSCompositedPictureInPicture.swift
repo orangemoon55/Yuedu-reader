@@ -105,11 +105,14 @@ import UIKit
         let scale = min(1, 960 / sourceWidth, 540 / sourceHeight)
         let size = CGSize(width: max(2, Int(sourceWidth * scale) / 2 * 2), height: max(2, Int(sourceHeight * scale) / 2 * 2))
         guard let buffer = makeBuffer(size: size) else { return false }
+        let toneMapToSDR = original.transferFunction == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ
+            || original.transferFunction == kCVImageBufferTransferFunction_ITU_R_2100_HLG
+        let imageOptions: [CIImageOption: Any] = toneMapToSDR ? [.toneMapHDRtoSDR: true] : [:]
         let source: CIImage
         if let pixelBuffer = original.cvPixelBuffer {
-            source = CIImage(cvPixelBuffer: pixelBuffer, options: [.toneMapHDRtoSDR: true])
+            source = CIImage(cvPixelBuffer: pixelBuffer, options: imageOptions)
         } else if let image = original.cgImage() {
-            source = CIImage(cgImage: image, options: [.toneMapHDRtoSDR: true])
+            source = CIImage(cgImage: image, options: imageOptions)
         } else { return false }
         var rendered = source.transformed(by: CGAffineTransform(scaleX: size.width / CGFloat(original.width),
                                                                 y: size.height / CGFloat(original.height)))

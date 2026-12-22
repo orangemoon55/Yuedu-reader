@@ -54,6 +54,47 @@ class PlayerChrome59Tests(unittest.TestCase):
         self.assertIn('case .episodes: CompactPlayerQueuePanel(channel: channel)', self.player)
         self.assertIn('case .quality: qualityPanel', self.player)
 
+    def test_quality_selection_re_resolves_source_and_reopens_playback(self):
+        catalog = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Catalog.swift')
+        registry = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/PlaybackQualityRegistry.swift')
+        ios = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/IOSPlaybackSession.swift')
+        resolved = catalog.split('public func resolvePlayback(_ plan:', 1)[1].split('private func resolveSelectedPlayback', 1)[0]
+        self.assertIn('PlaybackQualityRegistry.register(channel.url, client: self, plan: plan, selected: choice.id)', resolved)
+        self.assertIn('entry.client.resolvePlayback(entry.plan, choice: choice)', registry)
+        self.assertIn('if let quality {', registry)
+        self.assertIn('entry.plan.choices.first(where: { $0.id == quality })', registry)
+        self.assertIn('entry.plan.choices.first(where: { $0.id == entry.selected })', registry)
+        self.assertIn('guard let choice else { return nil }', registry)
+        self.assertNotIn('entry.plan.choices.first else', registry)
+        self.assertIn('self.qualities = !sourceQualities.isEmpty ? sourceQualities : !liveQualities.isEmpty ? liveQualities : dashQualities', ios)
+        self.assertIn('DashStreams.qualities(for: next.url)', ios)
+        self.assertNotIn('DashStreams.qualities(for: prepared.url)', ios)
+        dash = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/DashStreams.swift')
+        services = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/MobileMediaServices.swift')
+        self.assertIn('if let wanted = named ?? quality, let match = sources.first(where: { $0.quality == wanted })', dash)
+        self.assertIn('if let files = DashStreams.files(for: url), let video = files.video.first', services)
+        self.assertIn('url = video; headers = files.headers', services)
+        self.assertIn('self.automatic = next.url', ios)
+        self.assertIn('if let quality, !qualities.contains(where: { $0.id == quality }) { return }', ios)
+        choose = ios.split('func choose(quality: Int?) {', 1)[1].split('func chooseDecoder(', 1)[0]
+        for marker in (
+            'sourceChannel?.url ?? channel.url',
+            'PlaybackQualityRegistry.resolve(for: sourceURL, quality: requested)',
+            'self.qualities.first { $0.id == id }?.url',
+            '?? self.automatic',
+            'let prepared = try await self.prepare(next)',
+            'self.pendingResume = savedPosition',
+            'self.open(prepared, channel: next)',
+        ):
+            self.assertIn(marker, choose)
+        quality = self.player.split('private var qualityPanel: some View {', 1)[1].split('private var audioPanel:', 1)[0]
+        self.assertIn('session.choose(quality: nil)', quality)
+        self.assertIn('session.choose(quality: quality.id)', quality)
+        panels = self.player.split('private var availablePanels: [LocalPlayerPanel] {', 1)[1].split('@ViewBuilder private func localPanelContent', 1)[0]
+        self.assertIn('if session.qualities.count > 1 { panels.insert(.quality, at: 1) }', panels)
+        landscape = self.player.split('private var landscapePrimaryActions: some View {', 1)[1].split('private var landscapeQualityTitle:', 1)[0]
+        self.assertIn('if session.qualities.count > 1 {', landscape)
+
     def test_landscape_keeps_title_artwork_and_media_badges(self):
         controls = self.player.split('private var controls: some View {', 1)[1].split('// MARK: Top row', 1)[0]
         self.assertIn('if isLandscapePlayer { landscapeInfoRow } else { infoRow }', controls)
@@ -104,10 +145,16 @@ class PlayerChrome59Tests(unittest.TestCase):
         self.assertIn('self.openID == activeOpen', engine)
         self.assertIn('options.allowsVideoSoftwareFallback = false', engine)
 
-    def test_build_61_player_chrome_contracts(self):
-        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'61'})
-        self.assertIn('CURRENT_PROJECT_VERSION = 61', self.config)
-        self.assertIn('"build": "61"', self.metadata)
+    def test_pip_tone_maps_only_metadata_marked_hdr_video(self):
+        compositor = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/KSCompositedPictureInPicture.swift')
+        self.assertIn('original.transferFunction == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ', compositor)
+        self.assertIn('original.transferFunction == kCVImageBufferTransferFunction_ITU_R_2100_HLG', compositor)
+        self.assertIn('let imageOptions: [CIImageOption: Any] = toneMapToSDR ? [.toneMapHDRtoSDR: true] : [:]', compositor)
+        self.assertNotIn('options: [.toneMapHDRtoSDR: true]', compositor)
+
+        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'62'})
+        self.assertIn('CURRENT_PROJECT_VERSION = 62', self.config)
+        self.assertIn('"build": "62"', self.metadata)
         for lang in ('en', 'zh-Hans', 'zh-Hant', 'ja'):
             text = src(f'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/{lang}.lproj/Localizable.strings')
             for key in ('Player Speed', 'Aspect Ratio', 'Video Track', 'Audio Track', 'Skip Intro and Outro'):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ReadCC61 offline regression gate. No network, package resolution or UI claims.
 
-Default/--require-swift: executable swiftc, all 13 suites, zero skips and all
+Default/--require-swift: executable swiftc, all 14 suites, zero skips and all
 required production Swift fixture IDs must pass. --allow-missing-swift is LOCAL
 ONLY, permits only the known Swift skips when swiftc is missing, never native PASS.
 Suite logs preserve child stdout/stderr except mandatory URL/secret redaction.
@@ -29,6 +29,7 @@ SUITES = (
     ('html-settings-removal', 'scripts/test_html_settings_removal.py'),
     ('html-history-removal', 'scripts/test_html_history_removal.py'),
     ('film-search', 'scripts/test_film_search_ui.py'),
+    ('film-resolution', 'scripts/test_film_resource_resolution.py'),
     ('metadata-safety', 'scripts/test_film_metadata_safety.py'),
     ('media-feedback', 'scripts/test_media_feedback_fixes.py'),
     ('player-all', 'discover:test_player*.py'),
@@ -40,6 +41,8 @@ REQUIRED_SWIFT = {
     'discover-page': ('test_discover_page_ui.DiscoverPageUITests.test_production_policy_executable',),
     'source-navigation': ('test_film_source_navigation.FilmSourceNavigationTests.test_real_owner_lifecycle_fixture',),
     'html-settings-removal': ('test_html_settings_removal.HTMLSettingsRemovalTests.test_real_startup_enum_and_legacy_dto_fixture',),
+    'film-search': ('test_film_search_ui.FilmSearchUISourceTests.test_cloud_drive_route_policy_executable',),
+    'film-resolution': ('test_film_resource_resolution.ResolutionPolicyTests.test_production_swift_resolution_index_fixture',),
     'metadata-safety': ('test_film_metadata_safety.MetadataSafetyContracts.test_real_swift_numeric_and_identity_fixtures',),
     'media-feedback': ('test_media_feedback_fixes.FeedbackContracts.test_actual_aggregation_declaration_with_identity_fixtures',),
     'player-all': (
@@ -230,7 +233,7 @@ def run_validation(root, out, allow_missing_swift=False, suites=SUITES):
               'mode': 'allow-missing-swift' if allow_missing_swift else 'require-swift',
               'acceptance': 'FAIL', 'native_fixture_pass': False,
               'device_tested': False, 'uikit_tested': False,
-              'scope': '13 source-contract suites plus actual production Swift fixtures; not app/device/UI acceptance',
+              'scope': '14 source-contract suites plus actual production Swift fixtures; not app/device/UI acceptance',
               'suites': [], 'skips': [], 'errors': [], 'tests_run': 0,
               'log_policy': 'literal child output with URL/secret redaction; raw private files are not uploaded'}
     try:

@@ -1140,14 +1140,16 @@ struct MobilePlayerView: View {
 
     private var landscapePrimaryActions: some View {
         HStack(spacing: DSPlayerChrome.landscapeSectionSpacing) {
-            Button { togglePanel(.quality) } label: {
-                Text(landscapeQualityTitle).font(DSPlayerChrome.qualityFont)
-                    .padding(.horizontal, DSPlayerChrome.spacing).playerControlTarget()
+            if session.qualities.count > 1 {
+                Button { togglePanel(.quality) } label: {
+                    Text(landscapeQualityTitle).font(DSPlayerChrome.qualityFont)
+                        .padding(.horizontal, DSPlayerChrome.spacing).playerControlTarget()
+                }
+                .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == .quality))
+                .accessibilityLabel(L10n.text("Quality"))
+                .accessibilityValue(landscapeQualityTitle)
+                .accessibilityIdentifier("player.panel.quality")
             }
-            .buttonStyle(PlayerToolbarButtonStyle(selected: localPanel == .quality))
-            .accessibilityLabel(L10n.text("Quality"))
-            .accessibilityValue(landscapeQualityTitle)
-            .accessibilityIdentifier("player.panel.quality")
 
             Button { togglePanel(.episodes) } label: {
                 Text(L10n.text("Episodes")).font(DSPlayerChrome.actionFont)
@@ -1272,7 +1274,8 @@ struct MobilePlayerView: View {
     }
 
     private var availablePanels: [LocalPlayerPanel] {
-        var panels: [LocalPlayerPanel] = [.episodes, .quality, .video, .audio, .subtitle, .danmaku]
+        var panels: [LocalPlayerPanel] = [.episodes, .video, .audio, .subtitle, .danmaku]
+        if session.qualities.count > 1 { panels.insert(.quality, at: 1) }
         if !session.engine.chapters.isEmpty || !session.discTitles.isEmpty { panels.append(.chapters) }
         if channel.skipScope != nil && !session.isLive { panels.append(.skip) }
         return panels

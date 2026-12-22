@@ -103,6 +103,21 @@ func runtime(_ value: String) -> Double {
         var empty = DiscoverSearchGroup()
         empty.merge(.init(items: [], people: [], keywords: [], page: 1, totalPages: 1))
         precondition(empty.count == 0 && !empty.hasMore)
-        print("PASS: \(cases.mapping.count) real episode mappings, \(cases.runtime.count) runtime cases x 3 production guards, first page/pagination identity and state")
+
+        let people = (1...7).map { id in
+            TMDBCatalog.Person(id: id, name: "person \(id)", profile: nil, works: [])
+        }
+        let birthplaces = [
+            1: "Beijing, China", 2: "Hong Kong, China", 3: "Taipei, Taiwan",
+            4: "Shanghai", 5: "London, UK", 6: "江苏省, 中国", 7: "Unknown"
+        ]
+        let domestic = TMDBDomesticPeoplePolicy.filter(people, birthplaces: birthplaces)
+        precondition(domestic.map(\.id) == [1, 4, 6], "mainland birthplace evidence, exclusions, and source order")
+        precondition(!TMDBDomesticPeoplePolicy.isMainlandChinaBirthplace(nil), "missing birthplace is not evidence")
+        precondition(TMDBDomesticPeoplePolicy.isMainlandChinaBirthplace("北京, 中國"), "traditional Chinese mainland evidence")
+        for rejected in ["中国香港", "台湾台北", "Jiangsu, Japan", "China Grove, North Carolina, USA", "London, UK"] {
+            precondition(!TMDBDomesticPeoplePolicy.isMainlandChinaBirthplace(rejected), "ambiguous or conflicting birthplace: \\(rejected)")
+        }
+        print("PASS: \(cases.mapping.count) real episode mappings, \(cases.runtime.count) runtime cases x 3 production guards, first page/pagination identity and state, mainland birthplace evidence")
     }
 }

@@ -245,10 +245,13 @@ import YingxiaFilmCore
                 guard (self.generation == active && self.ownsAudioLease), !Task.isCancelled else { Self.release(next, prepared); return }
                 self.playing = next
                 self.currentPrepared = prepared
-                self.automatic = prepared.url
+                // Preserve the virtual DASH master, not its expanded video-only URL.
+                // Re-preparing the master restores the paired audio track on Auto.
+                self.automatic = next.url
                 self.activeChannelID = channel.id
                 let sourceQualities = PlaybackQualityRegistry.qualities(for: channel.url)
-                self.qualities = sourceQualities.isEmpty ? liveQualities : sourceQualities
+                let dashQualities = sourceQualities.isEmpty && liveQualities.isEmpty ? DashStreams.qualities(for: next.url) : []
+                self.qualities = !sourceQualities.isEmpty ? sourceQualities : !liveQualities.isEmpty ? liveQualities : dashQualities
                 self.quality = PlaybackQualityRegistry.selected(for: channel.url) ?? liveQuality
                 self.open(prepared, channel: next)
                 self.externalSubtitles.begin(next, playing: prepared.url)
@@ -514,6 +517,7 @@ import YingxiaFilmCore
     }
     func choose(quality: Int?) {
         guard let channel = playing, quality != self.quality else { return }
+        if let quality, !qualities.contains(where: { $0.id == quality }) { return }
         let sourceURL = sourceChannel?.url ?? channel.url, requested = quality
         let savedPosition = position, wasPaused = paused
         cancelDiscSelection()
@@ -919,7 +923,7 @@ import YingxiaFilmCore
         nowPlaying.start(self); nowPlaying.update(title: channel.name, session: self)
         begin(channel); sourceChannel = channel
         onAdvance = advance; onPlaybackEnded = end; upcomingEpisode = resolve; playsOn = shouldPlay
-        playing = channel; currentPrepared = prepared; automatic = prepared.url; activeChannelID = channel.id
+        playing = channel; currentPrepared = prepared; automatic = channel.url; activeChannelID = channel.id
         open(prepared, channel: channel)
         externalSubtitles.begin(channel, playing: prepared.url)
         mediaEnhancements.begin(channel: channel, sessionID: generation.uuidString.lowercased(), engine: engine)

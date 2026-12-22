@@ -2,6 +2,9 @@
 """Local, dependency-free SOURCE checks. These do not compile or execute SwiftUI."""
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +15,9 @@ RESULTS = (UI / "LocalFilmSearchResults.swift").read_text()
 DESTINATION = (UI / "LocalFilmGroupDestination.swift").read_text()
 DETAIL = (UI / "SitesView.swift").read_text()
 RESOURCES = (UI / "LocalFilmResourcesView.swift").read_text()
+DETAIL_PAGE = (UI / "DiscoverDetailView.swift").read_text()
+LOCAL_POSTER_RESOURCES = (UI / "LocalFilmPosterResources.swift").read_text()
+CLOUD_ROUTE_POLICY = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CloudDriveRoutePolicy.swift").read_text()
 AGGREGATION = (ROOT / "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/FilmSearchAggregation.swift").read_text()
 
 
@@ -88,17 +94,19 @@ class FilmSearchUISourceTests(unittest.TestCase):
                       'guard video.action == nil, !video.isFolder else { return nil }',
                       'video.name.precomposedStringWithCanonicalMapping', 'resources: resources'):
             self.assertIn(token, AGGREGATION)
-        options = between(DESTINATION, 'private var sourceOptions:', 'private var sites:')
+        options = between(DESTINATION, 'private var sourceOptions:', 'private var selectedSource:')
         for token in ('group.resources.map', 'id: resource.id, video: resource.video, site: resource.site',
                       'origin: origin, jarURL: jarURL'):
             self.assertIn(token, options)
         self.assertIn('CatalogClient(site: site, origin: origin, jarURL: jarURL)', DESTINATION)
         route = between(DESTINATION, 'var body: some View {', '.accessibilityIdentifier("search.titleGroup.')
         for token in ('VideoDetailView(', 'video: selectedSource.video', 'client: selectedSource.client',
-                      'autoPlayOnOpen: false', 'sourceOptions: sourceOptions', 'sourceSites: sites',
+                      'autoPlayOnOpen: false', 'sourceOptions: sourceOptions',
                       'selectedSourceID: selectedSource.id', 'onSelectSource: { id in selectedResourceID = id }',
-                      'onSelectSite: selectSite', '.id("\\(group.id)#\\(selectedSource.id)")'):
+                      '.id("\\(group.id)#\\(selectedSource.id)")'):
             self.assertIn(token, route)
+        self.assertNotIn('sourceSites', route)
+        self.assertNotIn('onSelectSite', route)
         self.assertNotIn('RouteLink {', route)
         self.assertNotIn('autoPlayOnOpen: true', route)
         # Search quality/line/file guesses may be displayed, never used to choose playback.
@@ -129,26 +137,23 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertIn('else { DetailSkeleton() }', mobile)
         self.assertNotRegex(mobile, r'\.disabled\((?:busy|detail == nil)\)')
         picker = between(DETAIL, 'private var localSourcePicker:', 'private var mobileDetailTools:')
-        for token in ('LocalFilmResourcesView(options: sourceOptions, sites: sourceSites',
-                      'selectedID: selectedSourceID', 'selectResource: select, selectSite: onSelectSite'):
+        for token in ('LocalFilmResourcesView(options: sourceOptions',
+                      'selectedID: selectedSourceID', 'selectResource: select'):
             self.assertIn(token, picker)
+        self.assertNotIn('selectSite', picker)
         self.assertNotRegex(picker, r'\bbusy\b|if let detail|\.disabled\(')
 
-    def test_source_site_count_then_work_resources_use_real_selection(self):
-        sites = between(DESTINATION, 'private var sites:', 'private var activeSiteID:')
-        self.assertIn('counts[option.site.id, default: 0] += 1', sites)
-        select = between(DESTINATION, 'private func selectSite(', 'var body: some View {')
-        self.assertIn('sourceOptions.first(where: { $0.site.id == id })', select)
-        self.assertIn('selectedResourceID = first.id', select)
-        self.assertIn('return options.filter { $0.site.id == siteID }', RESOURCES)
-        self.assertIn('guard let siteID = selected?.site.id', RESOURCES)
-        self.assertLess(RESOURCES.index('ForEach(sites)'), RESOURCES.index('ForEach(visibleOptions)'))
-        for token in ('Text("\\(site.name) \\(site.count)")', 'selectSite(site.id)',
-                      'selectResource(option.id)', 'Text(option.resourceTitle)', 'Text(option.label)',
-                      'detail.sourceSite.', 'detail.source.', 'detail.sources', 'detail.source.mediaInfo'):
+    def test_quality_groups_replace_wide_site_capsules_and_keep_actual_episodes(self):
+        self.assertNotIn('LocalFilmSiteOption', DESTINATION)
+        self.assertNotIn('sourceSites', DETAIL)
+        self.assertNotIn('selectSite', RESOURCES)
+        for token in ('ForEach(index.available)', 'ForEach(visibleOptions)',
+                      'index.sourceCount(in: quality)', 'index.count(in: quality)',
+                      'Text(option.label)', 'Text(option.resourceTitle)',
+                      'selectResource(option.id)', 'detail.source.', 'detail.sources',
+                      'detail.source.mediaInfo'):
             self.assertIn(token, RESOURCES)
         self.assertNotRegex(RESOURCES, r'qualityGroup|decoderChoices|preferredEpisode|preferredFlag|\.play\(')
-        # Search-resource cards do not fabricate file/line rows: those are detail-backed.
         panel = between(DETAIL, '@ViewBuilder private var episodePanel:', '#if os(iOS)\n    private func mobileEpisodePanel')
         self.assertIn('if let detail', panel)
         self.assertIn('detail.episodes.isEmpty', panel)
@@ -218,6 +223,84 @@ class FilmSearchUISourceTests(unittest.TestCase):
                       'model.stop()', 'model.resume(config: config)', 'Button("重试下一页")']:
             self.assertIn(token, VIEW)
 
+
+    def test_detail_routes_hide_authenticated_drives_but_keep_source_login_routes(self):
+        self.assertIn('allowSourceSignIn: client.site.isCatPawOpen', DETAIL)
+        self.assertIn('CloudDriveRoutePolicy.isAvailable(flag: $0, accounts: accounts,', DETAIL)
+        self.assertIn('NotificationCenter.default.publisher(for: CloudFiles.drivesChanged)', DETAIL)
+        self.assertIn('_ = cloudDriveRevision', DETAIL)
+        for drive in ('baiduCookie', 'pan115Cookie', 'ucToken', 'xunlei', 'wexPreferences'):
+            self.assertIn(drive, CLOUD_ROUTE_POLICY)
+        self.assertIn('allowSourceSignIn: Bool = false', CLOUD_ROUTE_POLICY)
+        self.assertIn('if allowSourceSignIn { return true }', CLOUD_ROUTE_POLICY)
+        self.assertIn('"嘟嘟"', CLOUD_ROUTE_POLICY)
+        self.assertIn('// Other source-defined routes may be genuinely public; leave those available.', CLOUD_ROUTE_POLICY)
+
+    @unittest.skipUnless(shutil.which('swiftc'), 'swiftc unavailable; production drive route policy not compiled')
+    def test_cloud_drive_route_policy_executable(self):
+        account = '''
+struct XunleiAccount { var deviceId = ""; var deviceSign = ""; var peerId = "" }
+struct CloudDriveAccounts {
+    var quarkCookie = ""; var quarkServiceTicket: String? = nil
+    var ucCookie = ""; var ucToken = ""; var token = ""
+    var baiduCookie: String? = nil; var pan115Cookie: String? = nil
+    var xunlei: XunleiAccount? = nil; var wexPreferences: [String: String]? = nil
+}
+'''
+        fixture = '''
+@main struct Fixture {
+ static func main() {
+  let empty = CloudDriveAccounts()
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "百度网盘", accounts: empty))
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "115", accounts: empty))
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "夸克", accounts: empty))
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "UC网盘", accounts: empty))
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "迅雷", accounts: empty))
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "Wex盘", accounts: empty))
+  precondition(!CloudDriveRoutePolicy.isAvailable(flag: "嘟嘟网盘", accounts: empty))
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "夸克网盘", accounts: empty, allowSourceSignIn: true))
+  var baidu = empty; baidu.baiduCookie = " BDUSS=x "
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "百度", accounts: baidu))
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "嘟嘟", accounts: baidu))
+  var pan115 = empty; pan115.pan115Cookie = " cookie "
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "115", accounts: pan115))
+  var quark = empty; quark.quarkCookie = "cookie"
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "夸克", accounts: quark))
+  var uc = empty; uc.ucToken = "token"
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "UC 极速", accounts: uc))
+  precondition(CloudDriveRoutePolicy.isAvailable(flag: "公开站点", accounts: empty))
+  print("PASS: drive route auth policy")
+ }
+}
+'''
+        with tempfile.TemporaryDirectory(prefix='readcc-drive-policy-') as directory:
+            root = Path(directory)
+            source = root / 'Fixture.swift'
+            source.write_text(account + CLOUD_ROUTE_POLICY + fixture)
+            binary = root / 'fixture'
+            subprocess.run(['swiftc', '-parse-as-library', str(source), '-o', str(binary)], check=True, timeout=90)
+            run = subprocess.run([str(binary)], capture_output=True, text=True, check=True, timeout=10)
+            self.assertIn('PASS: drive route auth policy', run.stdout)
+
+    def test_empty_poster_resources_direct_to_real_pan_search_not_global_search(self):
+        self.assertIn('当前站点未找到同名片源，可重试，或使用下方盘搜查找网盘资源。', LOCAL_POSTER_RESOURCES)
+        self.assertNotIn('全局搜源', LOCAL_POSTER_RESOURCES)
+
+        ios_identity = between(DETAIL_PAGE, '#if os(iOS)\n            metadataTags', '#else')
+        self.assertIn('discover.panSearch', ios_identity)
+        self.assertIn('discover.panSettings', ios_identity)
+        self.assertNotIn('discover.findSources', ios_identity)
+        toolbar = between(DETAIL_PAGE, '.toolbar { WithPerceptionTracking {', '#endif\n    }')
+        share = between(toolbar, '#if !os(tvOS)', '#endif')
+        self.assertIn('ShareLink(', share)
+        pan = (UI / "PanSearchView.swift").read_text()
+        self.assertIn('return try await PanSearchService.search(query, year: year)', pan)
+        self.assertIn('PanSearchService.check(items, refresh: refresh, manual: refresh)', pan)
+        self.assertIn('components(separatedBy: CharacterSet(charactersIn:', LOCAL_POSTER_RESOURCES)
+        self.assertIn('(category ?? "").unicodeScalars.prefix(512)', LOCAL_POSTER_RESOURCES)
+        self.assertIn('conflictsWithMediaType(item.video.category, movie: movie)', LOCAL_POSTER_RESOURCES)
+        self.assertIn('hiddenRevision: store.hiddenSources.revision', LOCAL_POSTER_RESOURCES)
+        self.assertIn('currentSite.provenance == $0.site.provenance', LOCAL_POSTER_RESOURCES)
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

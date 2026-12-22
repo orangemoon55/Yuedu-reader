@@ -17,6 +17,8 @@ class DiscoverPageUITests(unittest.TestCase):
         cls.sites = (UI / 'SitesView.swift').read_text()
         cls.picker = (UI / 'LocalDiscoverSourcePicker.swift').read_text()
         cls.policy = (UI / 'LocalDiscoverSourcePolicy.swift').read_text()
+        cls.source_picker = (ROOT / 'Modules/Features/Search/DiscoverySourcePickerList.swift').read_text()
+        cls.hero = (UI / 'DiscoverView.swift').read_text()
 
     def test_root_header_is_site_search_runtime_more_without_grid(self):
         header = self.sites.split('private var mobileSiteHeader:', 1)[1].split('#endif', 1)[0]
@@ -53,6 +55,30 @@ class DiscoverPageUITests(unittest.TestCase):
         self.assertNotIn('discoverHTML', self.nav)
         self.assertIn('store.section = .discover', self.nav)
         self.assertNotIn('closeMediaHub', self.nav)
+
+    def test_hero_keeps_native_paging_and_falls_back_one_page_on_swipe(self):
+        self.assertIn('.scrollTargetBehavior(.paging)', self.hero)
+        self.assertIn('.scrollPosition(id: Binding<String?>', self.hero)
+        self.assertIn('dragStartID = state.id ?? items.first?.key', self.hero)
+        self.assertIn('abs(value.translation.width) >= max(48, width * 0.12)', self.hero)
+        self.assertIn('abs(value.translation.width) > abs(value.translation.height)', self.hero)
+        self.assertIn('dragGeneration = UUID()', self.hero.split('.onChanged { _ in', 1)[1].split('.onEnded { value in', 1)[0])
+        self.assertIn('state.id == start', self.hero)
+        self.assertIn('let targetIndex = index + (value.translation.width < 0 ? 1 : -1)', self.hero)
+        self.assertIn('Task.sleep(for: .milliseconds(180))', self.hero)
+        delayed = self.hero.split('Task.sleep(for: .milliseconds(180))', 1)[1].split('withAnimation(.easeInOut(duration: 0.28))', 1)[0]
+        self.assertIn('state.generation == generation', delayed)
+        self.assertIn('state.items.firstIndex(where: { $0.key == target })', delayed)
+        self.assertIn('state.items.contains(where: { $0.key == start })', delayed)
+
+    def test_source_picker_selected_state_and_count_are_visible(self):
+        self.assertIn('Image(systemName: selected ? "checkmark.circle.fill" : "circle")', self.source_picker)
+        self.assertIn('selected ? DSColor.accent.opacity(0.11) : .clear', self.source_picker)
+        self.assertIn('.strokeBorder(selected ? DSColor.accent.opacity(0.45) : .clear', self.source_picker)
+        self.assertIn('Text("\\(availableSiteCount)")', self.picker)
+        self.assertIn('availableSiteCount)', self.picker)
+        self.assertIn('let width = min(320, max(1, viewport.size.width - 28))', self.nav)
+        self.assertIn('.accessibilityAddTraits(selected ? [.isSelected] : [])', self.source_picker)
 
     def test_ime_and_stable_anchor_do_not_key_on_keyboard(self):
         self.assertIn('coordinator.lastPublished != text, field.markedTextRange == nil', self.picker)

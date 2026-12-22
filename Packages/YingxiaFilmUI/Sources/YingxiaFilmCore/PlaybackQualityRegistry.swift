@@ -24,8 +24,14 @@ public enum PlaybackQualityRegistry {
     }
     public static func selected(for url: URL) -> Int? { lock.withLock { entries[url]?.selected } }
     public static func resolve(for url: URL, quality: Int?) async throws -> Channel? {
-        guard let entry = lock.withLock({ entries[url] }),
-              let choice = quality.flatMap({ id in entry.plan.choices.first { $0.id == id } }) ?? entry.plan.choices.first else { return nil }
+        guard let entry = lock.withLock({ entries[url] }) else { return nil }
+        let choice: PlaybackChoice?
+        if let quality {
+            choice = entry.plan.choices.first(where: { $0.id == quality })
+        } else {
+            choice = entry.plan.choices.first(where: { $0.id == entry.selected })
+        }
+        guard let choice else { return nil }
         return try await entry.client.resolvePlayback(entry.plan, choice: choice)
     }
 }
