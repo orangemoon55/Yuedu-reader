@@ -2,8 +2,8 @@
   "acceptance": {
     "blockers": [],
     "historical_readcc61_review_sha256": "73761a3de69f0e6767860c217d0b33ae53e77b3ecee40ec25f1cba9e59873bc1",
-    "main_readiness_evidence_sha256": "f975748e104524067a050e0d3518a5c880416a7f4b227c2535fd1a8501d71ed7",
-    "metadata_input_delta_sha256": "10e5db933354d8810f61428567fa32a3963b8bce4b4b491813ac490ea1b15d6b",
+    "main_readiness_evidence_sha256": "d8bb7ff0a4fa59e25d26ca2f895932b5fb3910bafeba60129bfb48073557f9bc",
+    "metadata_input_delta_sha256": "fb12caf62f272b27b6a368638d5256d85c531c0c88620716b4e5e1f07a3e1030",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -366,7 +366,7 @@
       "mode": 420,
       "owner": "main62 source executor",
       "reason": "Current62 source-only scope/review/test evidence; native and device acceptance remain pending.",
-      "sha256": "e50c9591bc8b77103d9acecbf60991eea195b158875771fd2196e25e18cda729"
+      "sha256": "4903858659e7e51ca6c5cc5162cc2da4e1de432466e526c095be634926c95c4e"
     },
     "Build/ReadccUnified/READCC62_SOURCE_REVIEW.json": {
       "bytes": 12009,
@@ -374,7 +374,7 @@
       "mode": 420,
       "owner": "main62 source executor",
       "reason": "Current62 source-only scope/review/test evidence; native and device acceptance remain pending.",
-      "sha256": "f975748e104524067a050e0d3518a5c880416a7f4b227c2535fd1a8501d71ed7"
+      "sha256": "d8bb7ff0a4fa59e25d26ca2f895932b5fb3910bafeba60129bfb48073557f9bc"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -17330,12 +17330,12 @@
       "sha256": "a4e0fd029eefa837ea787cddd997240101ac050bc7c0112c86ebb82247db4096"
     },
     "scripts/fixtures/film_resource_resolution.swift": {
-      "bytes": 4356,
+      "bytes": 4367,
       "category": "test",
       "mode": 420,
       "owner": "main62 source executor",
       "reason": "Current62 regression/build gate: film_resource_resolution.swift; keep fail-closed cases and distinguish source from native tests.",
-      "sha256": "9807dc3d975a89d8c76a00dcd7c554abea3213b53fc5afb29fa72da58c118bdf"
+      "sha256": "f6d245bcdef60e7c574675a5b922e55a98f0ce1eddf34ebf11d5e8d017be5f6c"
     },
     "scripts/fixtures/film_search_identity.swift": {
       "bytes": 3824,
@@ -17655,12 +17655,12 @@
       "sha256": "3fcb638b6df2e7af73c5565a6d789221ab10d110cba7eb6296f318d6e7be71f7"
     },
     "scripts/test_film_metadata_safety.py": {
-      "bytes": 10613,
+      "bytes": 10669,
       "category": "test",
       "mode": 420,
       "owner": "main62 source executor",
       "reason": "Current62 regression/build gate: test_film_metadata_safety.py; keep fail-closed cases and distinguish source from native tests.",
-      "sha256": "ee02856e1bbc4c28b243e09ca9c1f5853a206a9c63636763162b9cc2f09c6293"
+      "sha256": "8690b156cf497b8b71e6615b630e4a23da6998ab2dc5346d4215527e01893e3a"
     },
     "scripts/test_film_resource_resolution.py": {
       "bytes": 6614,
@@ -17671,12 +17671,12 @@
       "sha256": "136be7b8a73a71db2ecc065b527e2ee0185d0d0adf17f0a854f520909758c63c"
     },
     "scripts/test_film_search_ui.py": {
-      "bytes": 19931,
+      "bytes": 19938,
       "category": "test",
       "mode": 420,
       "owner": "main62 source executor",
       "reason": "Current62 regression/build gate: test_film_search_ui.py; keep fail-closed cases and distinguish source from native tests.",
-      "sha256": "9a38b6b466b4720af45a075a99349f5f10858d59c21cf3b82f96e08a96d83d5b"
+      "sha256": "0e46479077a85af7f6bb59e098b0ada58633fd13d9247d35f839efb168c552a5"
     },
     "scripts/test_film_source_navigation.py": {
       "bytes": 9147,
@@ -18725,6 +18725,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc62-source-only:10e5db933354d8810f61428567fa32a3963b8bce4b4b491813ac490ea1b15d6b",
+  "snapshot_created": "readcc62-source-only:fb12caf62f272b27b6a368638d5256d85c531c0c88620716b4e5e1f07a3e1030",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

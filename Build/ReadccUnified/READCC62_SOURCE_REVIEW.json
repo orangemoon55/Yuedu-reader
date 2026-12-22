@@ -11,7 +11,7 @@
   },
   "candidate_baseline": "90e236b3ced53dc8b084bc61137ff2b921aa7fcc",
   "input_delta_definition": "Exact frozen61-to-worktree files except self/manifest; only validated raw Node representation normalizes to original gzip source.",
-  "input_delta_sha256": "10e5db933354d8810f61428567fa32a3963b8bce4b4b491813ac490ea1b15d6b",
+  "input_delta_sha256": "fb12caf62f272b27b6a368638d5256d85c531c0c88620716b4e5e1f07a3e1030",
   "inputs": {
     "Build/ReadccUnified/BUILD_METADATA.json": {
       "bytes": 364,
@@ -26,7 +26,7 @@
     "Build/ReadccUnified/READCC62_LOCAL_TESTS.json": {
       "bytes": 1240,
       "mode": 420,
-      "sha256": "e50c9591bc8b77103d9acecbf60991eea195b158875771fd2196e25e18cda729"
+      "sha256": "4903858659e7e51ca6c5cc5162cc2da4e1de432466e526c095be634926c95c4e"
     },
     "COMBINED_SOURCE_SCOPE.md": {
       "bytes": 85185,
@@ -164,9 +164,9 @@
       "sha256": "a4e0fd029eefa837ea787cddd997240101ac050bc7c0112c86ebb82247db4096"
     },
     "scripts/fixtures/film_resource_resolution.swift": {
-      "bytes": 4356,
+      "bytes": 4367,
       "mode": 420,
-      "sha256": "9807dc3d975a89d8c76a00dcd7c554abea3213b53fc5afb29fa72da58c118bdf"
+      "sha256": "f6d245bcdef60e7c574675a5b922e55a98f0ce1eddf34ebf11d5e8d017be5f6c"
     },
     "scripts/run_readcc61_validation.py": {
       "bytes": 14120,
@@ -184,9 +184,9 @@
       "sha256": "3fcb638b6df2e7af73c5565a6d789221ab10d110cba7eb6296f318d6e7be71f7"
     },
     "scripts/test_film_metadata_safety.py": {
-      "bytes": 10613,
+      "bytes": 10669,
       "mode": 420,
-      "sha256": "ee02856e1bbc4c28b243e09ca9c1f5853a206a9c63636763162b9cc2f09c6293"
+      "sha256": "8690b156cf497b8b71e6615b630e4a23da6998ab2dc5346d4215527e01893e3a"
     },
     "scripts/test_film_resource_resolution.py": {
       "bytes": 6614,
@@ -194,9 +194,9 @@
       "sha256": "136be7b8a73a71db2ecc065b527e2ee0185d0d0adf17f0a854f520909758c63c"
     },
     "scripts/test_film_search_ui.py": {
-      "bytes": 19931,
+      "bytes": 19938,
       "mode": 420,
-      "sha256": "9a38b6b466b4720af45a075a99349f5f10858d59c21cf3b82f96e08a96d83d5b"
+      "sha256": "0e46479077a85af7f6bb59e098b0ada58633fd13d9247d35f839efb168c552a5"
     },
     "scripts/test_film_source_navigation.py": {
       "bytes": 9147,
@@ -258,7 +258,7 @@
   "local_validation": {
     "all_python": {
       "failures": 0,
-      "log_sha256": "489749da36a8b976ca880c0dbabf6b841f6a99fde0d01c51c3d9190be23ff24a",
+      "log_sha256": "ef316cc82e795413d42c2890cc8b48eda4e33aba1edeae9d376de56c452da28a",
       "skipped": 21,
       "tests_run": 374
     },
@@ -278,7 +278,7 @@
       "native_fixture_pass": false,
       "skipped": 11,
       "suites": 14,
-      "summary_sha256": "9b676cde9d0d73c4d68b63cda14fd42cfc7ed857b97a9c7d7d0018a935d8836c",
+      "summary_sha256": "d74b861781d99ff823c6b829cb7765d6fc8b8b6e7350cde1a7c6eeb87e60eac1",
       "tests_run": 161
     },
     "native_compilation": false,
@@ -288,12 +288,12 @@
     "syntax": {
       "native_compilation": false,
       "new_parser_diagnostics": false,
-      "report_sha256": "08254071b9053b851894460fa1c5e491060aaa50e9a99bed4854a4ca79e735fc"
+      "report_sha256": "2a334d5aefc63a3b6b49a0fbad31b7389d5c783adb8cbc620005dcba74eb514f"
     },
     "uikit_tested": false
   },
   "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
-  "reviewed_at": "2026-12-22T10:00:16.400204+00:00",
+  "reviewed_at": "2026-12-22T15:02:07.871526+00:00",
   "reviewer": "main62 source executor; narrow independent reviews documented in BUILD_REVIEW",
   "runtime_limits": [
     "PiP color fix is a hypothesis, not device-confirmed.",

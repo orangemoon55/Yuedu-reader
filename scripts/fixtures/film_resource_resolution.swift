@@ -16,6 +16,7 @@ public struct Video: Equatable, Sendable {
 // PRODUCTION_DECLARATIONS
 
 var checks = 0
+@MainActor
 func expect(_ actual: [FilmResourceResolution], _ wanted: [FilmResourceResolution], _ message: String) {
     checks += 1
     precondition(actual == wanted, "\(message): \(actual) != \(wanted)")

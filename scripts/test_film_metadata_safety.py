@@ -45,7 +45,8 @@ def native_source():
     episodes = (UI / 'LocalCatalogEpisodes.swift').read_text()
     model = (UI / 'DiscoverSearchView.swift').read_text()
     types = ['public enum TMDBMatch {', declaration(match, 'public enum MediaType:'), '}',
-             'public enum TMDBCatalog {', declaration(catalog, 'public struct Item:'),
+             'public enum TMDBCatalog {', declaration(catalog, 'public enum Feed:'),
+             declaration(catalog, 'public struct Item:'),
              declaration(catalog, 'public struct Person:'), declaration(catalog, 'public struct Brand:'),
              declaration(catalog, 'public struct Collections:'),
              declaration(search, 'public struct SearchPerson:'), declaration(search, 'public struct Keyword:'),

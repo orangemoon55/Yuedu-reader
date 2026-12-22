@@ -240,7 +240,7 @@ class FilmSearchUISourceTests(unittest.TestCase):
     def test_cloud_drive_route_policy_executable(self):
         account = '''
 struct XunleiAccount { var deviceId = ""; var deviceSign = ""; var peerId = "" }
-struct CloudDriveAccounts {
+public struct CloudDriveAccounts {
     var quarkCookie = ""; var quarkServiceTicket: String? = nil
     var ucCookie = ""; var ucToken = ""; var token = ""
     var baiduCookie: String? = nil; var pan115Cookie: String? = nil
