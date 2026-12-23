@@ -82,16 +82,21 @@ class FilmSourceNavigationTests(unittest.TestCase):
     def test_home_tap_is_not_an_implicit_source_picker(self):
         dock = block(self.nav, 'private func selectDockItem(')
         self.assertIn('case "home": selectHome()', dock)
-        self.assertIn('case "discover": selectSection(.discover)', dock)
+        self.assertIn('case "library": selectSection(.resourceLibrary)', dock)
+        self.assertIn('case "profile": selectSection(.profile)', dock)
+        self.assertIn('case "add": libraryAddRequest = UUID()', dock)
         self.assertNotIn('openHomeSources()', dock)
         self.assertNotIn('presentSources(', dock)
 
     def test_discover_is_a_retained_site_stack_and_sites_highlight_it(self):
         self.assertNotIn('case .discover, .live: .home', self.nav)
         self.assertIn('section == .sites || section == .python || section == .discover', self.nav)
-        self.assertIn('case .discover, .sites, .python: "discover"', self.nav)
-        self.assertIn('.init(id: "discover"', self.nav)
-        self.assertIn('accessibilityIdentifier: "local.dock.discover"', self.nav)
+        self.assertIn('case .discover, .sites, .python, .resourceLibrary, .files: "library"', self.nav)
+        self.assertIn('.init(id: "library"', self.nav)
+        board = (UI / 'FilmLibraryBoard.swift').read_text()
+        self.assertIn('accessibilityIdentifier("local.dock.discover")', board)
+        self.assertIn('store.section = .discover', board)
+        self.assertIn('SiteView(site: current, origin: config.origin, jarURL: config.spiderURL)', board)
 
     def test_source_controls_belong_only_to_discover_root_not_home_or_pushed_posters(self):
         sites = (UI / 'SitesView.swift').read_text()

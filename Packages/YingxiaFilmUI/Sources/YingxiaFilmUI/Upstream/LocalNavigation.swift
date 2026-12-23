@@ -75,6 +75,9 @@ struct LocalAppNavigation: View {
     @State private var restoredDestination = false
     @State private var homeRevision = 0
     @State private var homeResetID: UUID?
+    @State private var libraryAddRequest = UUID()
+    @State private var libraryRootVisible = false
+    @State private var searchOrigin: AppSection = .home
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let page: (AppSection) -> AnyView
@@ -89,7 +92,24 @@ struct LocalAppNavigation: View {
         default: store.section
         }
     }
-    private var dockVisible: Bool { !keyboardVisible && !dockHiddenByScroll }
+    private var dockVisible: Bool { current != .search && !keyboardVisible && !dockHiddenByScroll }
+
+    @ViewBuilder private func sectionStack(_ section: AppSection) -> some View {
+        if section == .search {
+            // DiscoverSearchView owns its stack; source search supplies its own RouteStack.
+            page(section).environment(\.usesLocalDock, false)
+        } else {
+            RouteStack(reset: section == .home ? homeResetID : nil) {
+                WithPerceptionTracking {
+                    if section == .sites || section == .python || section == .discover {
+                        sourcePage(section)
+                    } else if section == .profile {
+                        page(section).environment(\.filmShowDiscoverRoot, selectHome)
+                    } else { page(section) }
+                }
+            }
+        }
+    }
 
     var body: some View {
         WithPerceptionTracking {
@@ -98,13 +118,9 @@ struct LocalAppNavigation: View {
                     ZStack {
                         ForEach(Array(visited).sorted { $0.rawValue < $1.rawValue }) { section in
                             WithPerceptionTracking {
-                                RouteStack(reset: section == .home ? homeResetID : nil) {
-                                    WithPerceptionTracking {
-                                        if section == .sites || section == .python || section == .discover {
-                                            sourcePage(section)
-                                        } else { page(section) }
-                                    }
-                                }
+                                sectionStack(section)
+                                .environment(\.filmLibraryAddRequest, libraryAddRequest)
+                                .environment(\.filmSearchOrigin, searchOrigin)
                                 .frame(width: viewport.size.width, height: viewport.size.height)
                                 .environment(\.localDiscoverRuntime, section == .discover ? discoverSourceGroup : section == .python ? .python : section == .sites ? .subscription : nil)
                                 .environment(\.localDiscoverAnchorActive, current == section)
@@ -168,11 +184,16 @@ struct LocalAppNavigation: View {
             .environment(\.openLocalHomeSources, { openHomeSources() })
             .onAppear { visited.insert(current); revealDock() }
             .task(id: sourceRevision) { synchronizeSources() }
-            .appOnChange(of: store.section) { _, _ in
+            .appOnChange(of: store.section) { previous, destination in
+                // A ranking site's searchVideos() bypasses the dock. Keep its stack intact.
+                if destination == .search, previous != .search {
+                    searchOrigin = previous == .live ? .home : (previous == .more ? .settings : previous)
+                }
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 visited.insert(current)
                 revealDock()
             }
+            .onPreferenceChange(FilmLibraryRootKey.self) { libraryRootVisible = $0 }
             .onPreferenceChange(LocalFloatingDockHeightKey.self) { height in
                 guard height.isFinite, height > 0, abs(height - measuredDockHeight) > 0.5 else { return }
                 measuredDockHeight = height
@@ -438,16 +459,18 @@ struct LocalAppNavigation: View {
     }
 
     private var hidesFloatingDockLabels: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
+        // Regular phone sizes show the four small labels like the library rail.
+        dynamicType.isAccessibilitySize
     }
+    @Environment(\.dynamicTypeSize) private var dynamicType
 
     private var floatingDockSelection: Binding<String> {
         Binding(get: {
             switch current {
             case .home: "home"
-            case .discover, .sites, .python: "discover"
-            case .favorites: "favorites"
-            case .settings, .more, .history, .push: "settings"
+            case .discover, .sites, .python, .resourceLibrary, .files: "library"
+            case .favorites, .history, .profile, .downloads: "profile"
+            case .settings, .more, .push: "settings"
             case .search: "search"
             default: ""
             }
@@ -456,33 +479,42 @@ struct LocalAppNavigation: View {
 
     private var floatingDockItems: [MediaFloatingTabBarItem] {
         let menu = categoryMenu.map { AnyView($0) }
+        let adding = current == .resourceLibrary && libraryRootVisible
         return [
-            .init(id: "home", title: AppSection.home.title, symbol: "house.fill", contextMenu: menu,
+            .init(id: "home", title: "发现", symbol: "safari.fill", contextMenu: menu,
                   accessibilityIdentifier: "local.dock.home"),
-            .init(id: "discover", title: AppSection.discover.title, symbol: AppSection.discover.icon, contextMenu: menu,
-                  accessibilityIdentifier: "local.dock.discover"),
-            .init(id: "favorites", title: AppSection.favorites.title, symbol: AppSection.favorites.icon, contextMenu: menu,
-                  accessibilityIdentifier: "local.dock.favorites"),
+            .init(id: "profile", title: "我的", symbol: AppSection.profile.icon, contextMenu: menu,
+                  accessibilityIdentifier: "local.dock.profile"),
+            .init(id: "library", title: "资源库", symbol: AppSection.resourceLibrary.icon, contextMenu: menu,
+                  accessibilityIdentifier: "local.dock.library"),
             .init(id: "settings", title: AppSection.settings.title, symbol: "gearshape.fill", contextMenu: menu,
                   accessibilityIdentifier: "local.dock.settings"),
-            .init(id: "search", title: "搜索", symbol: "magnifyingglass", detached: true, contextMenu: menu,
-                  accessibilityIdentifier: "local.search")
+            adding ? .init(id: "add", title: "添加资源库", symbol: "externaldrive.badge.plus", detached: true,
+                           accessibilityIdentifier: "local.library.add") :
+                .init(id: "search", title: "搜索", symbol: "magnifyingglass", detached: true, contextMenu: menu,
+                      accessibilityIdentifier: "local.search")
         ]
     }
 
     private func selectDockItem(_ id: String) {
         switch id {
         case "home": selectHome()
-        case "discover": selectSection(.discover)
-        case "favorites": selectSection(.favorites)
+        case "library": selectSection(.resourceLibrary)
+        case "profile": selectSection(.profile)
         case "settings": selectSection(.settings)
-        case "search": selectSection(.search)
+        case "add": libraryAddRequest = UUID()
+        case "search":
+            store.sourceSearchIntent = nil
+            selectSection(.search)
         default: break
         }
     }
 
     private func reselectDockItem(_ id: String) {
         if id == "home" { selectHome() }
+        else if id == "library" { selectSection(.resourceLibrary) }
+        else if id == "profile" { selectSection(.profile) }
+        else if id == "settings" { selectSection(.settings) }
     }
 
     private func selectSection(_ section: AppSection) {

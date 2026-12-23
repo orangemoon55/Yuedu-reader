@@ -144,7 +144,7 @@ struct DiscoverPageSettingsSheet: View {
         DiscoverChipCard(title: localized("快捷操作"), minimumChipWidth: chipMinWidth) {
             let showsAll = !discover.hasCustomCategorySelection
             Button { discover.showAllCategories() } label: {
-                DSCapsuleLabel(title: localized("全部顯示"), isSelected: showsAll, fillsWidth: true, onCard: true)
+                DiscoverSelectionLabel(title: localized("全部顯示"), isSelected: showsAll)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(showsAll ? .isSelected : [])
@@ -241,13 +241,37 @@ private struct DiscoverCategoryCard: View, Equatable {
             ForEach(group.items, id: \.stableKey) { item in
                 let selected = pickedKeys.contains(item.stableKey)
                 Button { onToggle(item) } label: {
-                    DSCapsuleLabel(title: item.title, isSelected: selected, fillsWidth: true, onCard: true)
+                    DiscoverSelectionLabel(title: item.title, isSelected: selected)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("discover.settings.category.\(item.title)")
             }
         }
+    }
+}
+
+/// Keep this selection palette independent of the global theme and other capsule controls.
+private struct DiscoverSelectionLabel: View {
+    let title: String
+    let isSelected: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var fill: Color {
+        if isSelected { return Color(red: 0.06, green: 0.22, blue: 0.49) }
+        return scheme == .dark ? Color(white: 0.23) : Color(white: 0.89)
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(isSelected ? .semibold : .regular))
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(fill, in: Capsule())
+            .overlay { Capsule().strokeBorder(Color.white.opacity(isSelected && scheme == .dark ? 0.48 : 0), lineWidth: 1) }
+            .contentShape(Capsule())
     }
 }
 

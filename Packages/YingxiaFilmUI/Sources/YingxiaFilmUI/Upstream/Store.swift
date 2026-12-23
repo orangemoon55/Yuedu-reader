@@ -30,6 +30,11 @@ import YingxiaFilmCore
     /// The history entry being resumed; another entry, or leaving the page, replaces or cancels it.
     private(set) var resumingHistoryID: String?
     private var resumeTask: Task<Void, Never>?
+    @PerceptionIgnored private var resumeOwner: UUID?
+    @PerceptionIgnored private var playbackIntent = FilmPlaybackIntent()
+    #if os(iOS)
+    let filmShelf: FilmShelf
+    #endif
     /// The selected subscription and all enabled Python sources, merged in list order.
     var subscription: Subscription?
     /// The address being typed in to add a subscription.
@@ -129,6 +134,9 @@ import YingxiaFilmCore
     var playing: Channel? {
         // An episode of a listening source (audiobooks, radio, songs) plays in the music player instead (#289).
         didSet {
+            // A player opened/closed elsewhere must invalidate pending navigation requests,
+            // even when playing becomes nil again before a slow response arrives.
+            if playing != nil || oldValue != nil { playbackIntent.invalidate() }
             // Integration policy: non-video media belongs to Readcc/Coda/short drama.
             // Keep cross-domain declarations compiled until an upstream split is possible.
             if let channel = playing,
@@ -213,6 +221,9 @@ import YingxiaFilmCore
         if defaults === YingxiaFilmStorage.defaults { Self.adoptPreviousBundleDefaults(defaults) }
         #endif
         self.defaults = defaults
+        #if os(iOS)
+        filmShelf = FilmShelf(defaults: defaults)
+        #endif
         subscriptionUpdateSchedule = SubscriptionUpdateSchedule(defaults: defaults)
         subscriptionAutoUpdateEnabled = defaults.bool(forKey: SubscriptionUpdateFrequency.enabledKey)
         subscriptionUpdateFrequency = defaults.string(forKey: SubscriptionUpdateFrequency.frequencyKey)
@@ -1266,17 +1277,29 @@ import YingxiaFilmCore
 
     /// Resumes a watched title. Choosing another title while one is still being prepared switches
     /// to it: the earlier request is cancelled, which also stops its plugin call.
-    func resume(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode = .resume) {
+    func resume(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode = .resume, owner: UUID? = nil) {
         guard entry.context.libraryScope == historyScope else { error = "订阅已切换，请刷新观看记录"; return }
         guard !isRemovedHTMLHistory(entry.context) else { cancelResume(); error = Self.removedHTMLHistoryMessage; return }
         guard historySourceEnabled(entry.context) else { error = L10n.text("This history source is no longer in the current subscription. Restore that subscription to continue."); return }
-        resumeTask?.cancel()
+        let token = beginFilmPlayback()
+        resumeOwner = owner
         resumingHistoryID = entry.id
-        resumeTask = Task { await resumeHistory(entry, mode: mode) }
+        resumeTask = Task { await resumeHistory(entry, mode: mode, token: token) }
     }
 
+    // Only the last explicit request may publish. This never stops a committed player.
+    func beginFilmPlayback() -> UUID {
+        cancelResume()
+        return playbackIntent.begin()
+    }
+    func acceptsFilmPlayback(_ token: UUID) -> Bool { playbackIntent.accepts(token) }
+
+    func cancelResume(owner: UUID) {
+        if resumeOwner == owner { cancelResume() }
+    }
     func cancelResume() {
         resumeTask?.cancel(); resumeTask = nil
+        resumeOwner = nil
         resumingHistoryID = nil
     }
 
@@ -1298,15 +1321,21 @@ import YingxiaFilmCore
         return client
     }
 
-    func resumeHistory(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode = .resume) async {
+    private func resumeHistory(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode, token: UUID) async {
+        // Cancelling before a queued task starts must also cover the synchronous cloud-file path.
+        guard !Task.isCancelled else { return }
+        defer {
+            if !Task.isCancelled {
+                resumeOwner = nil; resumeTask = nil; resumingHistoryID = nil
+            }
+        }
+        guard acceptsFilmPlayback(token) else { return }
         guard entry.context.libraryScope == historyScope else { error = "订阅已切换，请刷新观看记录"; return }
         guard !isRemovedHTMLHistory(entry.context) else { cancelResume(); error = Self.removedHTMLHistoryMessage; return }
         guard historySourceEnabled(entry.context) else { error = L10n.text("This history source is no longer in the current subscription. Restore that subscription to continue."); return }
         let sourceStarted = Date(), startupRequest = UUID()
         Diagnostics.shared.record(.info, "player.startup", "entry=history request=\(startupRequest) stage=resolve-begin resume=\(mode == .resume)")
         defer { Diagnostics.shared.record(.info, "player.startup", "entry=history request=\(startupRequest) stage=resolve-end elapsed=\(Date().timeIntervalSince(sourceStarted)) cancelled=\(Task.isCancelled)") }
-        resumingHistoryID = entry.id
-        defer { if resumingHistoryID == entry.id, !Task.isCancelled { resumingHistoryID = nil } }
         if entry.context.sourceKey == CloudFiles.sourceKey {
             return resumeFile(PlaybackHistoryEntry(context: entry.context, position: entry.position(for: mode), duration: entry.duration, updatedAt: entry.updatedAt))
         }
@@ -1322,6 +1351,7 @@ import YingxiaFilmCore
             // Plugin/API sources resolve an episode again. Direct-file APIs must refresh
             // their detail first so an expiring media address never becomes a resume shortcut.
             var video = try await client.detail(entry.context.videoID, cached: site.type == 3 || site.type == 4)
+            guard !Task.isCancelled, acceptsFilmPlayback(token) else { return }
             guard var episode = entry.context.episode(in: video.episodes) else {
                 throw TVError.unsupported(L10n.text("The saved episode is no longer available from this source. Choose an episode again."))
             }
@@ -1329,12 +1359,14 @@ import YingxiaFilmCore
             do { channel = try await client.playback(episode) }
             catch {
                 try Task.checkCancellation()
+                guard acceptsFilmPlayback(token) else { return }
                 video = try await client.detail(entry.context.videoID)
+                guard !Task.isCancelled, acceptsFilmPlayback(token) else { return }
                 guard let refreshed = entry.context.episode(in: video.episodes) else { throw error }
                 episode = refreshed
                 channel = try await client.playback(refreshed)
             }
-            guard !Task.isCancelled, playing == previousPlayback, subscription?.origin == subscriptionOrigin, historyScope == selectedScope,
+            guard !Task.isCancelled, acceptsFilmPlayback(token), playing == previousPlayback, subscription?.origin == subscriptionOrigin, historyScope == selectedScope,
                   historySourceEnabled(entry.context) else { return }
             Diagnostics.shared.record(.info, "player.startup", "entry=history request=\(startupRequest) stage=source-ready elapsed=\(Date().timeIntervalSince(sourceStarted))")
             // A source whose details carry no poster keeps the one saved with the entry.
@@ -1344,7 +1376,7 @@ import YingxiaFilmCore
             playing = catalogChannel(channel, video: video.keepingPoster(entry.context.poster, headers: entry.context.posterHeaders),
                                      episode: episode, client: client, resumePosition: position)
         } catch {
-            guard !(error is CancellationError), !Task.isCancelled else { return }
+            guard !(error is CancellationError), !Task.isCancelled, acceptsFilmPlayback(token) else { return }
             Diagnostics.shared.failure("catalog", "resume source=\(entry.context.sourceKey)", error)
             self.error = L10n.text("Unable to resume playback: %@", error.localizedDescription)
         }

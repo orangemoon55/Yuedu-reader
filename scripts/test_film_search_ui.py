@@ -132,7 +132,7 @@ class FilmSearchUISourceTests(unittest.TestCase):
         mobile = between(DETAIL, 'private var mobileDetailPage:', 'private var mobileDetailHeader:')
         # Picker is a sibling BEFORE the success/error/skeleton branch, so a failed
         # or still-loading site never traps the user on that source.
-        self.assertRegex(mobile, r'header\s+localSourcePicker\s+if detail != nil\s*\{\s*episodePanel')
+        self.assertRegex(mobile, r'header\s+if detail != nil\s*\{\s*episodePanel\s*\}\s+localSourcePicker\s+if detail != nil\s*\{\s*tmdbExtras')
         self.assertIn('else if let error { errorCard(error)', mobile)
         self.assertIn('else { DetailSkeleton() }', mobile)
         self.assertNotRegex(mobile, r'\.disabled\((?:busy|detail == nil)\)')

@@ -19,6 +19,8 @@ class DiscoverPageUITests(unittest.TestCase):
         cls.policy = (UI / 'LocalDiscoverSourcePolicy.swift').read_text()
         cls.source_picker = (ROOT / 'Modules/Features/Search/DiscoverySourcePickerList.swift').read_text()
         cls.hero = (UI / 'DiscoverView.swift').read_text()
+        cls.pager = (UI / 'DiscoverHeroPager.swift').read_text()
+        cls.douban = (ROOT / 'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/DoubanCatalog.swift').read_text()
 
     def test_root_header_is_site_search_runtime_more_without_grid(self):
         header = self.sites.split('private var mobileSiteHeader:', 1)[1].split('#endif', 1)[0]
@@ -57,19 +59,21 @@ class DiscoverPageUITests(unittest.TestCase):
         self.assertNotIn('closeMediaHub', self.nav)
 
     def test_hero_keeps_native_paging_and_falls_back_one_page_on_swipe(self):
-        self.assertIn('.scrollTargetBehavior(.paging)', self.hero)
-        self.assertIn('.scrollPosition(id: Binding<String?>', self.hero)
-        self.assertIn('dragStartID = state.id ?? items.first?.key', self.hero)
-        self.assertIn('abs(value.translation.width) >= max(48, width * 0.12)', self.hero)
-        self.assertIn('abs(value.translation.width) > abs(value.translation.height)', self.hero)
-        self.assertIn('dragGeneration = UUID()', self.hero.split('.onChanged { _ in', 1)[1].split('.onEnded { value in', 1)[0])
-        self.assertIn('state.id == start', self.hero)
-        self.assertIn('let targetIndex = index + (value.translation.width < 0 ? 1 : -1)', self.hero)
-        self.assertIn('Task.sleep(for: .milliseconds(180))', self.hero)
-        delayed = self.hero.split('Task.sleep(for: .milliseconds(180))', 1)[1].split('withAnimation(.easeInOut(duration: 0.28))', 1)[0]
-        self.assertIn('state.generation == generation', delayed)
-        self.assertIn('state.items.firstIndex(where: { $0.key == target })', delayed)
-        self.assertIn('state.items.contains(where: { $0.key == start })', delayed)
+        hero = self.hero.split('private struct DiscoverHeroCarousel:', 1)[1].split('struct DiscoverCanvas:', 1)[0]
+        pager = self.pager.split('#if os(iOS)', 1)[1]
+        self.assertIn('DiscoverHeroPager(width: width, count: items.count', hero)
+        ios_hero = hero.split('#elseif os(iOS)', 1)[1].split('#endif', 1)[0]
+        self.assertIn('DiscoverHeroStrip(items: items, state: state, width: width', ios_hero)
+        self.assertNotIn('RouteLink', ios_hero)
+        self.assertIn('UITapGestureRecognizer', pager)
+        self.assertIn('tap.require(toFail: view.panGestureRecognizer)', pager)
+        self.assertIn('model.onTap(Int(page.rounded()))', pager)
+        self.assertIn('view.panGestureRecognizer', pager)
+        self.assertIn('scrollViewWillEndDragging', pager)
+        self.assertIn('targetContentOffset.pointee', pager)
+        self.assertIn('state.pageProgress = progress', hero)
+        self.assertIn('state.id = items[page].key', hero)
+        self.assertIn('items.indices.contains(page)', hero)
 
     def test_source_picker_selected_state_and_count_are_visible(self):
         self.assertIn('Image(systemName: selected ? "checkmark.circle.fill" : "circle")', self.source_picker)

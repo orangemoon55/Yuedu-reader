@@ -197,11 +197,13 @@ struct CatalogDetailSections: View {
     }
     private func playTrailer() {
         guard pageActive, scenePhase == .active, !trailerLoading, let trailer = details.playableTrailer else { return }
+        let token = store.beginFilmPlayback()
         trailerOperation?.cancel(); trailerFailed = false; trailerLoading = true
         trailerOperation = Task {
             let stream = await DiscoverTrailerResolver.shared.resolve(trailer)
             guard !Task.isCancelled else { return }
             trailerLoading = false; trailerOperation = nil
+            guard pageActive, scenePhase == .active, store.acceptsFilmPlayback(token) else { return }
             guard let stream else { trailerFailed = true; return }
             store.playing = Channel(name: details.name + " · " + L10n.text("Trailer"), url: stream.url, headers: stream.headers)
             PictureInPicture.shared.stop()

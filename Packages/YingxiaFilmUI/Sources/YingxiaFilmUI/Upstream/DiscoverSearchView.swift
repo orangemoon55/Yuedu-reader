@@ -78,7 +78,7 @@ struct DiscoverSearchView: View {
                     #endif
                     .routeDestinations()
                     .navigationDestination(for: TMDBCatalog.Item.self) { perceptionArgument0 in WithPerceptionTracking { DiscoverDetailView(item: perceptionArgument0) } }
-                    .navigationDestination(for: TMDBCatalog.SearchPerson.self) { perceptionArgument0 in WithPerceptionTracking { DiscoverPersonView(id: perceptionArgument0.id, name: perceptionArgument0.name, profile: perceptionArgument0.profile) } }
+                    .navigationDestination(for: TMDBCatalog.SearchPerson.self) { perceptionArgument0 in WithPerceptionTracking { DiscoverPersonView(id: perceptionArgument0.id, name: perceptionArgument0.name, profile: perceptionArgument0.profile, knownWorks: perceptionArgument0.works) } }
                 }
             }
             .environment(\.openRoute, RouteOpener { path.append($0) })

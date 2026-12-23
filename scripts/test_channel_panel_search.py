@@ -23,19 +23,45 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertIn('func sizeThatFits(', FIELD)
         self.assertIn('height: 46)', FIELD)
         self.assertIn('.frame(height: 46)', ios_branch(PANEL))
-        self.assertIn('.frame(height: 46)\n                .background', PANEL)
+        self.assertIn('.frame(maxWidth: .infinity)', ios_branch(PANEL))
         self.assertNotIn('.frame(minHeight: 46)', PANEL)
 
-    def test_uikit_editing_feedback_is_not_swiftui_focus_control(self):
-        self.assertIn('@State private var searchEditing = false', PANEL)
-        self.assertIn('#if !os(iOS)\n        @FocusState', PANEL)
+    def test_entire_native_row_has_one_tap_only_activation_path(self):
         ios = ios_branch(PANEL)
-        self.assertIn('searchEditing = editing', ios)
+        self.assertIn('ChannelPanelSearchField(text: $query)', ios)
         self.assertNotIn('searchFocused', ios)
+        self.assertNotIn('searchEditing', PANEL)
+        self.assertNotIn('.overlay', PANEL)
+        self.assertNotIn('.onTapGesture', ios)
         self.assertNotIn('.focused(', FIELD)
-        self.assertNotRegex(FIELD, r'\.becomeFirstResponder\s*\(')
-        self.assertNotIn('asyncAfter', FIELD)
-        self.assertNotIn('Timer', FIELD)
+        self.assertIn('leftView = icon', FIELD)
+        self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
+        self.assertIn('action: #selector(Coordinator.activate(_:))', FIELD)
+        self.assertIn('tap.cancelsTouchesInView = false', FIELD)
+        self.assertIn('tap.delegate = context.coordinator', FIELD)
+        self.assertIn('field.addGestureRecognizer(tap)', FIELD)
+        self.assertIn('field.removeGestureRecognizer(tap)', FIELD)
+        self.assertIn('hit.isDescendant(of: clear)', FIELD)
+        self.assertIn('shouldRecognizeSimultaneouslyWith', FIELD)
+        activate = FIELD.split('@objc func activate(', 1)[1].split('func applyModel', 1)[0]
+        for guard in ['tap.state == .ended', 'field.window != nil', 'field.isEnabled',
+                      '!field.isFirstResponder', 'field.bounds.contains(tap.location(in: field))']:
+            self.assertLess(activate.index(guard), activate.index('field.becomeFirstResponder()'))
+        self.assertEqual(len(re.findall(r'\bbecomeFirstResponder\s*\(', FIELD)), 1)
+        for token in ('asyncAfter', 'DispatchQueue', 'Timer', 'Task {', 'Task.sleep', 'reloadInputViews'):
+            self.assertNotIn(token, FIELD)
+
+    def test_real_app_taps_precede_any_typing_and_include_keyboard_stability(self):
+        ui = (ROOT / 'Tests/iOS-UI/ChannelPanelSearchUITests.swift').read_text()
+        test = ui.split('func testSingleScreenTapAfterOrdinarySearch', 1)[1].split('func testCompactEditor', 1)[0]
+        self.assertLess(test.index('"search.cancel"'), test.index('"home.filter"'))
+        self.assertIn('for region in ["placeholder", "icon", "trailing"]', test)
+        click = test.split('field.coordinate(withNormalizedOffset:', 1)[1].split('field.typeText', 1)[0]
+        self.assertEqual(click.count('.tap()'), 1)
+        self.assertLess(click.index('.tap()'), click.index('keyboard.waitForExistence'))
+        self.assertIn('assertKeyboardStaysVisible', click)
+        self.assertIn('thenDragTo:', test)
+        self.assertIn('没有匹配的频道或片源', test)
 
     def test_only_committed_text_publishes_and_model_sync_is_guarded(self):
         publish = FIELD.split('private func publishCommittedText', 1)[1].split('func textFieldDidChangeSelection', 1)[0]
@@ -67,7 +93,9 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertIn('.sheet(isPresented: $showChannels', body)
         self.assertNotIn('.id(', body)
         self.assertLess(PANEL.index('ChannelPanelSearchField('), PANEL.index('ScrollView { content($query) }'))
-        self.assertIn('.interactiveDismissDisabled(searchEditing)', PANEL)
+        self.assertIn('.interactiveDismissDisabled()', PANEL)
+        self.assertIn('.presentationContentInteraction(.scrolls)', PANEL)
+        self.assertNotIn('searchEditing', PANEL)
         self.assertIn('.scrollDismissesKeyboard(.never)', PANEL)
         sheet = HOME.split('private var channelPanel:', 1)[1].split('private func channelPanelContent', 1)[0]
         self.assertIn('.scrollDismissesKeyboard(.never)', sheet)

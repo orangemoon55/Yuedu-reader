@@ -188,13 +188,17 @@ private enum FilmHomeResults {
         peopleTask?.cancel()
         peopleGeneration = UUID()
         let generation = peopleGeneration
-        people = nil
+        // The original popular list is immediately usable, even if the secondary
+        // profile service is offline. Never turn a missing birthplace into an empty rail.
+        var ids = Set<Int>()
+        let original = candidates.filter { $0.id > 0 && ids.insert($0.id).inserted }
+        people = original
         peopleFailed = false
         let task = Task {
-            let result = await TMDBCatalog.resolveMainlandPeople(candidates)
+            let result = await TMDBCatalog.resolveMainlandPeople(original)
             guard !Task.isCancelled, peopleGeneration == generation else { return }
-            people = result.people
-            peopleFailed = result.lookupFailures > 0
+            if !result.people.isEmpty, result.lookupFailures == 0 { people = result.people }
+            peopleFailed = original.isEmpty && result.lookupFailures > 0
             peopleTask = nil
         }
         peopleTask = task
@@ -631,7 +635,7 @@ struct DiscoverView: View {
                             WithPerceptionTracking {
                                 RouteLink {
                                     WithPerceptionTracking {
-                                        DiscoverPersonView(id: person.id, name: person.name, profile: person.profile)
+                                        DiscoverPersonView(id: person.id, name: person.name, profile: person.profile, knownWorks: person.works)
                                     }
                                 } label: {
                                     WithPerceptionTracking {
@@ -655,7 +659,7 @@ struct DiscoverView: View {
                                 WithPerceptionTracking {
                                     RouteLink {
                                         WithPerceptionTracking {
-                                            DiscoverPersonView(id: person.id, name: person.name, profile: person.profile)
+                                            DiscoverPersonView(id: person.id, name: person.name, profile: person.profile, knownWorks: person.works)
                                         }
                                     } label: {
                                         WithPerceptionTracking {
@@ -827,21 +831,21 @@ struct DiscoverView: View {
                                                   identifier: "douban.\(feed.rawValue)") { index in
                                 if let index {
                                     let item = items[index]
-                                    openRoute?(Route { AnyView(DoubanTitleView(item: item)) })
+                                    openRoute?(Route { AnyView(DoubanTitleView(item: item, model: model)) })
                                 } else {
-                                    openRoute?(Route { AnyView(DoubanListView(feed: feed, initial: items)) })
+                                    openRoute?(Route { AnyView(DoubanListView(feed: feed, initial: items, model: model)) })
                                 }
                             }.frame(height: DiscoverLayout.posterWidth * 1.5 + DiscoverLayout.captionHeight + 48)
                             #else
                             moreHeading(feed.title, identifier: "discover.more.douban.\(feed.rawValue)") {
-                                DoubanListView(feed: feed, initial: items)
+                                DoubanListView(feed: feed, initial: items, model: model)
                             }
                             DiscoverRail(arrowCenter: 87) {
                                 LazyHStack(alignment: .top, spacing: DiscoverLayout.spacing) {
                                     WithPerceptionTracking {
                                         ForEach(items) { item in
                                             WithPerceptionTracking {
-                                                RouteLink { WithPerceptionTracking { DoubanTitleView(item: item) } } label: {
+                                                RouteLink { WithPerceptionTracking { DoubanTitleView(item: item, model: model) } } label: {
                                                     WithPerceptionTracking {
                                                         DoubanTile(item: item).frame(width: DiscoverLayout.posterWidth)
                                                     }
@@ -1137,8 +1141,7 @@ private struct DiscoverHeroCarousel: View {
     @Environment(\.openRoute) private var openRoute
     #endif
     #if os(iOS)
-    @State private var dragStartID: String?
-    @State private var dragGeneration = UUID()
+    @State private var pageCommand = UUID()
     #endif
     #if os(tvOS)
     var tvFocus: FocusState<DiscoverTVFocus?>.Binding
@@ -1174,81 +1177,10 @@ private struct DiscoverHeroCarousel: View {
                     }.padding(.horizontal, 20).opacity(hovering ? 1 : 0).animation(.easeOut(duration: 0.2), value: hovering)
                 }
                 .onHover { hovering = $0 }
-                #else
-                ScrollView(.horizontal) {
-                    WithPerceptionTracking {
-                        LazyHStack(spacing: 0) {
-                            WithPerceptionTracking {
-                                ForEach(items, id: \.key) { item in
-                                    WithPerceptionTracking {
-                                        RouteLink { WithPerceptionTracking { DiscoverDetailView(item: item) } } label: {
-                                            WithPerceptionTracking {
-                                                DiscoverHero(item: item, details: state.details[item.key])
-                                                    .frame(width: width, height: height)
-                                            }
-                                        }
-                                        .buttonStyle(.plain).id(item.key)
-                                        .accessibilityIdentifier("discover.hero.\(item.key)")
-                                    }
-                                }
-                            }
-                        }.scrollTargetLayout()
-                    }
-                }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: Binding<String?>(get: { selectedID }, set: { key in
-                    guard let key, let index = state.items.firstIndex(where: { $0.key == key }) else { return }
-                    if state.id != key { state.id = key }
-                    if state.pageProgress != CGFloat(index) { state.pageProgress = CGFloat(index) }
-                }))
-                .scrollIndicators(.hidden)
-                #if os(iOS)
-                // SwiftUI owns the paging/data-source lifecycle; no collection-view cell can
-                // outlive a catalogue refresh or index into a newer item snapshot.
-                .simultaneousGesture(DragGesture(minimumDistance: 4)
-                    .onChanged { _ in
-                        if dragStartID == nil {
-                            // Any fresh gesture supersedes a queued one-page fallback,
-                            // including short drags and attempts beyond either edge.
-                            dragGeneration = UUID()
-                            dragStartID = state.id ?? items.first?.key
-                        }
-                        state.setDragging(true)
-                    }
-                    .onEnded { value in
-                        let start = dragStartID
-                        dragStartID = nil
-                        if let start, abs(value.translation.width) >= max(48, width * 0.12),
-                           abs(value.translation.width) > abs(value.translation.height),
-                           state.id == start, let index = items.firstIndex(where: { $0.key == start }), items.count > 1 {
-                            let targetIndex = index + (value.translation.width < 0 ? 1 : -1)
-                            if items.indices.contains(targetIndex) {
-                                // Native paging remains primary. If a nested RouteLink consumes the drag
-                                // before ScrollView settles, advance exactly one page after its settle window.
-                                let ticket = UUID()
-                                let generation = state.generation
-                                dragGeneration = ticket
-                                let target = items[targetIndex].key
-                                Task {
-                                    try? await Task.sleep(for: .milliseconds(180))
-                                    guard !Task.isCancelled, dragGeneration == ticket,
-                                          state.generation == generation, state.id == start,
-                                          state.items.contains(where: { $0.key == start }),
-                                          let resolved = state.items.firstIndex(where: { $0.key == target }) else { return }
-                                    withAnimation(.easeInOut(duration: 0.28)) {
-                                        state.pageProgress = CGFloat(resolved)
-                                        state.id = target
-                                    }
-                                }
-                            }
-                        }
-                        if let key = state.id, let index = items.firstIndex(where: { $0.key == key }) {
-                            state.pageProgress = CGFloat(index)
-                        }
-                        state.setDragging(false)
-                    })
-                .onDisappear { dragStartID = nil; dragGeneration = UUID(); state.setDragging(false) }
-                #endif
+                #elseif os(iOS)
+                DiscoverHeroStrip(items: items, state: state, width: width, height: height, command: pageCommand)
+                    .onChange(of: width) { _, _ in state.setDragging(false) }
+                    .onDisappear { pageCommand = UUID(); state.setDragging(false) }
                 #endif
                 #if os(tvOS)
                 // The tvOS pager supplies a focusable group of page dots.
@@ -1289,6 +1221,77 @@ private struct DiscoverHeroCarousel: View {
     }
     #endif
 }
+
+#if os(iOS)
+/// A single native scroll surface sits above the artwork. SwiftUI only paints
+/// the selected neighbour pair; it does not own a nested RouteLink or a second
+/// horizontal gesture recognizer.
+private struct DiscoverHeroStrip: View {
+    let items: [TMDBCatalog.Item]
+    let state: DiscoverHeroState
+    let width: CGFloat
+    let height: CGFloat
+    let command: UUID
+    @Environment(\.openRoute) private var openRoute
+
+    private var selectedIndex: Int {
+        guard !items.isEmpty, let key = state.id,
+              let index = items.firstIndex(where: { $0.key == key }) else { return 0 }
+        return index
+    }
+
+    var body: some View {
+        let index = selectedIndex
+        ZStack {
+            foreground
+                .allowsHitTesting(false)
+            DiscoverHeroPager(width: width, count: items.count, selection: index,
+                              generation: state.generation, command: command,
+                              onMove: { progress in
+                                  state.setDragging(true)
+                                  state.pageProgress = progress
+                              }, onEnd: { page in
+                                  guard items.indices.contains(page) else {
+                                      state.setDragging(false)
+                                      return
+                                  }
+                                  state.pageProgress = CGFloat(page)
+                                  state.id = items[page].key
+                                  state.setDragging(false)
+                              }, onTap: { page in
+                                  guard items.indices.contains(page) else { return }
+                                  state.setDragging(false)
+                                  let item = items[page]
+                                  openRoute?(Route { AnyView(DiscoverDetailView(item: item)) })
+                              })
+        }
+        .frame(width: width, height: height)
+        .accessibilityIdentifier(items.indices.contains(index) ? "discover.hero.\(items[index].key)" : "discover.hero")
+    }
+
+    @ViewBuilder private var foreground: some View {
+        if items.isEmpty {
+            Color.clear
+        } else if state.dragging, state.pageProgress.isFinite {
+            let position = min(max(state.pageProgress, 0), CGFloat(items.count - 1))
+            let first = min(max(Int(position.rounded(.down)), 0), items.count - 1)
+            let next = min(first + 1, items.count - 1)
+            let mix = position - CGFloat(first)
+            DiscoverHero(item: items[first], details: state.details[items[first].key])
+                .frame(width: width, height: height)
+                .opacity(1 - mix)
+                .overlay {
+                    DiscoverHero(item: items[next], details: state.details[items[next].key])
+                        .frame(width: width, height: height)
+                        .opacity(mix)
+                }
+        } else {
+            DiscoverHero(item: items[selectedIndex], details: state.details[items[selectedIndex].key])
+                .frame(width: width, height: height)
+        }
+    }
+}
+#endif
 
 struct DiscoverCanvas: View {
     let poster: URL?
@@ -2128,8 +2131,10 @@ private struct DoubanListView: View {
     @State private var loading = false
     @State private var failed = false
     @State private var ended = false
-    init(feed: DoubanCatalog.Feed, initial: [DoubanCatalog.Item]) {
+    let model: DiscoverModel
+    init(feed: DoubanCatalog.Feed, initial: [DoubanCatalog.Item], model: DiscoverModel) {
         self.feed = feed
+        self.model = model
         _items = State(initialValue: initial)
     }
     var body: some View {
@@ -2173,7 +2178,7 @@ private struct DoubanListView: View {
     private var cells: some View {
         ForEach(items) { item in
             WithPerceptionTracking {
-                RouteLink { WithPerceptionTracking { DoubanTitleView(item: item) } } label: {
+                RouteLink { WithPerceptionTracking { DoubanTitleView(item: item, model: model) } } label: {
                     WithPerceptionTracking {
                         #if os(tvOS)
                         DoubanTile(item: item)
@@ -2210,37 +2215,98 @@ private struct DoubanListView: View {
 /// A Douban title opens as the TMDB title of the same kind, name and year, with its seasons, cast and Search
 /// Sources. Without one it keeps Douban's card, and Search Sources looks for it by its Douban name.
 private struct DoubanTitleView: View {
-    @Environment(Store.self) private var store
     let item: DoubanCatalog.Item
+    let model: DiscoverModel
     @State private var match: TMDBCatalog.Item?
     @State private var looked = false
+    @State private var failed = false
+    @State private var attempt = UUID()
+
     var body: some View {
         WithPerceptionTracking {
             Group {
                 if let match { DiscoverDetailView(item: match) }
-                else if looked { card }
-                else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+                else { card }
             }
-            .task(id: item.id) {
-                guard !looked else { return }
-                let results = (try? await TMDBMatch.search(DoubanCatalog.searchTitle(item))) ?? []
-                guard !Task.isCancelled else { return }
-                match = DoubanCatalog.match(item, in: results)?.catalogItem
-                looked = true
+            .task(id: attempt) {
+                guard !looked, !Task.isCancelled else { return }
+                await resolve()
             }
         }
+    }
+
+    /// No shelf prefetch or title guessing. Use local metadata first; if absent,
+    /// ask the existing type-specific catalog, then the original multi-search.
+    private func resolve() async {
+        guard item.year != nil else { looked = true; return }
+        let local = DoubanCatalog.catalogMatches(item, in: model.pages.values.flatMap(\.items))
+        if !local.isEmpty {
+            if local.count == 1 { match = local.first }
+            looked = true
+            return
+        }
+        let kind: TMDBCatalog.SearchKind = item.mediaType == .tv ? .tv : .movie
+        let page = try? await TMDBCatalog.search(query: item.title, kind: kind)
+        guard !Task.isCancelled else { return }
+        let hits = DoubanCatalog.catalogMatches(item, in: page?.items ?? [])
+        if !hits.isEmpty {
+            if hits.count == 1 { match = hits.first }
+        } else {
+            let results = try? await TMDBMatch.search(item.title)
+            guard !Task.isCancelled else { return }
+            match = DoubanCatalog.match(item, in: results ?? [])?.catalogItem
+            failed = match == nil && (page == nil || results == nil)
+        }
+        looked = true
     }
 
     private var card: some View {
         ScrollView {
             WithPerceptionTracking {
-                VStack(spacing: 16) {
-                    PosterImage(url: item.cover).frame(width: 220, height: 330).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    Text(item.title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                    if !item.caption.isEmpty { Text(item.caption).font(.headline).opacity(0.7) }
-                    if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).opacity(0.6).multilineTextAlignment(.center) }
-                    DiscoverFindSourcesButton(title: item.title).padding(.top, 8).accessibilityIdentifier("discover.douban.findSources")
-                }.padding(40).frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(alignment: .top, spacing: 16) {
+                        PosterImage(url: item.cover).frame(width: 112, height: 168)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text(item.title).font(.title2.weight(.semibold))
+                            if !item.caption.isEmpty { Text(item.caption).font(.subheadline).opacity(0.85) }
+                            if !item.episodesInfo.isEmpty { Text(item.episodesInfo).font(.headline) }
+                            if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).opacity(0.8) }
+                        }.fixedSize(horizontal: false, vertical: true)
+                    }
+                    DiscoverFindSourcesButton(title: item.title).frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("discover.douban.findSources")
+                    if !looked {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("正在匹配完整详情…").font(.footnote)
+                        }
+                    } else if failed {
+                        Button {
+                            looked = false; failed = false; attempt = UUID()
+                        } label: {
+                            Label("重试匹配完整详情", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    if !item.overview.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("豆瓣简介").font(.headline)
+                            Text(item.overview).font(.body).lineSpacing(5).opacity(0.92)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }.accessibilityIdentifier("discover.douban.overview")
+                    }
+                    if !item.photos.isEmpty {
+                        Text("剧照").font(.headline)
+                        ScrollView(.horizontal) {
+                            LazyHStack(spacing: 10) {
+                                ForEach(item.photos, id: \.self) { photo in
+                                    PosterImage(url: photo).frame(width: 196, height: 114)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                            }
+                        }.scrollIndicators(.hidden)
+                    }
+                }.padding(20).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
             }
         }
         .background { WithPerceptionTracking { DiscoverCanvas(poster: item.cover) } }

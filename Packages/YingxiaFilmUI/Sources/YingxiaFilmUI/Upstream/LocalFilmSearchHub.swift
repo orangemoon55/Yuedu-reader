@@ -7,56 +7,50 @@ import YingxiaFilmCore
 /// playback searches remain distinct; a catalog match is never a playable URL.
 struct LocalFilmSearchHub: View {
     @Environment(Store.self) private var store
-    @State private var showsCatalog = false
-    @State private var activated = false
+    @Environment(\.filmSearchOrigin) private var origin
+    @State private var requestedSources = false
+
+    private func returnToOrigin() {
+        store.cancelResume()
+        store.section = origin == .search ? .home : origin
+    }
 
     var body: some View {
         WithPerceptionTracking {
-            GlobalSearchView()
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { store.sourceSearchIntent = nil; showsCatalog = true } label: {
-                            Label(L10n.text("Search Catalog"), systemImage: "chevron.left")
-                        }.accessibilityIdentifier("search.returnCatalog")
+            // These are sibling navigation owners, never a stack inside another
+            // stack. A video started in either mode uses RootView's one cover.
+            Group {
+                if requestedSources || store.sourceSearchIntent != nil {
+                    RouteStack {
+                        GlobalSearchView()
+                            .toolbar {
+                                ToolbarItem(placement: .topBarLeading) {
+                                    Button {
+                                        let openedFromCatalog = requestedSources
+                                        store.sourceSearchIntent = nil
+                                        requestedSources = false
+                                        if !openedFromCatalog { returnToOrigin() }
+                                    } label: {
+                                        Label(requestedSources ? L10n.text("Search Catalog") : "返回原页面", systemImage: "chevron.left")
+                                    }.accessibilityIdentifier("search.returnCatalog")
+                                }
+                            }
                     }
-                }
-                // A full-screen owner keeps the normal tab dock behind the search
-                // dock, including while navigating from results to poster details.
-                .fullScreenCover(isPresented: $showsCatalog) {
+                } else {
                     DiscoverSearchView(
-                        returnToTab: { showsCatalog = false; store.section = .home },
+                        returnToTab: returnToOrigin,
                         chooseSources: { keyword in
-                            showsCatalog = false
+                            requestedSources = true
                             if !keyword.isEmpty { store.searchVideos(keyword) }
                         }
-                    ).environment(store)
+                    )
                 }
-                .onAppear {
-                    guard !activated else { return }
-                    activated = true
-                    activateSearch()
-                }
-                .appOnChange(of: store.section) { _, section in
-                    if section == .search { activateSearch() }
-                    else { showsCatalog = false }
-                }
-                .appOnChange(of: store.sourceSearchIntent) { _, intent in
-                    if intent != nil { consumeSourceIntent() }
-                }
-                .accessibilityIdentifier("search.catalogSourceHub")
+            }
+            .appOnChange(of: store.section) { _, section in
+                if section != .search { requestedSources = false }
+            }
+            .accessibilityIdentifier("search.catalogSourceHub")
         }
-    }
-
-    private func activateSearch() {
-        guard store.section == .search else { return }
-        if store.sourceSearchIntent != nil { consumeSourceIntent() }
-        else { showsCatalog = true }
-    }
-
-    private func consumeSourceIntent() {
-        // Keep this marker until the viewer explicitly re-enters catalog mode.
-        // section and intent may publish in either order in the same transaction.
-        showsCatalog = false
     }
 }
 #endif

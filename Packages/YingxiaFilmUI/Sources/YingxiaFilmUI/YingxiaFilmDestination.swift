@@ -47,7 +47,11 @@ extension EnvironmentValues {
                 .task {
                     if !started {
                         FilmHomeTrace.event("destination.prepare")
-                        store.section = isLibrary ? .favorites : .home
+                        #if os(iOS)
+                        store.section = isLibrary ? .resourceLibrary : .home
+                        #else
+                        store.section = .home
+                        #endif
                         DownloadsLifecycle.install()
                         SubtitleTranslationSetup.install()
                         started = true

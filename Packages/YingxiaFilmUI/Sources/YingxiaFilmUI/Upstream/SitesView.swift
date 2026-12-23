@@ -2360,6 +2360,9 @@ struct VideoDetailView: View {
     /// Search aggregation can supply several source/quality choices. They stay on this detail page instead of
     /// opening a second poster/source chooser.
     var embeddedResourcesOnly = false
+    #if os(iOS)
+    var catalogChoice: FilmEpisodeChoice? = nil
+    #endif
     var sourceOptions: [LocalFilmSourceOption] = []
     var selectedSourceID: String? = nil
     var onSelectSource: ((String) -> Void)? = nil
@@ -2517,6 +2520,15 @@ struct VideoDetailView: View {
             .onDisappear { requestTask?.cancel() }
             #if os(iOS)
             .appOnChange(of: localPageActive) { _, active in if !active { requestTask?.cancel() } }
+            .appOnChange(of: catalogChoice) { _, _ in
+                guard embeddedResourcesOnly else { return }
+                if detail != nil { requestTask?.cancel() }
+                playbackIssue = nil; selectedEpisode = nil
+            }
+            .appOnChange(of: activeFlag) { _, _ in
+                if loadingEpisode != nil { requestTask?.cancel() }
+                if detail != nil { playbackIssue = nil }
+            }
             #endif
             .task(id: detail?.id) { if !embeddedResourcesOnly { await startTMDB() } }
             .task(id: artworkDecisionID) { if !embeddedResourcesOnly { await retainMatchedArtwork() } }
@@ -2584,7 +2596,24 @@ struct VideoDetailView: View {
         #if os(iOS)
         if embeddedResourcesOnly {
             VStack(alignment: .leading, spacing: 12) {
-                playControl
+                if let catalogChoice, let detail {
+                    let match = catalogChoice.match(in: detail.episodes, flag: activeFlag, title: currentVideo().name)
+                    if let match {
+                        Text(catalogChoice.title + " · " + String(match.name.prefix(100)))
+                            .font(.caption.weight(.medium)).lineLimit(2)
+                        let selection = DetailPlaybackSelection(episodes: detail.episodes, activeFlag: activeFlag,
+                                                               selectedEpisode: match, history: watchHistories)
+                        DetailPlaybackControls(selection: selection, busy: busy, loadingMode: loadingMode) { mode in
+                            guard localPageActive, !busy, catalogChoice.match(in: detail.episodes, flag: activeFlag,
+                                                                            title: currentVideo().name) == match else { return }
+                            startPlayback(match, mode: mode)
+                        }
+                    } else {
+                        Text("\(catalogChoice.title) 在此线路没有唯一匹配，请手选下方实际文件或切换来源。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 10) { videoFavoriteButton; downloadButton(iconOnly: true) }
+                } else { playControl }
                 playbackBanner
                 if detail != nil { episodePanel }
                 else if let error { errorCard(error) }
@@ -2656,7 +2685,7 @@ struct VideoDetailView: View {
                             .settingsButton(prominent: true)
                             .accessibilityIdentifier("playbackIssue.bundleSignIn")
                         }
-                        Button(L10n.text("Retry")) { startRequest { await play(issue.episode, mode: issue.mode) } }
+                        Button(L10n.text("Retry")) { startPlayback(issue.episode, mode: issue.mode) }
                             .settingsButton(prominent: issue.signIn == nil)
                         #if os(tvOS)
                         // A focusable action instead of the small corner close button.
@@ -2762,8 +2791,11 @@ struct VideoDetailView: View {
         let episode = preferredEpisode.flatMap { id in activeEpisodes.first(where: { $0.id == id }) }
             ?? activeEpisodes.first
         guard let episode else { return }
+        #if os(iOS)
+        guard localPageActive else { return }
+        #endif
         hasAutoPlayed = true
-        await play(episode)
+        await play(episode, token: store.beginFilmPlayback())
     }
 
     /// What this device knows shows at once; otherwise the lookup starts once the source's details are in (their
@@ -2997,7 +3029,7 @@ struct VideoDetailView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     DetailPlaybackControls(selection: selection, busy: busy, loadingMode: loadingMode) { mode in
                         selectedEpisode = first
-                        startRequest { await play(first, mode: mode) }
+                        startPlayback(first, mode: mode)
                     }
                     HStack(spacing: 10) { videoFavoriteButton; downloadButton(iconOnly: true) }
                 }
@@ -3042,7 +3074,7 @@ struct VideoDetailView: View {
     }
     #endif
     private func playButton(_ episode: Episode, continuation: Bool = false) -> some View {
-        Button { startRequest { await play(episode) } } label: {
+        Button { startPlayback(episode) } label: {
             HStack(spacing: 8) {
                 if loadingEpisode == episode.id { ProgressView().controlSize(.small) } else { Image(systemName: "play.fill") }
                 #if os(iOS)
@@ -3186,9 +3218,9 @@ struct VideoDetailView: View {
                         WithPerceptionTracking {
                             VStack(alignment: .leading, spacing: 24) {
                                 header
+                                if detail != nil { episodePanel }
                                 localSourcePicker
                                 if detail != nil {
-                                    episodePanel
                                     tmdbExtras
                                 } else if let error { errorCard(error).padding(.top, 12) }
                                 else { DetailSkeleton() }
@@ -3410,7 +3442,7 @@ struct VideoDetailView: View {
         let episode = value.episode
         let saved = download(episode)
         let movie = tmdb.details?.mediaType == .movie
-        return Button { selectedEpisode = episode; startRequest { await play(episode) } } label: {
+        return Button { selectedEpisode = episode; startPlayback(episode) } label: {
             if list { LocalCatalogDetailEpisodeRow(value: value, movie: movie, loading: loadingEpisode == episode.id) }
             else {
                 LocalCatalogDetailEpisodeCard(value: value, video: currentVideo(),
@@ -3432,7 +3464,7 @@ struct VideoDetailView: View {
                 Text(episode.name)
                 Button("从头播放", systemImage: "arrow.counterclockwise") {
                     selectedEpisode = episode
-                    startRequest { await play(episode, mode: .beginning) }
+                    startPlayback(episode, mode: .beginning)
                 }
                 FavoriteMenuButton(item: episodeFavorite(episode), name: episode.name)
                 if saved == nil || saved?.status == .failed {
@@ -3553,7 +3585,7 @@ struct VideoDetailView: View {
                         let saved = download(episode)
                         Group {
                             if showsStills {
-                                Button { startRequest { await play(episode) } } label: {
+                                Button { startPlayback(episode) } label: {
                                     #if os(iOS)
                                     LocalCatalogEpisodePoster(name: episodeTitle(episode), sourceName: episode.name, info: stills[episode.id],
                                                               fileDetail: episodeDetails[episode.id], video: currentVideo(),
@@ -3569,11 +3601,11 @@ struct VideoDetailView: View {
                             } else if longNames {
                                 EpisodeRow(name: episode.name, label: episodeLabels[episode.id], file: episodeDetails[episode.id],
                                            loading: loadingEpisode == episode.id, download: saved) {
-                                    startRequest { await play(episode) }
+                                    startPlayback(episode)
                                 }
                             } else {
                                 Chip(title: episodeLabels[episode.id] ?? episode.name, selected: loadingEpisode == episode.id, fill: true,
-                                     subtitle: episodeDetails[episode.id]) { startRequest { await play(episode) } }
+                                     subtitle: episodeDetails[episode.id]) { startPlayback(episode) }
                                     .overlay(alignment: .topTrailing) { WithPerceptionTracking { if saved?.status == .completed { DownloadedBadge() } } }
                             }
                         }
@@ -3637,8 +3669,19 @@ struct VideoDetailView: View {
     private func download(_ episode: Episode) -> DownloadItem? {
         DownloadLibrary.shared.item(for: DownloadSource(site: client.site, videoID: video.id, episode: episode))
     }
-    private func play(_ episode: Episode, mode: PlaybackResumeMode = .resume) async {
-        guard !busy else { return }
+    // Reserve the intent at tap time, before waiting for a cancelled request to unwind.
+    private func startPlayback(_ episode: Episode, mode: PlaybackResumeMode = .resume) {
+        #if os(iOS)
+        guard localPageActive else { return }
+        #endif
+        let token = store.beginFilmPlayback()
+        startRequest { await play(episode, mode: mode, token: token) }
+    }
+    private func play(_ episode: Episode, mode: PlaybackResumeMode = .resume, token: UUID) async {
+        guard !busy, !Task.isCancelled, store.acceptsFilmPlayback(token) else { return }
+        #if os(iOS)
+        guard localPageActive else { return }
+        #endif
         selectedEpisode = episode
         let sourceStarted = Date(), startupRequest = UUID()
         Diagnostics.shared.record(.info, "player.startup", "entry=detail request=\(startupRequest) stage=resolve-begin")
@@ -3661,16 +3704,24 @@ struct VideoDetailView: View {
         do {
             let plan = try await client.preparePlayback(episode)
             try Task.checkCancellation()
+            guard store.acceptsFilmPlayback(token) else { return }
             guard let choice = plan.choices.first else { throw URLError(.cannotParseResponse) }
             let playback = store.subscription.map { client.applying($0) } ?? client
             let resolved = try await playback.resolvePlayback(plan, choice: choice)
             try Task.checkCancellation()
+            guard store.acceptsFilmPlayback(token) else { return }
+            #if os(iOS)
+            guard localPageActive else { return }
+            #endif
             Diagnostics.shared.record(.info, "player.startup", "entry=detail request=\(startupRequest) stage=source-ready elapsed=\(Date().timeIntervalSince(sourceStarted))")
             store.playing = store.catalogChannel(resolved, video: currentVideo(), episode: episode, client: playback, resumePosition: resume)
-        } catch { fail(episode, error, mode: mode) }
+        } catch {
+            guard store.acceptsFilmPlayback(token) else { return }
+            fail(episode, error, mode: mode)
+        }
     }
     private func retryAfterSignIn() {
-        if let issue = playbackIssue { startRequest { await play(issue.episode, mode: issue.mode) } }
+        if let issue = playbackIssue { startPlayback(issue.episode, mode: issue.mode) }
     }
     private func fail(_ episode: Episode, _ error: Error, mode: PlaybackResumeMode = .resume) {
         guard !Task.isCancelled, !(error is CancellationError) else { return }

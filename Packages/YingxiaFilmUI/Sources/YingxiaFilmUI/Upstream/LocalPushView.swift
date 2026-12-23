@@ -27,7 +27,8 @@ struct LocalPushView: View {
     @State private var localError: String?
     @State private var destination: PushDestination?
     @State private var prepared = false
-    init(input: String = "", title: String = "", metadataHint: MediaMetadataHint? = nil, routesInStack: Bool = true) {
+    init(input: String = "", title: String = "", metadataHint: MediaMetadataHint? = nil, routesInStack: Bool = true, localFileMode: Bool = false) {
+        _mode = State(initialValue: localFileMode ? "file" : "push")
         initialInput = input; initialTitle = title; initialHint = metadataHint; self.routesInStack = routesInStack
     }
     private var sources: [Site] { store.subscription.map { config in MediaPush.sources(config.sites).filter { $0.canBrowse(jarURL: config.spiderURL) } } ?? [] }

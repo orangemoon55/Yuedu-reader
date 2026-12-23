@@ -7,6 +7,9 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// Messages from the website (App/Announcements.swift); only the phone lists it, in More.
     case messages = "Messages"
     case python = "Python"
+    #if os(iOS)
+    case resourceLibrary = "Resource Library", profile = "Viewing Profile"
+    #endif
     /// The local dock's push page owns a stack, just like Music and Search.
     case push = "Push"
     /// Apple TV's sidebar item for the song playing, first while one is loaded; it opens the player.
@@ -16,6 +19,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         #if os(iOS)
         switch self {
         case .home: return "首页"
+        case .resourceLibrary: return "资源库"
+        case .profile: return "我的"
         case .discover: return "发现"
         case .sites: return "站点"
         case .python: return "python"
@@ -34,6 +39,10 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var icon: String {
         switch self {
         case .home: "play.rectangle.fill"
+        #if os(iOS)
+        case .resourceLibrary: "externaldrive.fill"
+        case .profile: "person.crop.circle.fill"
+        #endif
         case .discover: "safari.fill"
         case .search: "magnifyingglass"
         case .live: "dot.radiowaves.left.and.right"
@@ -393,6 +402,10 @@ struct RootView: View {
             HomeView()
             #endif
         case .discover: DiscoverView()
+        #if os(iOS)
+        case .resourceLibrary: FilmLibraryBoard()
+        case .profile: FilmViewingBoard()
+        #endif
         case .search:
             #if os(iOS)
             LocalFilmSearchHub()

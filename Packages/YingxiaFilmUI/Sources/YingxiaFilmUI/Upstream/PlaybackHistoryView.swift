@@ -10,6 +10,7 @@ struct PlaybackHistoryView: View {
     @Environment(\.isLocalPageActive) private var isPageActive
     #endif
     @State private var query = ""
+    @State private var resumeOwner = UUID()
     @State private var confirmsClear = false
     @State private var clearIDs = Set<String>()
     @AppStorage("local.library.historyLayout") private var layout = "list"
@@ -31,7 +32,7 @@ struct PlaybackHistoryView: View {
                                       action: "浏览站点", actionSymbol: AppSection.sites.icon, perform: { if canInteract { store.section = .sites } })
                         } else if layout == "horizontal" {
                             LazyVGrid(columns: Layout.posterColumns, spacing: Layout.gridRowSpacing) {
-                                ForEach(entries) { entry in WithPerceptionTracking { WatchingHistoryCard(entry: entry) } }
+                                ForEach(entries) { entry in WithPerceptionTracking { WatchingHistoryCard(entry: entry, resumeOwner: resumeOwner) } }
                             }
                         } else {
                             LazyVStack(spacing: 12) { ForEach(entries) { entry in WithPerceptionTracking { historyRow(entry) } } }
@@ -42,6 +43,10 @@ struct PlaybackHistoryView: View {
             .catalogSearchable(text: $query, prompt: L10n.text("Search history"))
             .screenBackdrop().historyDetailsDestination().tabTitle(AppSection.history.title)
             .disabled(!canInteract)
+            .onDisappear { store.cancelResume(owner: resumeOwner) }
+            #if os(iOS)
+            .appOnChange(of: isPageActive) { _, active in if !active { store.cancelResume(owner: resumeOwner) } }
+            #endif
             .confirmationDialog("清空当前显示的观看记录？", isPresented: $confirmsClear, titleVisibility: .visible) {
                 Button("清空观看记录", role: .destructive) {
                     guard canInteract else { return }
@@ -54,7 +59,7 @@ struct PlaybackHistoryView: View {
 
     private var canInteract: Bool {
         #if os(iOS)
-        isEnabled && isPageActive && (store.section == .history || store.section == .settings || store.section == .more)
+        isEnabled && isPageActive && (store.section == .history || store.section == .profile || store.section == .settings || store.section == .more)
         #else
         isEnabled && store.section == .history
         #endif
@@ -62,7 +67,7 @@ struct PlaybackHistoryView: View {
 
     private func resume(_ entry: PlaybackHistoryEntry, mode: PlaybackResumeMode = .resume) {
         guard canInteract else { return }
-        store.resume(entry, mode: mode)
+        store.resume(entry, mode: mode, owner: resumeOwner)
     }
 
     private var header: some View {
@@ -151,10 +156,11 @@ struct WatchingHistoryCard: View {
     @Environment(\.isLocalPageActive) private var isPageActive
     #endif
     let entry: PlaybackHistoryEntry
+    let resumeOwner: UUID
 
     private var canInteract: Bool {
         #if os(iOS)
-        isEnabled && isPageActive && (store.section == .history || store.section == .settings || store.section == .more)
+        isEnabled && isPageActive && (store.section == .history || store.section == .profile || store.section == .settings || store.section == .more)
         #else
         isEnabled && store.section == .history
         #endif
@@ -189,7 +195,7 @@ struct WatchingHistoryCard: View {
 
     private func resume(mode: PlaybackResumeMode = .resume) {
         guard canInteract else { return }
-        store.resume(entry, mode: mode)
+        store.resume(entry, mode: mode, owner: resumeOwner)
     }
 
     private var detailsRoute: Route? {

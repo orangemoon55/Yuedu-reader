@@ -4,7 +4,7 @@ import XCTest
 /// Chinese nine-key candidate choice still needs the manual run described in CHANNEL-SEARCH-FIX.md.
 @MainActor
 final class ChannelPanelSearchUITests: XCTestCase {
-    func testCompactEditorSurvivesTypingClearScrollRotationAndClose() throws {
+    private func launchShortDrama() throws -> XCUIApplication {
         continueAfterFailure = false
         _ = try StoreKitTestSessions.fresh(StoreKitTestSessions.yueduPro())
         let app = XCUIApplication()
@@ -12,8 +12,8 @@ final class ChannelPanelSearchUITests: XCTestCase {
             "-yd_source_disclaimer_accepted", "YES", "-debug-force-pro",
             "-yd_root_tab_visible_ids", "(explore, bookshelf, settings, search)",
             "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        XCUIDevice.shared.orientation = .portrait
         app.launch()
-        defer { XCUIDevice.shared.orientation = .portrait; app.terminate() }
         let home = app.buttons["rootTab.explore"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 30), app.debugDescription)
         home.press(forDuration: 1)
@@ -27,6 +27,61 @@ final class ChannelPanelSearchUITests: XCTestCase {
             if close.waitForExistence(timeout: 5) { close.tap() }
         }
         XCTAssertTrue(filter.waitForExistence(timeout: 20), app.debugDescription)
+        return app
+    }
+
+    func testSingleScreenTapAfterOrdinarySearchAndAcrossSheetReopen() throws {
+        let app = try launchShortDrama()
+        defer { app.terminate() }
+        let keyboard = app.keyboards.firstMatch
+        app.buttons["home.search"].firstMatch.tap()
+        let ordinary = app.textFields["search.input"].firstMatch
+        XCTAssertTrue(ordinary.waitForExistence(timeout: 5))
+        // A clean install without providers doesn't auto-focus ordinary search.
+        if !keyboard.waitForExistence(timeout: 2) { ordinary.tap() }
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 3), "Software keyboard required for this test")
+        app.buttons["search.cancel"].firstMatch.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3))
+
+        let field = app.textFields["home.channelPanel.search"].firstMatch
+        let results = app.scrollViews["home.channelPanel.results"].firstMatch
+        for region in ["placeholder", "icon", "trailing"] {
+            app.buttons["home.filter"].firstMatch.tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            XCTAssertTrue(results.waitForExistence(timeout: 3))
+            XCTAssertTrue(field.isHittable)
+            XCTAssertFalse(keyboard.exists)
+            XCTAssertEqual(field.frame.height, 46, accuracy: 1)
+            XCTAssertEqual(field.frame.width, results.frame.width - 36, accuracy: 2)
+            // Raw coordinates, not accessibility activation or typeText's focus
+            // assistance. No repeat tap, including if the first keyboard flashes.
+            let x: CGFloat = region == "icon" ? 20 : (region == "trailing" ? field.frame.width - 12 : 100)
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                .withOffset(CGVector(dx: x, dy: 0)).tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 3), region)
+            assertKeyboardStaysVisible(app, seconds: 1)
+            field.typeText("zz999notachannel")
+            XCTAssertEqual(field.value as? String, "zz999notachannel")
+            if region == "placeholder" {
+                let title = app.staticTexts["sheet.title"].firstMatch
+                let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))
+                assertKeyboardStaysVisible(app, seconds: 1)
+                XCTAssertTrue(field.isHittable)
+                results.swipeUp()
+                XCTAssertTrue(app.staticTexts["没有匹配的频道或片源"].firstMatch.waitForExistence(timeout: 3))
+                assertKeyboardStaysVisible(app, seconds: 0.5)
+            }
+            app.buttons["sheet.close"].firstMatch.tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 3))
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3))
+        }
+    }
+
+    func testCompactEditorSurvivesTypingClearScrollRotationAndClose() throws {
+        let app = try launchShortDrama()
+        defer { XCUIDevice.shared.orientation = .portrait; app.terminate() }
+        let filter = app.buttons["home.filter"].firstMatch
         filter.tap()
         let search = app.textFields["home.channelPanel.search"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5), app.debugDescription)

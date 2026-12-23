@@ -69,7 +69,8 @@ struct LocalFilmResourcesView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            LazyVStack(alignment: .leading, spacing: 4) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(visibleOptions) { option in
                         let active = option.id == activeID
                         Button {
@@ -92,7 +93,8 @@ struct LocalFilmResourcesView: View {
                                     Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(width: min(236, max(156, width * 0.52)), alignment: .leading)
+                            .frame(minHeight: 92, alignment: .topLeading)
                             .padding(.horizontal, 12).padding(.vertical, 10)
                             .background(Color.primary.opacity(active ? 0.10 : 0.045), in: RoundedRectangle(cornerRadius: 16))
                             .overlay {
@@ -104,9 +106,8 @@ struct LocalFilmResourcesView: View {
                         .accessibilityAddTraits(active ? [.isSelected] : [])
                         .accessibilityIdentifier("detail.source.\(option.id)")
                     }
-            }
-            Text("画质来自来源标注，未实测视频尺寸。选择资源后读取实际线路与文件；筛选命中不代表已验证可播放。")
-                .font(.caption).foregroundStyle(.secondary)
+                }.scrollTargetLayout().padding(.vertical, 2)
+            }.scrollTargetBehavior(.viewAligned)
             if let selected {
                 Button { expanded.toggle() } label: {
                     Label(expanded ? "收起媒体信息" : "展开媒体信息",
@@ -115,7 +116,8 @@ struct LocalFilmResourcesView: View {
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("detail.source.mediaInfo")
                 if expanded {
-                    VStack(alignment: .leading, spacing: 6) {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        Text("画质来自来源标注，未实测视频尺寸。线路与文件以站点详情为准。")
                         Text("来源：\(selected.label)")
                         if let text = selected.resourceDetail { Text(text) }
                         Text("线路与文件信息以下方站点详情实际返回为准。")

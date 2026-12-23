@@ -19,9 +19,15 @@ public enum DoubanCatalog {
         public let mediaType: TMDBMatch.MediaType
         /// "2026 / 中国大陆 / 剧情 / <director> / <cast>"
         public let subtitle: String
-        public init(id: String, title: String, year: Int?, rating: Double?, cover: URL?, mediaType: TMDBMatch.MediaType, subtitle: String = "") {
+        /// The hot-list row itself supplies the synopsis, episode status and stills.
+        public let overview: String
+        public let episodesInfo: String
+        public let photos: [URL]
+        public init(id: String, title: String, year: Int?, rating: Double?, cover: URL?, mediaType: TMDBMatch.MediaType,
+                    subtitle: String = "", overview: String = "", episodesInfo: String = "", photos: [URL] = []) {
             self.id = id; self.title = title; self.year = year; self.rating = rating; self.cover = cover
             self.mediaType = mediaType; self.subtitle = subtitle
+            self.overview = overview; self.episodesInfo = episodesInfo; self.photos = photos
         }
     }
 
@@ -51,10 +57,19 @@ public enum DoubanCatalog {
             let address = (pic?["large"] as? String) ?? (pic?["normal"] as? String) ?? (cover?["url"] as? String)
             let score = ((row["rating"] as? [String: Any])?["value"] as? NSNumber)?.doubleValue
             let year = (row["year"] as? String).flatMap { Int($0) } ?? (row["year"] as? NSNumber)?.intValue
+            func text(_ key: String) -> String {
+                (row[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            }
+            let photos = (row["photos"] as? [String] ?? []).prefix(8).compactMap { value -> URL? in
+                guard let url = URL(string: value), url.scheme == "https", url.user == nil, url.password == nil,
+                      url.host?.lowercased().hasSuffix(".doubanio.com") == true else { return nil }
+                return url
+            }
             return Item(id: id, title: title, year: year.flatMap { (1800...2200).contains($0) ? $0 : nil },
                         rating: score.flatMap { $0.isFinite && $0 > 0 && $0 <= 10 ? $0 : nil },
                         cover: address.flatMap { URL(string: $0) }, mediaType: kind == "movie" ? .movie : .tv,
-                        subtitle: row["card_subtitle"] as? String ?? "")
+                        subtitle: text("card_subtitle"), overview: text("comment"),
+                        episodesInfo: text("episodes_info"), photos: photos)
         }
     }
 
@@ -68,29 +83,41 @@ public enum DoubanCatalog {
         return String(title[..<range.lowerBound])
     }
 
-    /// The TMDB title for a Douban one: the same kind, then the same name, with a year at most one apart. A later
-    /// season of a series keeps the series' first year on TMDB, so its year isn't compared. nil rather than a guess.
-    /// Public feeds may supply any Int, including Int.min. Check the difference
-    /// without trapping on overflow in either subtraction or abs().
+    /// The featured chart also uses this overflow-safe proximity test. An automatic
+    /// detail route below needs *equal* years and does not use this looser test.
     static func nearbyYears(_ lhs: Int, _ rhs: Int) -> Bool {
         let (delta, overflow) = lhs.subtractingReportingOverflow(rhs)
         return !overflow && (-1...1).contains(delta)
     }
 
     public static func match(_ item: Item, in results: [TMDBMatch.SearchResult]) -> TMDBMatch.SearchResult? {
-        let name = searchTitle(item)
-        let season = name != item.title
-        let key = CatalogDanmakuMatcher.normalized(name)
-        let kind = results.filter { $0.mediaType == item.mediaType }
-        func yearFits(_ result: TMDBMatch.SearchResult) -> Bool {
-            guard !season, let year = item.year, let other = result.year else { return true }
-            return nearbyYears(year, other)
+        let matches = matching(item, in: results) { ($0.id, $0.mediaType, $0.year, $0.name, $0.originalName) }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    /// Multiple shelves may contain the same work. Two distinct IDs with equally
+    /// good evidence are ambiguous; never break a tie using catalog rank.
+    public static func catalogMatches(_ item: Item, in results: [TMDBCatalog.Item]) -> [TMDBCatalog.Item] {
+        matching(item, in: results) { ($0.id, $0.mediaType, $0.year, $0.name, $0.originalName) }
+    }
+
+    private static func matching<Value>(_ item: Item, in results: [Value],
+                                        fields: (Value) -> (Int, TMDBMatch.MediaType, Int?, String, String?)) -> [Value] {
+        guard let year = item.year, (1800...2200).contains(year) else { return [] }
+        // Preserve season markers, digits, words and punctuation. searchTitle's
+        // shortened query is not sufficient evidence for a detail route.
+        func normalized(_ text: String) -> String {
+            text.folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
-        let named = kind.filter { CatalogDanmakuMatcher.normalized($0.name) == key || $0.originalName.map(CatalogDanmakuMatcher.normalized) == key }
-        if let exact = named.first(where: yearFits) { return exact }
-        // Douban and TMDB often spell a title differently (punctuation, a subtitle): the best result of that kind
-        // and year is still the work, when Douban gave a year to check it by.
-        guard !season, item.year != nil else { return nil }
-        return kind.first { $0.year != nil && yearFits($0) }
+        let key = normalized(item.title)
+        guard !key.isEmpty else { return [] }
+        var seen = Set<Int>()
+        return results.filter { value in
+            let (id, type, candidateYear, name, original) = fields(value)
+            guard id > 0, type == item.mediaType, candidateYear == year,
+                  normalized(name) == key || original.map(normalized) == key else { return false }
+            return seen.insert(id).inserted
+        }
     }
 }

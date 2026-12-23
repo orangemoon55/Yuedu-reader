@@ -65,7 +65,9 @@ class FilmBar(unittest.TestCase):
     def test_uses_shared_bar_and_preserves_reading_labels_rule(self):
         source = FILM.read_text()
         self.assertIn('private var hidesFloatingDockLabels: Bool {', source)
-        self.assertIn('UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact', source)
+        self.assertIn('dynamicType.isAccessibilitySize', source)
+        self.assertIn('title: "资源库"', source)
+        self.assertIn('title: "我的"', source)
         self.assertIn('MediaFloatingTabBar(', source)
         self.assertIn('hidesLabels: hidesFloatingDockLabels', source)
         self.assertIn('tint: Brand.accent', source)
@@ -75,7 +77,8 @@ class FilmBar(unittest.TestCase):
         self.assertNotIn('accessibilityIdentifier: "local.push"', source)
         self.assertNotIn('id: "history"', source)
         self.assertNotIn('id: "push"', source)
-        self.assertIn('case .settings, .more, .history, .push: "settings"', source)
+        self.assertIn('case .settings, .more, .push: "settings"', source)
+        self.assertIn('case .favorites, .history, .profile, .downloads: "profile"', source)
         self.assertNotIn('private func dock(availableWidth: CGFloat)', source)
         self.assertNotIn('private func dockButton(_ entry: AppSection', source)
         self.assertNotIn('private func searchButton(width: CGFloat)', source)
@@ -116,7 +119,8 @@ class SettingsAndFavorites(unittest.TestCase):
         self.assertIn('LocalSettingsCard(symbol: AppSection.history.icon, title: "观看记录") { PlaybackHistoryView() }', settings)
         self.assertIn('LocalSettingsCard(symbol: AppSection.push.icon, title: "推送") { LocalPushView() }', settings)
         history = HISTORY.read_text()
-        self.assertIn('(store.section == .history || store.section == .settings || store.section == .more)', history)
+        self.assertIn('(store.section == .history || store.section == .profile || store.section == .settings || store.section == .more)', history)
+        self.assertIn('RouteLink { PlaybackHistoryView() }', (FILM.parent / 'FilmViewingBoard.swift').read_text())
 
     def test_film_favorites_use_perforated_ticket_cards(self):
         source = FAVORITES.read_text()
@@ -128,7 +132,8 @@ class SettingsAndFavorites(unittest.TestCase):
         self.assertIn('.favoriteMenu(.video(video), name: video.videoName)', source)
         self.assertIn('store.favorites.removeTitle(video)', source)
         self.assertNotIn('FavoriteFilmCard(video: video)', source)
-        ticket = source.split('private struct FavoriteFilmTicket: View', 1)[1].split('private struct FavoriteTicketPerforation', 1)[0]
+        ticket = source.split('struct FavoriteFilmTicket: View', 1)[1].split('private struct FavoriteTicketPerforation', 1)[0]
+        self.assertIn('FavoriteFilmTicket(video: video)', (FILM.parent / 'FilmViewingBoard.swift').read_text())
         self.assertNotRegex(ticket.lower(), r'\b(rating|score|tmdb|imdb)\b')
         self.assertIn('.frame(width: 44, height: 44)', ticket)
         self.assertIn('bounds.maxX - min(63, bounds.width / 3)', source)

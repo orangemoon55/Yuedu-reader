@@ -89,6 +89,10 @@ extension AppSection {
         case .sites, .python: Color(red: 0.60, green: 0.46, blue: 1.0)
         case .history: Brand.amber
         case .favorites: Brand.rose
+        #if os(iOS)
+        case .resourceLibrary: Brand.teal
+        case .profile: Brand.indigo
+        #endif
         case .downloads: Brand.teal
         case .messages: Color(red: 1.0, green: 0.60, blue: 0.20)
         case .files: Color(red: 0.25, green: 0.62, blue: 0.98)

@@ -1,0 +1,214 @@
+#if os(iOS)
+import SwiftUI
+import Perception
+import YingxiaFilmCore
+
+/// Catalog episodes are not URLs. Only a unique number on the active, real
+/// provider line can preselect a file, and playback still requires a second tap.
+struct FilmEpisodeChoice: Equatable, Sendable {
+    let season: Int
+    let episode: Int
+    let singleSeason: Bool
+    var title: String { "第 \(season) 季 · 第 \(episode) 集" }
+
+    func match(in files: [Episode], flag: String, title: String) -> Episode? {
+        guard season > 0, episode > 0 else { return nil }
+        let lineSeason = LocalCatalogDetailRules.numbers(flag).season
+        let workSeason = LocalCatalogDetailRules.numbers(title).season
+        var found: Episode?
+        for file in files where file.flag == flag {
+            let numbers = LocalCatalogDetailRules.numbers(file.name)
+            guard numbers.episode == episode, !LocalCatalogDetailRules.isExtra(file.name) else { continue }
+            let evidence = [numbers.season, lineSeason, workSeason].compactMap { $0 }
+            guard evidence.isEmpty ? (singleSeason && season == 1) : evidence.allSatisfy({ $0 == season }) else { continue }
+            guard found == nil else { return nil }
+            found = file
+        }
+        return found
+    }
+}
+
+/// MediaDetailsSeasonBar + MediaDetailsEpisodeItemView. A season change
+/// invalidates both the local range and any previous source selection hint.
+struct FilmSeasonRail: View {
+    let item: TMDBCatalog.Item
+    let details: TMDBMatch.Details
+    @Binding var number: Int?
+    @Binding var selected: FilmEpisodeChoice?
+    @Binding var progressShown: Bool
+    @Environment(Store.self) private var store
+    let revealResources: () -> Void
+    @State private var loadedSeason: Int?
+    @State private var entries: [TMDBMatch.EpisodeInfo] = []
+    @State private var failed = false
+    @State private var page = 0
+    @State private var retry = 0
+    @State private var generation = UUID()
+    @Environment(\.isLocalPageActive) private var active
+    private var seasons: [TMDBMatch.SeasonSummary] {
+        var seen = Set<Int>()
+        return details.seasons.filter { $0.number > 0 && seen.insert($0.number).inserted }
+    }
+    private var current: Int { number ?? seasons.first?.number ?? details.season?.number ?? 1 }
+    private var groupSize: Int { LocalCatalogDetailRules.groupSize }
+    private struct Request: Equatable { let key: String; let season: Int; let retry: Int; let active: Bool }
+    private var request: Request { Request(key: item.key, season: current, retry: retry, active: active) }
+
+    var body: some View {
+        WithPerceptionTracking {
+            let marks = store.filmShelf.archive.record(item.key)?.watched[current] ?? []
+            content(marks)
+                .sheet(isPresented: $progressShown) {
+                    FilmProgressSheet(item: item, number: current, episodes: entries, marked: marks,
+                                      fallback: details.backdrop ?? item.poster, selected: selected)
+                        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                }
+        }
+    }
+
+    private func content(_ marks: Set<Int>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Menu {
+                    ForEach(seasons, id: \.number) { value in
+                        Button {
+                            guard current != value.number else { return }
+                            selected = nil; number = value.number; page = 0; loadedSeason = nil; entries = []; failed = false
+                        } label: {
+                            if current == value.number { Label(value.name, systemImage: "checkmark") }
+                            else { Text(value.name) }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("第 \(current) 季").font(.title3.bold())
+                        if seasons.count > 1 { Image(systemName: "chevron.down").font(.subheadline.bold()) }
+                    }.frame(minHeight: 44)
+                }.buttonStyle(.plain).disabled(seasons.count < 2).accessibilityIdentifier("discover.detail.season")
+                Spacer()
+                if loadedSeason == current, !entries.isEmpty {
+                    let done = entries.reduce(0) { $0 + (marks.contains($1.number) ? 1 : 0) }
+                    Button { progressShown = true } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "checklist")
+                            Text("追剧进度")
+                            Text("\(done)/\(entries.count)").monospacedDigit()
+                        }.font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(.primary.opacity(0.08), in: Capsule()).frame(minHeight: 44)
+                    }.buttonStyle(.plain).accessibilityIdentifier("discover.detail.progress")
+                } else if let count = seasons.first(where: { $0.number == current })?.episodeCount, count > 0 {
+                    Text("\(count) 集").font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(.leading, 18).padding(.trailing, 16)
+            if loadedSeason == current, !entries.isEmpty {
+                rail(entries, marks: marks)
+            } else if failed {
+                Button { retry += 1 } label: {
+                    Label("重新加载分集资料", systemImage: "arrow.clockwise").font(.subheadline)
+                }.padding(.horizontal, 18).frame(minHeight: 44)
+            } else {
+                ProgressView("正在读取分集资料").font(.caption).frame(maxWidth: .infinity, minHeight: 98)
+            }
+        }
+        .task(id: request) { await load(request) }
+    }
+
+    private func rail(_ episodes: [TMDBMatch.EpisodeInfo], marks: Set<Int>) -> some View {
+        let count = (episodes.count - 1) / groupSize + 1
+        let index = min(page, count - 1)
+        let start = index * groupSize
+        let end = min(start + groupSize, episodes.count)
+        return VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(start..<end, id: \.self) { offset in
+                        episodeCard(episodes[offset], watched: marks.contains(episodes[offset].number))
+                    }
+                }.scrollTargetLayout().padding(.vertical, 3)
+            }.contentMargins(.horizontal, 18, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned).id("\(current).\(index)")
+            if count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(0..<count, id: \.self) { group in
+                            Button { page = group } label: {
+                                Text("\(episodes[group * groupSize].number) · \(episodes[min((group + 1) * groupSize, episodes.count) - 1].number)")
+                                    .font(.caption.weight(.semibold)).monospacedDigit()
+                                    .padding(.horizontal, 14).padding(.vertical, 7)
+                                    .background(Color.primary.opacity(group == index ? 0.13 : 0.04), in: Capsule())
+                            }.buttonStyle(.plain).frame(minHeight: 44).accessibilityAddTraits(group == index ? .isSelected : [])
+                        }
+                    }.padding(.horizontal, 18)
+                }
+            }
+        }
+    }
+
+    private func episodeCard(_ episode: TMDBMatch.EpisodeInfo, watched: Bool) -> some View {
+        let choice = FilmEpisodeChoice(season: current, episode: episode.number,
+                                       singleSeason: seasons.count == 1 && seasons.first?.number == 1)
+        let chosen = selected == choice
+        return Button {
+            selected = choice
+            revealResources()
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Color.primary.opacity(0.05).aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .overlay { PosterImage(url: episode.still ?? details.backdrop ?? item.poster) }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(alignment: .bottomLeading) {
+                        if watched {
+                            Label("已看", systemImage: "checkmark.circle.fill").font(.caption2.bold())
+                                .padding(.horizontal, 8).padding(.vertical, 4).foregroundStyle(.white)
+                                .background(.black.opacity(0.65), in: Capsule()).padding(8)
+                        }
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(chosen ? 0.95 : 0.06), lineWidth: chosen ? 2 : 1)
+                    }
+                HStack(spacing: 6) {
+                    Text("第 \(episode.number) 集")
+                    if let runtime = episode.runtime, runtime.isFinite, runtime > 0,
+                       let minutes = Int(exactly: runtime.rounded(.towardZero)) { Text("· \(minutes) 分钟") }
+                }.font(.caption).foregroundStyle(.secondary)
+                if !episode.name.isEmpty { Text(episode.name).font(.subheadline.bold()).lineLimit(1) }
+                if !episode.overview.isEmpty {
+                    Text(episode.overview).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }.frame(width: 208, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
+            .accessibilityHint("在真实片源中查找本集").accessibilityIdentifier("discover.detail.episode.\(episode.number)")
+    }
+
+    @MainActor private func install(_ season: TMDBMatch.Season) {
+        var seen = Set<Int>()
+        entries = season.episodes.filter { $0.number > 0 && seen.insert($0.number).inserted }
+            .sorted { $0.number < $1.number }
+        failed = entries.isEmpty
+        loadedSeason = failed ? nil : season.number
+    }
+
+    @MainActor private func load(_ input: Request) async {
+        guard input.active else { return }
+        let token = UUID(); generation = token
+        if loadedSeason == input.season, !entries.isEmpty { return }
+        failed = false
+        if input.retry == 0, let cached = details.season, cached.number == input.season, !cached.episodes.isEmpty {
+            install(cached); return
+        }
+        do {
+            let result = try await TMDBMatch.details(item.mediaType, id: item.id, season: input.season)
+            guard generation == token, !Task.isCancelled, request == input else { return }
+            guard result.id == item.id, result.mediaType == item.mediaType,
+                  let value = result.season, value.number == input.season, !value.episodes.isEmpty else {
+                failed = true; return
+            }
+            install(value)
+        } catch {
+            guard generation == token, !Task.isCancelled, request == input else { return }
+            failed = true
+        }
+    }
+}
+#endif

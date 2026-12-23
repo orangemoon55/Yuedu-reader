@@ -18,6 +18,7 @@ struct DiscoverPersonView: View {
     let id: Int
     let name: String
     let profile: URL?
+    var knownWorks: [TMDBCatalog.Item] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var person: TMDBCatalog.PersonProfile?
     @State private var paint: DiscoverPaint?
@@ -40,6 +41,9 @@ struct DiscoverPersonView: View {
         (person?.works ?? []).filter { (kind == "all" || $0.item.mediaType.rawValue == kind)
             && (contribution == "all" || $0.departments.contains(contribution)) }
     }
+    private var fallbackWorks: [TMDBCatalog.Item] {
+        knownWorks.filter { kind == "all" || $0.mediaType.rawValue == kind }
+    }
     private var wallPosters: [URL] {
         let credits = person?.works ?? []
         let narrative = credits.filter { work in
@@ -50,7 +54,32 @@ struct DiscoverPersonView: View {
     }
     /// The list with nothing in it: a way back from filters that match nothing, or a retry.
     @ViewBuilder private var emptyState: some View {
-        if failed {
+        if person?.works.isEmpty != false, !knownWorks.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("已知作品").font(.headline)
+                    Spacer()
+                    if failed { Button("重试完整资料") { revision += 1 }.font(.caption) }
+                }
+                if fallbackWorks.isEmpty {
+                    Button("该类型暂无已知作品，查看全部") { kind = "all"; contribution = "all" }
+                        .font(.subheadline).frame(minHeight: 44)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(Array(fallbackWorks.prefix(24).enumerated()), id: \.offset) { _, item in
+                            RouteLink { DiscoverDetailView(item: item) } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    PosterImage(url: item.poster ?? item.backdrop).frame(width: 112, height: 168)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    Text(item.name).font(.caption.weight(.semibold)).lineLimit(2)
+                                }.frame(width: 112)
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            }.padding(18).accessibilityIdentifier("discover.person.knownWorks")
+        } else if failed {
             EmptyResults(symbol: "wifi.exclamationmark", title: L10n.text("Couldn't Load Results"), action: L10n.text("Try Again")) { revision += 1 }
         } else if !loading && works.isEmpty {
             if kind != "all" || contribution != "all" {
@@ -133,6 +162,7 @@ struct DiscoverPersonView: View {
                 do {
                     let loaded = try await TMDBCatalog.person(id)
                     try Task.checkCancellation()
+                    guard loaded.id == id else { throw URLError(.badServerResponse) }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { person = loaded; loading = false }
                     // Use the central collage poster's palette so the wall and timeline share one colour.
                     let posters = wallPosters
@@ -275,8 +305,10 @@ struct DiscoverPersonView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     filterSection(L10n.text("Content Type"), selection: $kind,
                                   options: [("all", L10n.text("All")), ("movie", L10n.text("Movies")), ("tv", L10n.text("Series"))])
-                    filterSection(L10n.text("Contribution"), selection: $contribution,
-                                  options: [("all", L10n.text("All"))] + ["Acting", "Directing", "Writing", "Production", "Editing"].map { ($0, L10n.text($0)) })
+                    if person?.works.isEmpty == false {
+                        filterSection(L10n.text("Contribution"), selection: $contribution,
+                                      options: [("all", L10n.text("All"))] + ["Acting", "Directing", "Writing", "Production", "Editing"].map { ($0, L10n.text($0)) })
+                    }
                     Button(L10n.text("Reset Filters")) { kind = "all"; contribution = "all" }
                         .controlButton().disabled(kind == "all" && contribution == "all")
                         .accessibilityIdentifier("discover.person.filter.reset")

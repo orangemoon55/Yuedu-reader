@@ -12,6 +12,7 @@ struct LocalFilmPosterResources: View {
     let year: String?
     let movie: Bool
     let width: CGFloat
+    var episodeChoice: FilmEpisodeChoice? = nil
     @State private var search = SearchModel()
     @State private var cards: [LocalFilmSearchCard] = []
     @State private var selectedID: String?
@@ -67,12 +68,13 @@ struct LocalFilmPosterResources: View {
                 if store.subscription == nil {
                     Text("添加站点后可搜索此作品的播放资源。").font(.footnote).foregroundStyle(.secondary)
                 } else if let selected {
+                    VideoDetailView(video: selected.video, client: selected.client,
+                                    autoPlayOnOpen: false, embeddedResourcesOnly: true,
+                                    catalogChoice: episodeChoice)
+                        .id(selected.id)
                     LocalFilmResourcesView(options: options, selectedID: selected.id,
                                            width: width, selectResource: { selectedID = $0 },
                                            showsHeading: false)
-                    VideoDetailView(video: selected.video, client: selected.client,
-                                    autoPlayOnOpen: false, embeddedResourcesOnly: true)
-                        .id(selected.id)
                 } else if !search.busy {
                     Text("当前站点未找到同名片源，可重试，或使用下方盘搜查找网盘资源。")
                         .font(.footnote).foregroundStyle(.secondary)
