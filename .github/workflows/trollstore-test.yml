@@ -84,7 +84,7 @@ jobs:
   build:
     if: ${{ !inputs.regressions_only }}
     name: 编译并生成真机测试 IPA
-    runs-on: xcode-27-xlarge
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - name: 获取所选分支的源码
