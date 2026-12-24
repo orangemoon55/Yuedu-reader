@@ -136,6 +136,30 @@ def verify_review62_historical(m,paths):
     for n,e in inputs.items():
         need(n in paths and historical_record(REVIEW63_BASE,n)==e,'ReadCC62 historical input drift: '+n)
 
+REVIEW64='Build/ReadccUnified/READCC64_SOURCE_REVIEW.json'
+REVIEW64_BASE='4673c149c6c22eda0e4a08c06f603611a516e00e'
+
+def verify_review63_historical(m,paths):
+    """Validate the frozen ReadCC63 review against its frozen parent, not 64 bytes."""
+    prior=subprocess.check_output(['git','-C',str(ROOT),'show',f'{REVIEW64_BASE}:{REVIEW63}'])
+    current=native(REVIEW63).read_bytes()
+    need(current==prior,'historical ReadCC63 source review changed')
+    review=json.loads(prior); old_build=json.loads(subprocess.check_output(
+        ['git','-C',str(ROOT),'show',f'{REVIEW64_BASE}:Build/ReadccUnified/BUILD_METADATA.json']))
+    need(review.get('status')=='ACCEPTED_FOR_NATIVE_VALIDATION' and review.get('reviewer'),'ReadCC63 source review not accepted')
+    need(review.get('candidate_baseline')==REVIEW63_BASE,'ReadCC63 candidate baseline drift')
+    need(review.get('native_validation')=='PENDING_REQUIRED_IN_WORKFLOW','ReadCC63 native validation must remain pending')
+    need(review.get('build_identity')==old_build,'ReadCC63 historical build identity drift')
+    inputs=review.get('inputs'); need(isinstance(inputs,dict) and inputs,'ReadCC63 reviewed inputs missing')
+    delta={n for n in subprocess.check_output(['git','-C',str(ROOT),'diff','--name-only','-z',REVIEW63_BASE,REVIEW64_BASE]).decode().split('\0') if n}
+    delta -= {'COMBINED_SOURCE_MANIFEST.json',REVIEW63}
+    need(set(inputs)==delta,'ReadCC63 historical input set mismatch extra='+repr(sorted(delta-set(inputs)))+' missing='+repr(sorted(set(inputs)-delta)))
+    digest=sha(json.dumps(inputs,sort_keys=True,separators=(',',':')).encode())
+    need(review.get('input_delta_sha256')==digest,'ReadCC63 historical input-delta drift')
+    need(m['acceptance'].get('historical_readcc63_review_sha256')==sha(prior),'ReadCC63 historical evidence digest drift')
+    for n,e in inputs.items():
+        need(n in paths and historical_record(REVIEW64_BASE,n)==e,'ReadCC63 historical input drift: '+n)
+
 def _candidate_delta(inputs,paths,baseline,review_file):
  delta=source_delta(baseline)-{'COMBINED_SOURCE_MANIFEST.json',review_file}
  if NODE24 in delta:
@@ -182,6 +206,15 @@ def verify_review63(m,paths):
  prior=subprocess.check_output(['git','-C',str(ROOT),'show',REVIEW63_BASE+':'+REVIEW62])
  need(old==prior,'historical ReadCC62 source review changed')
 
+def reviewed_delta64(inputs,paths):
+ return _candidate_delta(inputs,paths,REVIEW64_BASE,REVIEW64)
+
+def verify_review64(m,paths):
+ _verify_candidate(m,paths,REVIEW64_BASE,REVIEW64,reviewed_delta64,'ReadCC64')
+ old=native(REVIEW63).read_bytes()
+ prior=subprocess.check_output(['git','-C',str(ROOT),'show',REVIEW64_BASE+':'+REVIEW63])
+ need(old==prior,'historical ReadCC63 source review changed')
+
 def main():
  raw=native('COMBINED_SOURCE_MANIFEST.json').read_bytes();m=json.loads(raw)
  need(m.get('schema')==1 and m.get('base_commit')==BASE and m.get('verified_remote')=='https://github.com/orangemoon55/Yuedu-reader.git','manifest identity')
@@ -206,18 +239,19 @@ def main():
   need(record(n)==e,'approved music/UI/lease/routing drift: '+n)
   if n in paths:need(all(paths[n][k]==e[k] for k in ('sha256','bytes','mode')),'manifest music digest drift')
  for n,e in exceptions.items():need(e.get('original')==original[n] and e.get('current')==current[n] and e.get('reason'),'music exception provenance')
- build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='minis/readcc63-rex-20261224' and build.get('version')=='1.0.3' and build.get('build')=='63','fixed build identity')
- project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'63'},'project build drift')
+ build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='minis/readcc64-device-20261225' and build.get('version')=='1.0.3' and build.get('build')=='64','fixed build identity')
+ project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'64'},'project build drift')
  need(set(re.findall(r'MARKETING_VERSION\s*=\s*([^;]+);',project))=={'1.0.3'},'project marketing version drift')
  config=native('xcconfig/Yuedu-reader_version.xcconfig').read_text().splitlines()
- need('MARKETING_VERSION = 1.0.3' in config and 'CURRENT_PROJECT_VERSION = 63' in config,'base version drift')
+ need('MARKETING_VERSION = 1.0.3' in config and 'CURRENT_PROJECT_VERSION = 64' in config,'base version drift')
  env=dict(__import__('os').environ,GIT_OPTIONAL_LOCKS='0',GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0')
  def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args],env=env).decode().split('\0')
  changed={n for n in git('diff','--name-only','-z',BASE,'--')+git('ls-files','--others','--exclude-standard','-z') if n}
  expected=set(paths)|{'COMBINED_SOURCE_MANIFEST.json'};need(changed==expected,'exact BASE28 delta mismatch extra='+repr(sorted(changed-expected))+' missing='+repr(sorted(expected-changed)))
  verify_review61_historical(m,paths)
  verify_review62_historical(m,paths)
- verify_review63(m,paths)
+ verify_review63_historical(m,paths)
+ verify_review64(m,paths)
  need(build['distribution']==m['distribution'],'build distribution drift')
  print(json.dumps({'result':'EXACT_COMBINED_SOURCE_GATE_PASS','base_commit':BASE,'manifest_sha256':sha(raw),'included_paths':len(paths),'music86':86,'music_exceptions':len(exceptions),'music_current_sha256':sha(music_raw),'native_tests':'REQUIRED_NEXT_NOT_CLAIMED_BY_THIS_GATE','network_calls':0,'node24_state':node_state},indent=2))
 if __name__=='__main__':

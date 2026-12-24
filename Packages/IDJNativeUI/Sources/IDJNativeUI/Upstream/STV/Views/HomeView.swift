@@ -818,10 +818,17 @@ struct HomeView: View {
         var body: some View {
             VStack(spacing: 0) {
                 editor
-                    .background(STVTheme.glass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(STVTheme.glass).allowsHitTesting(false)
+                    }
                     .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
+                    .zIndex(1)
 
+                // Keep scrolled/reordering rows' hit regions inside the results
+                // viewport, including while the keyboard resizes the sheet.
                 ScrollView { content($query) }
+                    .contentShape(.interaction, Rectangle())
                     .scrollDisabled(isDragging)
                     .scrollDismissesKeyboard(.never)
                     .accessibilityIdentifier("home.channelPanel.results")

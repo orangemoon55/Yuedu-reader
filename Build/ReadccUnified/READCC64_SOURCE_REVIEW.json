@@ -1,0 +1,208 @@
+{
+  "build_identity": {
+    "base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+    "branch": "minis/readcc64-device-20261225",
+    "build": "64",
+    "distribution": "UNSIGNED_NO_TEAM",
+    "goal_id": "readcc-64-device-20261225",
+    "music_reference_commit": "9e55c5ed11c2664cdce939964c05569fa40dc633",
+    "music_reference_tree": "460374b24ccafbe4889a026417148ca3ff67d8fa",
+    "version": "1.0.3"
+  },
+  "candidate_baseline": "4673c149c6c22eda0e4a08c06f603611a516e00e",
+  "changes": [
+    "Channel sheet focus, media search, metadata and poster recovery.",
+    "Use actual Python episode lists and preserve opaque file identifiers. Remove redundant embedded controls and reposition the VOD timeline without changing the engine.",
+    "Set 1.0.3 (64), freeze reviews 61-63, keep the same Xcode 27 unsigned workflow with additional Swift fixtures."
+  ],
+  "input_delta_definition": "Frozen 63 to 64. Excludes this file and combined manifest. Only pinned Node restoration with receipt is allowed.",
+  "input_delta_sha256": "ff72838c107c24b1dae07a9a3cad69150f89cc0909099186760f12409c00b11e",
+  "inputs": {
+    ".github/workflows/trollstore-test.yml": {
+      "bytes": 7811,
+      "mode": 420,
+      "sha256": "5c0d7cd824c8df723c3786f7556a9502e7658605056ded6049920a2471e54164"
+    },
+    "Build/ReadccUnified/BUILD_METADATA.json": {
+      "bytes": 364,
+      "mode": 420,
+      "sha256": "efdad0f7989194961efae81fdec9f561aff2df824989ee202153ee03dbbf63f0"
+    },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/ChannelPanelSearchField.swift": {
+      "bytes": 12556,
+      "mode": 420,
+      "sha256": "5951dd79f61dc33e7f7a8f8c4bef1c8822593cd4da6fb3f209b8c853f9b81479"
+    },
+    "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
+      "bytes": 81664,
+      "mode": 420,
+      "sha256": "b262a4b44de97fe40ebd9ad1b14ce097bea3929c155f4e0eaefbc8380641ed7d"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Catalog.swift": {
+      "bytes": 66260,
+      "mode": 420,
+      "sha256": "1e41592c8e4482f6fbef050b96ad38c4fbce55eeb33c95a73d689a752f2fca63"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/CustomTMDBService.swift": {
+      "bytes": 20220,
+      "mode": 420,
+      "sha256": "34e7e38b2f0a626d9ae6ace1aaffa40b8a5e4badc1250e81ddfc2b4c182a0498"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/DoubanCatalog.swift": {
+      "bytes": 10952,
+      "mode": 420,
+      "sha256": "bc811479dd6e9b035a16b796a4a18509149f6f6b7cc81e27188e49d47974f55a"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/EmbeddedPythonHost.swift": {
+      "bytes": 10221,
+      "mode": 420,
+      "sha256": "5061a3c364107bd1376d497116ccf721d6a5c44ddcb0d4509c46f53e7924dac4"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/PythonCatalogDetail.swift": {
+      "bytes": 6702,
+      "mode": 420,
+      "sha256": "d6909b6459f114da8f5d24436b1eeb81d6b938d02775913efcf4f35a6e9e5515"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBCatalogSearch.swift": {
+      "bytes": 5976,
+      "mode": 420,
+      "sha256": "0a8904ed93c56cd6f127dd9b68aaa7b6f9878453f32e64e595b0066fa169848a"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBMatch.swift": {
+      "bytes": 30277,
+      "mode": 420,
+      "sha256": "881ca192d8daf10b9be4564969180af2e368ebcd0ad0fa2d3282b4706788d2c4"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBNetworkTransport.swift": {
+      "bytes": 2925,
+      "mode": 420,
+      "sha256": "9fc026170c7f7b0e4b67ad94ca18b5df434bc0649ee6e9444cc2da9327d2c9bf"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBPeopleLanding.swift": {
+      "bytes": 4249,
+      "mode": 420,
+      "sha256": "19f0ade870f5082407f0fabcd86ee9f0c6393756aa20d74b4885753e5bfdb685"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBResponse.swift": {
+      "bytes": 6633,
+      "mode": 420,
+      "sha256": "6af0454d307913fc14d428e6c5c9416e0a8f804bdac3cc1f08c843f38990de3b"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBServiceSettings.swift": {
+      "bytes": 10523,
+      "mode": 420,
+      "sha256": "509fda174a313d230e9758554b8aa62bc156cdb5f96cd7e8c54b90c190823f79"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverDetailView.swift": {
+      "bytes": 67423,
+      "mode": 420,
+      "sha256": "c24d3cf5cd426e7f724ac1bb466927388046979418c6806b08f81ee6938c1661"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverSearchView.swift": {
+      "bytes": 51863,
+      "mode": 420,
+      "sha256": "5f1d8dc946dfa8f85eeb0977ba3a6376f618b77ee0f57a04d44db91c27035d39"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverView.swift": {
+      "bytes": 118072,
+      "mode": 420,
+      "sha256": "65e1dfd3bedcdbd4a6f776b11f05641bbee8c42f74df13d27eec0ff0786a264b"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmPosterResources.swift": {
+      "bytes": 8150,
+      "mode": 420,
+      "sha256": "97121e8b60eb71263c1b94c6c48ff0eecd51ef13fecd9907d7e2b8fcd67bacd4"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalFilmResourcesView.swift": {
+      "bytes": 7836,
+      "mode": 420,
+      "sha256": "0edef6fab62dbee770e7afb9859c6903d947603bd05129d592c5adcb70655f66"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift": {
+      "bytes": 7421,
+      "mode": 420,
+      "sha256": "2bc9afd7901130cd0a83080ab5ae1aa69ee7cbc4121218eeff8843514df5eb14"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift": {
+      "bytes": 141633,
+      "mode": 420,
+      "sha256": "32ed38d20f3228630c13317df99a1121d02c7b08dcd0adf2ceaf8642d6742809"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/SitesView.swift": {
+      "bytes": 201845,
+      "mode": 420,
+      "sha256": "dcd6b881476b4aefebab64d2bdea051c49fcfb387562f6174a7724d9af5c47fc"
+    },
+    "Yuedu-Reader.xcodeproj/project.pbxproj": {
+      "bytes": 68726,
+      "mode": 420,
+      "sha256": "7320efb85acd559a4cf824da36166ebb3c35d1a60c07d4db097129a616e8adf2"
+    },
+    "scripts/test_player_ui59.py": {
+      "bytes": 11412,
+      "mode": 420,
+      "sha256": "fe804d88e0a1efb72144d01c7f85b81673abf16fa61feab6c0d21b7008959181"
+    },
+    "scripts/test_python_catalog_detail.py": {
+      "bytes": 7264,
+      "mode": 420,
+      "sha256": "5dcb6f8e7b36388908005606ca3069154d48a0b5db38c15bf9177119e4f5337c"
+    },
+    "scripts/test_readcc61_manifest.py": {
+      "bytes": 30907,
+      "mode": 420,
+      "sha256": "0fa4699a2796717327eaea90d603eedbdccb79b035ead415411694ccce97d61a"
+    },
+    "scripts/test_readcc64_feedback.py": {
+      "bytes": 2861,
+      "mode": 420,
+      "sha256": "49daa1055917a5453de501d87f7d85370203df4c25149f204f8b615e03706fc8"
+    },
+    "scripts/test_readcc_56.py": {
+      "bytes": 8033,
+      "mode": 420,
+      "sha256": "b8de1466604e64857eb8e8a8a2209ce329ceb0024c8bd4e67c0908c0f79b2afb"
+    },
+    "scripts/test_rex_film_replica.py": {
+      "bytes": 12870,
+      "mode": 420,
+      "sha256": "19d7fdc36deb61a256771d0f579312ea6c95c1c19c11ffaed112b1380b94d3ed"
+    },
+    "scripts/test_shortdrama_channel_focus.py": {
+      "bytes": 2945,
+      "mode": 420,
+      "sha256": "b6fa3edd28202738c00e72ff52ded365a9602fedf5036d269050dcb40bfe0e1a"
+    },
+    "scripts/test_tmdb_recovery.py": {
+      "bytes": 4145,
+      "mode": 420,
+      "sha256": "ab961c6f88fc1805ce067cfb8b263d2a8dfd55871a9cfc7889fa8d22faab5466"
+    },
+    "scripts/verify_combined_manifest.py": {
+      "bytes": 20332,
+      "mode": 420,
+      "sha256": "1f8688956e1bc7eb3f084d86c48bc628530d9d655fd87723ec59d1249e34ecba"
+    },
+    "xcconfig/Yuedu-reader_version.xcconfig": {
+      "bytes": 252,
+      "mode": 420,
+      "sha256": "6298efb77cfab63acd178e1405f6b82d2929932f260caf293451b25f06ff19f4"
+    }
+  },
+  "local_validation": {
+    "device_tested": false,
+    "failures": 0,
+    "log_sha256": "4c851f728363f709fc1446c983c8e5825861e7ae599993d7cd6a456f13ba48e2",
+    "native_compilation": false,
+    "parser_report_sha256": "43ae0bd881dcd6c8d408072222e076814713df576df17b1a591f361bdfb91c8e",
+    "scope": "Pre-seal source and portable test invocations, including gate negatives. Not a native pass.",
+    "skipped": 13,
+    "swift_parser_files": 21,
+    "tests_run": 410,
+    "validation_summary_sha256": "d98f6e11cf884b20f85e9c618d927fc345e65fc76de8059a762a2a11b5389bd4"
+  },
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "reviewer": "Minis: build integration and local source checks only; no independent or device acceptance",
+  "schema": 1,
+  "status": "ACCEPTED_FOR_NATIVE_VALIDATION"
+}

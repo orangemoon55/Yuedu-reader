@@ -49,7 +49,16 @@ struct DiscoverSearchView: View {
                                                                      action: filter == nil ? nil : L10n.text("Reset Filters"), actionSymbol: "xmark") { filter = nil }
                                                         .accessibilityIdentifier("discover.search.empty")
                                                 }
-                                                if model.failed { EmptyResults(symbol: "wifi.exclamationmark", title: L10n.text("Couldn't Load Results"), action: L10n.text("Try Again")) { revision += 1 } }
+                                                if model.failed {
+                                                    if isLanding {
+                                                        Button { revision += 1 } label: {
+                                                            Label(model.isEmpty ? "人物推荐加载失败，点此重试" : "暂时显示上次的人物推荐，点此刷新", systemImage: "arrow.clockwise")
+                                                                .font(.footnote).frame(maxWidth: .infinity, minHeight: 44)
+                                                        }.accessibilityIdentifier("discover.search.people.retry")
+                                                    } else {
+                                                        EmptyResults(symbol: "wifi.exclamationmark", title: L10n.text("Couldn't Load Results"), action: L10n.text("Try Again")) { revision += 1 }
+                                                    }
+                                                }
                                             }
                                         }.padding(.top, 4).padding(.bottom, 16)
                                     }
@@ -170,7 +179,10 @@ struct DiscoverSearchView: View {
                     } label: { WithPerceptionTracking { Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 23)).foregroundStyle(.secondary) } }
                         .accessibilityLabel(L10n.text("Discover More")).accessibilityIdentifier("discover.search.feed")
                 } else { Image(systemName: "magnifyingglass").font(.system(size: 19)).foregroundStyle(.secondary) }
-                DiscoverSearchInput(text: $query, focused: $focused) { model.remember(keyword); focused = false }
+                DiscoverSearchInput(text: $query, focused: $focused) {
+                    model.remember(keyword); focused = false
+                    if model.failed && !model.loading { revision += 1 }
+                }
                     .frame(height: 44)
                 if focused && !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).iosTouchTarget() }
@@ -494,28 +506,57 @@ struct DiscoverSearchGroup {
             if !request.keyword.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
             try Task.checkCancellation()
             let kinds: [TMDBCatalog.SearchKind]
-            if request.recentLanding && LocalCatalogSearchPolicy.isLanding(keyword: request.keyword, hasFilters: request.filter != nil) {
+            let landing = request.recentLanding && LocalCatalogSearchPolicy.isLanding(keyword: request.keyword, hasFilters: request.filter != nil)
+            if landing {
                 kinds = [.person]
+                if let cache = TMDBCatalog.cachedPeopleLanding() {
+                    var existing = DiscoverSearchGroup()
+                    existing.merge(cache)
+                    groups[.person] = existing
+                }
             } else {
                 kinds = request.filter.map { [$0.kind] } ?? TMDBCatalog.SearchKind.allCases
             }
-            await withTaskGroup(of: (TMDBCatalog.SearchKind, TMDBCatalog.SearchPage?).self) { group in
+            var recoverable = true
+            var missing = Set<TMDBCatalog.SearchKind>()
+            await withTaskGroup(of: (TMDBCatalog.SearchKind, TMDBCatalog.SearchPage?, Bool).self) { group in
                 for kind in kinds {
                     group.addTask {
-                        do { return (kind, try await TMDBCatalog.search(query: request.keyword, kind: kind, feed: request.feed, filter: request.filter)) }
-                        catch { return (kind, nil) }
+                        do {
+                            if landing { return (kind, try await TMDBCatalog.peopleLanding(), true) }
+                            let page = try await TMDBCatalog.search(query: request.keyword, kind: kind, feed: request.feed, filter: request.filter)
+                            return (kind, page, true)
+                        } catch { return (kind, nil, TMDBCatalog.canRecoverTitleSearch(error)) }
                     }
                 }
-                for await (kind, page) in group {
+                for await (kind, page, canRecover) in group {
                     guard token == generation, !Task.isCancelled else { continue }
                     if let page {
                         var result = DiscoverSearchGroup()
                         result.merge(page)
                         groups[kind] = result
-                    } else { failed = true }
+                    } else {
+                        missing.insert(kind)
+                        recoverable = recoverable && canRecover
+                    }
                 }
             }
             guard token == generation, !Task.isCancelled else { return }
+            let titlesEmpty = (groups[.movie]?.count ?? 0) + (groups[.tv]?.count ?? 0) == 0
+            if request.filter == nil, !request.keyword.isEmpty, recoverable,
+               titlesEmpty || missing.contains(.tv) || missing.contains(.movie) {
+                // One multi-search per keyword, not one per failed category.
+                if let hits = try? await TMDBCatalog.alternateTitles(request.keyword) {
+                    guard token == generation, !Task.isCancelled else { return }
+                    for kind in [TMDBCatalog.SearchKind.movie, .tv] where (groups[kind]?.count ?? 0) == 0 {
+                        let items = hits.filter { $0.mediaType.rawValue == kind.rawValue }
+                        groups[kind] = DiscoverSearchGroup(items: items, page: 1, totalPages: 1)
+                        missing.remove(kind)
+                    }
+                }
+            }
+            guard token == generation, !Task.isCancelled else { return }
+            failed = !missing.isEmpty && (landing || isEmpty)
             loading = false
         } catch { /* A new input owns the state after cancellation. */ }
     }

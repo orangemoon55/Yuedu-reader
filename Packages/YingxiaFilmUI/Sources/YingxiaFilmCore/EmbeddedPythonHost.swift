@@ -92,6 +92,7 @@ public actor EmbeddedPythonHost {
             throw TVError.unsupported(L10n.text("The plugin returned no content. Try another source."))
         }
         Diagnostics.shared.record(.info, "jar.request", "source=\(site.key) python \(kind) complete duration=\(started.duration(to: .now)) bytes=\(text.utf8.count)")
+        if params["ids"] != nil { return try PythonCatalogDetail.envelope(Data(text.utf8)) }
         return try JSONDecoder().decode([String: JSONValue].self, from: Data(text.utf8))
     }
 

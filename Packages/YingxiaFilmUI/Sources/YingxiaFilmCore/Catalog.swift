@@ -124,6 +124,9 @@ public struct Video: Identifiable, Hashable, Sendable, Codable {
                      folderCategoryID: folderID, folderFilters: folderFilters, area: area, director: director, actor: actor)
     }
     public init?(json: [String: JSONValue], origin: URL) {
+        self.init(json: json, origin: origin, pythonGroups: nil)
+    }
+    fileprivate init?(json: [String: JSONValue], origin: URL, pythonGroups: [[Episode]]?) {
         guard let id = json["vod_id"]?.string ?? json["id"]?.string ?? json["type_id"]?.string, !id.isEmpty else { return nil }
         self.id = id; name = (json["vod_name"]?.string ?? json["name"]?.string ?? json["type_name"]?.string).map(HTMLText.name).flatMap { $0.isEmpty ? nil : $0 } ?? id
         year = json["vod_year"]?.string.flatMap { $0.count == 4 && $0.allSatisfy(\.isNumber) ? $0 : nil }
@@ -169,6 +172,13 @@ public struct Video: Identifiable, Hashable, Sendable, Codable {
         folderID = isDirectory ? (cate != nil ? cate?["id"]?.string ?? id : json["type_id"]?.string ?? id) : nil
         folderChoices = (cate?["filters"] ?? cate?["extend"] ?? json["categoryFilters"])?.object?.compactMapValues(\.string)
         action = json["action"]?.string.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let groups = pythonGroups ?? Self.playGroups(json, id: id)
+        // Collection APIs often list a web player group (".../share/<id>") before the m3u8 group of the
+        // same episodes, so groups of direct media come first and are what playback starts with.
+        let playable = groups.map { $0.first.map { CatalogClient.isDirectMedia($0.address) } ?? false }
+        self.episodes = groups.indices.sorted { playable[$0] != playable[$1] ? playable[$0] : $0 < $1 }.flatMap { groups[$0] }
+    }
+    private static func playGroups(_ json: [String: JSONValue], id: String) -> [[Episode]] {
         let flags = (json["vod_play_from"]?.string ?? "").components(separatedBy: "$$$")
         var groups: [[Episode]] = []
         for (groupIndex, group) in (json["vod_play_url"]?.string ?? "").components(separatedBy: "$$$").enumerated() {
@@ -180,10 +190,7 @@ public struct Video: Identifiable, Hashable, Sendable, Codable {
             }
             groups.append(episodes)
         }
-        // Collection APIs often list a web player group (".../share/<id>") before the m3u8 group of the
-        // same episodes, so groups of direct media come first and are what playback starts with.
-        let playable = groups.map { $0.first.map { CatalogClient.isDirectMedia($0.address) } ?? false }
-        self.episodes = groups.indices.sorted { playable[$0] != playable[$1] ? playable[$0] : $0 < $1 }.flatMap { groups[$0] }
+        return groups
     }
 }
 /// Plugins pass through site HTML, often entity-escaped twice ("&amp;nbsp;"), so decode until stable before stripping tags.
@@ -591,8 +598,15 @@ public struct CatalogClient: Sendable {
         }
         let scope = EpisodeSkipSettings.scope(origin: origin, source: site.sourceKey, video: id)
         if cached, let data = MediaCache.shared.data(for: "detail", kind: .catalog, scope: scope),
-           let video = try? JSONDecoder().decode(Video.self, from: data), video.id == id { return video }
+           let video = try? JSONDecoder().decode(Video.self, from: data), video.id == id, !video.episodes.isEmpty { return video }
         var json = try await request(["ac": "detail", "ids": id])
+        if site.runtime == .python {
+            guard let fields = PythonCatalogDetail.row(json, id: id),
+                  let video = Video(json: fields, origin: origin, pythonGroups: PythonCatalogDetail.groups(fields, videoID: id)) else {
+                throw TVError.unsupported("Python 片源未返回所选影片的详情，请重试或切换来源。")
+            }
+            return video
+        }
         if let list = json["list"]?.array {
             json["list"] = .array(list.map { item in
                 guard var fields = item.object else { return item }

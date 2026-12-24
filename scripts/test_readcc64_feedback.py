@@ -1,0 +1,46 @@
+from pathlib import Path
+import unittest
+
+SRC = Path(__file__).resolve().parents[1]/'Packages/YingxiaFilmUI/Sources'
+UI = SRC/'YingxiaFilmUI/Upstream'
+CORE = SRC/'YingxiaFilmCore'
+
+class DeviceFeedbackContracts(unittest.TestCase):
+    def test_recommendations_are_real_and_service_scoped(self):
+        s = (CORE/'TMDBPeopleLanding.swift').read_text()
+        for token in ('TMDBServiceSettings.identity', 'saved.scope == scope', '604800.0',
+                      'try await collections(', '.popular : .week', 'seen.insert($0.id)', 'try Task.checkCancellation()'):
+            self.assertIn(token,s)
+        self.assertNotIn('feed == .popular || mediaKind == .person',(CORE/'CustomTMDBService.swift').read_text())
+
+    def test_keyword_is_not_a_recommendation(self):
+        s = (UI/'DiscoverSearchView.swift').read_text().split('func load(_ request:',1)[1].split('func more(',1)[0]
+        for marker in ('if landing { return (kind, try await TMDBCatalog.peopleLanding()',
+                       'if request.filter == nil, !request.keyword.isEmpty, recoverable',
+                       'TMDBCatalog.alternateTitles(request.keyword)', 'token == generation, !Task.isCancelled',
+                       'missing.remove(kind)', 'failed = !missing.isEmpty && (landing || isEmpty)'):
+            self.assertIn(marker,s)
+        self.assertEqual(s.count('alternateTitles('),1)
+        self.assertNotIn('嫁金钗',s)
+
+    def test_image_does_not_wait_for_details(self):
+        s = (UI/'DiscoverDetailView.swift').read_text().split('private final class DiscoverDetailModel',1)[1]
+        self.assertLess(s.index('async let initial: Void = loadArtwork([item.poster, item.backdrop]'),s.index('try await TMDBMatch.details('))
+        self.assertIn('value.heroPoster, value.poster, item.poster',s)
+        self.assertIn('guard generation == token, !Task.isCancelled, upgrade || paint == nil',s)
+
+    def test_no_duplicate_embedded_card(self):
+        s=(UI/'SitesView.swift').read_text().split('if embeddedResourcesOnly {',1)[1].split('mobileDetailPage',1)[0]
+        for token in ('videoFavoriteButton','playControl','DetailPlaybackControls(', 'match.name.prefix'):
+            self.assertNotIn(token,s)
+        for token in ('catalogChoice.match(', 'startPlayback(match, mode: .resume)', 'episodePanel'):
+            self.assertIn(token,s)
+        block=(UI/'LocalFilmPosterResources.swift').read_text()
+        self.assertNotIn('search.completed',block)
+        self.assertIn('VideoDetailView(video: selected.video, client: selected.client',block)
+        pills=(UI/'LocalFilmResourcesView.swift').read_text().split('selectResource(option.id)',1)[1]
+        self.assertNotIn('minHeight: 92', pills)
+        self.assertIn('minHeight: 32',pills)
+        self.assertLess(pills.index('in: Capsule()'),pills.index('minHeight: 44'))
+
+if __name__=='__main__': unittest.main()

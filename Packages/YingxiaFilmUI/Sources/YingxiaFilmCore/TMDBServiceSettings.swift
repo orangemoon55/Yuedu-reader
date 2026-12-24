@@ -117,16 +117,25 @@ public struct TMDBServiceSettings: Codable, Equatable, Sendable {
     }
     public func request(path: String, parameters: [String: String]) throws -> URLRequest {
         let value = cleaned
-        let base = try Self.webURL(value.apiBase.isEmpty ? "https://api.themoviedb.org/3" : value.apiBase)
-        var parts = URLComponents(url: base.appending(path: path), resolvingAgainstBaseURL: false)!
+        var base = try Self.webURL(value.apiBase)
+        if base.host?.lowercased() == "api.themoviedb.org", base.path.isEmpty || base.path == "/" {
+            base.append(path: "3")
+        }
+        guard var parts = URLComponents(url: base.appending(path: path), resolvingAgainstBaseURL: false) else { throw URLError(.badURL) }
         var values = parameters
-        if !value.language.isEmpty { values["language"] = value.language }
+        let configured = value.language.replacingOccurrences(of: "_", with: "-")
+        values["language"] = configured.lowercased().hasPrefix("zh-han") ? TMDBMatch.normalizedLanguage(configured) : configured
         if value.token.isEmpty, !value.apiKey.isEmpty { values["api_key"] = value.apiKey }
-        parts.queryItems = (parts.queryItems ?? []) + values.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        let retained = (parts.queryItems ?? []).filter { values[$0.name] == nil }
+        parts.queryItems = retained + values.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = parts.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url, timeoutInterval: 30)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if !value.token.isEmpty { request.setValue("Bearer " + value.token, forHTTPHeaderField: "Authorization") }
+        if !value.token.isEmpty {
+            let raw = value.token.lowercased().hasPrefix("bearer ") ? String(value.token.dropFirst(7)).trimmingCharacters(in: .whitespaces) : value.token
+            guard !raw.isEmpty, !raw.contains(where: { $0.isNewline }) else { throw URLError(.badURL) }
+            request.setValue("Bearer " + raw, forHTTPHeaderField: "Authorization")
+        }
         return request
     }
     /// Apply the poster quality to both built-in service URLs and custom image mirrors.

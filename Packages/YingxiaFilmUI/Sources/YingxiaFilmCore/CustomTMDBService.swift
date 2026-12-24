@@ -14,7 +14,10 @@ enum CustomTMDBService {
         }
         let data = try await config.data(for: request, session: session)
         guard data.count <= 12 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.badServerResponse) }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["success"] as? Bool != false, json["error"] == nil else { throw URLError(.badServerResponse) }
+        if (path.hasPrefix("search/") || path.hasSuffix("/popular") || path.hasPrefix("trending/") || path.hasPrefix("discover/")),
+           !(json["results"] is [Any]) { throw URLError(.cannotParseResponse) }
         return json
     }
 
@@ -30,7 +33,9 @@ enum CustomTMDBService {
             poster: config.image(value["poster_path"] as? String), backdrop: config.image(value["backdrop_path"] as? String, size: "original"),
             rating: value["vote_average"] as? Double, genreIDs: value["genre_ids"] as? [Int] ?? [], date: date)
     }
-    static func rows(_ object: [String: Any], key: String = "results") -> [[String: Any]] { object[key] as? [[String: Any]] ?? [] }
+    static func rows(_ object: [String: Any], key: String = "results") -> [[String: Any]] {
+        (object[key] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+    }
     static func candidate(_ value: TMDBCatalog.Item) -> TMDBMatch.Candidate {
         TMDBMatch.Candidate(mediaType: value.mediaType, id: value.id, name: value.name, originalName: value.originalName,
                             year: value.year, poster: value.poster, overview: value.overview)
@@ -78,8 +83,22 @@ enum CustomTMDBService {
 
     static func details(_ type: TMDBMatch.MediaType, id: Int, season: Int?, language: String,
                         config: TMDBServiceSettings, session: URLSession) async throws -> TMDBMatch.Details {
-        let json = try await object("\(type.rawValue)/\(id)", ["language": language, "append_to_response": "credits,images,videos,recommendations,external_ids", "include_image_language": "zh,en,null"], config: config, session: session)
-        guard let title = item(json, kind: type, config: config) else { throw URLError(.cannotParseResponse) }
+        let path = "\(type.rawValue)/\(id)"
+        let json: [String: Any]
+        do {
+            json = try await object(path, ["language": language, "append_to_response": "credits,images,recommendations,external_ids", "include_image_language": "zh,en,null"], config: config, session: session)
+            guard json["id"] as? Int == id, item(json, kind: type, config: config) != nil else { throw URLError(.cannotParseResponse) }
+        } catch {
+            guard TMDBMatch.canUseAlternateRequest(error) || TMDBMatch.transient(error) else { throw error }
+            let basic = try await object(path, ["language": language], config: config, session: session, refresh: true)
+            return try await assemble(basic, type: type, id: id, season: season, language: language, config: config, session: session)
+        }
+        return try await assemble(json, type: type, id: id, season: season, language: language, config: config, session: session)
+    }
+
+    private static func assemble(_ json: [String: Any], type: TMDBMatch.MediaType, id: Int, season: Int?, language: String,
+                                 config: TMDBServiceSettings, session: URLSession) async throws -> TMDBMatch.Details {
+        guard let title = item(json, kind: type, config: config), title.id == id else { throw URLError(.cannotParseResponse) }
         let credits = json["credits"] as? [String: Any] ?? [:]
         func person(_ value: [String: Any]) -> TMDBMatch.Person {
             TMDBMatch.Person(id: value["id"] as? Int, name: value["name"] as? String ?? "", role: value["character"] as? String ?? value["job"] as? String, profile: config.image(value["profile_path"] as? String, size: "w185"))
@@ -89,8 +108,10 @@ enum CustomTMDBService {
                                    year: (value["air_date"] as? String).flatMap { Int($0.prefix(4)) }, poster: config.image(value["poster_path"] as? String))
         }
         var chosen: TMDBMatch.Season?
-        if type == .tv, let number = season ?? seasons.first(where: { $0.number > 0 })?.number {
-            let data = try await object("tv/\(id)/season/\(number)", ["language": language], config: config, session: session)
+        try Task.checkCancellation()
+        if type == .tv, let number = season ?? seasons.first(where: { $0.number > 0 })?.number,
+           let data = try? await object("tv/\(id)/season/\(number)", ["language": language], config: config, session: session, timeoutInterval: 8),
+           data["season_number"] as? Int == number, data["episodes"] is [Any] {
             chosen = TMDBMatch.Season(number: number, name: data["name"] as? String ?? "", overview: data["overview"] as? String ?? "",
                 poster: config.image(data["poster_path"] as? String), year: (data["air_date"] as? String).flatMap { Int($0.prefix(4)) },
                 episodes: rows(data, key: "episodes").map { value in
@@ -98,6 +119,7 @@ enum CustomTMDBService {
                         still: config.image(value["still_path"] as? String), airDate: value["air_date"] as? String, runtime: (value["runtime"] as? NSNumber)?.doubleValue, rating: value["vote_average"] as? Double)
                 })
         }
+        try Task.checkCancellation()
         let images = json["images"] as? [String: Any] ?? [:]
         let portraits = rows(images, key: "posters").filter { value in
             guard let ratio = (value["aspect_ratio"] as? NSNumber)?.doubleValue else { return true }
@@ -172,7 +194,7 @@ enum CustomTMDBService {
             if !filter.from.isEmpty { values[date + ".gte"] = filter.from + "-01-01" }
             if !filter.to.isEmpty { values[date + ".lte"] = filter.to + "-12-31" }
         } else if !query.isEmpty { path = "search/\(mediaKind.rawValue)"; values["query"] = query }
-        else if feed == .popular || mediaKind == .person { path = "\(mediaKind.rawValue)/popular" }
+        else if feed == .popular { path = "\(mediaKind.rawValue)/popular" }
         else { path = "trending/\(mediaKind.rawValue)/\(feed.rawValue)" }
         let json = try await object(path, values, config: config, session: session)
         let result = personID == nil ? rows(json) : rows(json, key: "cast") + rows(json, key: "crew")

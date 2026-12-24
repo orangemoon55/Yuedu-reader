@@ -67,11 +67,7 @@ extension TMDBCatalog {
                       "feed": feed.rawValue, "language": language]) { _, new in new }
         if let personID { params["id"] = String(personID) }
         parts.queryItems = params.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        let (data, response) = try await session.data(for: URLRequest(url: parts.url!, timeoutInterval: 30))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw TMDBMatch.Failure(code: "http", message: "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
-        }
-        return try JSONDecoder().decode(SearchPage.self, from: data)
+        return try await TMDBMatch.get(SearchPage.self, parts.url!, session: session)
     }
 }
 
@@ -109,8 +105,8 @@ extension TMDBCatalog {
                             URLQueryItem(name: "id", value: String(id)),
                             URLQueryItem(name: "language", value: language)]
         let timeout = timeoutInterval.isFinite && timeoutInterval > 0 ? timeoutInterval : 30
-        let (data, response) = try await session.data(for: URLRequest(url: parts.url!, timeoutInterval: timeout))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return try JSONDecoder().decode(PersonProfile.self, from: data)
+        let profile = try await TMDBMatch.get(PersonProfile.self, parts.url!, session: session, timeoutInterval: timeout, retry: false)
+        guard profile.id == id else { throw URLError(.cannotParseResponse) }
+        return profile
     }
 }

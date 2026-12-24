@@ -749,8 +749,11 @@ struct MobilePlayerView: View {
                 if showsTransport {
                     VStack(spacing: isLandscapePlayer ? DSPlayerChrome.landscapeTimelineSpacing : 0) {
                         if isLandscapePlayer { landscapeInfoRow } else { infoRow }
-                        bottomRow
+                        // Keep live badges above the controls. For VOD the real seek
+                        // view, including its 44pt gesture area, is the last row.
+                        if session.isLive { bottomRow }
                         localBottomControls
+                        if !session.isLive { bottomRow }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         if abs(bottomControlsHeight - height) > 0.5 { bottomControlsHeight = height }

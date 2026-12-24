@@ -713,16 +713,46 @@ struct DiscoverDetailView: View {
     var loading = true
     var failed = false
     var scrollY: CGFloat = 0
+    private var generation = 0
+    private var displayedKey: String?
+    private var paintedURL: URL?
+
+    // Fetch the catalog cover in parallel, even if details never arrive. A late
+    // list image cannot replace a successfully upgraded title-specific poster.
+    private func loadArtwork(_ candidates: [URL?], generation token: Int, upgrade: Bool) async {
+        var visited = Set<URL>()
+        for case let url? in candidates where visited.insert(url).inserted {
+            guard generation == token, !Task.isCancelled, upgrade || paint == nil else { return }
+            if paintedURL == url { return }
+            guard let next = await DiscoverPainter.shared.paint(url) else { continue }
+            guard generation == token, !Task.isCancelled, upgrade || paint == nil else { return }
+            paint = next; paintedURL = url
+            return
+        }
+    }
+
     func load(_ item: TMDBCatalog.Item) async {
+        generation += 1
+        let token = generation
+        if displayedKey != item.key {
+            displayedKey = item.key; details = nil; paint = nil; paintedURL = nil
+        }
         loading = true; failed = false
-        defer { loading = false }
+        defer { if token == generation { loading = false } }
+        async let initial: Void = loadArtwork([item.poster, item.backdrop], generation: token, upgrade: false)
         do {
             let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil)
-            guard !Task.isCancelled else { return }
-            guard value.id == item.id, value.mediaType == item.mediaType else { failed = true; return }
-            details = value
-            if let poster = value.heroPoster ?? item.poster { paint = await DiscoverPainter.shared.paint(poster) }
-        } catch { if !Task.isCancelled { failed = true } }
+            guard token == generation, !Task.isCancelled else { return }
+            guard value.id == item.id, value.mediaType == item.mediaType else { throw URLError(.badServerResponse) }
+            details = value; loading = false
+            let alternatives: [URL?] = [value.heroPoster, value.poster, item.poster,
+                                        value.posters?.first, value.backdrop, item.backdrop, value.stills?.first]
+            await loadArtwork(alternatives, generation: token, upgrade: true)
+        } catch {
+            guard token == generation, !Task.isCancelled else { return }
+            failed = true; loading = false
+        }
+        await initial
     }
 }
 

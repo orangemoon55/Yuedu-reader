@@ -23,11 +23,16 @@ public enum TMDBMatch {
 
     /// TMDB's language for the app's: names, overviews and episode titles come in it where TMDB has them.
     public static var language: String {
-        switch L10n.resolvedLanguage() {
-        case "zh-Hans": "zh-CN"
-        case "zh-Hant": "zh-TW"
-        case "ja": "ja-JP"
-        default: "en-US"
+        normalizedLanguage(L10n.resolvedLanguage())
+    }
+
+    // SwiftPM may lowercase script subtags (zh-hans); devices can include a region.
+    static func normalizedLanguage(_ language: String) -> String {
+        let components = language.replacingOccurrences(of: "_", with: "-").lowercased().split(separator: "-").map(String.init)
+        switch components.first {
+        case "zh": return components.contains(where: { ["hant", "tw", "hk", "mo"].contains($0) }) ? "zh-TW" : "zh-CN"
+        case "ja": return "ja-JP"
+        default: return "en-US"
         }
     }
 
@@ -278,8 +283,19 @@ public enum TMDBMatch {
         if let custom = TMDBServiceSettings.load().custom {
             return try await CustomTMDBService.lookup(request, config: custom, session: session, progress: progress)
         }
-        return try await resolve(request, progress: progress, search: {
-            try await builtinSearch($0, language: request.language, session: session)
+        return try await resolve(request, progress: progress, search: { query in
+            do { return try await builtinSearch(query, language: request.language, session: session) }
+            catch {
+                // A broken multi-search must not disable a positively identified TV/movie source.
+                guard canUseAlternateRequest(error), let type = TMDBTitleMatching.mediaType(request),
+                      TMDBServiceSettings.load().custom == nil else { throw error }
+                let page = try await TMDBCatalog.search(query: query, kind: type == .tv ? .tv : .movie,
+                                                        language: request.language, session: session)
+                guard !page.items.isEmpty else { throw error }
+                return page.items.map { SearchResult(mediaType: $0.mediaType, id: $0.id, name: $0.name,
+                    originalName: $0.originalName, year: $0.year, poster: $0.poster, backdrop: $0.backdrop,
+                    overview: $0.overview, sources: 0) }
+            }
         }, details: { type, id, season in
             try await builtinDetails(type, id: id, season: season, language: request.language, session: session)
         })
@@ -323,7 +339,19 @@ public enum TMDBMatch {
         var parts = URLComponents(url: base.appending(path: "details"), resolvingAgainstBaseURL: false)!
         parts.queryItems = [URLQueryItem(name: "type", value: type.rawValue), URLQueryItem(name: "id", value: String(id)),
                             URLQueryItem(name: "language", value: language), URLQueryItem(name: "v", value: "4")] + (season.map { [URLQueryItem(name: "season", value: String($0))] } ?? [])
-        return try await get(Details.self, parts.url!, session: session)
+        let value: Details
+        do {
+            value = try await get(Details.self, parts.url!, session: session)
+        } catch {
+            // Some deployments cannot expand a requested season (e.g. not yet aired).
+            // A different season must never supply stills for the requested one.
+            guard type == .tv, season != nil, canUseAlternateRequest(error) else { throw error }
+            parts.queryItems = parts.queryItems?.filter { $0.name != "season" }
+            value = try await get(Details.self, parts.url!, session: session, retry: false)
+        }
+        guard value.mediaType == type, value.id == id else { throw URLError(.cannotParseResponse) }
+        if let season, let returned = value.season, returned.number != season { throw URLError(.cannotParseResponse) }
+        return value
     }
 
     /// TMDB's movies and series for a name, best first.
@@ -337,7 +365,10 @@ public enum TMDBMatch {
     static func builtinSearch(_ query: String, language: String, session: URLSession) async throws -> [SearchResult] {
         var parts = URLComponents(url: base.appending(path: "search"), resolvingAgainstBaseURL: false)!
         parts.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "language", value: language)]
-        return try await get([SearchResult].self, parts.url!, session: session)
+        let rows = try await get([TMDBRow<SearchResult>].self, parts.url!, session: session)
+        let results = rows.compactMap(\.value)
+        guard rows.isEmpty || !results.isEmpty else { throw URLError(.cannotParseResponse) }
+        return results
     }
 
     /// The source videos viewers' lookups matched to this work, most recent first.
@@ -360,11 +391,50 @@ public enum TMDBMatch {
         _ = try? await session.data(for: urlRequest)
     }
 
-    private static func get<T: Decodable>(_ type: T.Type, _ url: URL, session: URLSession) async throws -> T {
-        let (data, response) = try await session.data(from: url)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw Failure(code: "http", message: "HTTP \(status)") }
-        return try JSONDecoder().decode(T.self, from: data)
+    /// Keep the caller's session. A single fresh attempt is allowed for a transient
+    /// transport/edge failure, not for cancellation, rate limits or invalid credentials.
+    static func get<T: Decodable>(_ type: T.Type, _ url: URL, session: URLSession,
+                                  timeoutInterval: TimeInterval = 15, retry: Bool = true) async throws -> T {
+        var request = URLRequest(url: url, timeoutInterval: timeoutInterval)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for attempt in 0...1 {
+            try Task.checkCancellation()
+            do {
+                let (data, response) = try await session.data(for: request)
+                try Task.checkCancellation()
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                guard status == 200 else { throw Failure(code: "http", message: "HTTP \(status)") }
+                guard data.count <= 12 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
+                do { return try JSONDecoder().decode(type, from: data) }
+                catch {
+                    // Never reuse a cached error document on the viewer's next retry.
+                    session.configuration.urlCache?.removeCachedResponse(for: request)
+                    throw error
+                }
+            } catch {
+                guard retry, attempt == 0, transient(error) else { throw error }
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                try await Task.sleep(nanoseconds: 300_000_000)
+            }
+        }
+        throw URLError(.badServerResponse)
+    }
+
+    static func transient(_ error: Error) -> Bool {
+        if let failure = error as? Failure {
+            return ["HTTP 408", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504", "HTTP 520", "HTTP 522", "HTTP 524"].contains(failure.message)
+        }
+        guard let code = (error as? URLError)?.code else { return false }
+        return code == .networkConnectionLost || code == .timedOut || code == .cannotConnectToHost
+    }
+
+    static func canUseAlternateRequest(_ error: Error) -> Bool {
+        guard !Task.isCancelled, !(error is CancellationError) else { return false }
+        if let failure = error as? Failure, ["HTTP 401", "HTTP 403", "HTTP 429"].contains(failure.message) { return false }
+        if let code = (error as? URLError)?.code {
+            return [.badServerResponse, .cannotParseResponse, .cannotDecodeContentData, .dataLengthExceedsMaximum].contains(code)
+        }
+        return true
     }
 
     struct Event: Decodable {

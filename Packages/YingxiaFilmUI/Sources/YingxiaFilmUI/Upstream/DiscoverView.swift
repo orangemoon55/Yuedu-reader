@@ -2235,28 +2235,34 @@ private struct DoubanTitleView: View {
         }
     }
 
-    /// No shelf prefetch or title guessing. Use local metadata first; if absent,
-    /// ask the existing type-specific catalog, then the original multi-search.
+    /// Query in the language of the list, not the device's display language.
+    /// A failed request is retryable; an ambiguous or contradictory result isn't a match.
     private func resolve() async {
         guard item.year != nil else { looked = true; return }
-        let local = DoubanCatalog.catalogMatches(item, in: model.pages.values.flatMap(\.items))
-        if !local.isEmpty {
-            if local.count == 1 { match = local.first }
-            looked = true
-            return
-        }
+        let generation = attempt
         let kind: TMDBCatalog.SearchKind = item.mediaType == .tv ? .tv : .movie
-        let page = try? await TMDBCatalog.search(query: item.title, kind: kind)
-        guard !Task.isCancelled else { return }
-        let hits = DoubanCatalog.catalogMatches(item, in: page?.items ?? [])
-        if !hits.isEmpty {
-            if hits.count == 1 { match = hits.first }
-        } else {
-            let results = try? await TMDBMatch.search(item.title)
-            guard !Task.isCancelled else { return }
-            match = DoubanCatalog.match(item, in: results ?? [])?.catalogItem
-            failed = match == nil && (page == nil || results == nil)
+        var hits = DoubanCatalog.catalogMatches(item, in: model.pages.values.flatMap(\.items))
+        var requestFailed = false
+        if hits.isEmpty {
+            do {
+                let page = try await TMDBCatalog.search(query: item.title, kind: kind, language: "zh-CN")
+                hits = DoubanCatalog.catalogMatches(item, in: page.items)
+            } catch { requestFailed = true }
         }
+        guard !Task.isCancelled, generation == attempt else { return }
+        if hits.isEmpty {
+            do {
+                let results = try await TMDBMatch.search(item.title, language: "zh-CN")
+                hits = DoubanCatalog.catalogMatches(item, in: results.map(\.catalogItem))
+            } catch { requestFailed = true }
+        }
+        guard !Task.isCancelled, generation == attempt else { return }
+        let result: TMDBCatalog.Item?
+        do { result = try await DoubanCatalog.verifiedMatch(item, candidates: hits) }
+        catch { result = nil; requestFailed = true }
+        guard !Task.isCancelled, generation == attempt else { return }
+        match = result
+        failed = result == nil && requestFailed
         looked = true
     }
 

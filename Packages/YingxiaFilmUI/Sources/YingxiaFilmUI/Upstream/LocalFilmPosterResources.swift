@@ -59,11 +59,8 @@ struct LocalFilmPosterResources: View {
     var body: some View {
         WithPerceptionTracking {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("播放资源").font(.title3.weight(.bold))
-                    Spacer()
-                    if search.busy { ProgressView().controlSize(.small) }
-                    Text("\(search.completed)/\(search.total)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                if search.busy && selected == nil {
+                    ProgressView("正在搜索片源…").controlSize(.small)
                 }
                 if store.subscription == nil {
                     Text("添加站点后可搜索此作品的播放资源。").font(.footnote).foregroundStyle(.secondary)

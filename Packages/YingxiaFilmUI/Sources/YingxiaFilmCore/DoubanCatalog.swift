@@ -56,7 +56,9 @@ public enum DoubanCatalog {
             let pic = row["pic"] as? [String: Any], cover = row["cover"] as? [String: Any]
             let address = (pic?["large"] as? String) ?? (pic?["normal"] as? String) ?? (cover?["url"] as? String)
             let score = ((row["rating"] as? [String: Any])?["value"] as? NSNumber)?.doubleValue
-            let year = (row["year"] as? String).flatMap { Int($0) } ?? (row["year"] as? NSNumber)?.intValue
+            let subtitle = (row["card_subtitle"] as? String) ?? ""
+            let statedYear = (row["year"] as? String).flatMap { Int($0) } ?? (row["year"] as? NSNumber)?.intValue
+            let year = statedYear.flatMap { (1800...2200).contains($0) ? $0 : nil } ?? subtitleYear(subtitle)
             func text(_ key: String) -> String {
                 (row[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             }
@@ -101,22 +103,72 @@ public enum DoubanCatalog {
         matching(item, in: results) { ($0.id, $0.mediaType, $0.year, $0.name, $0.originalName) }
     }
 
+    private static func subtitleYear(_ subtitle: String) -> Int? {
+        guard let field = subtitle.components(separatedBy: "/").first,
+              let year = Int(field.trimmingCharacters(in: .whitespaces)), (1800...2200).contains(year) else { return nil }
+        return year
+    }
+
+    private static func mainland(_ item: Item) -> Bool {
+        let fields = item.subtitle.components(separatedBy: "/").map { $0.trimmingCharacters(in: .whitespaces) }
+        let index = subtitleYear(item.subtitle) == nil ? 0 : 1
+        return fields.indices.contains(index) && ["中国大陆", "中國大陸"].contains(fields[index])
+    }
+
+    private static func normalized(_ text: String) -> String {
+        let key = text.folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        guard key.range(of: #"\p{Han}"#, options: .regularExpression) != nil else { return key }
+        return key.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? key
+    }
+
+    /// A localized display name can conceal a completely different original work.
+    /// Don't use shelf order, popularity, or a nearby year to disambiguate.
+    static func mainlandEvidence(_ item: Item, details: TMDBMatch.Details) -> Int {
+        let countries = Set(details.countries.map { normalized($0).uppercased() })
+        let local = !countries.isDisjoint(with: ["CN", "CHINA", "中国", "中国大陆"])
+        let language = details.originalLanguage?.lowercased() ?? ""
+        guard (countries.isEmpty || local), language != "ja" else { return -1 }
+        let credits = Set(item.subtitle.components(separatedBy: "/").dropFirst(3).flatMap {
+            $0.components(separatedBy: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "、，,")))
+        }.filter { $0.count > 1 }.map(normalized))
+        let people = Set((details.cast + details.crew).map { normalized($0.name) })
+        if !credits.isDisjoint(with: people) { return 2 }
+        return local || ["zh", "cmn", "yue"].contains(language) ? 1 : 0
+    }
+
+    public static func verifiedMatch(_ item: Item, candidates: [TMDBCatalog.Item],
+                                     session: URLSession = .shared) async throws -> TMDBCatalog.Item? {
+        let hits = catalogMatches(item, in: candidates)
+        guard mainland(item) else { return hits.count == 1 ? hits.first : nil }
+        guard hits.count <= 3 else { return nil }
+        var best = 0, verified: [TMDBCatalog.Item] = []
+        for hit in hits {
+            try Task.checkCancellation()
+            let details = try await TMDBMatch.details(hit.mediaType, id: hit.id, season: nil, language: "zh-CN", session: session)
+            guard details.year == nil || details.year == item.year else { continue }
+            let score = mainlandEvidence(item, details: details)
+            guard score > 0, score >= best else { continue }
+            if score > best { best = score; verified.removeAll() }
+            verified.append(hit)
+        }
+        return verified.count == 1 ? verified.first : nil
+    }
+
     private static func matching<Value>(_ item: Item, in results: [Value],
                                         fields: (Value) -> (Int, TMDBMatch.MediaType, Int?, String, String?)) -> [Value] {
         guard let year = item.year, (1800...2200).contains(year) else { return [] }
         // Preserve season markers, digits, words and punctuation. searchTitle's
         // shortened query is not sufficient evidence for a detail route.
-        func normalized(_ text: String) -> String {
-            text.folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-                .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        }
+        let isMainland = mainland(item)
         let key = normalized(item.title)
         guard !key.isEmpty else { return [] }
         var seen = Set<Int>()
         return results.filter { value in
             let (id, type, candidateYear, name, original) = fields(value)
-            guard id > 0, type == item.mediaType, candidateYear == year,
-                  normalized(name) == key || original.map(normalized) == key else { return false }
+            guard id > 0, type == item.mediaType, candidateYear == year else { return false }
+            if isMainland, let original, original.range(of: #"[\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil { return false }
+            guard normalized(name) == key || original.map(normalized) == key else { return false }
             return seen.insert(id).inserted
         }
     }

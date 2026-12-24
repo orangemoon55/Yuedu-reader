@@ -53,6 +53,7 @@ struct ChannelPanelSearchField: UIViewRepresentable {
 
     static func dismantleUIView(_ field: ChannelPanelTextField, coordinator: Coordinator) {
         // Removal means the sheet is closing. Never write SwiftUI state at teardown.
+        coordinator.pendingActivation = nil
         field.delegate = nil
         if let tap = coordinator.activationTap { field.removeGestureRecognizer(tap) }
         field.removeTarget(coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
@@ -61,6 +62,8 @@ struct ChannelPanelSearchField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate, UIGestureRecognizerDelegate {
         weak var activationTap: UITapGestureRecognizer?
+        var pendingActivation: UUID?
+        private var clearing = false
         var parent: ChannelPanelSearchField
         var lastPublishedText: String
         private var applyingModel = false
@@ -70,25 +73,73 @@ struct ChannelPanelSearchField: UIViewRepresentable {
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard let field = gestureRecognizer.view as? ChannelPanelTextField,
-                  field.isEnabled, !field.isFirstResponder else { return false }
+            pendingActivation = nil
+            guard let field = gestureRecognizer.view as? ChannelPanelTextField, field.isEnabled else { return false }
+            // Protect caret and clear taps too. This non-cancelling recognizer
+            // observes the button's touch, but never starts editing for it.
+            clearing = false
             if let clear = field.rightView, let hit = touch.view,
-               hit === clear || hit.isDescendant(of: clear) { return false }
+               hit === clear || hit.isDescendant(of: clear) { clearing = true }
             return true
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-            gestureRecognizer === activationTap
+            // Cooperate with UITextField selection, not a tap-to-dismiss on
+            // the sheet host or window. The former blanket `true` allowed both.
+            guard gestureRecognizer === activationTap, let field = gestureRecognizer.view,
+                  let view = otherGestureRecognizer.view else { return false }
+            return view === field || view.isDescendant(of: field)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            // Only an ancestor's single tap must wait for this editor tap to
+            // fail. Never install/modify a window gesture or block sheet pans.
+            guard gestureRecognizer === activationTap, let field = gestureRecognizer.view,
+                  let tap = otherGestureRecognizer as? UITapGestureRecognizer,
+                  tap.numberOfTapsRequired == 1, tap.numberOfTouchesRequired == 1,
+                  let ancestor = tap.view, ancestor !== field else { return false }
+            return field.isDescendant(of: ancestor)
         }
 
         @objc func activate(_ tap: UITapGestureRecognizer) {
-            // UIKit may already have handled the tap. Never request focus from
-            // layout, keyboard notifications, a model update or a delayed task.
-            guard tap.state == .ended, let field = tap.view as? ChannelPanelTextField,
-                  field.window != nil, field.isEnabled, !field.isFirstResponder,
+            guard tap.state == .ended, !clearing, let field = tap.view as? ChannelPanelTextField,
+                  field.window != nil, field.isEnabled,
                   field.bounds.contains(tap.location(in: field)) else { return }
-            field.becomeFirstResponder()
+            // A hosting gesture can still end editing later in this touch's
+            // dispatch. Decide once AFTER dispatch, even if UIKit already began
+            // editing. A new touch, Done or teardown invalidates this intent.
+            let request = UUID()
+            pendingActivation = request
+            RunLoop.main.perform(inModes: [.common]) { [weak self, weak field, weak window = field.window] in
+                MainActor.assumeIsolated {
+                    guard let self, self.pendingActivation == request, let field, let window else { return }
+                    self.activateWhenPresented(field, window: window, request: request)
+                }
+            }
+        }
+
+        private func activateWhenPresented(_ field: ChannelPanelTextField, window: UIWindow, request: UUID) {
+            guard let host = field.hostController, !host.isBeingDismissed else { return }
+            let commit = { [weak self, weak field, weak window, weak host] in
+                guard let self, self.pendingActivation == request else { return }
+                self.pendingActivation = nil
+                guard let field, let window, let host,
+                      field.window === window, field.hostController === host, field.delegate === self,
+                      window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
+                      !host.isBeingDismissed, !host.isMovingFromParent, host.presentedViewController == nil,
+                      field.isEnabled, field.isUserInteractionEnabled, !field.isHidden,
+                      !field.isFirstResponder else { return }
+                field.becomeFirstResponder()
+            }
+            // Merely having a window doesn't mean the sheet finished presenting.
+            // Use its actual transition completion, never a guessed duration.
+            if let transition = host.transitionCoordinator,
+               transition.animate(alongsideTransition: nil, completion: { context in
+                   if !context.isCancelled { commit() }
+               }) { return }
+            commit()
         }
 
         func applyModel(to field: UITextField) {
@@ -130,6 +181,7 @@ struct ChannelPanelSearchField: UIViewRepresentable {
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            pendingActivation = nil
             textField.unmarkText()
             publishCommittedText(textField)
             textField.resignFirstResponder()
@@ -170,6 +222,16 @@ final class ChannelPanelTextField: UITextField {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    // Follow this editor's responder chain, not the app's first scene/root.
+    var hostController: UIViewController? {
+        var responder = next
+        while let current = responder {
+            if let controller = current as? UIViewController { return controller }
+            responder = current.next
+        }
+        return nil
+    }
 
     override func leftViewRect(forBounds bounds: CGRect) -> CGRect {
         CGRect(x: bounds.minX, y: bounds.minY, width: 40, height: bounds.height)

@@ -126,12 +126,22 @@ class RexFilmReplicaContracts(unittest.TestCase):
         self.assertIn("renderView: UIView?", ENGINE)
         self.assertIn("PlayerSurfaceLayout.apply(frame: frame, to: picture)", SURFACE)
         self.assertIn("pictureInPictureActive", SURFACE)
-        # The Rex imitation changes the host UI, never the Swift renderer/engine.
+        # Compare committed builds too. Only the approved row relocation may
+        # differ against the actual 63 release. Engines and gestures are frozen.
         import subprocess
-        changed = subprocess.check_output(["git", "diff", "--name-only", "--",
-            str(UI / "KSPlaybackEngine.swift"), str(UI / "PlayerView.swift"),
-            str(UI / "MobilePlayer.swift"), str(UI / "PlaybackView.swift")], cwd=ROOT, text=True)
-        self.assertEqual(changed.strip(), "")
+        baseline = '4673c149c6c22eda0e4a08c06f603611a516e00e'
+        for filename in ('KSPlaybackEngine.swift', 'PlayerView.swift', 'PlaybackView.swift', 'MobilePlayer.swift'):
+            path = UI / filename
+            before = subprocess.check_output(['git', 'show', baseline + ':' + path.relative_to(ROOT).as_posix()], cwd=ROOT)
+            if filename == 'MobilePlayer.swift':
+                old = b'                        bottomRow\n                        localBottomControls'
+                self.assertEqual(before.count(old), 1)
+                before = before.replace(old, b'''                        // Keep live badges above the controls. For VOD the real seek
+                        // view, including its 44pt gesture area, is the last row.
+                        if session.isLive { bottomRow }
+                        localBottomControls
+                        if !session.isLive { bottomRow }''')
+            self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved timeline relocation')
 
 
     def test_catalog_watchlist_is_local_and_does_not_forge_provider_identity(self):

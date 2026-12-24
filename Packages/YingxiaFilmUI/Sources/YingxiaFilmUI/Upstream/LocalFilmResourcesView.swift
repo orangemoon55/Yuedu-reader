@@ -51,9 +51,10 @@ struct LocalFilmResourcesView: View {
                                     Text("\(index.count(in: category))").monospacedDigit()
                                 }
                                 .font(.subheadline.weight(active ? .semibold : .regular))
-                                .padding(.horizontal, 12).frame(minHeight: 44)
+                                .lineLimit(1).padding(.horizontal, 14).padding(.vertical, 5).frame(minHeight: 30)
                                 .foregroundStyle(active ? (colorScheme == .dark ? Color.black : Color.white) : Color.primary)
                                 .background(active ? Color.primary : Color.primary.opacity(0.07), in: Capsule())
+                                .frame(minHeight: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(category.title)，\(index.count(in: category)) 个资源，\(index.sourceCount(in: category)) 个来源")
@@ -77,30 +78,23 @@ struct LocalFilmResourcesView: View {
                             expanded = false
                             selectResource(option.id)
                         } label: {
-                            VStack(alignment: .leading, spacing: 7) {
-                                HStack(spacing: 8) {
-                                    Text(option.resourceTitle).font(.headline).lineLimit(2)
-                                    if active { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                                }
-                                HStack(spacing: 8) {
-                                    Text(option.label).lineLimit(1)
-                                    Spacer(minLength: 4)
-                                    if indexIsCurrent, let categories = index.categoriesByResource[option.id] {
-                                        Text(categories.map(\.title).joined(separator: " / ")).lineLimit(1)
-                                    }
-                                }.font(.caption).foregroundStyle(.secondary)
-                                if let text = option.resourceDetail {
-                                    Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            HStack(spacing: 6) {
+                                if active { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                Text(option.label).fontWeight(.semibold).layoutPriority(2)
+                                Text(option.resourceTitle).foregroundStyle(.secondary).truncationMode(.middle)
+                                if indexIsCurrent, let categories = index.categoriesByResource[option.id] {
+                                    Text(categories.map(\.title).joined(separator: " / ")).font(.caption2)
+                                        .foregroundStyle(.secondary).layoutPriority(1)
                                 }
                             }
-                            .frame(width: min(236, max(156, width * 0.52)), alignment: .leading)
-                            .frame(minHeight: 92, alignment: .topLeading)
-                            .padding(.horizontal, 12).padding(.vertical, 10)
-                            .background(Color.primary.opacity(active ? 0.10 : 0.045), in: RoundedRectangle(cornerRadius: 16))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 16)
-                                    .strokeBorder(Color.primary.opacity(active ? 0.28 : 0.08), lineWidth: 1)
-                            }
+                            .font(.footnote).lineLimit(1)
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                            .frame(minWidth: 96, idealWidth: nil, maxWidth: min(320, max(176, width - 40)), minHeight: 32)
+                            .background(Color.primary.opacity(active ? 0.13 : 0.055), in: Capsule())
+                            .overlay { Capsule().strokeBorder(Color.primary.opacity(active ? 0.32 : 0.09), lineWidth: 1) }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                            .accessibilityElement(children: .combine)
+                            .accessibilityHint(Text(option.resourceDetail ?? ""))
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(active ? [.isSelected] : [])

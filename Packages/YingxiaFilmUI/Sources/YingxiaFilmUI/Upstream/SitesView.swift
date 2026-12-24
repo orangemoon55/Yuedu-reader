@@ -2438,10 +2438,13 @@ struct VideoDetailView: View {
     private var flags: [String] {
         _ = cloudDriveRevision
         let accounts = (try? CloudDriveAccounts.load()) ?? CloudDriveAccounts()
+        // Python's playerContent(flag, id, ...) owns its routes and profile. A flag
+        // containing a drive name does not require that drive's native app cookie.
+        let sourceResolvesRoutes = client.site.runtime == .python
         var seen = Set<String>()
         return (detail?.episodes ?? []).map(\.flag).filter {
             CloudDriveRoutePolicy.isAvailable(flag: $0, accounts: accounts,
-                                               allowSourceSignIn: client.site.isCatPawOpen) && seen.insert($0).inserted
+                                               allowSourceSignIn: client.site.isCatPawOpen || sourceResolvesRoutes) && seen.insert($0).inserted
         }
     }
     private var activeFlag: String {
@@ -2599,21 +2602,21 @@ struct VideoDetailView: View {
                 if let catalogChoice, let detail {
                     let match = catalogChoice.match(in: detail.episodes, flag: activeFlag, title: currentVideo().name)
                     if let match {
-                        Text(catalogChoice.title + " · " + String(match.name.prefix(100)))
-                            .font(.caption.weight(.medium)).lineLimit(2)
-                        let selection = DetailPlaybackSelection(episodes: detail.episodes, activeFlag: activeFlag,
-                                                               selectedEpisode: match, history: watchHistories)
-                        DetailPlaybackControls(selection: selection, busy: busy, loadingMode: loadingMode) { mode in
+                        // User explicitly picked a catalog episode; keep the exact
+                        // source handoff without duplicating the generic play card.
+                        Button {
                             guard localPageActive, !busy, catalogChoice.match(in: detail.episodes, flag: activeFlag,
                                                                             title: currentVideo().name) == match else { return }
-                            startPlayback(match, mode: mode)
-                        }
+                            startPlayback(match, mode: .resume)
+                        } label: {
+                            Label("播放所选 · " + catalogChoice.title, systemImage: "play.fill")
+                                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                        }.disabled(busy)
                     } else {
                         Text("\(catalogChoice.title) 在此线路没有唯一匹配，请手选下方实际文件或切换来源。")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    HStack(spacing: 10) { videoFavoriteButton; downloadButton(iconOnly: true) }
-                } else { playControl }
+                }
                 playbackBanner
                 if detail != nil { episodePanel }
                 else if let error { errorCard(error) }
@@ -2729,14 +2732,21 @@ struct VideoDetailView: View {
         let episode = detail?.episodes.first { $0.id == loadingEpisode }
         return episode.map { L10n.text("Getting the video link for %@…", EpisodeRow.title($0.name)) } ?? L10n.text("Getting the video link…")
     }
-    private func loadDetail() async {
+    private func loadDetail(forceRefresh: Bool = false) async {
         guard !busy else { return }
         busy = true; error = nil
         defer { busy = false }
         do {
             let value: Video
-            if let preloaded { value = preloaded }
-            else { value = try await client.detail(video.id, cached: client.site.type == 3 || client.site.type == 4) }
+            // A stored Python playlist can outlive its script session. Hydrate
+            // this exact site's work again, without using a different search hit.
+            let python = client.site.runtime == .python
+            if !forceRefresh, let preloaded, !python || !preloaded.episodes.isEmpty {
+                value = preloaded
+            } else {
+                let useCache = !forceRefresh && !python && (client.site.type == 3 || client.site.type == 4)
+                value = try await client.detail(video.id, cached: useCache)
+            }
             try Task.checkCancellation()
             // Worked out once, off the main thread: a line can hold thousands of episodes.
             let episodes = value.episodes
@@ -2781,7 +2791,7 @@ struct VideoDetailView: View {
     }
 
     private func loadDetailAndAutoPlay() async {
-        await loadDetail()
+        await loadDetail(forceRefresh: error != nil)
         guard !Task.isCancelled else { return }
         await autoPlayIfRequested()
     }
@@ -2826,7 +2836,23 @@ struct VideoDetailView: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("detail.configCenter")
         } else {
-            Text(L10n.text("No playable sources were found for this video.")).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                if !detail.episodes.isEmpty {
+                    Text("此来源的线路需要登录网盘账号，请在设置中登录或切换来源。")
+                } else if let error {
+                    Text(error).lineLimit(3)
+                } else {
+                    Text("此来源暂未返回可播放的剧集或文件。")
+                }
+                if busy {
+                    ProgressView("正在重新读取片源剧集…")
+                } else {
+                    Button { startRequest { await loadDetail(forceRefresh: true) } } label: {
+                        Label("重试片源剧集", systemImage: "arrow.clockwise").frame(minHeight: 44)
+                    }
+                    .buttonStyle(.bordered).accessibilityIdentifier("detail.sourceEpisodes.retry")
+                }
+            }.font(.subheadline)
         }
         #else
         Text(L10n.text("No playable sources were found for this video.")).foregroundStyle(.secondary)
@@ -3316,7 +3342,7 @@ struct VideoDetailView: View {
     }
     @ViewBuilder private var episodePanel: some View {
         if let detail {
-            if detail.episodes.isEmpty {
+            if detail.episodes.isEmpty || flags.isEmpty {
                 noEpisodes(detail)
             } else {
                 let items = activeEpisodes
@@ -3399,7 +3425,7 @@ struct VideoDetailView: View {
                         ProgressView().controlSize(.mini)
                         Text("正在获取剧集资料…").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                     } else if tmdb.phase == .failed {
-                        Button { Task { await tmdb.retry() } } label: { Label("重试剧集资料", systemImage: "arrow.clockwise").font(.system(size: 11)).frame(minHeight: 44) }
+                        Button { Task { await tmdb.retry() } } label: { Label("重试 TMDB 资料", systemImage: "arrow.clockwise").font(.system(size: 11)).frame(minHeight: 44) }
                             .buttonStyle(.plain).accessibilityIdentifier("detail.episodeMetadata.retry")
                     }
                     Spacer(minLength: 0)
@@ -3488,9 +3514,10 @@ struct VideoDetailView: View {
                             Button { selectedFlag = flag } label: {
                                 Text(flag.isEmpty ? "默认线路" : SourceLabel(flag).text)
                                     .font(.subheadline.weight(.semibold)).lineLimit(1)
-                                    .padding(.horizontal, 15).frame(minHeight: 44)
+                                    .padding(.horizontal, 16).padding(.vertical, 5).frame(minWidth: 78, minHeight: 30)
                                     .foregroundStyle(flag == activeFlag ? Brand.onAccent : Color.primary)
                                     .background(flag == activeFlag ? Brand.accent : Color.primary.opacity(0.06), in: Capsule())
+                                    .frame(minHeight: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).accessibilityIdentifier("detail.line." + flag)
                             .accessibilityAddTraits(flag == activeFlag ? .isSelected : [])
