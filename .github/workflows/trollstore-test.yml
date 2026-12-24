@@ -85,33 +85,97 @@ jobs:
     if: ${{ !inputs.regressions_only }}
     name: 编译并生成真机测试 IPA
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 240
+    concurrency:
+      group: readcc-ipa-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      READCC_DISTRIBUTION: UNSIGNED_NO_TEAM
+      READCC_ACK_AV3A_NONREDISTRIBUTABLE: '1'
+      READCC_ALLOW_BUILD_NETWORK: '1'
+      TEST_BUNDLE_ID: ${{ inputs.bundle_id }}
+      TEST_DISPLAY_NAME: ${{ inputs.display_name }}
     steps:
-      - name: 获取所选分支的源码
+      - name: Checkout the one immutable combined branch
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: 运行短剧原生 XCTest 并生成同次构建证据
-        run: bash scripts/test_short_drama.sh
-      - name: 准备独立配置、真实编译并打包
+          fetch-depth: 0
+      - name: Verify exact source allowlist and unchanged Music 86 paths
+        run: python3 scripts/verify_combined_manifest.py
+      - name: Restore and verify the exact Node24 device binary before any build
         env:
-          TEST_BUNDLE_ID: ${{ inputs.bundle_id }}
-          TEST_DISPLAY_NAME: ${{ inputs.display_name }}
+          READCC_NODE24_RECEIPT: ${{ runner.temp }}/readcc-node24-restore.json
+        run: |
+          python3 -B scripts/restore_node24_payload.py restore --root "$GITHUB_WORKSPACE" --receipt "$READCC_NODE24_RECEIPT"
+          python3 -B scripts/restore_node24_payload.py check --root "$GITHUB_WORKSPACE" --receipt "$READCC_NODE24_RECEIPT"
+          python3 -B scripts/verify_combined_manifest.py
+      - name: Prepare native build tools and exact cached inputs
+        env:
+          READCC_NATIVE_CACHE: ${{ runner.temp }}/ReadccInputCache
+        run: |
+          brew install ripgrep pkg-config rsync autoconf automake libtool nasm cmake
+          python3 -m venv "$RUNNER_TEMP/readcc-build-tools"
+          "$RUNNER_TEMP/readcc-build-tools/bin/python" -m pip install 'meson==1.9.1' 'ninja==1.13.2' 'tree-sitter==0.27.0' 'tree-sitter-swift==0.7.4'
+          export PATH="$RUNNER_TEMP/readcc-build-tools/bin:$PATH"
+          echo "$RUNNER_TEMP/readcc-build-tools/bin" >> "$GITHUB_PATH"
+          python3 -B scripts/readcc_fetch_inputs.py --cache "$READCC_NATIVE_CACHE" --repo "$GITHUB_WORKSPACE"
+      - name: Run portable unsigned and packaging fixture tests
+        run: |
+          python3 -m unittest discover -s scripts -p test_unsigned_policy.py -v
+          python3 -m unittest discover -s scripts -p test_trollstore_packaging.py -v
+          python3 -m unittest discover -s scripts -p test_native_test_evidence.py -v
+          python3 -m unittest discover -s scripts -p test_shaderc_bundle_id.py -v
+          python3 -m unittest discover -s scripts -p test_login_redirect_policy.py -v
+          python3 -B -m unittest discover -s scripts -p test_channel_search_native.py -v
+          python3 -B -m unittest discover -s scripts -p test_readcc61_validation_runner.py -v
+          python3 -B -m unittest discover -s scripts -p test_readcc61_manifest.py -v
+          python3 -B scripts/test_rex_film_replica.py -v RexFilmReplicaContracts
+          python3 -B -c 'from tree_sitter import Language, Parser; import tree_sitter_swift as s; Parser(Language(s.language()))'
+          rg --version
+      - name: Run real native Short Drama package tests before packaging
+        run: bash scripts/test_short_drama.sh
+      - name: Compile the unified application and enforce strictly unsigned output
+        env:
+          READCC_NATIVE_CACHE: ${{ runner.temp }}/ReadccInputCache
         run: bash scripts/build_trollstore_test.sh
-      - name: 保存成功生成的 IPA
+      - name: Save the unsigned IPA, source identity and native evidence
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Readcc-IPA-${{ github.run_id }}-${{ github.run_attempt }}
-          path: trollstore-output/*.ipa
+          path: |
+            trollstore-output/readcc.ipa
+            trollstore-output/SIGNATURE_REPORT.json
+            COMBINED_SOURCE_MANIFEST.json
+            Build/ReadccUnified/BUILD_METADATA.json
+            Build/ReadccUnified/READCC63_SOURCE_REVIEW.json
+            trollstore-output/short-drama-evidence.json
+            trollstore-output/channel-search-native/channel-search-native-evidence.json
+            trollstore-output/readcc61-validation/summary.json
           if-no-files-found: error
-          retention-days: 3
           compression-level: 0
-      - name: 保存已过滤的构建日志
+          retention-days: 7
+      - name: Save literal build and native test evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Readcc-日志-${{ github.run_id }}-${{ github.run_attempt }}
-          path: trollstore-output/build.log
+          name: Readcc-Logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            trollstore-output/build.log
+            trollstore-output/short-drama-native.log
+            trollstore-output/short-drama-summary.json
+            trollstore-output/short-drama-evidence.json
+            trollstore-output/short-drama.xcresult
+            trollstore-output/readcc61-validation/summary.json
+            trollstore-output/readcc61-validation/*.json
+            trollstore-output/readcc61-validation/*.log
+            trollstore-output/channel-search-native/
+            build/Native4/work/BUILD_RECEIPT.json
+            build/Native4/work/builder-*.log
+            build/Native4/work/diagnostics/
+            build/READCC_RUNTIME_RECEIPT.json
+            ${{ runner.temp }}/readcc-node24-restore.json
           if-no-files-found: warn
           retention-days: 7

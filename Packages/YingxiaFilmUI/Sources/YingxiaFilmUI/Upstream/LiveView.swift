@@ -546,7 +546,7 @@ private struct IgnoreStripDragCardStyle: PrimitiveButtonStyle {
 }
 
 /// A saved film rendered as the warm, perforated ticket used by the reference app.
-private struct FavoriteFilmTicket: View {
+struct FavoriteFilmTicket: View {
     @Environment(Store.self) private var store
     let video: FavoriteVideo
 

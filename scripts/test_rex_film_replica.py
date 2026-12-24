@@ -20,7 +20,8 @@ ENGINE = (UI / "KSPlaybackEngine.swift").read_text()
 SURFACE = (UI / "MobilePlayer.swift").read_text()
 
 
-class RexFilmReplicaContracts(unittest.TestCase):
+class LocalReferenceContracts(unittest.TestCase):
+    """Local reference notes are outside the repository and never sent to CI."""
     def test_overview_uses_current_corrected_rex_constraints_not_old_fmov_values(self):
         spec = (REX / "docs/10-replica-spec.md").read_text()
         self.assertIn("24  275次", spec)
@@ -29,6 +30,12 @@ class RexFilmReplicaContracts(unittest.TestCase):
         self.assertIn("**是 fmov 立即数解码错误**", spec)
         self.assertIn("BoardBannerCell", spec)
         self.assertIn("MediaDetailsEpisodeItemView", (REX / "Classes/RexDetails.swift").read_text())
+
+
+class RexFilmReplicaContracts(unittest.TestCase):
+    def test_shared_favorite_ticket_is_visible_to_profile(self):
+        self.assertRegex((UI / 'LiveView.swift').read_text(), r'(?m)^struct FavoriteFilmTicket: View \{')
+        self.assertIn('FavoriteFilmTicket(video: video)', VIEW)
 
     def test_resource_library_is_an_independent_root_with_real_owned_data(self):
         for marker in ("CloudFiles.drives()", "store.homeSourceSites(config)",
