@@ -91,6 +91,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: 运行短剧原生 XCTest 并生成同次构建证据
+        run: bash scripts/test_short_drama.sh
       - name: 准备独立配置、真实编译并打包
         env:
           TEST_BUNDLE_ID: ${{ inputs.bundle_id }}
