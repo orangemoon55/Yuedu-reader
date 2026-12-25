@@ -14,6 +14,8 @@ struct LocalFilmPosterResources: View {
     let width: CGFloat
     var episodeChoice: FilmEpisodeChoice? = nil
     var initialSource: LocalFilmSourceOption? = nil
+    var bridge: FilmPlaybackBridge? = nil
+    var hint: MediaMetadataHint? = nil
     @State private var search = SearchModel()
     @State private var cards: [LocalFilmSearchCard] = []
     @State private var selectedID: String?
@@ -59,6 +61,7 @@ struct LocalFilmPosterResources: View {
         available += cards.flatMap { $0.group.resources }.compactMap {
             guard let currentSite = currentSites[$0.site.id], currentSite == $0.site,
                   $0.id != seedID, (currentSite.raw["indexs"]?.int ?? 0) != 1,
+                  !store.hiddenSources.contains(currentSite, origin: config.origin),
                   currentSite.provenance == $0.site.provenance else { return nil }
             return LocalFilmSourceOption(id: $0.id, video: $0.video, site: $0.site,
                                          origin: config.origin, jarURL: config.spiderURL)
@@ -79,8 +82,8 @@ struct LocalFilmPosterResources: View {
                     Text("添加站点后可搜索此作品的播放资源。").font(.footnote).foregroundStyle(.secondary)
                 } else if let selected {
                     VideoDetailView(video: selected.video, client: selected.client,
-                                    autoPlayOnOpen: false, embeddedResourcesOnly: true,
-                                    catalogChoice: episodeChoice)
+                                    metadataHint: hint, autoPlayOnOpen: false, embeddedResourcesOnly: true,
+                                    catalogChoice: episodeChoice, playbackBridge: bridge)
                         .id(selected.id)
                     LocalFilmResourcesView(options: options, selectedID: selected.id,
                                            width: width, selectResource: { selectedID = $0 },

@@ -97,7 +97,10 @@ class MetadataSafetyContracts(unittest.TestCase):
         native_source()  # Also checks exact extraction of the production guards.
 
     def test_first_page_and_pagination_share_the_same_group_merge(self):
-        load = declaration(self.model, 'func load(_ request:')
+        load = declaration(self.model, 'private func first(_ kind:')
+        self.assertIn('async let movies = first(.movie', self.model)
+        self.assertIn('async let series = first(.tv', self.model)
+        self.assertIn('async let people = first(.person', self.model)
         more = declaration(self.model, 'func more(_ kind:')
         group = declaration(self.model, 'struct DiscoverSearchGroup {')
         self.assertIn('result.merge(page)', load)
@@ -120,14 +123,16 @@ class MetadataSafetyContracts(unittest.TestCase):
         self.assertNotIn('ForEach(group.items.indices', self.model)
         self.assertNotIn('ForEach(group.people.indices', self.model)
 
-    def test_people_recommendations_require_mainland_birthplace_evidence(self):
+    def test_global_recommendations_do_not_trigger_legacy_birthplace_lookup(self):
         discover = (UI / 'DiscoverView.swift').read_text()
         policy = (CORE / 'TMDBDomesticPeoplePolicy.swift').read_text()
         catalog = (CORE / 'TMDBCatalog.swift').read_text()
         custom = (CORE / 'CustomTMDBService.swift').read_text()
         search = (CORE / 'TMDBCatalogSearch.swift').read_text()
         self.assertIn('peopleFailed', discover)
-        self.assertIn('startPeopleResolution(fresh.people)', discover)
+        self.assertNotIn('resolveMainlandPeople', discover + self.model)
+        self.assertIn('FilmPeoplePool.shared.home(', discover)
+        # Retain the safety checks on the unused Core utility itself.
         self.assertIn('resolveMainlandPeople', catalog)
         self.assertIn('private actor BirthplaceCache', catalog)
         self.assertIn('for _ in 0..<min(4, candidates.count)', catalog)

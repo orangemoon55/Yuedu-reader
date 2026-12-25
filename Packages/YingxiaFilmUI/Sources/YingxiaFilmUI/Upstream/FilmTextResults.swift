@@ -23,17 +23,13 @@ enum FilmQueryStatus {
     }
 }
 
-/// A committed search can still return actual library titles when the metadata
-/// service has no title or fails. This is a small section in the same path, not
-/// a second router. Never send a stream of incomplete IME edits to providers.
+/// Only an explicit tap after both title lookups finish consents to a
+/// supplemental search. A subscription or service change invalidates consent.
 struct FilmTextResults: View {
     let keyword: String
     let failed: Bool
-    let loading: Bool
-    let failure: String
     let confirmed: Bool
     let confirm: () -> Void
-    let retry: () -> Void
     @Environment(Store.self) private var store
     @Environment(\.isLocalPageActive) private var active
     @State private var search = SearchModel()
@@ -41,27 +37,40 @@ struct FilmTextResults: View {
     @State private var started = false
     @State private var revision = 0
     @State private var owner: Scope?
-    private struct Scope: Equatable {
+    @State private var approved: Choice?
+    private struct Choice: Equatable {
         let title: String
         let origin: URL?
         let sites: [Site]
+        // Site equality deliberately omits provenance. A remapped source or
+        // a different subscription jar must never inherit a prior tap.
+        let provenance: [SourceProvenance?]
+        let spider: URL?
         let imported: Date?
         let hidden: Int
+        let service: String
+    }
+    private struct Scope: Equatable {
+        let choice: Choice
+        var title: String { choice.title }
         let confirmed: Bool
         let active: Bool
         let revision: Int
     }
     private var scope: Scope {
         let config = store.subscription
-        return Scope(title: keyword, origin: config?.origin, sites: config?.sites ?? [], imported: config?.importedAt,
-                     hidden: store.hiddenSources.revision, confirmed: confirmed, active: active, revision: revision)
+        let sites = config?.sites ?? []
+        let choice = Choice(title: keyword, origin: config?.origin, sites: sites,
+                            provenance: sites.map(\.provenance), spider: config?.spiderURL, imported: config?.importedAt,
+                            hidden: store.hiddenSources.revision, service: TMDBServiceSettings.identity)
+        return Scope(choice: choice, confirmed: confirmed && approved == choice, active: active, revision: revision)
     }
     var body: some View {
         WithPerceptionTracking {
             VStack(alignment: .leading, spacing: 12) {
-                if let config = store.subscription, confirmed {
+                if let config = store.subscription, scope.confirmed {
                     if !hits.isEmpty && owner == scope {
-                        Text("资源库").font(.headline)
+                        Text("补充查找 · 站点结果").font(.headline)
                         ForEach(hits) { result in
                             WithPerceptionTracking {
                                 if let site = config.sites.first(where: { $0.id == result.site.id && $0 == result.site && $0.provenance == result.site.provenance }),
@@ -71,20 +80,19 @@ struct FilmTextResults: View {
                             }
                         }
                     } else if search.busy || !started {
-                        if !loading { ProgressView("正在查找资源库…").font(.footnote) }
-                    } else if !loading {
+                        ProgressView("正在查找站点…").font(.footnote)
+                    } else {
                         Text(search.total == 0 ? "暂无可搜索的站点" : search.failures.count == search.total ? "站点暂时无法连接" : "资源库中没有找到相关影片")
                             .foregroundStyle(.secondary).font(.subheadline)
                         Button("重新查找") { revision += 1 }.frame(minHeight: 44)
                     }
-                } else if !loading {
+                } else {
                     if !failed { Text("没有找到相关影片").foregroundStyle(.secondary) }
                     if store.subscription != nil {
-                        Button(action: confirm) { Label("在资源库查找", systemImage: "magnifyingglass").frame(minHeight: 44) }
+                        Button { approved = scope.choice; confirm() } label: {
+                            Label("补充查找本站点资源", systemImage: "magnifyingglass").frame(minHeight: 44)
+                        }.accessibilityIdentifier("discover.search.confirmLibrary")
                     }
-                }
-                if failed && hits.isEmpty {
-                    Button(action: retry) { Label(failure, systemImage: "arrow.clockwise").font(.footnote).frame(minHeight: 44) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 16)
@@ -112,9 +120,6 @@ struct FilmTextResults: View {
     private func start(_ input: Scope) async {
         search.reset(); hits.removeAll(); started = false; owner = nil
         guard input.active, input.confirmed, !input.title.isEmpty, let config = store.subscription else { return }
-        if loading {
-            do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
-        }
         guard !Task.isCancelled, scope == input else { return }
         let source = store
         search.currentCatalog = { [weak source] in source?.subscription }
@@ -135,7 +140,7 @@ struct FilmTextResults: View {
             for result in input {
                 if Task.isCancelled || output.count >= 60 { break }
                 let video = result.video
-                guard let title = FilmSearchAggregation.titleKey(video), title.localizedStandardContains(FilmTitlePolicy.normalized(owner.title)) else { continue }
+                guard let title = FilmSearchAggregation.titleKey(video), title == FilmTitlePolicy.normalized(owner.title) else { continue }
                 let key = [title, video.year ?? "", video.category ?? ""]
                 if seen.insert(key).inserted { output.append(result) }
             }

@@ -48,7 +48,7 @@ class RexSearchContracts(unittest.TestCase):
 
     def test_idle_people_and_recent_items_are_not_demo_seed_data(self):
         for token in ('if isLanding {', 'recentlyOpened(width:', 'ForEach(model.opened, id: \\.key)',
-                      'ForEach(group.people)', 'kinds = [.person]', 'model.clearOpened()',
+                      'ForEach(group.people)', 'pending = [.person]', 'model.clearOpened()',
                       'model.removeOpened(item)', 'model.rememberOpened(item)'):
             self.assertIn(token, VIEW)
         self.assertIn('!isLanding && model.isEmpty', MOBILE)
@@ -78,7 +78,7 @@ class RexSearchContracts(unittest.TestCase):
         self.assertIn('LocalCatalogSearchPolicy.remembering(keyword, in: history)', VIEW)
 
     def test_three_leading_filters_and_real_group_identity(self):
-        self.assertIn('[.type, .genres, .years, .sort', MOBILE)
+        self.assertIn('[.type, .genres, .years]', MOBILE)
         self.assertIn('Text(kind.title)', MOBILE)
         self.assertIn('ForEach(group.items, id: \\.key)', VIEW)
         self.assertIn('ForEach(group.people)', VIEW)
@@ -92,7 +92,7 @@ class RexSearchContracts(unittest.TestCase):
         row = VIEW.split('struct DiscoverSearchRow:', 1)[1].split('private struct DiscoverSearchPersonRow', 1)[0]
         for token in ('frame(width: 80, height: 120)', '.frame(height: 136)',
                       'LocalCatalogSearchPolicy.date(item.date, year: item.year)',
-                      'LocalCatalogSearchPolicy.rating(item.rating)', '.fractionLength(0...3)',
+                      'LocalCatalogSearchPolicy.rating(item.rating)', 'return String(year)',
                       '.fractionLength(1)', '.lineLimit(2)'):
             self.assertIn(token, row)
         self.assertIn('min(280, width - 32)', MOBILE)

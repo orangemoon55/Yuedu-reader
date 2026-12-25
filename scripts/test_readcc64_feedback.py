@@ -8,7 +8,8 @@ CORE = SRC/'YingxiaFilmCore'
 class DeviceFeedbackContracts(unittest.TestCase):
     def test_recommendations_are_real_and_service_scoped(self):
         s = (UI/'DiscoverSearchView.swift').read_text()
-        self.assertIn('TMDBCatalog.search(kind: .person, feed: request.feed)', s)
+        self.assertIn('FilmPeoplePool.shared.pages(feed: request.feed, scope: service)', s)
+        self.assertIn('TMDBCatalog.search(kind: .person, feed: feed)', (UI/'FilmPeoplePool.swift').read_text())
         self.assertIn('private var feed: TMDBCatalog.SearchFeed = .popular', s)
         self.assertNotIn('cachedPeopleLanding',s)
         self.assertNotIn('peopleLanding()',s)
@@ -16,10 +17,10 @@ class DeviceFeedbackContracts(unittest.TestCase):
 
     def test_keyword_is_not_a_recommendation(self):
         s = (UI/'DiscoverSearchView.swift').read_text().split('func load(_ request:',1)[1].split('func more(',1)[0]
-        for marker in ('if landing { return (kind, try await TMDBCatalog.search(kind: .person, feed: request.feed)',
+        for marker in ('if landing {', 'FilmPeoplePool.shared.pages(feed: request.feed, scope: service)',
                        'if request.filter == nil, !request.keyword.isEmpty, recoverable',
                        'TMDBCatalog.alternateTitles(request.keyword)', 'token == generation, !Task.isCancelled',
-                       'missing.remove(kind)', 'failed = landing ? isEmpty : (titlesEmpty'):
+                       'failures[kind] = nil', 'titlesEmpty || titleFailed', 'service == FilmPeoplePool.scope', 'TMDBCatalog.canRecoverTitleSearch(error)'):
             self.assertIn(marker,s)
         self.assertEqual(s.count('alternateTitles('),1)
         self.assertNotIn('嫁金钗',s)

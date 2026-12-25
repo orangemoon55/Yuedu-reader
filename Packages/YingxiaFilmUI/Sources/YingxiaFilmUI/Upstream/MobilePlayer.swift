@@ -1898,8 +1898,11 @@ private struct SeekBar<Accessory: View>: View {
         let duration = clock.duration
         let value = min(max(0, position), duration)
         let held = drag != nil
+        // Move only the landscape timeline artwork, inside the original 44pt seek target.
+        let timelineDrop: CGFloat = emphasizedTime ? 8 : 0
         return HStack(spacing: 8) {
             Text(Self.format(value))
+                .offset(y: timelineDrop)
                 .font(emphasizedTime ? DSPlayerChrome.timeFont : .system(size: 11, weight: .medium).monospacedDigit())
                 .lineLimit(1)
                 .frame(minWidth: emphasizedTime ? DSPlayerChrome.timeMinimumWidth : 40, alignment: .leading)
@@ -1917,6 +1920,7 @@ private struct SeekBar<Accessory: View>: View {
                         .offset(x: x - (held ? 12 : 7))
                 }
                 .frame(width: trackWidth, height: viewport.size.height)
+                .offset(y: timelineDrop)
                 .overlay(alignment: .topLeading) {
                     WithPerceptionTracking {
                         if held, let preview = clock.preview {
@@ -1949,6 +1953,7 @@ private struct SeekBar<Accessory: View>: View {
             }
             .animation(.appSpring(duration: 0.3, bounce: 0.3), value: held)
             Text(Self.format(duration))
+                .offset(y: timelineDrop)
                 .font(emphasizedTime ? DSPlayerChrome.timeFont : .system(size: 11, weight: .medium).monospacedDigit())
                 .lineLimit(1)
                 .frame(minWidth: emphasizedTime ? DSPlayerChrome.timeMinimumWidth : 40, alignment: .trailing)

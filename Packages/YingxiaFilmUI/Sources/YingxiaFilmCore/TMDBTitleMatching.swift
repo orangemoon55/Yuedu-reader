@@ -116,3 +116,27 @@ enum TMDBTitleMatching {
         return matches.count == 1 ? matches[0] : nil
     }
 }
+
+/// A source name, never a source identifier or a link. Keep the release
+/// decorations out of the query without losing disambiguating evidence.
+public struct FilmLookupName: Sendable {
+    public let query: String
+    public let year: Int?
+    public let season: Int?
+    public let kind: TMDBMatch.MediaType?
+
+    public init(_ video: Video) {
+        let title = String(video.name.unicodeScalars.prefix(512))
+        query = Self.clean(title)
+        season = TMDBTitleMatching.season(title)
+        let request = TMDBMatch.Request(video: video)
+        year = request.year.flatMap(Int.init)
+        kind = TMDBTitleMatching.mediaType(request)
+    }
+    public static func clean(_ raw: String) -> String {
+        let value = String(raw.unicodeScalars.prefix(512)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, !value.contains("://"), !value.hasPrefix("/"), !value.contains("?"),
+              !value.contains("\\"), !value.contains("=") else { return "" }
+        return TMDBTitleMatching.query(value)
+    }
+}

@@ -78,6 +78,7 @@ struct LocalAppNavigation: View {
     @State private var libraryAddRequest = UUID()
     @State private var libraryRootVisible = false
     @State private var moduleChrome = false
+    @State private var detailChrome = false
     @State private var searchOrigin: AppSection = .home
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -94,7 +95,7 @@ struct LocalAppNavigation: View {
         }
     }
     private var moduleOwnsDock: Bool { current == .resourceLibrary && moduleChrome }
-    private var dockVisible: Bool { current != .search && !keyboardVisible && !moduleOwnsDock && !dockHiddenByScroll }
+    private var dockVisible: Bool { current != .search && !keyboardVisible && !moduleOwnsDock && !detailChrome && !dockHiddenByScroll }
 
     @ViewBuilder private func sectionStack(_ section: AppSection) -> some View {
         if section == .search {
@@ -128,7 +129,7 @@ struct LocalAppNavigation: View {
                                 .environment(\.localDiscoverAnchorActive, current == section)
                                 .environment(\.chooseLocalDiscoverRuntime, { chooseDiscoverRuntime($0) })
                                 .environment(\.isLocalPageActive, current == section && !sourcePicker.blocksInput)
-                                .environment(\.localDockInset, (keyboardVisible || moduleOwnsDock) ? 0 : dockInset)
+                                .environment(\.localDockInset, (keyboardVisible || moduleOwnsDock || detailChrome) ? 0 : dockInset)
                                 .id(stackIdentity(section))
                                 .opacity(current == section ? 1 : 0)
                                 .disabled(current != section || sourcePicker.blocksInput)
@@ -138,7 +139,7 @@ struct LocalAppNavigation: View {
                             }
                         }
                     }
-                    .environment(\.localDockTop, (keyboardVisible || moduleOwnsDock) ? nil : viewport.frame(in: .global).maxY - dockInset)
+                    .environment(\.localDockTop, (keyboardVisible || moduleOwnsDock || detailChrome) ? nil : viewport.frame(in: .global).maxY - dockInset)
                     .frame(width: viewport.size.width, height: viewport.size.height)
                     .overlay(alignment: .bottom) {
                         WithPerceptionTracking {
@@ -195,6 +196,7 @@ struct LocalAppNavigation: View {
                 visited.insert(current)
                 revealDock()
             }
+            .onPreferenceChange(FilmDetailChromeKey.self) { detailChrome = $0 }
             .onPreferenceChange(FilmModuleChromeKey.self) { moduleChrome = $0 }
             .onPreferenceChange(FilmLibraryRootKey.self) { libraryRootVisible = $0 }
             .onPreferenceChange(LocalFloatingDockHeightKey.self) { height in

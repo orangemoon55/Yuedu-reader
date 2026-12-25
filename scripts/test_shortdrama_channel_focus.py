@@ -9,34 +9,32 @@ HOME = (VIEWS / 'HomeView.swift').read_text()
 
 
 class ChannelFocusTests(unittest.TestCase):
-    def test_first_tap_uses_idle_native_control_and_leaves_selection_to_uikit(self):
-        self.assertNotIn('UITapGestureRecognizer', FIELD)
-        self.assertNotIn('window.addGestureRecognizer', FIELD)
-        for marker in ['ChannelPanelEditorHost', 'addSubview(editor)', 'addSubview(activation)',
-                       'activation.isAccessibilityElement = false', 'activation.frame = bounds',
-                       'editor.frame = bounds', 'host.activation.addTarget', 'for: .touchUpInside',
-                       'host.activation.removeTarget']:
-            self.assertIn(marker, FIELD)
-        self.assertIn('activation.isHidden = true',FIELD.split('func textFieldDidBeginEditing',1)[1].split('func textFieldDidEndEditing',1)[0])
-        self.assertIn('activation.isHidden = false',FIELD.split('func textFieldDidEndEditing',1)[1])
-
-    def test_first_attempt_is_synchronous_and_only_one_guarded_completion(self):
-        focus = FIELD.split('@objc func activate(', 1)[1].split('func applyModel', 1)[0]
-        self.assertLess(focus.index('attempt()'), focus.index('RunLoop.main.perform'))
-        self.assertIn('controller.transitionCoordinator', focus)
-        self.assertIn('!context.isCancelled', focus)
-        self.assertEqual(FIELD.count('.becomeFirstResponder()'), 1)
-        self.assertEqual(focus.count('attempt()'), 2)
-        self.assertIn('pendingActivation = nil', focus)
-        commit = focus.split('let attempt', 1)[1].split('field.becomeFirstResponder()', 1)[0]
-        for guard in ('pendingActivation == request', 'field.window === window',
-                      'field.hostController === controller', 'field.delegate === self', '!window.isHidden',
-                      '.foregroundActive', '!controller.isBeingDismissed', '!field.isFirstResponder'):
-            self.assertIn(guard, commit)
-        for endpoint in ('dismantleUIView(', 'textFieldShouldReturn('):
-            self.assertIn('pendingActivation = nil', FIELD.split(endpoint, 1)[1].split('}', 1)[0])
-        for token in ('asyncAfter', 'sleep(', 'reloadInputViews', 'makeKey', 'override func resignFirstResponder'):
+    def test_the_first_hit_belongs_to_the_native_field_not_a_sibling(self):
+        for token in ('UITapGestureRecognizer','addGestureRecognizer','ChannelPanelEditorHost',
+                      'pendingActivation', 'transitionCoordinator', 'hostController', 'presentedViewController'):
             self.assertNotIn(token, FIELD)
+        hit = FIELD.split('override func hitTest(',1)[1].split('override func touchesBegan',1)[0]
+        for marker in ('super.hitTest(point, with: event)', '!isFirstResponder',
+                       'bounds.contains(point) else { return hit }', 'return self'):
+            self.assertIn(marker, hit)
+        self.assertIn('rightView = clear', FIELD)
+        self.assertIn('rightViewMode = .never', FIELD)
+        self.assertIn('clearQuery', FIELD)
+
+    def test_press_does_not_wait_for_touch_up_or_reactivate_after_done(self):
+        press = FIELD.split('override func touchesBegan(',1)[1].split('override func leftViewRect',1)[0]
+        self.assertLess(press.index('beginEditingForPress('),press.index('super.touchesBegan('))
+        self.assertEqual(FIELD.count('becomeFirstResponder()'),1)
+        for token in ('touches.count == 1', 'isEnabled', 'isUserInteractionEnabled', 'alpha > 0.01',
+                      'let window, !window.isHidden', 'bounds.contains(point)', 'delegate != nil',
+                      '!isFirstResponder', 'canBecomeFirstResponder'):
+            self.assertIn(token,press)
+        for token in ('asyncAfter','RunLoop.main','sleep(', 'reloadInputViews', 'makeKey', 'override func resignFirstResponder'):
+            self.assertNotIn(token, FIELD)
+        tests = (Path(__file__).resolve().parents[1]/'Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift').read_text()
+        self.assertIn('window.hitTest(native.convert(point, to: window)',tests)
+        self.assertGreaterEqual(tests.count('native.beginEditingForPress('),2)
+        self.assertIn('XCTAssertEqual(model.focus, [true, false, true])',tests)
 
     def test_search_not_under_scroll_or_decorative_hit_regions(self):
         panel = HOME.split('private struct ChannelPanelScrollView', 1)[1].split('private var channelPanel:', 1)[0]

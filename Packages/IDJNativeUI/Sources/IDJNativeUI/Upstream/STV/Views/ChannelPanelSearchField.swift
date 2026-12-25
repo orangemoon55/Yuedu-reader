@@ -10,13 +10,9 @@ struct ChannelPanelSearchField: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIView(context: Context) -> ChannelPanelEditorHost {
-        let host = ChannelPanelEditorHost(frame: .zero)
-        let field = host.editor
+    func makeUIView(context: Context) -> ChannelPanelTextField {
+        let field = ChannelPanelTextField(frame: .zero)
         field.delegate = context.coordinator
-        // Only the idle, transparent native control tracks this first press.
-        // It is a sibling, not a text-field recognizer competing with selection.
-        host.activation.addTarget(context.coordinator, action: #selector(Coordinator.activate(_:)), for: .touchUpInside)
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.placeholder = "搜索频道、片源或分组…"
         field.font = UIFont.preferredFont(forTextStyle: .body)
@@ -30,17 +26,16 @@ struct ChannelPanelSearchField: UIViewRepresentable {
         field.accessibilityIdentifier = "home.channelPanel.search"
         field.setContentHuggingPriority(.required, for: .vertical)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return host
+        return field
     }
 
     // UIViewRepresentable's default sizing accepts the sheet's offered height.
     // A single-line editor must never absorb the flexible space above the results.
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ChannelPanelEditorHost, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? uiView.editor.intrinsicContentSize.width, height: 46)
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ChannelPanelTextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? uiView.intrinsicContentSize.width, height: 46)
     }
 
-    func updateUIView(_ host: ChannelPanelEditorHost, context: Context) {
-        let field = host.editor
+    func updateUIView(_ field: ChannelPanelTextField, context: Context) {
         context.coordinator.parent = self
         // Do not push an old committed binding into an active Chinese composition.
         // Also ignore a redraw between UIKit's unmark and editingChanged callbacks.
@@ -48,60 +43,20 @@ struct ChannelPanelSearchField: UIViewRepresentable {
         field.updateClearButton()
     }
 
-    static func dismantleUIView(_ host: ChannelPanelEditorHost, coordinator: Coordinator) {
-        let field = host.editor
+    static func dismantleUIView(_ field: ChannelPanelTextField, coordinator: Coordinator) {
         // Removal means the sheet is closing. Never write SwiftUI state at teardown.
-        coordinator.pendingActivation = nil
         field.delegate = nil
-        host.activation.removeTarget(coordinator, action: #selector(Coordinator.activate(_:)), for: .touchUpInside)
         field.removeTarget(coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.resignFirstResponder()
     }
 
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
-        var pendingActivation: UUID?
         var parent: ChannelPanelSearchField
         var lastPublishedText: String
         private var applyingModel = false
         init(_ parent: ChannelPanelSearchField) {
             self.parent = parent
             self.lastPublishedText = ""
-        }
-
-        @objc func activate(_ sender: UIControl) {
-            guard let container = sender.superview as? ChannelPanelEditorHost,
-                  sender === container.activation, sender.isEnabled, !sender.isHidden,
-                  let window = container.window, !window.isHidden,
-                  let controller = container.editor.hostController, !controller.isBeingDismissed else { return }
-            let field = container.editor
-            let request = UUID()
-            pendingActivation = request
-            // Start synchronously in the actual touch event. If presentation or
-            // an ancestor ended editing during that event, make one bounded
-            // check on completion. Never fight Done, Clear or a later tap.
-            let attempt = { [weak self, weak field, weak window, weak controller] in
-                guard let self, self.pendingActivation == request,
-                      let field, let window, let controller,
-                      field.window === window, field.hostController === controller, field.delegate === self,
-                      !window.isHidden, window.windowScene?.activationState == .foregroundActive,
-                      !controller.isBeingDismissed, !controller.isMovingFromParent, controller.presentedViewController == nil,
-                      field.isEnabled, field.isUserInteractionEnabled, !field.isHidden, !field.isFirstResponder else { return }
-                _ = field.becomeFirstResponder()
-            }
-            attempt()
-            let finish = { [weak self] in
-                guard let self, self.pendingActivation == request else { return }
-                attempt()
-                self.pendingActivation = nil
-            }
-            if let transition = controller.transitionCoordinator,
-               transition.animate(alongsideTransition: nil, completion: { [weak self] context in
-                   if !context.isCancelled { finish() }
-                   else if self?.pendingActivation == request { self?.pendingActivation = nil }
-               }) { return }
-            RunLoop.main.perform(inModes: [.common]) {
-                MainActor.assumeIsolated { finish() }
-            }
         }
 
         func applyModel(to field: UITextField) {
@@ -132,46 +87,22 @@ struct ChannelPanelSearchField: UIViewRepresentable {
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            (textField.superview as? ChannelPanelEditorHost)?.activation.isHidden = true
             (textField as? ChannelPanelTextField)?.updateBorder(editing: true)
             parent.onFocusChanged(true)
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
-            (textField.superview as? ChannelPanelEditorHost)?.activation.isHidden = false
             (textField as? ChannelPanelTextField)?.updateBorder(editing: false)
             publishCommittedText(textField)
             parent.onFocusChanged(false)
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            pendingActivation = nil
             textField.unmarkText()
             publishCommittedText(textField)
             textField.resignFirstResponder()
             return true
         }
-    }
-}
-
-/// Before editing, any tap in the 46pt row is one UIControl action. While
-/// editing, the sibling is absent from hit testing and UIKit owns selection,
-/// long press, marked text and the clear button. Neither editor is rebuilt.
-final class ChannelPanelEditorHost: UIView {
-    let editor = ChannelPanelTextField(frame: .zero)
-    let activation = UIControl(frame: .zero)
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        activation.isAccessibilityElement = false
-        activation.backgroundColor = .clear
-        addSubview(editor)
-        addSubview(activation)
-    }
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        editor.frame = bounds
-        activation.frame = bounds
     }
 }
 
@@ -208,14 +139,28 @@ final class ChannelPanelTextField: UITextField {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    // Follow this editor's responder chain, not the app's first scene/root.
-    var hostController: UIViewController? {
-        var responder = next
-        while let current = responder {
-            if let controller = current as? UIViewController { return controller }
-            responder = current.next
+    // A real UITextField owns the full row, including the decorative icon and
+    // the empty gutters. While editing, never intercept selection or Clear.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event) else { return nil }
+        guard isEnabled, !isFirstResponder, bounds.contains(point) else { return hit }
+        return self
+    }
+
+    // UIKit still receives the original touch. Do not wait for a sibling
+    // control's touch-up or gate input on a hosting controller/scene lookup.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let touch = touches.first, touches.count == 1, touch.tapCount == 1 {
+            beginEditingForPress(at: touch.location(in: self))
         }
-        return nil
+        super.touchesBegan(touches, with: event)
+    }
+
+    func beginEditingForPress(at point: CGPoint) {
+        guard isEnabled, isUserInteractionEnabled, !isHidden, alpha > 0.01,
+              let window, !window.isHidden, bounds.contains(point),
+              delegate != nil, !isFirstResponder, canBecomeFirstResponder else { return }
+        _ = becomeFirstResponder()
     }
 
     override func leftViewRect(forBounds bounds: CGRect) -> CGRect {

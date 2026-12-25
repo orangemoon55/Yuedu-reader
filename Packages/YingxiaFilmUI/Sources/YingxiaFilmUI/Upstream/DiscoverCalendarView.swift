@@ -275,7 +275,17 @@ enum DiscoverAiring {
     /// The page an airing title opens: its TMDB detail page, or for an anime TMDB's list doesn't name, the TMDB title
     /// found by its name.
     @MainActor @ViewBuilder static func destination(_ item: TMDBCalendar.Item) -> some View {
-        if let work = item.tmdb { DiscoverDetailView(item: item.catalogItem(work)) } else { DiscoverAiringTitleView(item: item) }
+        if let work = item.tmdb, work.id > 0 {
+            DiscoverDetailView(item: item.catalogItem(work), openingSeason: item.season)
+        } else {
+            #if os(iOS)
+            FilmTitleDestination(video: Video(id: item.id, name: item.title, poster: item.cover,
+                                              synopsis: item.overview ?? "", category: "电视剧"),
+                                 alternate: item.originalTitle, season: item.season)
+            #else
+            DiscoverAiringTitleView(item: item)
+            #endif
+        }
     }
 
     #if os(tvOS)

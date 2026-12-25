@@ -2371,6 +2371,9 @@ struct VideoDetailView: View {
     var embeddedResourcesOnly = false
     #if os(iOS)
     var catalogChoice: FilmEpisodeChoice? = nil
+    var playbackBridge: FilmPlaybackBridge? = nil
+    @State private var playbackOwner = UUID()
+    @State private var resourceVisible = false
     #endif
     var sourceOptions: [LocalFilmSourceOption] = []
     var selectedSourceID: String? = nil
@@ -2488,6 +2491,75 @@ struct VideoDetailView: View {
 
     var body: some View {
         WithPerceptionTracking {
+            #if os(iOS)
+            if !embeddedResourcesOnly {
+                // History, favorites, local pushes and preselected files all use the
+                // catalog destination. The original client stays in memory, not in defaults.
+                let input = FilmSourceContext(video: video, client: client, resume: resume,
+                    preloaded: preloaded, hint: metadataHint, autoPlay: autoPlayOnOpen,
+                    flag: preferredFlag, episodeID: preferredEpisode, options: sourceOptions,
+                    sourceID: selectedSourceID, select: onSelectSource)
+                // Type erasure breaks the recursive SwiftUI body type here. The
+                // nested video view always executes the resource-only branch.
+                AnyView(FilmTitleDestination(video: video, client: client, direct: input))
+            } else {
+                resourceContent
+                    .onAppear { resourceVisible = true; publishPlayback() }
+                    .onDisappear { resourceVisible = false; playbackBridge?.clear(playbackOwner) }
+                    .appOnChange(of: playable) { _, _ in publishPlayback() }
+                    .appOnChange(of: playbackBridge?.command?.id) { _, _ in handlePlayback() }
+            }
+            #else
+            resourceContent
+            #endif
+        }
+    }
+
+    #if os(iOS)
+    private var playable: FilmPlayable? {
+        guard playbackBridge != nil, resourceVisible, localPageActive, let detail else { return nil }
+        let line = activeFlag
+        let picked: Episode?
+        if let catalogChoice {
+            // Never fall through to a different episode if a season has no unique file.
+            guard let target = catalogChoice.match(in: detail.episodes, flag: line, title: currentVideo().name) else { return nil }
+            picked = target
+        } else { picked = selectedEpisode }
+        let selection = DetailPlaybackSelection(episodes: detail.episodes, activeFlag: line,
+                                                selectedEpisode: picked, history: watchHistories)
+        guard let file = selection.episode, !LocalCatalogDetailRules.isExtra(file.name) else { return nil }
+        let parsed = LocalCatalogDetailRules.numbers(file.name)
+        let season = parsed.season ?? LocalCatalogDetailRules.numbers(line).season
+            ?? LocalCatalogDetailRules.numbers(video.name).season
+        let time = selection.position(for: .resume)
+        let progress = selection.history?.progress
+        return FilmPlayable(owner: playbackOwner, line: line, file: file,
+            season: catalogChoice?.season ?? season, number: catalogChoice?.episode ?? parsed.episode,
+            seconds: time.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
+            fraction: progress.flatMap { $0.isFinite ? max(0, min(1, $0)) : nil },
+            saved: store.favorites.contains(videoFavorite()), busy: busy)
+    }
+    private func publishPlayback() {
+        guard let bridge = playbackBridge else { return }
+        if let playable { bridge.ready = playable } else { bridge.clear(playbackOwner) }
+    }
+    private func handlePlayback() {
+        guard let bridge = playbackBridge, let event = bridge.command,
+              event.target.owner == playbackOwner else { return }
+        bridge.command = nil
+        guard let current = playable, current == event.target, !busy, resourceVisible,
+              localPageActive, current.line == activeFlag, activeEpisodes.contains(current.file) else { return }
+        switch event.action {
+        case .resume: startPlayback(current.file, mode: .resume)
+        case .restart: startPlayback(current.file, mode: .beginning)
+        case .favorite: store.favorites.toggle(videoFavorite())
+        case .download: choosingDownloads = true
+        }
+    }
+    #endif
+
+    private var resourceContent: some View {
+        WithPerceptionTracking {
             pageBody
             #if os(iOS)
             .overlay(alignment: .bottom) {
@@ -2548,6 +2620,7 @@ struct VideoDetailView: View {
                 cloudDriveRevision = CloudDriveAccounts.revision
             }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
+                guard !embeddedResourcesOnly else { return }
                 tmdb = TMDBLookup(); loadedBackdrop = nil
                 Task { await startTMDB() }
             }

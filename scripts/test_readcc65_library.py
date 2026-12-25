@@ -14,7 +14,8 @@ class LibraryContracts(unittest.TestCase):
         self.assertIn('FilmTitleDestination(video: video, client: client)',path)
         self.assertIn('!autoPlayOnOpen && preferredFlag == nil && preferredEpisode == nil',path)
         title=read('FilmTitleDestination')
-        for s in ['DoubanCatalog.verifiedMatch', 'DiscoverDetailView(item: match, initialSource: seed)',
+        for s in ['DoubanCatalog.verifiedMatch', 'DiscoverDetailView(item: match, openingSeason: opening, initialSource: seed,',
+                  'direct: direct, rematch:', 'direct.resources(', 'FilmTitlePicker(initial: term,',
                   'FilmTitlePolicy.accepts(', 'LocalFilmPosterResources(', 'hits.count == 1',
                   'generation == attempt', 'service == TMDBServiceSettings.identity']:
             self.assertIn(s,title)
@@ -38,7 +39,7 @@ class LibraryContracts(unittest.TestCase):
 
     def test_text_recovery_and_ime(self):
         view=read('DiscoverSearchView')
-        for s in ['parent.submit(lastPublished)', 'feed: request.feed', 'FilmTextResults(', 'if kind != .person || landing', 'FilmTitlePolicy.allowsLibrary(']:self.assertIn(s,view)
+        for s in ['parent.submit(lastPublished)', 'feed: request.feed', 'FilmTextResults(', 'let titleStatus = await (movies, series)', 'requestingTitles && titleStatus.0 && titleStatus.1', 'FilmTitlePolicy.allowsLibrary(']:self.assertIn(s,view)
         text=read('FilmTextResults')
         for s in ['guard input.active, input.confirmed', 'search.selectGroup(nil)', 'search.publicationRevision == revision', 'CatalogDestination(video: video', 'hidden.contains(site', 'self.owner == owner']:
             self.assertIn(s,text)

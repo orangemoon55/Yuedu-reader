@@ -36,17 +36,18 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertNotIn('.focused(', FIELD)
         self.assertIn('leftView = icon', FIELD)
         self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
-        self.assertIn('action: #selector(Coordinator.activate(_:))', FIELD)
+        self.assertIn('makeUIView(context: Context) -> ChannelPanelTextField', FIELD)
+        self.assertNotIn('ChannelPanelEditorHost', FIELD)
         self.assertNotIn('UITapGestureRecognizer', FIELD)
-        self.assertIn('host.activation.addTarget(context.coordinator', FIELD)
-        self.assertIn('host.activation.removeTarget(coordinator', FIELD)
-        self.assertIn('for: .touchUpInside', FIELD)
-        self.assertIn('activation.isHidden = true', FIELD)
-        self.assertIn('activation.isHidden = false', FIELD)
-        activate = FIELD.split('@objc func activate(', 1)[1].split('func applyModel', 1)[0]
-        for guard in ['sender === container.activation', 'field.window === window', 'field.isEnabled',
-                      '!field.isFirstResponder', 'pendingActivation == request']:
-            self.assertLess(activate.index(guard), activate.index('field.becomeFirstResponder()'))
+        self.assertNotIn('activation.addTarget', FIELD)
+        self.assertIn('super.hitTest(point, with: event)', FIELD)
+        self.assertIn('guard isEnabled, !isFirstResponder, bounds.contains(point)', FIELD)
+        self.assertIn('beginEditingForPress(at: touch.location(in: self))', FIELD)
+        self.assertIn('super.touchesBegan(touches, with: event)', FIELD)
+        activate = FIELD.split('func beginEditingForPress(', 1)[1].split('override func leftViewRect', 1)[0]
+        for guard in ['let window, !window.isHidden', 'isEnabled', 'delegate != nil',
+                      '!isFirstResponder', 'canBecomeFirstResponder', 'bounds.contains(point)']:
+            self.assertLess(activate.index(guard), activate.index('_ = becomeFirstResponder()'))
         self.assertEqual(len(re.findall(r'\bbecomeFirstResponder\s*\(', FIELD)), 1)
         for token in ('asyncAfter', 'DispatchQueue', 'Timer', 'Task {', 'Task.sleep', 'reloadInputViews'):
             self.assertNotIn(token, FIELD)

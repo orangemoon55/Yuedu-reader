@@ -85,9 +85,9 @@ struct FilmWatchButton: View {
                     receipt = store.filmShelf.archive.record(title.id)?.queued == true ? title : nil
                 } catch { store.error = error.localizedDescription }
             } label: {
-                Image(systemName: queued ? "heart.fill" : "heart")
-                    .font(.headline).foregroundStyle(queued ? Color.pink : Color.primary)
-                    .frame(width: 44, height: 44).background(.primary.opacity(0.08), in: Circle())
+                Image(systemName: queued ? "rectangle.stack.badge.minus" : "rectangle.stack.badge.plus")
+                    .font(.system(size: 19, weight: .medium)).foregroundStyle(Color.primary)
+                    .frame(width: 44, height: 45)
                     .contentShape(Circle())
             }.buttonStyle(.plain).disabled(title.catalogID <= 0 || title.name.isEmpty)
                 .sensoryFeedback(.selection, trigger: queued)

@@ -281,6 +281,7 @@ struct FilterChipLabel: View {
     let title: String
     /// Its panel is showing.
     var open = false
+    var compact = false
     var body: some View {
         WithPerceptionTracking {
             #if os(macOS)
@@ -296,7 +297,7 @@ struct FilterChipLabel: View {
             HStack(spacing: 8) {
                 Text(title).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold))
-            }.font(.system(size: 15)).padding(.horizontal, 14).frame(height: 38).glassSurface(.regular, in: Capsule()).iosTouchTarget()
+            }.font(.system(size: compact ? 14 : 15, weight: compact ? .semibold : .regular)).padding(.horizontal, compact ? 10 : 14).frame(height: compact ? 36 : 38).glassSurface(.regular, in: Capsule()).iosTouchTarget()
             #endif
         }
     }

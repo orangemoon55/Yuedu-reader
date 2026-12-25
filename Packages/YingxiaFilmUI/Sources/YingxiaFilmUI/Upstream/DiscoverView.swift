@@ -50,7 +50,7 @@ private enum FilmHomeResults {
     private(set) var failures = Set<TMDBCatalog.Feed>()
     private(set) var collections: TMDBCatalog.Collections?
     private(set) var collectionsFailed = false
-    private(set) var people: [TMDBCatalog.Person]?
+    private(set) var people: [FilmPeopleProfile]?
     private(set) var peopleFailed = false
     private(set) var loading = false
     /// A resolved carousel snapshot. Shelf responses never replace it while its own request is pending.
@@ -94,7 +94,7 @@ private enum FilmHomeResults {
         }
     }
 
-    func load(refresh: Bool = false, now: Date = Date()) async {
+    func load(refresh: Bool = false, now: Date = Date(), enteringPeople: Bool = false) async {
         guard !Task.isCancelled else { return }
         let identity = TMDBServiceSettings.identity + "|" + TMDBMatch.language
         let changedService = identity != serviceIdentity
@@ -105,6 +105,8 @@ private enum FilmHomeResults {
             pages = [:]; collections = nil; collectionsFailed = false; calendar = [:]; failures = []
             featured = []; featuredSource = nil; refreshedAt = [:]
         }
+        // A warm carousel may coalesce its request, but this entry still gets a new front row.
+        if enteringPeople || peopleFailed { startPeople() }
         // Coalesce only while the carousel itself is pending. A slow shelf or calendar
         // must not suppress a new Home opening after both carousel replies arrived.
         guard loadTask == nil || loadTask?.isCancelled == true || !carouselLoading || refresh || changedService else { return }
@@ -172,10 +174,15 @@ private enum FilmHomeResults {
                 if let week = weeks.anime { calendar[.anime] = week }
                 if let week = weeks.series { calendar[.tv] = week }
             }
-            if !Task.isCancelled, loadGeneration == generation {
+            if !Task.isCancelled, loadGeneration == generation, identity == FilmPeoplePool.scope {
                 if let fresh {
                     collections = fresh; collectionsFailed = false
-                    startPeopleResolution(fresh.people)
+                    // A late collections response can rescue a failed trending feed,
+                    // but must not reshuffle the visible people a second time.
+                    if peopleFailed, peopleTask == nil, !fresh.people.isEmpty {
+                        people = FilmPeoplePool.shared.home([], popular: fresh.people)
+                        peopleFailed = people?.isEmpty != false
+                    }
                 } else { collectionsFailed = true }
             }
         }
@@ -184,24 +191,20 @@ private enum FilmHomeResults {
         if loadGeneration == generation { loadTask = nil }
     }
 
-    private func startPeopleResolution(_ candidates: [TMDBCatalog.Person]) {
+    func startPeople() {
         peopleTask?.cancel()
         peopleGeneration = UUID()
         let generation = peopleGeneration
-        // The original popular list is immediately usable, even if the secondary
-        // profile service is offline. Never turn a missing birthplace into an empty rail.
-        var ids = Set<Int>()
-        let original = candidates.filter { $0.id > 0 && ids.insert($0.id).inserted }
-        people = original
+        let scope = serviceIdentity
         peopleFailed = false
-        let task = Task {
-            let result = await TMDBCatalog.resolveMainlandPeople(original)
-            guard !Task.isCancelled, peopleGeneration == generation else { return }
-            if !result.people.isEmpty, result.lookupFailures == 0 { people = result.people }
-            peopleFailed = original.isEmpty && result.lookupFailures > 0
-            peopleTask = nil
+        peopleTask = Task {
+            defer { if peopleGeneration == generation { peopleTask = nil } }
+            let pages = try? await FilmPeoplePool.shared.pages(feed: .week, scope: scope)
+            guard !Task.isCancelled, peopleGeneration == generation, scope == FilmPeoplePool.scope else { return }
+            let fresh = FilmPeoplePool.shared.home(pages ?? [], popular: collections?.people ?? [])
+            if !fresh.isEmpty { people = fresh }
+            peopleFailed = fresh.isEmpty
         }
-        peopleTask = task
     }
 
     func cancelCatalog() {
@@ -451,13 +454,16 @@ struct DiscoverView: View {
             #endif
             .onAppear { onScreen = true }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed).receive(on: DispatchQueue.main)) { _ in
-                if catalogActive { Task { await model.load(refresh: true) } }
+                if catalogActive { Task { await model.load(refresh: true, enteringPeople: visible(.people)) } }
+            }
+            .appOnChange(of: visible(.people)) { _, shown in
+                if catalogActive && shown { model.startPeople() }
             }
             .onDisappear { onScreen = false; suspendHome() }
             .task(id: model.featured) { if !Task.isCancelled { _ = heroState.prepare(model.featured) } }
             .task(id: catalogActive) {
                 guard !Task.isCancelled else { return }
-                if catalogActive { await model.load() } else { suspendHome() }
+                if catalogActive { await model.load(enteringPeople: visible(.people)) } else { suspendHome() }
             }
             .task(id: catalogActive && doubanShown) {
                 guard !Task.isCancelled else { return }

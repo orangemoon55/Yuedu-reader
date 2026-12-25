@@ -14,6 +14,11 @@ struct DiscoverDetailView: View {
     let item: TMDBCatalog.Item
     var openingSeason: Int? = nil
     var initialSource: LocalFilmSourceOption? = nil
+    #if os(iOS)
+    var direct: FilmSourceContext? = nil
+    var rematch: (() -> Void)? = nil
+    @State private var bridge = FilmPlaybackBridge()
+    #endif
     @State private var model = DiscoverDetailModel()
     @State private var seasonNumber: Int?
     @State private var season: TMDBMatch.Season?
@@ -49,7 +54,13 @@ struct DiscoverDetailView: View {
         let value = details?.overview.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return value.isEmpty ? item.overview : value
     }
-    private var dark: Bool { model.paint?.isDark ?? true }
+    private var dark: Bool {
+        #if os(iOS)
+        return true
+        #else
+        return model.paint?.isDark ?? true
+        #endif
+    }
     private var seasons: [TMDBMatch.SeasonSummary] { details?.seasons.filter { $0.number > 0 } ?? [] }
     private var previewActive: Bool {
         #if os(iOS)
@@ -64,6 +75,7 @@ struct DiscoverDetailView: View {
             page
             #if os(iOS)
             .modifier(DiscoverHomeSearchPresentation(isPresented: $searchShown))
+            .preference(key: FilmDetailChromeKey.self, value: localPageActive && onScreen)
             .overlay(alignment: .bottom) {
                 if let receipt {
                     FilmCatalogTicket(title: receipt, caption: "已加入待看 · 我的")
@@ -100,7 +112,7 @@ struct DiscoverDetailView: View {
             }
             .appOnChange(of: details?.id) { _, _ in
                 if seasonNumber == nil {
-                    seasonNumber = seasons.first { $0.number == openingSeason }?.number ?? seasons.first?.number
+                    seasonNumber = seasons.first { $0.number == openingSeason }?.number ?? seasons.first?.number ?? details?.season?.number
                 }
             }
             #if !os(iOS)
@@ -209,14 +221,24 @@ struct DiscoverDetailView: View {
                 let width = geometry.size.width
                 let coverHeight = width < 600 ? width * 1.5 : min(760, width * 0.7)
                 ZStack(alignment: .top) {
+                    #if os(iOS)
+                    (model.paint?.color ?? Color(white: 0.08))
+                        .overlay(Color.black.opacity(model.paint?.isDark == false ? 0.56 : 0.12))
+                        .ignoresSafeArea().allowsHitTesting(false)
+                    #else
                     DiscoverDetailBackground(model: model, width: width, height: coverHeight,
                                              active: previewActive && !trailerShown && !searchShown && still == nil && !overviewShown)
+                    #endif
                     ScrollViewReader { scroll in
                     ScrollView {
                         WithPerceptionTracking {
-                            LazyVStack(alignment: .leading, spacing: 30) {
+                            VStack(alignment: .leading, spacing: 14) {
                                 WithPerceptionTracking {
+                                    #if os(iOS)
+                                    mobileIdentity(width: width, height: coverHeight)
+                                    #else
                                     identity(width: width)
+                                    #endif
                                     if model.failed {
                                         Button(L10n.text("Try Again")) { Task { await model.load(item) } }.padding(.horizontal, 20)
                                     }
@@ -224,15 +246,14 @@ struct DiscoverDetailView: View {
                                     if let details, details.mediaType == .tv,
                                        !seasons.isEmpty || details.season != nil {
                                         FilmSeasonRail(item: item, details: details, number: $seasonNumber,
-                                                       selected: $episodeChoice, progressShown: $progressShown) { scrollToResources += 1 }
-                                            .id("\(item.key).\(detailRevision)")
+                                                       selected: $episodeChoice, progressShown: $progressShown,
+                                                       ready: bridge.ready, trailerBusy: trailerShown,
+                                                       trailerFailed: trailerFailed, playTrailer: playTrailer) {
+                                            scrollToResources += 1
+                                        }.id("\(item.key).\(detailRevision)")
                                     }
-                                    LocalFilmPosterResources(title: details?.name ?? item.name,
-                                                             year: item.year.map(String.init),
-                                                             movie: item.mediaType == .movie,
-                                                             width: max(0, width - 34), episodeChoice: episodeChoice,
-                                                             initialSource: initialSource)
-                                        .padding(.leading, 18).padding(.trailing, 16)
+                                    resources(width: max(0, width - 36))
+                                        .padding(.horizontal, 18)
                                         .id("discover.real.resources")
                                     if panShown {
                                         PanSearchView(title: details?.name ?? item.name, year: item.year.map(String.init),
@@ -270,7 +291,9 @@ struct DiscoverDetailView: View {
                         }
                     }
                     .scrollIndicators(.hidden)
+                    #if !os(iOS)
                     .modifier(DiscoverDetailScroll(model: model))
+                    #endif
                     #if os(iOS)
                     .appOnChange(of: scrollToResources) { _, _ in
                         withAnimation(.easeOut(duration: 0.22)) {
@@ -295,7 +318,13 @@ struct DiscoverDetailView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarRole(.editor)
+        .tint(.white)
         #endif
+        #endif
+        #if !os(iOS)
         .toolbar { WithPerceptionTracking {
 
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -313,19 +342,13 @@ struct DiscoverDetailView: View {
 
          }}
         #endif
+        #endif
     }
 
+    #if !os(iOS)
     private func identity(width: CGFloat) -> some View {
         VStack(spacing: 16) {
             Color.clear.frame(height: width < 600 ? width * 0.95 : width * 0.25)
-            #if os(iOS)
-            if let original = details?.originalName, !original.isEmpty, original != details?.name {
-                Text(original).font(.system(size: 13)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity).multilineTextAlignment(.center)
-            }
-            LocalCatalogDetailTitle(title: details?.name ?? item.name, logo: details?.logo, width: width)
-                .id(details?.logo)
-            #else
             Group {
                 if let logo = details?.logo {
                     TMDBArtwork(url: logo, maxPixels: 1000, fill: false)
@@ -337,39 +360,6 @@ struct DiscoverDetailView: View {
                         .frame(minHeight: 70)
                 }
             }
-            #endif
-            #if os(iOS)
-            metadataTags
-            HStack(spacing: 8) {
-                Button { scrollToResources += 1 } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "play.fill")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.mediaType == .movie ? "选择片源" : "选集播放").font(.subheadline.bold())
-                            Text(episodeChoice?.title ?? "播放资源").font(.caption2).foregroundStyle(.secondary)
-                        }.lineLimit(1)
-                    }.frame(maxWidth: .infinity, minHeight: 48)
-                        .background(.primary.opacity(0.10), in: Capsule())
-                }.buttonStyle(.plain).accessibilityIdentifier("discover.playback.reveal")
-                FilmWatchButton(item: item, receipt: $receipt)
-                Button { panShown.toggle() } label: {
-                    Label("盘搜", systemImage: "cloud").labelStyle(.iconOnly).font(.headline)
-                        .frame(width: 44, height: 44).background(.primary.opacity(0.08), in: Circle())
-                }.buttonStyle(.plain).accessibilityIdentifier("discover.panSearch")
-                    .accessibilityValue(panShown ? "已展开" : "已收起")
-                Button { panSettingsShown = true } label: {
-                    Image(systemName: "slider.horizontal.3").font(.headline)
-                        .frame(width: 44, height: 44).background(.primary.opacity(0.08), in: Circle())
-                }.buttonStyle(.plain).accessibilityLabel("盘搜设置").accessibilityIdentifier("discover.panSettings")
-            }
-            overviewButton
-            if let rating = details?.rating ?? item.rating, rating.isFinite, (0...10).contains(rating) {
-                HStack(spacing: 5) {
-                    TMDBBadge()
-                    Text(rating, format: .number.precision(.fractionLength(1))).font(.caption.bold())
-                }.accessibilityElement(children: .combine)
-            }
-            #else
             Text(metadata).font(.system(size: 13)).multilineTextAlignment(.center).opacity(0.88)
             HStack(spacing: 12) {
                 sourceButton
@@ -389,7 +379,6 @@ struct DiscoverDetailView: View {
                     if let votes = details?.voteCount { Text("(\(votes))").font(.system(size: 11, design: .rounded)).opacity(0.6) }
                 }
             }
-            #endif
             if model.loading, details == nil { ProgressView().padding(10) }
         }
         .padding(.horizontal, 20).padding(.bottom, 0)
@@ -398,6 +387,8 @@ struct DiscoverDetailView: View {
         #endif
         .frame(maxWidth: .infinity)
     }
+
+    #endif
 
     @ViewBuilder private var overviewButton: some View {
         #if os(iOS)
@@ -419,10 +410,115 @@ struct DiscoverDetailView: View {
     }
 
     #if os(iOS)
-    private var metadataTags: some View {
-        LocalCatalogMetadataPills(details: details, item: item, calendar: { calendarShown = true })
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("discover.detail.metadata")
+    @ViewBuilder private func resources(width: CGFloat) -> some View {
+        let hint = MediaMetadataHint(id: item.id, mediaType: item.mediaType, season: seasonNumber,
+                                     poster: details?.poster ?? item.poster)
+        if let direct {
+            direct.resources(width: width, choice: episodeChoice, bridge: bridge, matched: hint)
+        } else {
+            LocalFilmPosterResources(title: details?.name ?? item.name,
+                                     year: (details?.year ?? item.year).map(String.init),
+                                     movie: item.mediaType == .movie, width: width,
+                                     episodeChoice: episodeChoice, initialSource: initialSource,
+                                     bridge: bridge, hint: hint)
+        }
+    }
+
+    private var mobileFacts: String {
+        let count = details?.episodeCount ?? seasons.reduce(0) { sum, season in
+            sum > 100000 ? sum : sum + min(100001, max(0, season.episodeCount))
+        }
+        return FilmDetailFormat.facts(date: details?.date ?? item.date, year: details?.year ?? item.year,
+                                      minutes: details?.runtime, episodes: item.mediaType == .tv ? count : nil)
+    }
+
+    private func mobileIdentity(width: CGFloat, height: CGFloat) -> some View {
+        let name = details?.name ?? item.name
+        let logoHeight = min(width * 0.24, 128)
+        let compact = width < 365
+        return VStack(spacing: 0) {
+            Color.clear.frame(height: max(86, height * 0.845 - logoHeight)).allowsHitTesting(false)
+            FilmDetailWordmark(name: name, logo: details?.logo, width: width).id(details?.logo)
+            Text(mobileFacts).font(.system(size: 13, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.76).frame(height: 20).padding(.top, 8)
+                .accessibilityIdentifier("discover.detail.metadata")
+            HStack(spacing: compact ? 7 : 14) {
+                FilmDetailTransport(ready: currentPlayable, fallback: item.mediaType == .tv ? "选集播放" : "选择片源") {
+                    if currentPlayable != nil { bridge.send(.resume) } else { scrollToResources += 1 }
+                }
+                HStack(spacing: compact ? 0 : 6) {
+                    FilmWatchButton(item: item, receipt: $receipt)
+                    Button {
+                        if bridge.ready == nil { scrollToResources += 1 } else { bridge.send(.favorite) }
+                    } label: {
+                        Image(systemName: bridge.ready?.saved == true ? "heart.fill" : "heart")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(bridge.ready?.saved == true ? Color.pink : Color.white)
+                            .frame(width: 44, height: 45).contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(bridge.ready?.busy == true)
+                    .accessibilityLabel(bridge.ready == nil ? "选择片源后收藏" : bridge.ready?.saved == true ? "取消片源收藏" : "收藏当前片源")
+                    .accessibilityIdentifier("discover.detail.sourceFavorite")
+                }.padding(.horizontal, compact ? 0 : 3).background(Color.white.opacity(0.16), in: Capsule())
+                detailMenu
+            }.padding(.top, 15)
+            if !detailOverview.isEmpty {
+                Button { overviewShown = true } label: {
+                    Text("「" + name + "」" + detailOverview)
+                        .font(.system(size: 12, weight: .medium)).lineLimit(2).lineSpacing(2)
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).padding(.top, 10).accessibilityIdentifier("discover.detail.overview")
+            }
+            FilmDetailScores(item: item, details: details).padding(.top, 5)
+            if model.loading && details == nil { ProgressView().controlSize(.small).padding(.top, 10) }
+            if trailerFailed { Text("暂时无法加载预告片").font(.footnote).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 18).frame(width: width)
+        .background(alignment: .top) { FilmDetailCover(paint: model.paint, width: width, height: height) }
+    }
+    // A season change must never make the large Play button play the last season's file.
+    private var currentPlayable: FilmPlayable? {
+        guard let ready = bridge.ready else { return nil }
+        if item.mediaType == .tv, let n = seasonNumber {
+            if let actual = ready.season { guard actual == n else { return nil } }
+            else if n != 1 || seasons.count > 1 { return nil }
+        }
+        return ready
+    }
+    private var detailMenu: some View {
+        Menu {
+            WithPerceptionTracking {
+                if currentPlayable != nil {
+                    Button("从头播放", systemImage: "gobackward") { bridge.send(.restart) }
+                        .disabled(bridge.ready?.busy == true)
+                }
+                Button("选择片源", systemImage: "rectangle.stack") { scrollToResources += 1 }
+                if bridge.ready != nil {
+                    Button("下载", systemImage: "arrow.down.circle") { bridge.send(.download) }
+                        .disabled(bridge.ready?.busy == true)
+                }
+                if let rematch { Button("更换 TMDB 匹配", systemImage: "magnifyingglass", action: rematch) }
+                if details?.playableTrailer != nil {
+                    Button("预告片", systemImage: "play.rectangle", action: playTrailer).disabled(trailerShown)
+                }
+                if item.mediaType == .tv {
+                    Button("播出日历", systemImage: "calendar") { calendarShown = true }
+                    if !seasons.isEmpty || details?.season != nil {
+                        Button("追剧进度", systemImage: "checklist") { progressShown = true }
+                    }
+                }
+                Button(panShown ? "关闭盘搜" : "盘搜", systemImage: "cloud") { panShown.toggle() }
+                    .accessibilityIdentifier("discover.panSearch")
+                Button("盘搜设置", systemImage: "slider.horizontal.3") { panSettingsShown = true }
+                    .accessibilityIdentifier("discover.panSettings")
+                ShareLink(item: details?.link ?? URL(string: "https://www.themoviedb.org/\(item.mediaType.rawValue)/\(item.id)")!) {
+                    Label("分享", systemImage: "square.and.arrow.up")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
+                .frame(width: 45, height: 45).background(Color.white.opacity(0.16), in: Circle())
+        }.accessibilityLabel("更多").accessibilityIdentifier("discover.detail.more")
     }
     #endif
 
@@ -641,7 +737,7 @@ struct DiscoverDetailView: View {
 
     #if os(iOS)
     private func playTrailer() {
-        guard localPageActive, onScreen, !trailerShown, let trailer = details?.trailer else { return }
+        guard localPageActive, onScreen, !trailerShown, let trailer = details?.playableTrailer else { return }
         let token = store.beginFilmPlayback()
         trailerOperation?.cancel(); trailerFailed = false; trailerShown = true
         let title = details?.name ?? item.name

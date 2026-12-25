@@ -140,6 +140,13 @@ class RexFilmReplicaContracts(unittest.TestCase):
                 before = before.replace(old, b'                        // Landscape VOD used 4pt stack spacing + 4pt control inset.\n                        // Remove both, not any part of the two 44pt hit targets.\n                        if seekable {\n                            VStack(spacing: 0) {\n                                bottomRow\n                                localBottomControls\n                            }\n                        } else {\n                            bottomRow\n                            localBottomControls\n                        }')
                 before = before.replace(b'.padding(.top, DSPlayerChrome.landscapeTimelineSpacing)', b'.padding(.top, seekable ? 0 : DSPlayerChrome.landscapeTimelineSpacing)')
                 before = before.replace(b'.frame(height: 44)\n            .padding(.top, 2)', b'.frame(height: 44)\n            .padding(.top, seekable ? 0 : 2)')
+                # Build 66: these are paint-only translations, not a gesture/layout change.
+                marker = b'        let held = drag != nil\n        return HStack(spacing: 8) {'
+                self.assertEqual(before.count(marker), 1)
+                before = before.replace(marker, b'        let held = drag != nil\n        // Move only the landscape timeline artwork, inside the original 44pt seek target.\n        let timelineDrop: CGFloat = emphasizedTime ? 8 : 0\n        return HStack(spacing: 8) {')
+                for anchor in [b'Text(Self.format(value))', b'.frame(width: trackWidth, height: viewport.size.height)', b'Text(Self.format(duration))']:
+                    self.assertEqual(before.count(anchor), 1)
+                    before = before.replace(anchor, anchor + b'\n                .offset(y: timelineDrop)')
             self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved timeline relocation')
 
 

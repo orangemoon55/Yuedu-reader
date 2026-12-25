@@ -37,6 +37,10 @@ struct FilmSeasonRail: View {
     @Binding var selected: FilmEpisodeChoice?
     @Binding var progressShown: Bool
     @Environment(Store.self) private var store
+    let ready: FilmPlayable?
+    let trailerBusy: Bool
+    let trailerFailed: Bool
+    let playTrailer: () -> Void
     let revealResources: () -> Void
     @State private var loadedSeason: Int?
     @State private var entries: [TMDBMatch.EpisodeInfo] = []
@@ -67,9 +71,14 @@ struct FilmSeasonRail: View {
     }
 
     private func content(_ marks: Set<Int>) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Menu {
+                    if loadedSeason == current, !entries.isEmpty {
+                        Button("追剧进度", systemImage: "checklist") { progressShown = true }
+                            .accessibilityIdentifier("discover.detail.progress")
+                        Divider()
+                    }
                     ForEach(seasons, id: \.number) { value in
                         Button {
                             guard current != value.number else { return }
@@ -81,24 +90,17 @@ struct FilmSeasonRail: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        Text("第 \(current) 季").font(.title3.bold())
-                        if seasons.count > 1 { Image(systemName: "chevron.down").font(.subheadline.bold()) }
+                        Text("第 \(current) 季").font(.system(size: 18, weight: .bold))
+                        Image(systemName: "chevron.down").font(.system(size: 16, weight: .heavy))
                     }.frame(minHeight: 44)
-                }.buttonStyle(.plain).disabled(seasons.count < 2).accessibilityIdentifier("discover.detail.season")
+                }.buttonStyle(.plain).accessibilityIdentifier("discover.detail.season")
                 Spacer()
-                if loadedSeason == current, !entries.isEmpty {
-                    let done = entries.reduce(0) { $0 + (marks.contains($1.number) ? 1 : 0) }
-                    Button { progressShown = true } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "checklist")
-                            Text("追剧进度")
-                            Text("\(done)/\(entries.count)").monospacedDigit()
-                        }.font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(.primary.opacity(0.08), in: Capsule()).frame(minHeight: 44)
-                    }.buttonStyle(.plain).accessibilityIdentifier("discover.detail.progress")
-                } else if let count = seasons.first(where: { $0.number == current })?.episodeCount, count > 0 {
-                    Text("\(count) 集").font(.caption).foregroundStyle(.secondary)
-                }
+                Button(action: playTrailer) {
+                    if trailerBusy { ProgressView().controlSize(.small) }
+                    else { Text(trailerFailed ? "重试预告片" : "预告片").font(.system(size: 16, weight: .semibold)) }
+                }.frame(minWidth: 60, minHeight: 44).buttonStyle(.plain)
+                    .foregroundStyle(.secondary).disabled(trailerBusy || details.playableTrailer == nil)
+                    .accessibilityIdentifier("discover.detail.trailer")
             }.padding(.leading, 18).padding(.trailing, 16)
             if loadedSeason == current, !entries.isEmpty {
                 rail(entries, marks: marks)
@@ -110,7 +112,7 @@ struct FilmSeasonRail: View {
                 ProgressView("正在读取分集资料").font(.caption).frame(maxWidth: .infinity, minHeight: 98)
             }
         }
-        .task(id: request) { await load(request) }
+        .task(id: request) { [request] in await load(request) }
     }
 
     private func rail(_ episodes: [TMDBMatch.EpisodeInfo], marks: Set<Int>) -> some View {
@@ -147,7 +149,8 @@ struct FilmSeasonRail: View {
     private func episodeCard(_ episode: TMDBMatch.EpisodeInfo, watched: Bool) -> some View {
         let choice = FilmEpisodeChoice(season: current, episode: episode.number,
                                        singleSeason: seasons.count == 1 && seasons.first?.number == 1)
-        let chosen = selected == choice
+        let playing = ready?.matches(current, episode.number, single: choice.singleSeason) == true
+        let chosen = selected.map { $0 == choice } ?? playing
         return Button {
             selected = choice
             revealResources()
@@ -157,7 +160,18 @@ struct FilmSeasonRail: View {
                     .overlay { PosterImage(url: episode.still ?? details.backdrop ?? item.poster) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(alignment: .bottomLeading) {
-                        if watched {
+                        if playing, let position = ready?.time {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("看到 " + position).font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white).shadow(radius: 3)
+                                if let fraction = ready?.fraction {
+                                    ProgressView(value: fraction).tint(.white)
+                                }
+                            }.padding(12).padding(.top, 12)
+                                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)],
+                                                           startPoint: .top, endPoint: .bottom))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        } else if watched {
                             Label("已看", systemImage: "checkmark.circle.fill").font(.caption2.bold())
                                 .padding(.horizontal, 8).padding(.vertical, 4).foregroundStyle(.white)
                                 .background(.black.opacity(0.65), in: Capsule()).padding(8)
@@ -165,7 +179,8 @@ struct FilmSeasonRail: View {
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(chosen ? 0.95 : 0.06), lineWidth: chosen ? 2 : 1)
+                            .strokeBorder(Color.primary.opacity(chosen ? 0.95 : 0.06), lineWidth: 1)
+                            .padding(chosen ? -3 : 0)
                     }
                 HStack(spacing: 6) {
                     Text("第 \(episode.number) 集")
@@ -176,7 +191,7 @@ struct FilmSeasonRail: View {
                 if !episode.overview.isEmpty {
                     Text(episode.overview).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
-            }.frame(width: 208, alignment: .leading).contentShape(Rectangle())
+            }.frame(width: 200, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
             .accessibilityHint("在真实片源中查找本集").accessibilityIdentifier("discover.detail.episode.\(episode.number)")
     }
@@ -190,7 +205,7 @@ struct FilmSeasonRail: View {
     }
 
     @MainActor private func load(_ input: Request) async {
-        guard input.active else { return }
+        guard input.active, input == request, !Task.isCancelled else { return }
         let token = UUID(); generation = token
         if loadedSeason == input.season, !entries.isEmpty { return }
         failed = false
