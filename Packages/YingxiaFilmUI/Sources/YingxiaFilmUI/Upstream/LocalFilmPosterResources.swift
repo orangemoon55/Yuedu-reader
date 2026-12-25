@@ -10,9 +10,10 @@ struct LocalFilmPosterResources: View {
     @Environment(\.isLocalPageActive) private var pageActive
     let title: String
     let year: String?
-    let movie: Bool
+    let movie: Bool?
     let width: CGFloat
     var episodeChoice: FilmEpisodeChoice? = nil
+    var initialSource: LocalFilmSourceOption? = nil
     @State private var search = SearchModel()
     @State private var cards: [LocalFilmSearchCard] = []
     @State private var selectedID: String?
@@ -23,7 +24,8 @@ struct LocalFilmPosterResources: View {
     private struct ResourceScope: Equatable {
         let title: String
         let year: String?
-        let movie: Bool
+        let movie: Bool?
+        let seedID: String?
         let active: Bool
         let origin: URL?
         let importedAt: Date?
@@ -34,7 +36,7 @@ struct LocalFilmPosterResources: View {
     }
     private var scope: ResourceScope {
         let config = store.subscription
-        return ResourceScope(title: title, year: year, movie: movie, active: pageActive,
+        return ResourceScope(title: title, year: year, movie: movie, seedID: initialSource?.id, active: pageActive,
                              origin: config?.origin, importedAt: config?.importedAt,
                              sites: config?.sites ?? [], jarURL: config?.spiderURL,
                              hiddenRevision: store.hiddenSources.revision,
@@ -45,12 +47,23 @@ struct LocalFilmPosterResources: View {
     private var options: [LocalFilmSourceOption] {
         guard let config = store.subscription, loadedScope == scope else { return [] }
         let currentSites = Dictionary(config.sites.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return cards.flatMap { $0.group.resources }.compactMap {
+        var available: [LocalFilmSourceOption] = []
+        // A clicked playable site stays first even if it cannot itself be searched.
+        if let seed = initialSource, let site = currentSites[seed.site.id], site == seed.site,
+           site.provenance == seed.site.provenance, site.origin(or: config.origin) == seed.origin,
+           !store.hiddenSources.contains(site, origin: config.origin) {
+            available.append(LocalFilmSourceOption(id: seed.id, video: seed.video, site: site,
+                                                   origin: config.origin, jarURL: config.spiderURL))
+        }
+        let seedID = available.first?.id
+        available += cards.flatMap { $0.group.resources }.compactMap {
             guard let currentSite = currentSites[$0.site.id], currentSite == $0.site,
+                  $0.id != seedID, (currentSite.raw["indexs"]?.int ?? 0) != 1,
                   currentSite.provenance == $0.site.provenance else { return nil }
             return LocalFilmSourceOption(id: $0.id, video: $0.video, site: $0.site,
                                          origin: config.origin, jarURL: config.spiderURL)
         }
+        return available
     }
     private var selected: LocalFilmSourceOption? {
         options.first { $0.id == selectedID }
@@ -103,15 +116,15 @@ struct LocalFilmPosterResources: View {
                     let matching = items.filter { item in
                         guard Self.key(item.video.name) == wanted, item.video.action == nil, !item.video.isFolder else { return false }
                         if let year, let actual = item.video.year, !actual.isEmpty, actual != year { return false }
-                        if Self.conflictsWithMediaType(item.video.category, movie: movie) { return false }
+                        if let movie = movie, Self.conflictsWithMediaType(item.video.category, movie: movie) { return false }
                         return true
                     }
                     return LocalFilmSearchPresentation.build(items: matching, filters: LocalFilmSearchFilters()).cards
                 }
                 let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
                 guard !Task.isCancelled, requestedScope == scope, loadedScope == requestedScope else { return }
-                let ids = result.flatMap { $0.group.resources }.map(\.id)
                 cards = result
+                let ids = options.map(\.id)
                 // Freeze the first selection. A higher-ranked site answering late
                 // must not tear down the detail currently resolving a file.
                 if selectedID == nil || !ids.contains(selectedID ?? "") { selectedID = ids.first }
@@ -124,13 +137,13 @@ struct LocalFilmPosterResources: View {
     private func beginSearch() {
         guard pageActive else { return }
         let currentScope = scope
-        if loadedScope != currentScope { cards = []; selectedID = nil }
+        if loadedScope != currentScope { cards = []; selectedID = initialSource?.id }
         loadedScope = currentScope
         let owner = store
         search.currentCatalog = { [weak owner] in owner?.subscription }
         guard let config = store.subscription else { search.reset(); cards = []; selectedID = nil; return }
         search.search(title, config: config) { [hidden = store.hiddenSources] site in
-            hidden.contains(site, origin: config.origin)
+            (site.raw["indexs"]?.int ?? 0) == 1 || hidden.contains(site, origin: config.origin)
         }
         search.selectedSource = nil
         search.selectGroup(nil)

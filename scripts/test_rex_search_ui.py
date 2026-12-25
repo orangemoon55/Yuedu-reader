@@ -19,14 +19,14 @@ MOBILE = VIEW.split('struct DiscoverSearchRow:', 1)[0]
 
 
 class RexSearchContracts(unittest.TestCase):
-    def test_real_search_tab_and_explicit_source_intent(self):
+    def test_mobile_catalog_is_the_only_search_tab(self):
         root = (UI / 'RootView.swift').read_text()
         section_root = root.split('@ViewBuilder private func sectionRoot(', 1)[1]
         route = section_root.split('case .search:', 1)[1].split('case .live:', 1)[0]
         self.assertIn('LocalFilmSearchHub()', route)
-        self.assertIn('GlobalSearchView()', HUB)
+        self.assertNotIn('GlobalSearchView', HUB)
         self.assertIn('DiscoverSearchView(', HUB)
-        self.assertIn('if requestedSources || store.sourceSearchIntent != nil', HUB)
+        self.assertNotIn('sourceSearchIntent', HUB)
         self.assertNotIn('.fullScreenCover(', HUB)
         self.assertNotIn('.navigationDestination(isPresented:', HUB)
         nav = (UI / 'LocalNavigation.swift').read_text()
@@ -38,13 +38,12 @@ class RexSearchContracts(unittest.TestCase):
         self.assertEqual(player.count('content.fullScreenCover(item:'), 1)
         self.assertIn('PlaybackView(channel: playing ??', player)
         self.assertIn('PictureInPicture.shared.preservesSessionOnDismiss', player)
-        self.assertIn('requestedSources = true', HUB)
-        self.assertIn('store.sourceSearchIntent = nil', HUB)
-        self.assertIn('store.searchVideos(keyword)', HUB)
+        self.assertIn('initialQuery: store.catalogSearchText', HUB)
+        self.assertNotIn('requestedSources', HUB)
         store = (UI / 'Store.swift').read_text()
         search = store.split('func searchVideos(', 1)[1].split('func toggleFavorite', 1)[0]
-        self.assertIn('searchModel.search(keyword, config: config)', search)
-        self.assertIn('sourceSearchIntent = UUID()', search)
+        self.assertNotIn('searchModel.search(', search.split('#else')[0])
+        self.assertIn('catalogSearchText = LocalCatalogSearchPolicy.keyword(title)', search)
         self.assertIn('section = .search', search)
 
     def test_idle_people_and_recent_items_are_not_demo_seed_data(self):
@@ -64,7 +63,8 @@ class RexSearchContracts(unittest.TestCase):
         self.assertIn('returnToTab()', MOBILE)
         self.assertIn('if focused || filter != nil', MOBILE)
         self.assertIn('if focused { focused = false }', MOBILE)
-        self.assertIn('chooseSources(keyword)', MOBILE)
+        self.assertNotIn('chooseSources', MOBILE)
+        self.assertIn('submitText($0)', MOBILE)
         self.assertIn('.safeAreaInset(edge: .bottom', MOBILE)
         self.assertNotIn('.searchable(', MOBILE)
 

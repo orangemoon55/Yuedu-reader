@@ -749,11 +749,17 @@ struct MobilePlayerView: View {
                 if showsTransport {
                     VStack(spacing: isLandscapePlayer ? DSPlayerChrome.landscapeTimelineSpacing : 0) {
                         if isLandscapePlayer { landscapeInfoRow } else { infoRow }
-                        // Keep live badges above the controls. For VOD the real seek
-                        // view, including its 44pt gesture area, is the last row.
-                        if session.isLive { bottomRow }
-                        localBottomControls
-                        if !session.isLive { bottomRow }
+                        // Landscape VOD used 4pt stack spacing + 4pt control inset.
+                        // Remove both, not any part of the two 44pt hit targets.
+                        if seekable {
+                            VStack(spacing: 0) {
+                                bottomRow
+                                localBottomControls
+                            }
+                        } else {
+                            bottomRow
+                            localBottomControls
+                        }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         if abs(bottomControlsHeight - height) > 0.5 { bottomControlsHeight = height }
@@ -1076,7 +1082,7 @@ struct MobilePlayerView: View {
                 }.accessibilityIdentifier("player.controls.bottom")
             }
             .frame(height: 44)
-            .padding(.top, 2)
+            .padding(.top, seekable ? 0 : 2)
         }
     }
 
@@ -1100,7 +1106,7 @@ struct MobilePlayerView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.top, DSPlayerChrome.landscapeTimelineSpacing)
+        .padding(.top, seekable ? 0 : DSPlayerChrome.landscapeTimelineSpacing)
         .accessibilityIdentifier("player.controls.bottom")
     }
 

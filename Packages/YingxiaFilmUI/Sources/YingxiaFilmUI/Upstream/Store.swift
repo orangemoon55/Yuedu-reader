@@ -5,8 +5,7 @@ import YingxiaFilmCore
 @MainActor @Perceptible final class Store {
     static let defaultURL = "https://raw.githubusercontent.com/qist/tvbox/master/fty.json"
     let searchModel = SearchModel()
-    /// A new explicit source-search intent, including while the Search tab is already active.
-    var sourceSearchIntent: UUID?
+    var catalogSearchText = ""
     /// Song search and the music player; both outlive the Music page, so a song keeps playing elsewhere in the app.
     /// The Mac and Apple TV list every kind at once, in rows; a phone or iPad starts on songs.
     /// Music extensions the listener imported search alongside the catalogs; with none, they answer nothing at once.
@@ -1003,6 +1002,11 @@ import YingxiaFilmCore
         #endif
     }
     func searchVideos(_ title: String) {
+        #if os(iOS)
+        // A deep link is an ordinary catalog query. Never kick off a second UI or a background site sweep.
+        catalogSearchText = LocalCatalogSearchPolicy.keyword(title)
+        guard !catalogSearchText.isEmpty else { return }
+        #else
         guard let config = subscription else { return }
         let keyword = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return }
@@ -1011,7 +1015,7 @@ import YingxiaFilmCore
         searchModel.search(keyword, config: config) { [hiddenSources] site in
             hiddenSources.contains(site, origin: config.origin)
         }
-        sourceSearchIntent = UUID()
+        #endif
         section = .search
     }
     func toggleFavorite(_ channel: Channel) { favorites.toggle(.live(channel)) }

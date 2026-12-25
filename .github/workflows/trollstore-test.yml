@@ -134,11 +134,11 @@ jobs:
           python3 -B scripts/test_rex_film_replica.py -v RexFilmReplicaContracts
           python3 -B -c 'from tree_sitter import Language, Parser; import tree_sitter_swift as s; Parser(Language(s.language()))'
           rg --version
-      - name: Run ReadCC 64 device-feedback checks and Swift fixtures
+      - name: Run ReadCC 65 device-feedback checks and Swift fixtures
         working-directory: scripts
         run: |
           command -v swiftc
-          python3 -B -m unittest -v test_readcc64_feedback test_shortdrama_channel_focus test_python_catalog_detail test_tmdb_recovery
+          python3 -B -m unittest -v test_readcc64_feedback test_shortdrama_channel_focus test_python_catalog_detail test_tmdb_recovery test_readcc65_library
       - name: Run real native Short Drama package tests before packaging
         run: bash scripts/test_short_drama.sh
       - name: Compile the unified application and enforce strictly unsigned output
@@ -155,7 +155,7 @@ jobs:
             trollstore-output/SIGNATURE_REPORT.json
             COMBINED_SOURCE_MANIFEST.json
             Build/ReadccUnified/BUILD_METADATA.json
-            Build/ReadccUnified/READCC64_SOURCE_REVIEW.json
+            Build/ReadccUnified/READCC65_SOURCE_REVIEW.json
             trollstore-output/short-drama-evidence.json
             trollstore-output/channel-search-native/channel-search-native-evidence.json
             trollstore-output/readcc61-validation/summary.json

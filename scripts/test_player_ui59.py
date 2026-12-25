@@ -111,7 +111,9 @@ class PlayerChrome59Tests(unittest.TestCase):
         self.assertNotIn('landscapeRowSpacing', controls)
         self.assertRegex(self.player, r'static let landscapeTimelineSpacing:\s*CGFloat\s*=\s*4\b')
         bottom = self.player.split('private var landscapeBottomControls: some View {', 1)[1].split('private var landscapePrimaryActions:', 1)[0]
-        self.assertIn('.padding(.top, DSPlayerChrome.landscapeTimelineSpacing)', bottom)
+        self.assertIn('.padding(.top, seekable ? 0 : DSPlayerChrome.landscapeTimelineSpacing)', bottom)
+        self.assertRegex(controls, r'if seekable \{\s+VStack\(spacing: 0\) \{\s+bottomRow\s+localBottomControls')
+        self.assertIn('static let landscapeControlSize: CGFloat = 44',self.player)
         tools = self.player.split('private var landscapeQuickTools: some View {', 1)[1].split('private var landscapeMoreMenu', 1)[0]
         self.assertLessEqual(tools.count('landscapePanelButton('), 5)
         menu = self.player.split('private var landscapeMoreMenu: some View {', 1)[1].split('private var landscapeTitle:', 1)[0]
@@ -152,9 +154,9 @@ class PlayerChrome59Tests(unittest.TestCase):
         self.assertIn('let imageOptions: [CIImageOption: Any] = toneMapToSDR ? [.toneMapHDRtoSDR: true] : [:]', compositor)
         self.assertNotIn('options: [.toneMapHDRtoSDR: true]', compositor)
 
-        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'64'})
-        self.assertIn('CURRENT_PROJECT_VERSION = 64', self.config)
-        self.assertIn('"build": "64"', self.metadata)
+        self.assertEqual(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', self.project)), {'65'})
+        self.assertIn('CURRENT_PROJECT_VERSION = 65', self.config)
+        self.assertIn('"build": "65"', self.metadata)
         for lang in ('en', 'zh-Hans', 'zh-Hant', 'ja'):
             text = src(f'Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/Resources/{lang}.lproj/Localizable.strings')
             for key in ('Player Speed', 'Aspect Ratio', 'Video Track', 'Audio Track', 'Skip Intro and Outro'):

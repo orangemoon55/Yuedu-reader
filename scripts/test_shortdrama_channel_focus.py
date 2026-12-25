@@ -9,29 +9,31 @@ HOME = (VIEWS / 'HomeView.swift').read_text()
 
 
 class ChannelFocusTests(unittest.TestCase):
-    def test_editor_taps_take_priority_over_ancestor_dismiss_not_selection_or_pan(self):
-        gestures = FIELD.split('shouldReceive touch:', 1)[1].split('@objc func activate', 1)[0]
-        self.assertNotIn('!field.isFirstResponder', gestures)  # protect caret taps too
-        self.assertIn('hit.isDescendant(of: clear)', gestures)
-        self.assertIn('view === field || view.isDescendant(of: field)', gestures)
-        priority = gestures.split('shouldBeRequiredToFailBy', 1)[1]
-        for guard in ('as? UITapGestureRecognizer', 'numberOfTapsRequired == 1',
-                      'numberOfTouchesRequired == 1', 'ancestor !== field', 'field.isDescendant(of: ancestor)'):
-            self.assertIn(guard, priority)
+    def test_first_tap_uses_idle_native_control_and_leaves_selection_to_uikit(self):
+        self.assertNotIn('UITapGestureRecognizer', FIELD)
         self.assertNotIn('window.addGestureRecognizer', FIELD)
+        for marker in ['ChannelPanelEditorHost', 'addSubview(editor)', 'addSubview(activation)',
+                       'activation.isAccessibilityElement = false', 'activation.frame = bounds',
+                       'editor.frame = bounds', 'host.activation.addTarget', 'for: .touchUpInside',
+                       'host.activation.removeTarget']:
+            self.assertIn(marker, FIELD)
+        self.assertIn('activation.isHidden = true',FIELD.split('func textFieldDidBeginEditing',1)[1].split('func textFieldDidEndEditing',1)[0])
+        self.assertIn('activation.isHidden = false',FIELD.split('func textFieldDidEndEditing',1)[1])
 
-    def test_one_live_request_after_dispatch_and_sheet_transition(self):
+    def test_first_attempt_is_synchronous_and_only_one_guarded_completion(self):
         focus = FIELD.split('@objc func activate(', 1)[1].split('func applyModel', 1)[0]
-        self.assertLess(focus.index('tap.state == .ended, !clearing'), focus.index('RunLoop.main.perform'))
-        self.assertIn('host.transitionCoordinator', focus)
+        self.assertLess(focus.index('attempt()'), focus.index('RunLoop.main.perform'))
+        self.assertIn('controller.transitionCoordinator', focus)
         self.assertIn('!context.isCancelled', focus)
         self.assertEqual(FIELD.count('.becomeFirstResponder()'), 1)
-        commit = focus.split('let commit', 1)[1].split('field.becomeFirstResponder()', 1)[0]
-        for guard in ('pendingActivation == request', 'pendingActivation = nil', 'field.window === window',
-                      'field.hostController === host', 'field.delegate === self', 'window.isKeyWindow',
-                      '.foregroundActive', '!host.isBeingDismissed', '!field.isFirstResponder'):
+        self.assertEqual(focus.count('attempt()'), 2)
+        self.assertIn('pendingActivation = nil', focus)
+        commit = focus.split('let attempt', 1)[1].split('field.becomeFirstResponder()', 1)[0]
+        for guard in ('pendingActivation == request', 'field.window === window',
+                      'field.hostController === controller', 'field.delegate === self', '!window.isHidden',
+                      '.foregroundActive', '!controller.isBeingDismissed', '!field.isFirstResponder'):
             self.assertIn(guard, commit)
-        for endpoint in ('dismantleUIView(', 'shouldReceive touch:', 'textFieldShouldReturn('):
+        for endpoint in ('dismantleUIView(', 'textFieldShouldReturn('):
             self.assertIn('pendingActivation = nil', FIELD.split(endpoint, 1)[1].split('}', 1)[0])
         for token in ('asyncAfter', 'sleep(', 'reloadInputViews', 'makeKey', 'override func resignFirstResponder'):
             self.assertNotIn(token, FIELD)

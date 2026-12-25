@@ -77,6 +77,7 @@ struct LocalAppNavigation: View {
     @State private var homeResetID: UUID?
     @State private var libraryAddRequest = UUID()
     @State private var libraryRootVisible = false
+    @State private var moduleChrome = false
     @State private var searchOrigin: AppSection = .home
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,11 +93,12 @@ struct LocalAppNavigation: View {
         default: store.section
         }
     }
-    private var dockVisible: Bool { current != .search && !keyboardVisible && !dockHiddenByScroll }
+    private var moduleOwnsDock: Bool { current == .resourceLibrary && moduleChrome }
+    private var dockVisible: Bool { current != .search && !keyboardVisible && !moduleOwnsDock && !dockHiddenByScroll }
 
     @ViewBuilder private func sectionStack(_ section: AppSection) -> some View {
         if section == .search {
-            // DiscoverSearchView owns its stack; source search supplies its own RouteStack.
+            // DiscoverSearchView owns the only search stack.
             page(section).environment(\.usesLocalDock, false)
         } else {
             RouteStack(reset: section == .home ? homeResetID : nil) {
@@ -126,7 +128,7 @@ struct LocalAppNavigation: View {
                                 .environment(\.localDiscoverAnchorActive, current == section)
                                 .environment(\.chooseLocalDiscoverRuntime, { chooseDiscoverRuntime($0) })
                                 .environment(\.isLocalPageActive, current == section && !sourcePicker.blocksInput)
-                                .environment(\.localDockInset, keyboardVisible ? 0 : dockInset)
+                                .environment(\.localDockInset, (keyboardVisible || moduleOwnsDock) ? 0 : dockInset)
                                 .id(stackIdentity(section))
                                 .opacity(current == section ? 1 : 0)
                                 .disabled(current != section || sourcePicker.blocksInput)
@@ -136,7 +138,7 @@ struct LocalAppNavigation: View {
                             }
                         }
                     }
-                    .environment(\.localDockTop, keyboardVisible ? nil : viewport.frame(in: .global).maxY - dockInset)
+                    .environment(\.localDockTop, (keyboardVisible || moduleOwnsDock) ? nil : viewport.frame(in: .global).maxY - dockInset)
                     .frame(width: viewport.size.width, height: viewport.size.height)
                     .overlay(alignment: .bottom) {
                         WithPerceptionTracking {
@@ -185,7 +187,7 @@ struct LocalAppNavigation: View {
             .onAppear { visited.insert(current); revealDock() }
             .task(id: sourceRevision) { synchronizeSources() }
             .appOnChange(of: store.section) { previous, destination in
-                // A ranking site's searchVideos() bypasses the dock. Keep its stack intact.
+                // Catalog links keep their original return stack.
                 if destination == .search, previous != .search {
                     searchOrigin = previous == .live ? .home : (previous == .more ? .settings : previous)
                 }
@@ -193,6 +195,7 @@ struct LocalAppNavigation: View {
                 visited.insert(current)
                 revealDock()
             }
+            .onPreferenceChange(FilmModuleChromeKey.self) { moduleChrome = $0 }
             .onPreferenceChange(FilmLibraryRootKey.self) { libraryRootVisible = $0 }
             .onPreferenceChange(LocalFloatingDockHeightKey.self) { height in
                 guard height.isFinite, height > 0, abs(height - measuredDockHeight) > 0.5 else { return }
@@ -504,7 +507,7 @@ struct LocalAppNavigation: View {
         case "settings": selectSection(.settings)
         case "add": libraryAddRequest = UUID()
         case "search":
-            store.sourceSearchIntent = nil
+            store.catalogSearchText = ""
             selectSection(.search)
         default: break
         }

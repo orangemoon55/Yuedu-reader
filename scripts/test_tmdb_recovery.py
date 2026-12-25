@@ -54,8 +54,9 @@ class TMDBRecovery(unittest.TestCase):
         self.assertIn('try Task.checkCancellation()', declaration(code, 'static func get<T: Decodable>'))
 
     def test_ui_verifies_local_and_remote(self):
-        code = (UI / 'DiscoverView.swift').read_text().split('private struct DoubanTitleView:')[1]
-        self.assertIn('DoubanCatalog.verifiedMatch(item, candidates: hits)', code)
+        self.assertIn('FilmTitleDestination(douban: item', (UI / 'DiscoverView.swift').read_text())
+        code = (UI / 'FilmTitleDestination.swift').read_text()
+        self.assertIn('DoubanCatalog.verifiedMatch(item, candidates: hits, session: session)', code)
         self.assertIn('generation == attempt', code)
         self.assertNotIn('隐瞒之事', read('DoubanCatalog'))
 

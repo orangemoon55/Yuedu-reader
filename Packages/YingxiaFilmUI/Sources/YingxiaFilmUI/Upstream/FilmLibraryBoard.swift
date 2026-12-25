@@ -7,6 +7,10 @@ extension EnvironmentValues {
     @Entry var filmLibraryAddRequest: UUID? = nil
     @Entry var filmSearchOrigin: AppSection = .home
 }
+struct FilmModuleChromeKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
 struct FilmLibraryRootKey: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
@@ -291,7 +295,7 @@ private struct FilmModuleDestination: View {
                let current = store.homeSourceSites(config).first(where: {
                    $0.id == site.id && $0 == site && $0.provenance == site.provenance
                }) {
-                SiteView(site: current, origin: config.origin, jarURL: config.spiderURL)
+                FilmModuleBoard(site: current, origin: config.origin, jarURL: config.spiderURL)
                     .id(config.importedAt)
             } else {
                 ContentUnavailableView {

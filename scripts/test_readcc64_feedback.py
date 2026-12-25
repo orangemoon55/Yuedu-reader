@@ -7,18 +7,19 @@ CORE = SRC/'YingxiaFilmCore'
 
 class DeviceFeedbackContracts(unittest.TestCase):
     def test_recommendations_are_real_and_service_scoped(self):
-        s = (CORE/'TMDBPeopleLanding.swift').read_text()
-        for token in ('TMDBServiceSettings.identity', 'saved.scope == scope', '604800.0',
-                      'try await collections(', '.popular : .week', 'seen.insert($0.id)', 'try Task.checkCancellation()'):
-            self.assertIn(token,s)
+        s = (UI/'DiscoverSearchView.swift').read_text()
+        self.assertIn('TMDBCatalog.search(kind: .person, feed: request.feed)', s)
+        self.assertIn('private var feed: TMDBCatalog.SearchFeed = .popular', s)
+        self.assertNotIn('cachedPeopleLanding',s)
+        self.assertNotIn('peopleLanding()',s)
         self.assertNotIn('feed == .popular || mediaKind == .person',(CORE/'CustomTMDBService.swift').read_text())
 
     def test_keyword_is_not_a_recommendation(self):
         s = (UI/'DiscoverSearchView.swift').read_text().split('func load(_ request:',1)[1].split('func more(',1)[0]
-        for marker in ('if landing { return (kind, try await TMDBCatalog.peopleLanding()',
+        for marker in ('if landing { return (kind, try await TMDBCatalog.search(kind: .person, feed: request.feed)',
                        'if request.filter == nil, !request.keyword.isEmpty, recoverable',
                        'TMDBCatalog.alternateTitles(request.keyword)', 'token == generation, !Task.isCancelled',
-                       'missing.remove(kind)', 'failed = !missing.isEmpty && (landing || isEmpty)'):
+                       'missing.remove(kind)', 'failed = landing ? isEmpty : (titlesEmpty'):
             self.assertIn(marker,s)
         self.assertEqual(s.count('alternateTitles('),1)
         self.assertNotIn('嫁金钗',s)

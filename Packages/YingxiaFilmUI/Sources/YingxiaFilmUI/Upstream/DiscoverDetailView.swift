@@ -13,6 +13,7 @@ struct DiscoverDetailView: View {
     #endif
     let item: TMDBCatalog.Item
     var openingSeason: Int? = nil
+    var initialSource: LocalFilmSourceOption? = nil
     @State private var model = DiscoverDetailModel()
     @State private var seasonNumber: Int?
     @State private var season: TMDBMatch.Season?
@@ -229,7 +230,8 @@ struct DiscoverDetailView: View {
                                     LocalFilmPosterResources(title: details?.name ?? item.name,
                                                              year: item.year.map(String.init),
                                                              movie: item.mediaType == .movie,
-                                                             width: max(0, width - 34), episodeChoice: episodeChoice)
+                                                             width: max(0, width - 34), episodeChoice: episodeChoice,
+                                                             initialSource: initialSource)
                                         .padding(.leading, 18).padding(.trailing, 16)
                                         .id("discover.real.resources")
                                     if panShown {
@@ -437,7 +439,11 @@ struct DiscoverDetailView: View {
         Button {
             episode = nil
             if store.subscription == nil { store.section = .settings }
-            else { store.searchVideos(item.name) }
+            #if os(iOS)
+            if store.subscription != nil { scrollToResources += 1 }
+            #else
+            if store.subscription != nil { store.searchVideos(item.name) }
+            #endif
         } label: {
             Label(L10n.text(store.subscription == nil ? "Add Subscription" : "Search Sources"), systemImage: "magnifyingglass")
                 .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 54)

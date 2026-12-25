@@ -7,7 +7,20 @@ import YingxiaFilmCore
 struct DiscoverSearchView: View {
     @Environment(\.dismiss) private var dismiss
     var returnToTab: (() -> Void)? = nil
-    var chooseSources: ((String) -> Void)? = nil
+    @State private var submitted = ""
+    @State private var allowLibrary = false
+    init(returnToTab: (() -> Void)? = nil, initialQuery: String = "") {
+        self.returnToTab = returnToTab
+        _query = State(initialValue: LocalCatalogSearchPolicy.keyword(initialQuery))
+    }
+    private func submitText(_ raw: String) {
+        let term = LocalCatalogSearchPolicy.keyword(raw)
+        query = term; submitted = term; focused = false
+        if !term.isEmpty { filter = nil; filterSection = nil }
+        model.remember(term)
+        allowLibrary = !term.isEmpty && TMDBServiceSettings.identity == "builtin"
+        if model.failed && !model.loading { revision += 1 }
+    }
     @State private var model = DiscoverSearchModel()
     @State private var path = NavigationPath()
     @State private var query = ""
@@ -19,6 +32,7 @@ struct DiscoverSearchView: View {
     @State private var revision = 0
     @State private var recentExpanded = false
     private var keyword: String { LocalCatalogSearchPolicy.keyword(query) }
+    private var libraryAllowed: Bool { FilmTitlePolicy.allowsLibrary(term: keyword, confirmed: submitted, approved: allowLibrary) }
     private var isLanding: Bool { LocalCatalogSearchPolicy.isLanding(keyword: keyword, hasFilters: filter != nil) }
     private var request: DiscoverSearchRequest { .init(keyword: keyword, feed: feed, filter: filter, revision: revision, recentLanding: true) }
     private let sections: [DiscoverFilterSection] = [.type, .genres, .years, .sort, .platform, .language, .region, .keywords]
@@ -44,20 +58,21 @@ struct DiscoverSearchView: View {
                                                     if !model.opened.isEmpty { recentlyOpened(width: geometry.size.width) }
                                                     else if !model.history.isEmpty { history.padding(.top, 12) }
                                                 }
-                                                if !isLanding && model.isEmpty && !model.loading && !model.failed {
+                                                if !isLanding && model.isEmpty && !model.loading && !model.failed && filter != nil {
                                                     EmptyResults(symbol: "magnifyingglass", title: L10n.text("No Results"), message: L10n.text("Try another title or change your filters."),
                                                                      action: filter == nil ? nil : L10n.text("Reset Filters"), actionSymbol: "xmark") { filter = nil }
                                                         .accessibilityIdentifier("discover.search.empty")
                                                 }
-                                                if model.failed {
-                                                    if isLanding {
-                                                        Button { revision += 1 } label: {
-                                                            Label(model.isEmpty ? "人物推荐加载失败，点此重试" : "暂时显示上次的人物推荐，点此刷新", systemImage: "arrow.clockwise")
-                                                                .font(.footnote).frame(maxWidth: .infinity, minHeight: 44)
-                                                        }.accessibilityIdentifier("discover.search.people.retry")
-                                                    } else {
-                                                        EmptyResults(symbol: "wifi.exclamationmark", title: L10n.text("Couldn't Load Results"), action: L10n.text("Try Again")) { revision += 1 }
-                                                    }
+                                                if filter == nil && !keyword.isEmpty && model.titlesEmpty && (!model.loading || (libraryAllowed)) {
+                                                    FilmTextResults(keyword: keyword, failed: model.failed, loading: model.loading,
+                                                        failure: model.failureHint, confirmed: libraryAllowed,
+                                                        confirm: { submitted = keyword; allowLibrary = true }, retry: { revision += 1 })
+                                                        .id(keyword)
+                                                } else if model.failed {
+                                                    Button { revision += 1 } label: {
+                                                        Label(isLanding ? "重新加载人物" : model.failureHint, systemImage: "arrow.clockwise")
+                                                            .font(.footnote).frame(maxWidth: .infinity, minHeight: 44)
+                                                    }.accessibilityIdentifier("discover.search.retry")
                                                 }
                                             }
                                         }.padding(.top, 4).padding(.bottom, 16)
@@ -92,9 +107,17 @@ struct DiscoverSearchView: View {
             }
             .environment(\.openRoute, RouteOpener { path.append($0) })
             .tint(.primary)
-            .task(id: request) { expanded.removeAll(); await model.load(request) }
+            .task(id: request) { [request] in
+                guard !Task.isCancelled else { return }
+                expanded.removeAll(); await model.load(request)
+            }
+            .appOnChange(of: keyword) { _, value in
+                if value != submitted { submitted = ""; allowLibrary = false }
+                // Editing a title must leave discover mode: its service endpoint ignores q.
+                if !value.isEmpty { filter = nil; filterSection = nil }
+            }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
-                model = DiscoverSearchModel(); revision += 1
+                allowLibrary = false; submitted = ""; model = DiscoverSearchModel(); revision += 1
             }
             .appOnChange(of: path.count) { _, value in if value > 0 { focused = false; filterSection = nil } }
         }
@@ -164,12 +187,6 @@ struct DiscoverSearchView: View {
                 if filter == nil {
                     Menu {
                         WithPerceptionTracking {
-                            if let chooseSources {
-                                Button { focused = false; chooseSources(keyword) } label: {
-                                    Label(L10n.text("Search Sources"), systemImage: "puzzlepiece.extension")
-                                }
-                                Divider()
-                            }
                             ForEach(TMDBCatalog.SearchFeed.allCases, id: \.self) { value in
                                 WithPerceptionTracking {
                                     Button { feed = value } label: { if feed == value { Label(value.title, systemImage: "checkmark") } else { Text(value.title) } }
@@ -179,10 +196,7 @@ struct DiscoverSearchView: View {
                     } label: { WithPerceptionTracking { Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 23)).foregroundStyle(.secondary) } }
                         .accessibilityLabel(L10n.text("Discover More")).accessibilityIdentifier("discover.search.feed")
                 } else { Image(systemName: "magnifyingglass").font(.system(size: 19)).foregroundStyle(.secondary) }
-                DiscoverSearchInput(text: $query, focused: $focused) {
-                    model.remember(keyword); focused = false
-                    if model.failed && !model.loading { revision += 1 }
-                }
+                DiscoverSearchInput(text: $query, focused: $focused) { submitText($0) }
                     .frame(height: 44)
                 if focused && !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).iosTouchTarget() }
@@ -204,7 +218,7 @@ struct DiscoverSearchView: View {
                     ForEach(model.history, id: \.self) { text in
                         WithPerceptionTracking {
                             HStack(spacing: 0) {
-                                Button { query = text; model.remember(text); focused = false } label: {
+                                Button { submitText(text) } label: {
                                     Text(text).font(.subheadline.weight(.medium)).lineLimit(1).padding(.leading, 14).padding(.trailing, 4).frame(height: 36)
                                 }
                                 Button { model.removeHistory(text) } label: {
@@ -278,7 +292,7 @@ struct DiscoverSearchView: View {
                     HStack(spacing: 8) {
                         ForEach(model.history, id: \.self) { text in
                             WithPerceptionTracking {
-                                Button { query = text; focused = false } label: { Text(text).font(.system(size: 13)).padding(.horizontal, 14).frame(height: 34).glassSurface(.regular, in: Capsule()).iosTouchTarget() }
+                                Button { submitText(text) } label: { Text(text).font(.system(size: 13)).padding(.horizontal, 14).frame(height: 34).glassSurface(.regular, in: Capsule()).iosTouchTarget() }
                             }
                         }
                     }.padding(.horizontal, 16)
@@ -496,40 +510,41 @@ struct DiscoverSearchGroup {
     var history: [String] = YingxiaFilmStorage.defaults.stringArray(forKey: "discover.search.keywords") ?? []
     var opened: [TMDBCatalog.Item] = (YingxiaFilmStorage.defaults.data(forKey: "discover.search.opened").flatMap { try? JSONDecoder().decode([TMDBCatalog.Item].self, from: $0) }) ?? []
     private var generation = 0
+    var failureHint = "目录暂时不可用，请重试"
+    var titlesEmpty: Bool { (groups[.movie]?.count ?? 0) + (groups[.tv]?.count ?? 0) == 0 }
     var isEmpty: Bool { groups.values.allSatisfy { $0.count == 0 } }
     func load(_ request: DiscoverSearchRequest) async {
+        guard !Task.isCancelled else { return }
         generation += 1
         let token = generation
         loading = true; failed = false; groups = [:]
+        failureHint = "目录暂时不可用，请重试"
         guard request.filter?.isValid != false else { loading = false; return }
         do {
             if !request.keyword.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
             try Task.checkCancellation()
             let kinds: [TMDBCatalog.SearchKind]
+            let service = TMDBServiceSettings.identity
             let landing = request.recentLanding && LocalCatalogSearchPolicy.isLanding(keyword: request.keyword, hasFilters: request.filter != nil)
             if landing {
                 kinds = [.person]
-                if let cache = TMDBCatalog.cachedPeopleLanding() {
-                    var existing = DiscoverSearchGroup()
-                    existing.merge(cache)
-                    groups[.person] = existing
-                }
             } else {
                 kinds = request.filter.map { [$0.kind] } ?? TMDBCatalog.SearchKind.allCases
             }
             var recoverable = true
             var missing = Set<TMDBCatalog.SearchKind>()
-            await withTaskGroup(of: (TMDBCatalog.SearchKind, TMDBCatalog.SearchPage?, Bool).self) { group in
+            await withTaskGroup(of: (TMDBCatalog.SearchKind, TMDBCatalog.SearchPage?, Bool, String?).self) { group in
                 for kind in kinds {
                     group.addTask {
                         do {
-                            if landing { return (kind, try await TMDBCatalog.peopleLanding(), true) }
+                            // As in the first Rex search, respect the chosen live people feed.
+                            if landing { return (kind, try await TMDBCatalog.search(kind: .person, feed: request.feed), true, nil) }
                             let page = try await TMDBCatalog.search(query: request.keyword, kind: kind, feed: request.feed, filter: request.filter)
-                            return (kind, page, true)
-                        } catch { return (kind, nil, TMDBCatalog.canRecoverTitleSearch(error)) }
+                            return (kind, page, true, nil)
+                        } catch { return (kind, nil, TMDBCatalog.canRecoverTitleSearch(error), FilmQueryStatus.message(error)) }
                     }
                 }
-                for await (kind, page, canRecover) in group {
+                for await (kind, page, canRecover, hint) in group {
                     guard token == generation, !Task.isCancelled else { continue }
                     if let page {
                         var result = DiscoverSearchGroup()
@@ -537,13 +552,16 @@ struct DiscoverSearchGroup {
                         groups[kind] = result
                     } else {
                         missing.insert(kind)
-                        recoverable = recoverable && canRecover
+                        // An unrelated people error must not veto a movie/TV recovery.
+                        if kind != .person || landing {
+                            recoverable = recoverable && canRecover
+                            if let hint { failureHint = hint }
+                        }
                     }
                 }
             }
             guard token == generation, !Task.isCancelled else { return }
-            let titlesEmpty = (groups[.movie]?.count ?? 0) + (groups[.tv]?.count ?? 0) == 0
-            if request.filter == nil, !request.keyword.isEmpty, recoverable,
+            if request.filter == nil, !request.keyword.isEmpty, recoverable, service == TMDBServiceSettings.identity,
                titlesEmpty || missing.contains(.tv) || missing.contains(.movie) {
                 // One multi-search per keyword, not one per failed category.
                 if let hits = try? await TMDBCatalog.alternateTitles(request.keyword) {
@@ -556,7 +574,8 @@ struct DiscoverSearchGroup {
                 }
             }
             guard token == generation, !Task.isCancelled else { return }
-            failed = !missing.isEmpty && (landing || isEmpty)
+            guard service == TMDBServiceSettings.identity else { return }
+            failed = landing ? isEmpty : (titlesEmpty && (missing.contains(.movie) || missing.contains(.tv)))
             loading = false
         } catch { /* A new input owns the state after cancellation. */ }
     }
@@ -802,7 +821,7 @@ import UIKit
 private struct DiscoverSearchInput: UIViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
-    let submit: () -> Void
+    let submit: (String) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -862,7 +881,7 @@ private struct DiscoverSearchInput: UIViewRepresentable {
         func textFieldDidEndEditing(_ field: UITextField) { changed(field); lastFocus = false; if parent.focused { parent.focused = false } }
         func textFieldShouldReturn(_ field: UITextField) -> Bool {
             guard field.markedTextRange == nil else { return false }
-            changed(field); field.resignFirstResponder(); parent.submit(); return true
+            changed(field); field.resignFirstResponder(); parent.submit(lastPublished); return true
         }
     }
 }
@@ -870,12 +889,12 @@ private struct DiscoverSearchInput: UIViewRepresentable {
 private struct DiscoverSearchInput: View {
     @Binding var text: String
     @Binding var focused: Bool
-    let submit: () -> Void
+    let submit: (String) -> Void
     @FocusState private var hasFocus: Bool
     var body: some View {
         WithPerceptionTracking {
             TextField(L10n.text("Search"), text: $text)
-                .font(.system(size: 16)).focused($hasFocus).autocorrectionDisabled().onSubmit(submit)
+                .font(.system(size: 16)).focused($hasFocus).autocorrectionDisabled().onSubmit { submit(text) }
                 .appOnChange(of: focused) { _, value in hasFocus = value }
                 .appOnChange(of: hasFocus) { _, value in focused = value }
                 .accessibilityIdentifier("discover.search.input")

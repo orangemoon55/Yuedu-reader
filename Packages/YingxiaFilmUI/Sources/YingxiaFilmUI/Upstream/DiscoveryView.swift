@@ -5,6 +5,8 @@ import YingxiaFilmCore
 import UIKit
 #endif
 
+// Desktop and television only. Do not compile the former multi-site search page into the iOS app.
+#if !os(iOS)
 private struct SearchSourceItem: Identifiable {
     let id: String
     let name: String
@@ -1271,6 +1273,8 @@ private extension View {
     }
 }
 
+#endif
+
 private func uniqueVideos(_ videos: [Video]) -> [Video] {
     var seen = Set<String>()
     return videos.filter { seen.insert($0.id).inserted }
@@ -1530,7 +1534,7 @@ struct RecommendationsView: View {
             if category != nil, let loadedSite = model.site {
                 categoryContent(loadedSite)
             } else if !model.busy && model.error == nil && model.items.isEmpty {
-                Text(L10n.text("This source has no recommendations. Choose another source or use Global Search."))
+                Text("当前站点暂无推荐")
                     .foregroundStyle(.secondary)
             }
             if category == nil, !model.items.isEmpty, let loadedSite = model.site {
@@ -1543,7 +1547,7 @@ struct RecommendationsView: View {
                             WithPerceptionTracking {
                                 switch item.destination {
                                 case .search(let keyword):
-                                    Button { store.searchVideos(keyword) } label: { PosterCard(recommendation: item) }.cardButton()
+                                    RouteLink { FilmTitleDestination(video: Video(id: keyword, name: keyword, poster: item.poster?.url, posterHeaders: item.poster?.headers ?? [:], remarks: item.remarks)) } label: { PosterCard(recommendation: item) }.cardButton()
                                 case .detail(let video):
                                     RouteLink {
                                         WithPerceptionTracking {
@@ -1642,7 +1646,7 @@ struct RecommendationsView: View {
                                             let cover = WatchNowTVCover(title: item.name, detail: item.remarks, poster: item.poster?.url, headers: item.poster?.headers ?? [:])
                                             switch item.destination {
                                             case .search(let keyword):
-                                                Button { store.searchVideos(keyword) } label: { cover }.cardButton()
+                                                RouteLink { FilmTitleDestination(video: Video(id: keyword, name: keyword, poster: item.poster?.url, posterHeaders: item.poster?.headers ?? [:], remarks: item.remarks)) } label: { cover }.cardButton()
                                             case .detail(let video):
                                                 RouteLink { WithPerceptionTracking { CatalogDestination(video: video, client: client) } } label: { WithPerceptionTracking { cover } }.cardButton()
                                             }
@@ -1651,7 +1655,7 @@ struct RecommendationsView: View {
                             }
                         }
                     } else if !model.busy, model.error == nil, model.categories.isEmpty {
-                        Text(L10n.text("This source has no recommendations. Choose another source or use Global Search."))
+                        Text("当前站点暂无推荐")
                             .foregroundStyle(.secondary).padding(.horizontal, DiscoverLayout.gutter)
                     }
                     ForEach(model.categories.prefix(4)) { item in
@@ -1716,7 +1720,7 @@ struct RecommendationsView: View {
                                 let cover = WatchNowPhoneCover(title: item.name, detail: item.remarks, poster: item.poster?.url, headers: item.poster?.headers ?? [:])
                                 switch item.destination {
                                 case .search(let keyword):
-                                    Button { store.searchVideos(keyword) } label: { cover }.tmdbCardButton()
+                                    RouteLink { FilmTitleDestination(video: Video(id: keyword, name: keyword, poster: item.poster?.url, posterHeaders: item.poster?.headers ?? [:], remarks: item.remarks)) } label: { cover }.tmdbCardButton()
                                 case .detail(let video):
                                     RouteLink { WithPerceptionTracking { CatalogDestination(video: video, client: client) } } label: { WithPerceptionTracking { cover } }.tmdbCardButton()
                                 }
@@ -1725,7 +1729,7 @@ struct RecommendationsView: View {
                     }
                     .padding(.top, -16)
                 } else if !model.busy, model.error == nil, model.categories.isEmpty {
-                    Text(L10n.text("This source has no recommendations. Choose another source or use Global Search."))
+                    Text("当前站点暂无推荐")
                         .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, DiscoverLayout.gutter)
                 }
                 ForEach(model.categories.prefix(4)) { item in
@@ -1790,7 +1794,7 @@ struct RecommendationsView: View {
                         WithPerceptionTracking {
                             Group {
                                 if isIndex {
-                                    Button { store.searchVideos(video.name) } label: { PosterCard(video: video) }.cardButton()
+                                    RouteLink { FilmTitleDestination(video: video) } label: { PosterCard(video: video) }.cardButton()
                                 } else {
                                     RouteLink { WithPerceptionTracking { CatalogDestination(video: video, client: client) } } label: { WithPerceptionTracking { PosterCard(video: video) } }.cardButton()
                                 }

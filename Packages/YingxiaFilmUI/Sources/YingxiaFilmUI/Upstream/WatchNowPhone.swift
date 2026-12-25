@@ -564,7 +564,7 @@ struct WatchNowPhoneCategoryRail: View {
                                     WithPerceptionTracking {
                                         let cover = WatchNowPhoneCover(title: video.name, detail: video.remarks, poster: video.poster, headers: video.posterHeaders)
                                         if isIndex {
-                                            Button { store.searchVideos(video.name) } label: { cover }.tmdbCardButton()
+                                            RouteLink { FilmTitleDestination(video: video) } label: { cover }.tmdbCardButton()
                                         } else {
                                             RouteLink { WithPerceptionTracking { CatalogDestination(video: video, client: client) } } label: { WithPerceptionTracking { cover } }.tmdbCardButton()
                                         }

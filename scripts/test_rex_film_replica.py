@@ -40,7 +40,7 @@ class RexFilmReplicaContracts(unittest.TestCase):
     def test_resource_library_is_an_independent_root_with_real_owned_data(self):
         for marker in ("CloudFiles.drives()", "store.homeSourceSites(config)",
                        "store.pinnedSources.arrange", "store.localSourceGroup(for: site)",
-                       "SiteView(site: current, origin: config.origin, jarURL: config.spiderURL)",
+                       "FilmModuleBoard(site: current, origin: config.origin, jarURL: config.spiderURL)",
                        "CloudFolderView(drive: drive", "CloudDriveView()", "AListServerForm"):
             self.assertIn(marker, LIB)
         self.assertIn("case .resourceLibrary: FilmLibraryBoard()", ROOT_VIEW)
@@ -82,10 +82,11 @@ class RexFilmReplicaContracts(unittest.TestCase):
         self.assertIn("case .discover, .sites, .python, .resourceLibrary, .files: \"library\"", NAV)
         self.assertIn("case .favorites, .history, .profile, .downloads: \"profile\"", NAV)
 
-    def test_catalog_search_and_provider_search_are_sibling_stacks(self):
+    def test_catalog_search_is_the_only_mobile_stack(self):
         block = NAV.split("private func sectionStack", 1)[1].split("private var hidesFloatingDockLabels", 1)[0]
         self.assertRegex(block, r'if section == \.search \{[\s\S]+?page\(section\)[\s\S]+?else \{\s*RouteStack')
-        self.assertIn("if requestedSources || store.sourceSearchIntent != nil", SEARCH)
+        self.assertNotIn("GlobalSearchView", SEARCH)
+        self.assertIn("DiscoverSearchView(returnToTab:", SEARCH)
         self.assertNotIn(".navigationDestination(isPresented:", SEARCH)
         self.assertNotIn(".fullScreenCover(", SEARCH)
         self.assertIn("current != .search && !keyboardVisible", NAV)
@@ -136,11 +137,9 @@ class RexFilmReplicaContracts(unittest.TestCase):
             if filename == 'MobilePlayer.swift':
                 old = b'                        bottomRow\n                        localBottomControls'
                 self.assertEqual(before.count(old), 1)
-                before = before.replace(old, b'''                        // Keep live badges above the controls. For VOD the real seek
-                        // view, including its 44pt gesture area, is the last row.
-                        if session.isLive { bottomRow }
-                        localBottomControls
-                        if !session.isLive { bottomRow }''')
+                before = before.replace(old, b'                        // Landscape VOD used 4pt stack spacing + 4pt control inset.\n                        // Remove both, not any part of the two 44pt hit targets.\n                        if seekable {\n                            VStack(spacing: 0) {\n                                bottomRow\n                                localBottomControls\n                            }\n                        } else {\n                            bottomRow\n                            localBottomControls\n                        }')
+                before = before.replace(b'.padding(.top, DSPlayerChrome.landscapeTimelineSpacing)', b'.padding(.top, seekable ? 0 : DSPlayerChrome.landscapeTimelineSpacing)')
+                before = before.replace(b'.frame(height: 44)\n            .padding(.top, 2)', b'.frame(height: 44)\n            .padding(.top, seekable ? 0 : 2)')
             self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved timeline relocation')
 
 
@@ -194,7 +193,9 @@ class RexFilmReplicaContracts(unittest.TestCase):
         self.assertIn('if destination == .search, previous != .search', NAV)
         self.assertIn('searchOrigin = previous == .live ? .home', NAV)
         self.assertIn('private func returnToOrigin()', SEARCH)
-        self.assertIn('if !openedFromCatalog { returnToOrigin() }', SEARCH)
+        self.assertIn('returnToTab: returnToOrigin', SEARCH)
+        self.assertIn('store.section = origin == .search ? .home : origin', SEARCH)
+        self.assertNotIn('openedFromCatalog', SEARCH)
         self.assertIn('environment(\\.filmShowDiscoverRoot, selectHome)', NAV)
         self.assertIn('if let showDiscoverRoot { showDiscoverRoot() }', VIEW)
 

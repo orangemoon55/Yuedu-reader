@@ -1495,7 +1495,7 @@ struct SiteView: View {
                                     .accessibilityIdentifier("site.configCenter.card")
                             // An index source (a ranking or list site) names titles; other sources play them.
                             } else if isIndex {
-                                Button { store.searchVideos(video.name) } label: { catalogPoster(video) }.cardButton()
+                                RouteLink { CatalogDestination(video: video, client: client) } label: { catalogPoster(video) }.cardButton()
                             } else {
                                 RouteLink { WithPerceptionTracking { CatalogDestination(video: video, client: client) } } label: { WithPerceptionTracking { catalogPoster(video) } }.cardButton()
                             }
@@ -1721,6 +1721,7 @@ struct CategoryFilterBar: View {
 /// Where a listed title opens: its details, for a drive source's folder the folder's listing, and for a plugin
 /// setting listed among titles (`Video.action`) that setting.
 struct CatalogDestination: View {
+    @Environment(Store.self) private var store
     let video: Video
     let client: CatalogClient
     var autoPlayOnOpen = false
@@ -1730,7 +1731,15 @@ struct CatalogDestination: View {
         WithPerceptionTracking {
             if let action = video.action { PluginActionPage(video: video, client: client, action: action) }
             else if video.isFolder { SiteView(site: client.site, origin: client.origin, jarURL: client.jarURL, folder: video) }
-            else {
+            else if !autoPlayOnOpen && preferredFlag == nil && preferredEpisode == nil,
+                    (client.site.raw["indexs"]?.int ?? 0) == 1 {
+                FilmTitleDestination(video: video)
+            } else if !autoPlayOnOpen && preferredFlag == nil && preferredEpisode == nil,
+                      let config = store.subscription,
+                      config.sites.contains(where: { $0.id == client.site.id && $0 == client.site && $0.provenance == client.site.provenance }) {
+                FilmTitleDestination(video: video, client: client)
+            } else {
+                // Preserve explicit history, local file, and automatic playback requests.
                 let choice = FilmResourceQuality.best(for: video)
                 let option = LocalFilmSourceOption(
                     id: "source:\(client.site.id):video:\(video.id)",

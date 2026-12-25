@@ -39,7 +39,13 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
     func testParentRedrawKeepsSameEditorAndDoesNotEndEditing() {
         let (model, window, host, editor) = render()
         defer { window.isHidden = true }
+        guard let shell = editor.superview as? ChannelPanelEditorHost else { return XCTFail("No channel host") }
+        XCTAssertFalse(shell.activation.isHidden)
+        for x in [CGFloat(12), shell.bounds.midX, shell.bounds.maxX - 12] {
+            XCTAssertTrue(shell.hitTest(CGPoint(x: x, y: shell.bounds.midY), with: nil) === shell.activation)
+        }
         XCTAssertTrue(editor.becomeFirstResponder()) // Test setup only, once.
+        XCTAssertTrue(shell.activation.isHidden)
         editor.insertText("a")
         for revision in 1...20 {
             model.revision = revision
@@ -92,5 +98,6 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertEqual(model.query, "新")
         XCTAssertEqual(editor.delegate?.textFieldShouldReturn?(editor), true)
         XCTAssertFalse(editor.isFirstResponder)
+        XCTAssertEqual((editor.superview as? ChannelPanelEditorHost)?.activation.isHidden, false)
     }
 }

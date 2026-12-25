@@ -2045,7 +2045,7 @@ extension TMDBMatch.Candidate {
     }
 }
 
-private extension TMDBCatalog.Feed {
+extension TMDBCatalog.Feed {
     var brandFilter: TMDBCatalog.Filter {
         let mapping: [Self: (Int, TMDBMatch.MediaType)] = [.netflix: (213, .tv), .disney: (2739, .tv), .appleTV: (2552, .tv), .hbo: (49, .tv), .warner: (174, .movie), .universal: (33, .movie), .paramount: (4, .movie), .sony: (34, .movie)]
         let value = mapping[self]!
@@ -2212,110 +2212,13 @@ private struct DoubanListView: View {
     }
 }
 
-/// A Douban title opens as the TMDB title of the same kind, name and year, with its seasons, cast and Search
-/// Sources. Without one it keeps Douban's card, and Search Sources looks for it by its Douban name.
+/// Both the list and the home rail use the exact same title route as library cards.
 private struct DoubanTitleView: View {
     let item: DoubanCatalog.Item
     let model: DiscoverModel
-    @State private var match: TMDBCatalog.Item?
-    @State private var looked = false
-    @State private var failed = false
-    @State private var attempt = UUID()
-
     var body: some View {
         WithPerceptionTracking {
-            Group {
-                if let match { DiscoverDetailView(item: match) }
-                else { card }
-            }
-            .task(id: attempt) {
-                guard !looked, !Task.isCancelled else { return }
-                await resolve()
-            }
+            FilmTitleDestination(douban: item, known: model.pages.values.flatMap(\.items))
         }
-    }
-
-    /// Query in the language of the list, not the device's display language.
-    /// A failed request is retryable; an ambiguous or contradictory result isn't a match.
-    private func resolve() async {
-        guard item.year != nil else { looked = true; return }
-        let generation = attempt
-        let kind: TMDBCatalog.SearchKind = item.mediaType == .tv ? .tv : .movie
-        var hits = DoubanCatalog.catalogMatches(item, in: model.pages.values.flatMap(\.items))
-        var requestFailed = false
-        if hits.isEmpty {
-            do {
-                let page = try await TMDBCatalog.search(query: item.title, kind: kind, language: "zh-CN")
-                hits = DoubanCatalog.catalogMatches(item, in: page.items)
-            } catch { requestFailed = true }
-        }
-        guard !Task.isCancelled, generation == attempt else { return }
-        if hits.isEmpty {
-            do {
-                let results = try await TMDBMatch.search(item.title, language: "zh-CN")
-                hits = DoubanCatalog.catalogMatches(item, in: results.map(\.catalogItem))
-            } catch { requestFailed = true }
-        }
-        guard !Task.isCancelled, generation == attempt else { return }
-        let result: TMDBCatalog.Item?
-        do { result = try await DoubanCatalog.verifiedMatch(item, candidates: hits) }
-        catch { result = nil; requestFailed = true }
-        guard !Task.isCancelled, generation == attempt else { return }
-        match = result
-        failed = result == nil && requestFailed
-        looked = true
-    }
-
-    private var card: some View {
-        ScrollView {
-            WithPerceptionTracking {
-                VStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .top, spacing: 16) {
-                        PosterImage(url: item.cover).frame(width: 112, height: 168)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        VStack(alignment: .leading, spacing: 9) {
-                            Text(item.title).font(.title2.weight(.semibold))
-                            if !item.caption.isEmpty { Text(item.caption).font(.subheadline).opacity(0.85) }
-                            if !item.episodesInfo.isEmpty { Text(item.episodesInfo).font(.headline) }
-                            if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).opacity(0.8) }
-                        }.fixedSize(horizontal: false, vertical: true)
-                    }
-                    DiscoverFindSourcesButton(title: item.title).frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("discover.douban.findSources")
-                    if !looked {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("正在匹配完整详情…").font(.footnote)
-                        }
-                    } else if failed {
-                        Button {
-                            looked = false; failed = false; attempt = UUID()
-                        } label: {
-                            Label("重试匹配完整详情", systemImage: "arrow.clockwise")
-                        }
-                    }
-                    if !item.overview.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("豆瓣简介").font(.headline)
-                            Text(item.overview).font(.body).lineSpacing(5).opacity(0.92)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }.accessibilityIdentifier("discover.douban.overview")
-                    }
-                    if !item.photos.isEmpty {
-                        Text("剧照").font(.headline)
-                        ScrollView(.horizontal) {
-                            LazyHStack(spacing: 10) {
-                                ForEach(item.photos, id: \.self) { photo in
-                                    PosterImage(url: photo).frame(width: 196, height: 114)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                }
-                            }
-                        }.scrollIndicators(.hidden)
-                    }
-                }.padding(20).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
-            }
-        }
-        .background { WithPerceptionTracking { DiscoverCanvas(poster: item.cover) } }
-        .foregroundStyle(.white).preferredColorScheme(.dark)
     }
 }

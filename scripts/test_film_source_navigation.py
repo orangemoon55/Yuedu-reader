@@ -96,7 +96,7 @@ class FilmSourceNavigationTests(unittest.TestCase):
         board = (UI / 'FilmLibraryBoard.swift').read_text()
         self.assertIn('accessibilityIdentifier("local.dock.discover")', board)
         self.assertIn('store.section = .discover', board)
-        self.assertIn('SiteView(site: current, origin: config.origin, jarURL: config.spiderURL)', board)
+        self.assertIn('FilmModuleBoard(site: current, origin: config.origin, jarURL: config.spiderURL)', board)
 
     def test_source_controls_belong_only_to_discover_root_not_home_or_pushed_posters(self):
         sites = (UI / 'SitesView.swift').read_text()

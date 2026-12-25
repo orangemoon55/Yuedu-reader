@@ -94,9 +94,6 @@ struct PanSearchView: View {
                 HStack(spacing: 0) {
                     Button { showsSettings = true } label: { Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityLabel("盘搜设置").accessibilityIdentifier("discover.pan.settings")
-                    Button { store.searchVideos(query) } label: { Image(systemName: "magnifyingglass").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.subscription == nil)
-                        .accessibilityLabel("全局搜索当前剧集").accessibilityIdentifier("discover.pan.globalSearch")
                 }
                 if let close {
                     Button { cancel(); close() } label: { Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle()) }

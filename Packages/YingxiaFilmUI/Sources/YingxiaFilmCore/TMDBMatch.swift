@@ -397,6 +397,10 @@ public enum TMDBMatch {
                                   timeoutInterval: TimeInterval = 15, retry: Bool = true) async throws -> T {
         var request = URLRequest(url: url, timeoutInterval: timeoutInterval)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if url.lastPathComponent == "search" {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.timeoutInterval = min(timeoutInterval, 8)
+        }
         for attempt in 0...1 {
             try Task.checkCancellation()
             do {

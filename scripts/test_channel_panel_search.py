@@ -37,15 +37,15 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertIn('leftView = icon', FIELD)
         self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
         self.assertIn('action: #selector(Coordinator.activate(_:))', FIELD)
-        self.assertIn('tap.cancelsTouchesInView = false', FIELD)
-        self.assertIn('tap.delegate = context.coordinator', FIELD)
-        self.assertIn('field.addGestureRecognizer(tap)', FIELD)
-        self.assertIn('field.removeGestureRecognizer(tap)', FIELD)
-        self.assertIn('hit.isDescendant(of: clear)', FIELD)
-        self.assertIn('shouldRecognizeSimultaneouslyWith', FIELD)
+        self.assertNotIn('UITapGestureRecognizer', FIELD)
+        self.assertIn('host.activation.addTarget(context.coordinator', FIELD)
+        self.assertIn('host.activation.removeTarget(coordinator', FIELD)
+        self.assertIn('for: .touchUpInside', FIELD)
+        self.assertIn('activation.isHidden = true', FIELD)
+        self.assertIn('activation.isHidden = false', FIELD)
         activate = FIELD.split('@objc func activate(', 1)[1].split('func applyModel', 1)[0]
-        for guard in ['tap.state == .ended', 'field.window != nil', 'field.isEnabled',
-                      '!field.isFirstResponder', 'field.bounds.contains(tap.location(in: field))']:
+        for guard in ['sender === container.activation', 'field.window === window', 'field.isEnabled',
+                      '!field.isFirstResponder', 'pendingActivation == request']:
             self.assertLess(activate.index(guard), activate.index('field.becomeFirstResponder()'))
         self.assertEqual(len(re.findall(r'\bbecomeFirstResponder\s*\(', FIELD)), 1)
         for token in ('asyncAfter', 'DispatchQueue', 'Timer', 'Task {', 'Task.sleep', 'reloadInputViews'):
