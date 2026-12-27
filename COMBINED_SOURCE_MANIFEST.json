@@ -7,8 +7,8 @@
     "historical_readcc64_review_sha256": "dab5c32291bf7717be7a38289a31e972cb5392d089bb8653a40e247dd8d6aa50",
     "historical_readcc65_review_sha256": "f01e0e47b00f22de186f7c3cc0594f6d853ad74974ce2bcf78e70934f24cac5e",
     "historical_readcc66_review_sha256": "fc76d88bd0b22fa2e34a02358cbfe420cc7dd1e761ab1211bfa0f2778a86e1e5",
-    "main_readiness_evidence_sha256": "259278753407d25a415f4a6dfcca021b1335baaf1cab9da3ca6ae92e0d13fc0c",
-    "metadata_input_delta_sha256": "b53be0a00deb3e4f7fafded18168664b0c693732151fcc0dd500734747735bce",
+    "main_readiness_evidence_sha256": "e0735b1b238775e740061b9806efd103dc6d29803bb2bc49bf6a529451ff387a",
+    "metadata_input_delta_sha256": "0786246daad947b6d9b00a8bee33ec8feadfbd13d7ebcedfcc79e98e940ae23a",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -443,7 +443,7 @@
       "mode": 420,
       "owner": "ReadCC 67 integration",
       "reason": "67 exact source scope and local validation evidence: READCC67_SOURCE_REVIEW.json",
-      "sha256": "259278753407d25a415f4a6dfcca021b1335baaf1cab9da3ca6ae92e0d13fc0c"
+      "sha256": "e0735b1b238775e740061b9806efd103dc6d29803bb2bc49bf6a529451ff387a"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -17496,12 +17496,12 @@
       "sha256": "85ce74f856bf4afbc35a60496b47ad7296779f62c4b1eef6169e42dd7ceaa44c"
     },
     "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift": {
-      "bytes": 7060,
+      "bytes": 7404,
       "category": "test",
       "mode": 420,
       "owner": "ReadCC 67 integration",
       "reason": "67 portable regression or native workflow test: ChannelPanelSearchEditingTests.swift",
-      "sha256": "095ce1b51a455dea6b2c7aaa6b294c8d3b7f4d783f744f0a51f86c7d7f65144c"
+      "sha256": "81a0b84a51dd96f429cf1426cc45699e526bdaed7747489f51ec08e07bf9ae05"
     },
     "Tests/iOS/yuedu appTests/DiscoverViewModelReloadTests.swift": {
       "bytes": 6269,
@@ -18259,12 +18259,12 @@
       "sha256": "4ec8bf1a9ec020c9d417afea9a8ca3d4241881143788275631feabb609d42e5a"
     },
     "scripts/test_shortdrama_channel_focus.py": {
-      "bytes": 4203,
+      "bytes": 4349,
       "category": "test",
       "mode": 420,
       "owner": "ReadCC 67 integration",
       "reason": "67 portable regression or native workflow test: test_shortdrama_channel_focus.py",
-      "sha256": "501f4fd7d87579f6812ad2cfc10b01248e3ed4c2419f032ac0c124a4a85f0ae8"
+      "sha256": "8e7e23af3c75ec59c700992613022cf3775cc0d45237cb40f9c38e113023739f"
     },
     "scripts/test_shortdrama_player_ui.py": {
       "bytes": 7935,
@@ -19147,6 +19147,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc67-source-only:b53be0a00deb3e4f7fafded18168664b0c693732151fcc0dd500734747735bce",
+  "snapshot_created": "readcc67-source-only:0786246daad947b6d9b00a8bee33ec8feadfbd13d7ebcedfcc79e98e940ae23a",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

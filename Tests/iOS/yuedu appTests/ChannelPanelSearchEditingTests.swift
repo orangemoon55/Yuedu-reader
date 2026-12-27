@@ -137,7 +137,12 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         let edge = CGPoint(x: editor.bounds.maxX - 8, y: editor.bounds.midY)
         let hit = window.hitTest(editor.convert(edge, to: window), with: nil)
         XCTAssertTrue(hit === editor || hit?.isDescendant(of: editor) == true)
-        XCTAssertFalse(hit is UIButton)
+        // With committed text, UIKit may route the trailing point to this field's
+        // own native clear control. It must never land in a sibling SwiftUI button.
+        if let button = hit as? UIButton {
+            XCTAssertTrue(button === (editor.rightView as? UIButton))
+            XCTAssertEqual(button.accessibilityIdentifier, "home.channelPanel.search.clear")
+        }
         XCTAssertTrue(editor.becomeFirstResponder())
         XCTAssertTrue(editor.isFirstResponder)
         XCTAssertEqual(model.focus, [true, false, true])

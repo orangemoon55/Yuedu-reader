@@ -18,7 +18,7 @@
     "Freeze exact 1.0.3 (67) metadata and extend Xcode 27 unsigned build workflow with four ReadCC67 Swift fixture suites."
   ],
   "input_delta_definition": "Frozen ReadCC66 to ReadCC67 source-only delta. Excludes this review and COMBINED_SOURCE_MANIFEST.json; no prior historical source review or Music paths are rewritten.",
-  "input_delta_sha256": "b53be0a00deb3e4f7fafded18168664b0c693732151fcc0dd500734747735bce",
+  "input_delta_sha256": "0786246daad947b6d9b00a8bee33ec8feadfbd13d7ebcedfcc79e98e940ae23a",
   "inputs": {
     ".github/workflows/trollstore-test.yml": {
       "bytes": 7945,
@@ -186,9 +186,9 @@
       "sha256": "ffeac7f00553732f197b05684c6921dd4878fe22e69895e3df11cbb64367af0e"
     },
     "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift": {
-      "bytes": 7060,
+      "bytes": 7404,
       "mode": 420,
-      "sha256": "095ce1b51a455dea6b2c7aaa6b294c8d3b7f4d783f744f0a51f86c7d7f65144c"
+      "sha256": "81a0b84a51dd96f429cf1426cc45699e526bdaed7747489f51ec08e07bf9ae05"
     },
     "Yuedu-Reader.xcodeproj/project.pbxproj": {
       "bytes": 68726,
@@ -271,9 +271,9 @@
       "sha256": "284c291f57d8cdbe0e60c2db217e25835599ab85c7fe9b440ba069347bf6bd12"
     },
     "scripts/test_shortdrama_channel_focus.py": {
-      "bytes": 4203,
+      "bytes": 4349,
       "mode": 420,
-      "sha256": "501f4fd7d87579f6812ad2cfc10b01248e3ed4c2419f032ac0c124a4a85f0ae8"
+      "sha256": "8e7e23af3c75ec59c700992613022cf3775cc0d45237cb40f9c38e113023739f"
     },
     "scripts/test_tmdb_recovery.py": {
       "bytes": 4845,
@@ -295,8 +295,8 @@
     "device_tested": false,
     "failures": 0,
     "native_compilation": false,
-    "parser_report_sha256": "1b82b4995563e93bb22906853eb0a622a26efed8a6b30dcbc0b6cd20343b1431",
-    "preflight_log_sha256": "2b2866188ae70c3d3516c6e2c4fe2be3e26fe270b5b1b2fc462a599d99d1e38b",
+    "parser_report_sha256": "18840cc0e2b1aabecdba8e132a1dbf28c72416417dba83ec8f963d747a22a390",
+    "preflight_log_sha256": "49e8923a8dfa3c6f348a849bdc94de0b0fd93687988ec0b864202f6e80f612e6",
     "preflight_skips": 8,
     "preflight_tests": 382,
     "scope": "Portable local source/regression checks only; Xcode compilation, native evidence and device validation are not claimed.",
@@ -305,7 +305,7 @@
     "source_tests": 162,
     "swift_parser_files": 32,
     "tests_run": 544,
-    "validation_summary_sha256": "05b4bd5d1ef040271210dcaca4f4fcaabbe92760676666f6bfdb334ff15188c8"
+    "validation_summary_sha256": "c1d415eacbc62a5b1f16fa825982ed582b19c71a5b719f7111c3eaff50d7983f"
   },
   "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
   "reviewer": "Minis: source and local regression review; native and device acceptance deferred to Xcode 27 workflow",
