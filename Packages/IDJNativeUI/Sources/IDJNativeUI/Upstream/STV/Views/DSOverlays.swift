@@ -13,6 +13,7 @@ struct DSSheet<Trailing: View, Content: View, Footer: View>: View {
     var subtitle: String? = nil
     var closeID: String? = nil
     var onClose: (() -> Void)? = nil
+    var stackedBars = false
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
@@ -21,7 +22,7 @@ struct DSSheet<Trailing: View, Content: View, Footer: View>: View {
 
     var body: some View {
         content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .modifier(SheetBars(header: header, footer: footer))
+            .modifier(SheetBars(header: header, footer: footer, stackedBars: stackedBars))
             .onGlassSurface()
             .tint(STVTheme.accent)
             .stvSheetColorScheme(sheetScheme)
@@ -49,9 +50,10 @@ struct DSSheet<Trailing: View, Content: View, Footer: View>: View {
 private struct SheetBars<Header: View, Footer: View>: ViewModifier {
     let header: Header
     let footer: Footer
+    let stackedBars: Bool
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !stackedBars {
             let top = content.safeAreaBar(edge: .top, spacing: 0) { header }
             if Footer.self == EmptyView.self {
                 top.scrollEdgeEffectStyle(.soft, for: .all)
@@ -68,8 +70,8 @@ private struct SheetBars<Header: View, Footer: View>: ViewModifier {
 }
 
 extension DSSheet where Trailing == EmptyView, Footer == EmptyView {
-    init(_ title: String, subtitle: String? = nil, closeID: String? = nil, onClose: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, subtitle: subtitle, closeID: closeID, onClose: onClose, trailing: { EmptyView() }, content: content, footer: { EmptyView() })
+    init(_ title: String, subtitle: String? = nil, closeID: String? = nil, onClose: (() -> Void)? = nil, stackedBars: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, closeID: closeID, onClose: onClose, stackedBars: stackedBars, trailing: { EmptyView() }, content: content, footer: { EmptyView() })
     }
 }
 

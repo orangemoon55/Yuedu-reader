@@ -47,9 +47,22 @@ struct FilmModuleHero: View {
     let height: CGFloat
     @State private var touching = false
     private var current: Int { min(max(page, 0), max(videos.count - 1, 0)) }
+    // The board keeps its page while a refreshed rail can shrink or disappear.
+    // TabView needs an existing tag before onChange gets to reset the binding.
+    private var selection: Binding<Int> {
+        Binding(get: { current }, set: { value in
+            if videos.indices.contains(value) { page = value }
+        })
+    }
+    private struct Advance: Equatable {
+        let ids: [String]
+        let index: Int
+    }
     var body: some View {
+        let ids = videos.map(\.id)
+        let advance = Advance(ids: ids, index: current)
         ZStack(alignment: .bottom) {
-            TabView(selection: $page) {
+            TabView(selection: selection) {
                 ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
                     FilmModuleLink(video: video, client: client) {
                         ZStack(alignment: .bottom) {
@@ -69,12 +82,12 @@ struct FilmModuleHero: View {
             }.padding(.bottom, 13).allowsHitTesting(false).accessibilityHidden(true)
         }
         .frame(width: width, height: height)
-        .appOnChange(of: videos.map(\.id)) { _, _ in page = 0 }
-        .task(id: running && !touching && videos.count > 1 ? current : -1) {
+        .appOnChange(of: ids) { _, _ in page = 0; touching = false }
+        .task(id: running && !touching && videos.count > 1 ? advance : nil) {
             guard running, !touching, videos.count > 1 else { return }
-            do { try await Task.sleep(for: .seconds(6)) } catch { return }
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.36)) { page = (current + 1) % videos.count }
+            do { try await Task.sleep(for: .milliseconds(4500)) } catch { return }
+            guard !Task.isCancelled, !touching, current == advance.index else { return }
+            withAnimation(.easeInOut(duration: 0.36)) { page = (advance.index + 1) % videos.count }
         }
         .accessibilityIdentifier("film.module.banner")
     }

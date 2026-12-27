@@ -4,6 +4,18 @@ import Foundation
 /// history, favorite or video. Absent ids remain recoverable across refreshes.
 struct FilmModuleLayout: Codable, Equatable {
     static let fixed = ["resume", "favorites", "updates", "media", "networks"]
+
+    /// A lazy filtered Collection can revisit indices while slicing. A mutable
+    /// membership test there can change startIndex after prefix found its end.
+    static func preview<Item: Identifiable>(_ items: [Item]) -> [Item] {
+        var seen = Set<Item.ID>()
+        var result: [Item] = []
+        for item in items where seen.insert(item.id).inserted {
+            result.append(item)
+            if result.count == 14 { break }
+        }
+        return result
+    }
     var order: [String] = []
     var hidden: Set<String> = []
     var removed: Set<String> = []

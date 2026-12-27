@@ -143,12 +143,13 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertNotIn('selectSite', picker)
         self.assertNotRegex(picker, r'\bbusy\b|if let detail|\.disabled\(')
 
-    def test_quality_groups_replace_wide_site_capsules_and_keep_actual_episodes(self):
+    def test_source_pills_without_quality_groups_keep_actual_episodes(self):
         self.assertNotIn('LocalFilmSiteOption', DESTINATION)
         self.assertNotIn('sourceSites', DETAIL)
         self.assertNotIn('selectSite', RESOURCES)
-        for token in ('ForEach(index.available)', 'ForEach(visibleOptions)',
-                      'index.sourceCount(in: quality)', 'index.count(in: quality)',
+        for obsolete in ('ForEach(index.available)', 'index.sourceCount(', 'index.count(', 'detail.resourceQuality'):
+            self.assertNotIn(obsolete, RESOURCES)
+        for token in ('ForEach(visibleOptions)', 'seen.insert($0.id).inserted',
                       'Text(option.label)', 'Text(option.resourceTitle)',
                       'selectResource(option.id)', 'detail.source.', 'detail.sources',
                       'detail.source.mediaInfo'):
@@ -186,7 +187,7 @@ class FilmSearchUISourceTests(unittest.TestCase):
         self.assertIn("private func loadDetailAndAutoPlay() async", detail)
         self.assertIn("private func autoPlayIfRequested() async", detail)
         self.assertIn("guard autoPlayOnOpen, !hasAutoPlayed, !busy, detail != nil", detail)
-        self.assertIn("retry: detail == nil ? { startRequest { await loadDetailAndAutoPlay() } } : nil", detail)
+        self.assertIn("retry: detail == nil && !embeddedResourcesOnly ? { startRequest { await loadDetailAndAutoPlay() } } : nil", detail)
 
     def test_empty_filtered_results_still_leave_pagination_footer_visible(self):
         content = between(VIEW, '@ViewBuilder private func searchResultContent', 'private func resultColumns')

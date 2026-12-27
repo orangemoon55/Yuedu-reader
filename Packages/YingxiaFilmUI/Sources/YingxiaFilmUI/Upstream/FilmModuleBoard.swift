@@ -34,8 +34,7 @@ private struct ModuleRow: Identifiable {
             let filters = client.site.isCatPawOpen ? CategoryFilter.initialChoices(category.filters) : [:]
             let page = try await client.list(category: key, query: "", page: 1, filters: filters)
             try Task.checkCancellation()
-            var seen = Set<String>()
-            videos[key] = Array(page.videos.lazy.filter { seen.insert($0.id).inserted }.prefix(14))
+            videos[key] = FilmModuleLayout.preview(page.videos)
         } catch { if !Task.isCancelled { failed.insert(key) } }
     }
 }
@@ -121,7 +120,9 @@ struct FilmModuleBoard: View {
     var body: some View {
         WithPerceptionTracking {
             GeometryReader { geo in
-                WithPerceptionTracking { board(width: geo.size.width, height: geo.size.height) }
+                if geo.size.width.isFinite, geo.size.height.isFinite, geo.size.width > 0, geo.size.height > 0 {
+                    WithPerceptionTracking { board(width: geo.size.width, height: geo.size.height) }
+                }
             }
             .background { FilmBoardBackground() }
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)

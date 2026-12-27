@@ -19,18 +19,23 @@ def fixture():
     for kind in ('Item', 'SearchPerson', 'SearchPage', 'PersonWork', 'PersonProfile', 'Keyword'):
         types.append(declaration(catalog, 'public struct ' + kind + ':'))
     types += ['}', read('TMDBResponse'), 'public enum DoubanCatalog {', declaration(douban, 'public struct Item:'),
-              douban[douban.index('public static func match('):douban.index('public static func verifiedMatch(')],
-              douban[douban.index('private static func matching<Value>'):], r'''
+              douban[douban.index('public static func match('):], r'''
 let decoder = JSONDecoder()
 let d = try decoder.decode(TMDBMatch.Details.self, from: Data(#"{"mediaType":"tv","id":8,"name":"隐瞒之事","year":"2026","countries":["CN"],"cast":[null,{"name":"陈晓"}],"stills":[false],"season":{"number":1,"episodes":[null,{"number":1}]}}"#.utf8))
 precondition(d.cast.count == 1 && d.season?.episodes.count == 1)
 let page = try decoder.decode(TMDBCatalog.SearchPage.self, from: Data(#"{"people":[null,{"id":3,"name":"A"}]}"#.utf8))
 precondition(page.people.count == 1 && page.items.isEmpty)
 let item = DoubanCatalog.Item(id:"a", title:"隐瞒之事", year:2026, rating:nil, cover:nil, mediaType:.tv, subtitle:"2026 / 中国大陆 / 剧情 / 连奕琦 / 陈晓 杨子姗")
-precondition(DoubanCatalog.mainlandEvidence(item, details:d) == 2)
 let results = try decoder.decode([TMDBMatch.SearchResult].self, from: Data(#"[{"id":1,"mediaType":"tv","name":"隐瞒之事","year":2020},{"id":2,"mediaType":"tv","name":"隐瞒之事","originalName":"かくしごと","year":2026},{"id":8,"mediaType":"tv","name":"隐瞒之事","year":2026}]"#.utf8))
-precondition(DoubanCatalog.match(item,in:results)?.id == 8)
-precondition(DoubanCatalog.match(item,in:Array(results.prefix(2))) == nil)
+// Two distinct IDs with the same kind, year and localized name are ambiguous.
+precondition(DoubanCatalog.match(item,in:results) == nil)
+precondition(DoubanCatalog.match(item,in:Array(results.prefix(2)))?.id == 2)
+precondition(DoubanCatalog.match(item,in:[results[0]]) == nil)
+precondition(DoubanCatalog.match(item,in:[results[2],results[2]])?.id == 8)
+let other = DoubanCatalog.Item(id:"b",title:item.title,year:2026,rating:nil,cover:nil,mediaType:.tv,subtitle:"2026 / 日本 / 不同演职员")
+precondition(DoubanCatalog.match(other,in:[results[2]])?.id == 8)
+let movie = DoubanCatalog.Item(id:"a",title:item.title,year:2026,rating:nil,cover:nil,mediaType:.movie)
+precondition(DoubanCatalog.match(movie,in:results) == nil)
 precondition(TMDBMatch.normalizedLanguage("zh-hans_CN") == "zh-CN")
 precondition(TMDBMatch.normalizedLanguage("zh-Hant-TW") == "zh-TW")
 ''']
@@ -56,7 +61,10 @@ class TMDBRecovery(unittest.TestCase):
     def test_ui_verifies_local_and_remote(self):
         self.assertIn('FilmTitleDestination(douban: item', (UI / 'DiscoverView.swift').read_text())
         code = (UI / 'FilmTitleDestination.swift').read_text()
-        self.assertIn('DoubanCatalog.verifiedMatch(item, candidates: hits, session: session)', code)
+        self.assertIn('DoubanCatalog.catalogMatches(item, in:', code)
+        self.assertIn('hits.count == 1', code)
+        for marker in ['mainlandEvidence', 'verifiedMatch', 'details.cast', 'details.countries', 'TMDBMatch.details(', 'Hiragana', 'Katakana']:
+            self.assertNotIn(marker,read('DoubanCatalog'))
         self.assertIn('generation == attempt', code)
         self.assertNotIn('隐瞒之事', read('DoubanCatalog'))
 

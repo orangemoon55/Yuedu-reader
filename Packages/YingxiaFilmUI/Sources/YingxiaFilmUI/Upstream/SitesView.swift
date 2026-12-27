@@ -2372,6 +2372,8 @@ struct VideoDetailView: View {
     #if os(iOS)
     var catalogChoice: FilmEpisodeChoice? = nil
     var playbackBridge: FilmPlaybackBridge? = nil
+    var resourcesRefreshing = false
+    var onRefreshResources: (() -> Void)? = nil
     @State private var playbackOwner = UUID()
     @State private var resourceVisible = false
     #endif
@@ -2701,8 +2703,11 @@ struct VideoDetailView: View {
                 }
                 playbackBanner
                 if detail != nil { episodePanel }
-                else if let error { errorCard(error) }
-                else { ProgressView("正在读取实际线路与文件…").frame(maxWidth: .infinity) }
+                else {
+                    mobileEpisodeToolbar(count: nil)
+                    if let error { errorCard(error) }
+                    else { Text("正在读取实际线路与文件…").font(.footnote).foregroundStyle(.secondary) }
+                }
             }
         } else {
             mobileDetailPage
@@ -2729,7 +2734,8 @@ struct VideoDetailView: View {
     }
 
     @ViewBuilder private var loadingCard: some View {
-        if busy {
+        // Embedded detail loads already show progress in the episode toolbar.
+        if busy && (!embeddedResourcesOnly || loadingEpisode != nil) {
             // Keyed by the step, so the timer restarts when details turn into resolving a link.
             LoadingCard { .source(client.site, origin: client.origin, title: busyTitle) }
                 .id(busyTitle)
@@ -2803,7 +2809,7 @@ struct VideoDetailView: View {
                             ? L10n.text("Try again, or go back and choose another video.")
                             : L10n.text("Try another episode or playback source."),
                         details: error,
-                        retry: detail == nil ? { startRequest { await loadDetailAndAutoPlay() } } : nil,
+                        retry: detail == nil && !embeddedResourcesOnly ? { startRequest { await loadDetailAndAutoPlay() } } : nil,
                         goBack: { dismiss() },
                         busy: busy,
                         backTitle: L10n.text("Go back")
@@ -2913,6 +2919,7 @@ struct VideoDetailView: View {
     /// A video without episodes. A config center entry (a CatPawOpen bundle's, #311, or a Wex plugin's, #360) opens its page in the app.
     @ViewBuilder private func noEpisodes(_ detail: Video) -> some View {
         #if os(iOS)
+        mobileEpisodeToolbar(count: detail.episodes.isEmpty ? 0 : nil)
         if ConfigCenter.page(of: detail, site: client.site) != nil {
             Button { showsConfigCenter = true } label: { Label(L10n.text("Open Config Center"), systemImage: "gearshape") }
                 .buttonStyle(.borderedProminent)
@@ -2926,14 +2933,6 @@ struct VideoDetailView: View {
                 } else {
                     Text("此来源暂未返回可播放的剧集或文件。")
                 }
-                if busy {
-                    ProgressView("正在重新读取片源剧集…")
-                } else {
-                    Button { startRequest { await loadDetail(forceRefresh: true) } } label: {
-                        Label("重试片源剧集", systemImage: "arrow.clockwise").frame(minHeight: 44)
-                    }
-                    .buttonStyle(.bordered).accessibilityIdentifier("detail.sourceEpisodes.retry")
-                }
             }.font(.subheadline)
         }
         #else
@@ -2941,6 +2940,22 @@ struct VideoDetailView: View {
         #endif
     }
     #if os(iOS)
+    private func mobileEpisodeToolbar(count: Int?) -> some View {
+        LocalCatalogEpisodeToolbar(count: count, reversed: $reversesEpisodes, list: $mobileEpisodeList,
+                                   refreshing: resourcesRefreshing || (busy && loadingEpisode == nil) || (detail == nil && error == nil),
+                                   refresh: refreshEpisodes)
+            .disabled(loadingEpisode != nil)
+    }
+
+    private func refreshEpisodes() {
+        guard localPageActive, !busy, !resourcesRefreshing else { return }
+        // Poster destinations also re-query all providers. Direct and local
+        // sources use their original in-memory client. A refresh never plays.
+        playbackIssue = nil
+        onRefreshResources?()
+        startRequest { await loadDetail(forceRefresh: true) }
+    }
+
     /// The config center's address now. Asking the bundle again gives its current port, which changes when iOS took
     /// back its socket while the app was suspended; the page's details can be older than that, or cached.
     private func configCenterAddress() async -> URL? {
@@ -3477,53 +3492,37 @@ struct VideoDetailView: View {
                 mobileFlagPicker
             }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    Text("剧集").font(.headline)
-                    Text("\(items.count) 集").font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
-                    if count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 5) {
-                                ForEach(0..<count, id: \.self) { index in
-                                    WithPerceptionTracking {
-                                        let start = index * LocalCatalogDetailRules.groupSize + 1
-                                        let end = min((index + 1) * LocalCatalogDetailRules.groupSize, entries.count)
-                                        Button { mobileEpisodeGroupFlag = activeFlag; mobileEpisodeGroup = index } label: {
-                                            Text(start == end ? "\(start)" : "\(start)-\(end)")
-                                                .font(.system(size: 11)).monospacedDigit().padding(.horizontal, 10).frame(minHeight: 44)
-                                                .foregroundStyle(index == group ? Brand.accent : Color.secondary)
-                                                .background(index == group ? Brand.accent.opacity(0.1) : Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-                                                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(index == group ? Brand.accent.opacity(0.45) : Color.primary.opacity(0.12), lineWidth: 0.5) }
-                                        }.buttonStyle(.plain).accessibilityLabel("剧集分段 \(start) 到 \(end)")
-                                            .accessibilityAddTraits(index == group ? .isSelected : [])
-                                            .accessibilityIdentifier("detail.episodeGroup.\(index)")
-                                    }
+                mobileEpisodeToolbar(count: items.count)
+                if count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(0..<count, id: \.self) { index in
+                                WithPerceptionTracking {
+                                    let start = index * LocalCatalogDetailRules.groupSize + 1
+                                    let end = min((index + 1) * LocalCatalogDetailRules.groupSize, entries.count)
+                                    Button { mobileEpisodeGroupFlag = activeFlag; mobileEpisodeGroup = index } label: {
+                                        Text(start == end ? "\(start)" : "\(start)-\(end)")
+                                            .font(.system(size: 11)).monospacedDigit().padding(.horizontal, 10).frame(minHeight: 44)
+                                            .foregroundStyle(index == group ? Brand.accent : Color.secondary)
+                                            .background(index == group ? Brand.accent.opacity(0.1) : Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                                            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(index == group ? Brand.accent.opacity(0.45) : Color.primary.opacity(0.12), lineWidth: 0.5) }
+                                    }.buttonStyle(.plain).accessibilityLabel("剧集分段 \(start) 到 \(end)")
+                                        .accessibilityAddTraits(index == group ? .isSelected : [])
+                                        .accessibilityIdentifier("detail.episodeGroup.\(index)")
                                 }
                             }
                         }
-                    } else { Spacer(minLength: 0) }
+                    }
                 }
-                HStack(spacing: 4) {
-                    if tmdb.phase == .looking {
-                        ProgressView().controlSize(.mini)
-                        Text("正在获取剧集资料…").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    } else if tmdb.phase == .failed {
-                        Button { Task { await tmdb.retry() } } label: { Label("重试 TMDB 资料", systemImage: "arrow.clockwise").font(.system(size: 11)).frame(minHeight: 44) }
-                            .buttonStyle(.plain).accessibilityIdentifier("detail.episodeMetadata.retry")
-                    }
-                    Spacer(minLength: 0)
-                    if items.count > 1 {
-                        Button { reversesEpisodes.toggle() } label: {
-                            Label(reversesEpisodes ? "倒序" : "正序", systemImage: reversesEpisodes ? "arrow.up" : "arrow.down")
-                                .font(.system(size: 11)).padding(.horizontal, 8).frame(minHeight: 44)
-                        }.buttonStyle(.plain).accessibilityLabel(reversesEpisodes ? "切换为正序" : "切换为倒序")
-                            .accessibilityIdentifier("episodes.reverse")
-                    }
-                    Button { mobileEpisodeList.toggle() } label: {
-                        Label(mobileEpisodeList ? "缩略图" : "列表", systemImage: mobileEpisodeList ? "rectangle.stack" : "list.bullet")
-                            .font(.system(size: 11)).padding(.horizontal, 8).frame(minHeight: 44)
-                            .foregroundStyle(mobileEpisodeList ? Brand.accent : Color.primary)
-                    }.buttonStyle(.plain).accessibilityLabel(mobileEpisodeList ? "显示剧集缩略图" : "显示默认剧集列表")
-                        .accessibilityIdentifier("detail.episodes.layout")
+                if error != nil {
+                    Text("刷新失败，仍显示上次读取的剧集。").font(.footnote).foregroundStyle(.secondary)
+                }
+                if tmdb.phase == .looking {
+                    ProgressView("正在获取剧集资料…").controlSize(.small).font(.caption)
+                } else if tmdb.phase == .failed {
+                    Button { Task { await tmdb.retry() } } label: {
+                        Label("重试 TMDB 资料", systemImage: "arrow.clockwise").font(.caption).frame(minHeight: 44)
+                    }.buttonStyle(.plain).accessibilityIdentifier("detail.episodeMetadata.retry")
                 }
             }
             if loadingEpisode != nil {
@@ -3559,7 +3558,7 @@ struct VideoDetailView: View {
                                               loading: loadingEpisode == episode.id)
             }
         }
-        .buttonStyle(.plain).disabled(loadingEpisode != nil)
+        .buttonStyle(.plain).disabled(busy)
         .accessibilityLabel("播放 \(episode.name)").accessibilityIdentifier("detail.episode." + episode.id)
         .overlay(alignment: .topTrailing) { if saved?.status == .completed { DownloadedBadge().padding(4) } }
         .overlay(alignment: .bottomTrailing) {

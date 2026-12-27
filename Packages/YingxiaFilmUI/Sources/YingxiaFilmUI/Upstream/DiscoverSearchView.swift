@@ -120,19 +120,22 @@ struct DiscoverSearchView: View {
         if model.current == request {
             ForEach([TMDBCatalog.SearchKind.person, .movie, .tv], id: \.self) { kind in
                 WithPerceptionTracking {
-                    if model.pending.contains(kind) {
+                    // A local hit is already actionable. Never cover it with a
+                    // loading placeholder or a second copy of the same error.
+                    if let group = model.visible(kind), group.count > 0 || group.hasMore {
+                        results(group, kind: kind, width: width)
+                    } else if model.pending.contains(kind), model.isEmpty {
                         sectionHeading(kind, expandable: false)
                         FilmSearchSkeleton(kind: kind, width: width).padding(.bottom, 6)
-                    } else if let group = model.groups[kind], group.count > 0 || group.hasMore {
-                        results(group, kind: kind, width: width)
-                    } else if let message = model.failures[kind] {
-                        sectionHeading(kind, expandable: false)
-                        Button { retry() } label: {
-                            Label(message, systemImage: "arrow.clockwise").font(.footnote)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        }.padding(.horizontal, 16).accessibilityIdentifier("discover.search.retry.\(kind.rawValue)")
                     }
                 }
+            }
+            if model.loading, !model.isEmpty, !isLanding {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 34)
+                    .accessibilityLabel("正在更新搜索结果")
+            }
+            if !model.loading, let issue = model.issue {
+                recovery(issue, empty: model.isEmpty && !isLanding)
             }
             if !isLanding && model.isEmpty && !model.loading && !model.failed && filter != nil {
                 EmptyResults(symbol: "magnifyingglass", title: L10n.text("No Results"),
@@ -141,7 +144,7 @@ struct DiscoverSearchView: View {
                     .accessibilityIdentifier("discover.search.empty")
             }
             if localPageActive, filter == nil, !keyword.isEmpty, model.titlesEmpty, !model.loading {
-                FilmTextResults(keyword: keyword, failed: model.titleFailed, confirmed: libraryAllowed,
+                FilmTextResults(keyword: keyword, failed: model.failed, confirmed: libraryAllowed,
                                 confirm: { submitted = keyword; allowLibrary = true })
                     .id(keyword)
             }
@@ -150,6 +153,25 @@ struct DiscoverSearchView: View {
             if !model.opened.isEmpty { recentlyOpened(width: width) }
             else if !model.history.isEmpty { history.padding(.top, 12) }
         }
+    }
+
+    private func recovery(_ issue: String, empty: Bool) -> some View {
+        HStack(spacing: 12) {
+            if empty { Image(systemName: "magnifyingglass").font(.title2).accessibilityHidden(true) }
+            VStack(alignment: .leading, spacing: 3) {
+                if empty { Text("未能完成搜索").font(.headline) }
+                Text(issue).font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button { retry() } label: {
+                Image(systemName: "arrow.clockwise").font(.body.weight(.medium)).frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("重试未完成的查询")
+                .accessibilityIdentifier("discover.search.retry")
+        }
+        .padding(.leading, 14).padding(.trailing, 4).padding(.vertical, empty ? 14 : 4)
+        .modifier(FilmSearchSurface()).padding(.horizontal, 16).padding(.top, 12)
     }
 
     private func retry() { allowLibrary = false; revision += 1 }
@@ -288,7 +310,7 @@ struct DiscoverSearchView: View {
                     WithPerceptionTracking {
                         LazyHStack(spacing: 10) {
                             ForEach(model.opened, id: \.key) { item in
-                                WithPerceptionTracking { recentButton(item).frame(width: min(280, width - 32)) }
+                                WithPerceptionTracking { recentButton(item).frame(width: max(1, min(280, width - 32))) }
                             }
                         }.padding(.horizontal, 16)
                     }
@@ -367,7 +389,7 @@ struct DiscoverSearchView: View {
                     WithPerceptionTracking {
                         LazyHStack(spacing: 10) {
                             WithPerceptionTracking {
-                                ForEach(group.items, id: \.key) { item in WithPerceptionTracking { titleButton(item).frame(width: min(280, width - 32)) } }
+                                ForEach(group.items, id: \.key) { item in WithPerceptionTracking { titleButton(item).frame(width: max(1, min(280, width - 32))) } }
                                 if group.hasMore { moreButton(group, kind: kind).frame(width: 100) }
                             }
                         }.padding(.horizontal, 16)
@@ -375,7 +397,14 @@ struct DiscoverSearchView: View {
                 }.scrollIndicators(.hidden).frame(height: 136).padding(.bottom, 6)
             }
         } header: {
-            sectionHeading(kind, expandable: kind != .person && filter == nil)
+            HStack(spacing: 0) {
+                sectionHeading(kind, expandable: kind != .person && filter == nil)
+                if model.isLocal(kind) {
+                    Spacer(minLength: 0)
+                    Text(isLanding ? "已缓存" : "本机匹配").font(.caption).foregroundStyle(.secondary)
+                        .fixedSize().padding(.trailing, 16)
+                }
+            }
         }
     }
 
@@ -591,14 +620,49 @@ private extension DiscoverSearchGroup {
     private(set) var current: DiscoverSearchRequest?
     private(set) var loading = false
     var failed: Bool { !failures.isEmpty }
-    var titleFailed: Bool { failures[.movie] != nil || failures[.tv] != nil }
+    private var titleFailed: Bool { failures[.movie] != nil || failures[.tv] != nil }
     var history: [String] = YingxiaFilmStorage.defaults.stringArray(forKey: "discover.search.keywords") ?? []
     private let openedKey: String
     private(set) var opened: [FilmSearchRecent]
     private var generation = 0
     private var scope = ""
-    var titlesEmpty: Bool { (groups[.movie]?.count ?? 0) + (groups[.tv]?.count ?? 0) == 0 }
-    var isEmpty: Bool { groups.values.allSatisfy { $0.count == 0 && !$0.hasMore } }
+    private var local: [TMDBCatalog.SearchKind: DiscoverSearchGroup] = [:]
+    private var blocked = Set<TMDBCatalog.SearchKind>()
+    private var supplemental: [TMDBCatalog.SearchKind: DiscoverSearchGroup] = [:]
+    private var attemptedSupplement = false
+
+    func isLocal(_ kind: TMDBCatalog.SearchKind) -> Bool {
+        (groups[kind]?.count ?? 0) == 0 && supplemental[kind] == nil && (local[kind]?.count ?? 0) > 0
+    }
+    func visible(_ kind: TMDBCatalog.SearchKind) -> DiscoverSearchGroup? {
+        if let result = groups[kind], result.count > 0 { return result }
+        if let cached = supplemental[kind] ?? local[kind], cached.count > 0 {
+            // A local filtered match shouldn't hide a real next page.
+            var combined = cached
+            if let group = groups[kind], group.hasMore {
+                combined.page = group.page; combined.totalPages = group.totalPages
+                combined.failedMore = group.failedMore; combined.loadingMore = group.loadingMore
+            }
+            return combined
+        }
+        return groups[kind]
+    }
+    var issue: String? {
+        let order: [TMDBCatalog.SearchKind] = [.tv, .movie, .person]
+        let missing = order.filter { failures[$0] != nil && supplemental[$0] == nil }
+        guard let first = missing.first, let message = failures[first] else { return nil }
+        if isEmpty { return message }
+        if missing.count == order.count { return "已显示本机匹配 · " + message }
+        if missing.allSatisfy({ isLocal($0) }) { return message }
+        return missing.map { $0.title }.joined(separator: "、") + "未能更新"
+    }
+    var titlesEmpty: Bool { (visible(.movie)?.count ?? 0) + (visible(.tv)?.count ?? 0) == 0 }
+    var isEmpty: Bool {
+        TMDBCatalog.SearchKind.allCases.allSatisfy { kind in
+            guard let group = visible(kind) else { return true }
+            return group.count == 0 && !group.hasMore
+        }
+    }
 
     init() {
         let service = TMDBServiceSettings.identity
@@ -613,15 +677,17 @@ private extension DiscoverSearchGroup {
         let landing = request.recentLanding && LocalCatalogSearchPolicy.isLanding(keyword: request.keyword, hasFilters: request.filter != nil)
         // A kept-alive tab rotates on entry, but does not reissue a completed
         // text query or discard its additional pages.
-        if !landing, current == request, service == scope, !loading { return }
-        let retryFailed = service == scope && !loading && failed && current?.revision != request.revision
+        if !landing, current == request, service == scope, !loading, !failed { return }
+        let retryFailed = service == scope && !loading && failed && !landing
             && current?.keyword == request.keyword && current?.feed == request.feed && current?.filter == request.filter
         let failedKinds = Set(failures.keys)
         generation += 1
         let token = generation
         current = request; scope = service
         loading = true; pending = []; failures = [:]
-        if !retryFailed { groups = [:] }
+        blocked = []; attemptedSupplement = false
+        if !retryFailed { groups = [:]; supplemental = [:] }
+        local = FilmCatalogRecall.shared.local(request, opened: opened, scope: service)
         defer {
             if token == generation {
                 pending = []; loading = false
@@ -634,12 +700,24 @@ private extension DiscoverSearchGroup {
             guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
             if landing {
                 pending = [.person]
+                let prior = FilmPeoplePool.shared.preview(feed: request.feed, scope: service)
+                let rail = FilmPeoplePool.Rail.search(request.feed)
+                if !prior.isEmpty {
+                    let people = FilmPeoplePool.shared.draw(prior, rail: rail)
+                    local[.person] = DiscoverSearchGroup(people: people)
+                }
                 let pages = try await FilmPeoplePool.shared.pages(feed: request.feed, scope: service)
                 guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
                 var result = DiscoverSearchGroup()
                 for page in pages { result.merge(page) }
                 result.items = []
-                result.people = FilmPeoplePool.shared.draw(pages, rail: .search(request.feed))
+                if let existing = local[.person], !existing.people.isEmpty,
+                   Set(existing.people.map(\.id)) == Set(result.people.map(\.id)) {
+                    let rank = existing.people.map(\.id)
+                    result.people.sort { (rank.firstIndex(of: $0.id) ?? rank.count) < (rank.firstIndex(of: $1.id) ?? rank.count) }
+                } else {
+                    result.people = FilmPeoplePool.shared.draw(pages, rail: .search(request.feed))
+                }
                 if result.people.isEmpty { failures[.person] = "暂无人物推荐，重新加载" }
                 else { groups[.person] = result }
                 return
@@ -652,30 +730,60 @@ private extension DiscoverSearchGroup {
             async let people = first(.person, request, token: token, service: service)
             async let movies = first(.movie, request, token: token, service: service)
             async let series = first(.tv, request, token: token, service: service)
+            // If the built-in grouped route is slow, the compact endpoint can
+            // publish real title cards early. No speculative custom/site traffic.
+            let early = Task { @MainActor in
+                guard requestingTitles, request.recentLanding, request.filter == nil, !request.keyword.isEmpty,
+                      service.hasPrefix("builtin|") else { return }
+                do { try await Task.sleep(for: .milliseconds(850)) } catch { return }
+                guard token == generation, service == FilmPeoplePool.scope, titlesEmpty,
+                      pending.contains(.movie) || pending.contains(.tv) else { return }
+                await supplement(request, token: token, service: service)
+            }
+            defer { early.cancel() }
             let titleStatus = await (movies, series)
             guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
             let recoverable = requestingTitles && titleStatus.0 && titleStatus.1
             if request.filter == nil, !request.keyword.isEmpty, recoverable, titlesEmpty || titleFailed {
-                let missing = [TMDBCatalog.SearchKind.movie, .tv].filter { (groups[$0]?.count ?? 0) == 0 }
-                pending.formUnion(missing)
-                // One same-service multi-search for both kinds. Never replace a
-                // successful page, or convert a transport error to a fake hit.
-                if let hits = try? await TMDBCatalog.alternateTitles(request.keyword) {
-                    guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
-                    for kind in missing {
-                        let items = hits.filter { request.accepts($0, in: kind) }
-                        if !items.isEmpty {
-                            groups[kind] = DiscoverSearchGroup(items: items, page: 1, totalPages: 1)
-                            failures[kind] = nil
-                        }
-                    }
+                if attemptedSupplement {
+                    await withTaskCancellationHandler { await early.value } onCancel: { early.cancel() }
                 }
-                if token == generation { pending.subtract(missing) }
-            }
+                else {
+                    early.cancel()
+                    await supplement(request, token: token, service: service)
+                }
+            } else { early.cancel() }
             _ = await people
         } catch {
             guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
-            if landing { failures[.person] = FilmQueryStatus.message(error) }
+            if landing {
+                if (local[.person]?.people.isEmpty ?? true) {
+                    let preview = FilmPeoplePool.shared.preview(feed: request.feed, scope: service)
+                    local[.person] = DiscoverSearchGroup(people: FilmPeoplePool.shared.draw(preview, rail: .search(request.feed)))
+                }
+                failures[.person] = FilmQueryStatus.message(error)
+            }
+        }
+    }
+
+    private func supplement(_ request: DiscoverSearchRequest, token: Int, service: String) async {
+        guard token == generation, service == FilmPeoplePool.scope, !Task.isCancelled,
+              !attemptedSupplement, blocked.isEmpty else { return }
+        let missing = [TMDBCatalog.SearchKind.movie, .tv].filter { (groups[$0]?.count ?? 0) == 0 && supplemental[$0] == nil }
+        guard !missing.isEmpty else { return }
+        attemptedSupplement = true
+        let extra = Set(missing).subtracting(pending)
+        pending.formUnion(extra)
+        defer { if token == generation { pending.subtract(extra) } }
+        guard let hits = try? await TMDBCatalog.alternateTitles(request.keyword),
+              token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
+        for kind in missing where (groups[kind]?.count ?? 0) == 0 {
+            let items = hits.filter { request.accepts($0, in: kind) }
+            guard !items.isEmpty else { continue }
+            let group = DiscoverSearchGroup(items: items, page: 1, totalPages: 1)
+            if request.recentLanding { supplemental[kind] = group }
+            else { groups[kind] = group }
+            failures[kind] = nil
         }
     }
 
@@ -685,6 +793,7 @@ private extension DiscoverSearchGroup {
         do {
             let page = try await TMDBCatalog.search(query: request.keyword, kind: kind, feed: request.feed, filter: request.serverFilter)
             guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return false }
+            guard page.page == 1 else { throw URLError(.cannotParseResponse) }
             var result = DiscoverSearchGroup()
             result.merge(page)
             result.restrict(to: kind, request: request)
@@ -692,8 +801,10 @@ private extension DiscoverSearchGroup {
             return true
         } catch {
             guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return false }
-            failures[kind] = FilmQueryStatus.message(error)
-            return TMDBCatalog.canRecoverTitleSearch(error)
+            let recoverable = TMDBCatalog.canRecoverTitleSearch(error)
+            if !recoverable { blocked.insert(kind) }
+            if supplemental[kind] == nil { failures[kind] = FilmQueryStatus.message(error) }
+            return recoverable
         }
     }
 

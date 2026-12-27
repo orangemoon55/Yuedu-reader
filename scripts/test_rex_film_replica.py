@@ -147,7 +147,20 @@ class RexFilmReplicaContracts(unittest.TestCase):
                 for anchor in [b'Text(Self.format(value))', b'.frame(width: trackWidth, height: viewport.size.height)', b'Text(Self.format(duration))']:
                     self.assertEqual(before.count(anchor), 1)
                     before = before.replace(anchor, anchor + b'\n                .offset(y: timelineDrop)')
-            self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved timeline relocation')
+                # Build 67: only the lock, structured title, queue header and queue close action.
+                original = b'            Image(systemName: locked ? "lock.fill" : "lock.open.fill")\n                .appSymbolReplaceTransition().playerControlTarget()\n'
+                self.assertEqual(before.count(original), 1)
+                before = before.replace(original, b'            if isLandscapePlayer {\n                PlayerToolbarGlyph(symbol: locked ? "lock.fill" : "lock.open.fill")\n                    .appSymbolReplaceTransition()\n            } else {\n                Image(systemName: locked ? "lock.fill" : "lock.open.fill")\n                    .appSymbolReplaceTransition().playerControlTarget()\n            }\n')
+                original = b'        let title = channel.historyContext?.videoName ?? channel.name\n        guard let episode = channel.historyContext?.episodeName, !episode.isEmpty,\n              episode != channel.historyContext?.videoName else { return title }\n        return title + "  " + episode\n'
+                self.assertEqual(before.count(original), 1)
+                before = before.replace(original, b'        // File information belongs to the queue, never to the landscape work title.\n        guard !session.isLive else { return channel.name }\n        if let title = channel.historyContext?.videoName, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }\n        if let title = store.catalog(for: channel)?.video.name, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }\n        return channel.name\n')
+                original = b'                        CompactPlayerPopup(title: panel.title, scrolls: ![.episodes, .danmakuList, .danmakuConfiguration].contains(panel), close: { localPanel = nil; poke() }) {\n'
+                self.assertEqual(before.count(original), 1)
+                before = before.replace(original, b'                        CompactPlayerPopup(title: panel == .episodes ? nil : panel.title, scrolls: ![.episodes, .danmakuList, .danmakuConfiguration].contains(panel), close: { localPanel = nil; poke() }) {\n')
+                original = b'        case .episodes: CompactPlayerQueuePanel(channel: channel)\n'
+                self.assertEqual(before.count(original), 1)
+                before = before.replace(original, b'        case .episodes: CompactPlayerQueuePanel(channel: channel) { localPanel = nil; poke() }\n')
+            self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved chrome changes')
 
 
     def test_catalog_watchlist_is_local_and_does_not_forge_provider_identity(self):

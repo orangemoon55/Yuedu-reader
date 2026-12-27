@@ -2,6 +2,74 @@ import SwiftUI
 import YingxiaFilmCore
 
 #if os(iOS)
+/// The whole row competes for space, not each button independently. Even the
+/// compact variant keeps an explicit hit target and VoiceOver label per action.
+struct LocalCatalogEpisodeToolbar: View {
+    let count: Int?
+    @Binding var reversed: Bool
+    @Binding var list: Bool
+    let refreshing: Bool
+    let refresh: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(compact: false)
+            row(compact: true)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("detail.episodes.toolbar")
+    }
+
+    private func row(compact: Bool) -> some View {
+        HStack(alignment: .center, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("剧集").font(.headline)
+                if let count {
+                    Text("\(count) 集").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            .minimumScaleFactor(0.5)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            if let count, count > 1 {
+                Button { reversed.toggle() } label: {
+                    tool(reversed ? "倒序" : "正序", symbol: reversed ? "arrow.up" : "arrow.down", compact: compact)
+                }
+                .accessibilityLabel(reversed ? "切换为正序" : "切换为倒序")
+                .accessibilityIdentifier("episodes.reverse")
+            }
+            if let count, count > 0 {
+                Button { list.toggle() } label: {
+                    tool(list ? "缩略图" : "列表", symbol: list ? "rectangle.stack" : "list.bullet", compact: compact)
+                        .foregroundStyle(list ? Brand.accent : Color.primary)
+                }
+                .accessibilityLabel(list ? "显示剧集缩略图" : "显示默认剧集列表")
+                .accessibilityIdentifier("detail.episodes.layout")
+            }
+            Button(action: refresh) {
+                tool("刷新", symbol: "arrow.clockwise", compact: compact)
+                    .opacity(refreshing ? 0 : 1)
+                    .overlay { if refreshing { ProgressView().controlSize(.small) } }
+            }
+            .disabled(refreshing)
+            .accessibilityLabel(refreshing ? "正在刷新片源" : "刷新片源和剧集")
+            .accessibilityIdentifier("detail.episodes.refresh")
+        }
+        .lineLimit(1).buttonStyle(.plain)
+    }
+
+    private func tool(_ title: String, symbol: String, compact: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+            if !compact { Text(title) }
+        }
+        .font(compact ? .system(size: 16, weight: .medium) : .footnote.weight(.medium))
+        .padding(.horizontal, compact ? 0 : 5)
+        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
 struct LocalCatalogDetailEpisode: Identifiable {
     let episode: Episode
     let info: TMDBMatch.EpisodeInfo?

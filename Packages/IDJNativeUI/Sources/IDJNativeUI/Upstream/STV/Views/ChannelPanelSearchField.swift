@@ -73,7 +73,8 @@ struct ChannelPanelSearchField: UIViewRepresentable {
         }
 
         private func publishCommittedText(_ field: UITextField) {
-            guard !applyingModel, field.markedTextRange == nil else { return }
+            guard !applyingModel, field.markedTextRange == nil,
+                  (field as? ChannelPanelTextField)?.discardingDraft != true else { return }
             let committed = field.text ?? ""
             lastPublishedText = committed
             if parent.text != committed { parent.text = committed }
@@ -139,30 +140,8 @@ final class ChannelPanelTextField: UITextField {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    // A real UITextField owns the full row, including the decorative icon and
-    // the empty gutters. While editing, never intercept selection or Clear.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let hit = super.hitTest(point, with: event) else { return nil }
-        guard isEnabled, !isFirstResponder, bounds.contains(point) else { return hit }
-        return self
-    }
-
-    // UIKit still receives the original touch. Do not wait for a sibling
-    // control's touch-up or gate input on a hosting controller/scene lookup.
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if let touch = touches.first, touches.count == 1, touch.tapCount == 1 {
-            beginEditingForPress(at: touch.location(in: self))
-        }
-        super.touchesBegan(touches, with: event)
-    }
-
-    func beginEditingForPress(at point: CGPoint) {
-        guard isEnabled, isUserInteractionEnabled, !isHidden, alpha > 0.01,
-              let window, !window.isHidden, bounds.contains(point),
-              delegate != nil, !isFirstResponder, canBecomeFirstResponder else { return }
-        _ = becomeFirstResponder()
-    }
-
+    // UIKit must receive the original hit (including any internal text views).
+    // Don't redirect hits or start editing while its tap is still in progress.
     override func leftViewRect(forBounds bounds: CGRect) -> CGRect {
         CGRect(x: bounds.minX, y: bounds.minY, width: 40, height: bounds.height)
     }
@@ -177,11 +156,16 @@ final class ChannelPanelTextField: UITextField {
         if rightViewMode != mode { rightViewMode = mode }
     }
 
+    fileprivate private(set) var discardingDraft = false
+
     @objc private func clearQuery() {
+        // Unmark may synchronously notify the selection delegate. Don't briefly
+        // publish the pinyin that the user just chose to discard.
+        discardingDraft = true
         unmarkText()
+        discardingDraft = false
         text = ""
         updateClearButton()
         sendActions(for: .editingChanged)
-        // Deliberately no becomeFirstResponder: tapping Clear keeps the existing session.
     }
 }

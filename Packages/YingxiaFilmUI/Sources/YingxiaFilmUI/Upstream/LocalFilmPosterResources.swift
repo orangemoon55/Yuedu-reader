@@ -20,6 +20,13 @@ struct LocalFilmPosterResources: View {
     @State private var cards: [LocalFilmSearchCard] = []
     @State private var selectedID: String?
     @State private var loadedScope: ResourceScope?
+    private enum RefreshStage { case allSites, retryFailures }
+    @State private var refreshStage: RefreshStage?
+    private struct Publication: Equatable {
+        let revision: UInt64
+        let busy: Bool
+    }
+    private var refreshing: Bool { search.busy || refreshStage != nil || loadedScope != scope }
 
     /// Value identity includes the real source members, not only the merged
     /// timestamp (removing a non-newest document need not change that timestamp).
@@ -75,48 +82,54 @@ struct LocalFilmPosterResources: View {
     var body: some View {
         WithPerceptionTracking {
             VStack(alignment: .leading, spacing: 12) {
-                if search.busy && selected == nil {
-                    ProgressView("正在搜索片源…").controlSize(.small)
-                }
                 if store.subscription == nil {
                     Text("添加站点后可搜索此作品的播放资源。").font(.footnote).foregroundStyle(.secondary)
                 } else if let selected {
                     VideoDetailView(video: selected.video, client: selected.client,
                                     metadataHint: hint, autoPlayOnOpen: false, embeddedResourcesOnly: true,
-                                    catalogChoice: episodeChoice, playbackBridge: bridge)
+                                    catalogChoice: episodeChoice, playbackBridge: bridge,
+                                    resourcesRefreshing: refreshing, onRefreshResources: refreshResources)
                         .id(selected.id)
                     LocalFilmResourcesView(options: options, selectedID: selected.id,
                                            width: width, selectResource: { selectedID = $0 },
                                            showsHeading: false)
-                } else if !search.busy {
-                    Text("当前站点未找到同名片源，可重试，或使用下方盘搜查找网盘资源。")
+                } else {
+                    LocalCatalogEpisodeToolbar(count: nil, reversed: .constant(false), list: .constant(false),
+                                               refreshing: refreshing, refresh: refreshResources)
+                    Text(refreshing ? "正在搜索片源…" : "当前站点未找到同名片源，可重试，或使用下方盘搜查找网盘资源。")
                         .font(.footnote).foregroundStyle(.secondary)
-                }
-                if store.subscription != nil {
-                    HStack(spacing: 16) {
-                        if search.busy {
-                            Button("停止搜索") { search.stop() }
-                        } else {
-                            Button("重新搜索") { beginSearch() }
-                        }
-                        if !search.failures.isEmpty || !search.paused.isEmpty {
-                            Button("重试失败站点") {
-                                if let config = store.subscription { search.resume(config: config, retryFailures: true) }
-                            }.disabled(search.busy)
-                        }
-                    }.font(.subheadline).frame(minHeight: 44)
                 }
             }
             .task(id: scope) {
+                guard !Task.isCancelled else { return }
+                refreshStage = nil
                 guard pageActive else { search.suspend(); return }
                 beginSearch()
             }
-            .task(id: search.publicationRevision) {
+            .task(id: Publication(revision: search.publicationRevision, busy: search.busy)) {
                 let requestedScope = scope
+                guard !Task.isCancelled, pageActive, loadedScope == requestedScope else { return }
+                // Keep the selected source and pills mounted through partial refreshes.
+                // Observe the revision as well as busy: an all-paused search never goes busy.
+                if refreshStage != nil {
+                    guard !search.busy else { return }
+                    if refreshStage == .allSites, let config = store.subscription,
+                       !search.failures.isEmpty || !search.paused.isEmpty {
+                        refreshStage = .retryFailures
+                        search.resume(config: config, retryFailures: true)
+                        guard !search.busy else { return }
+                    }
+                }
+                let revision = search.publicationRevision
                 let items = search.items, title = title, year = year, movie = movie
+                // A transient failure is not a deletion. Only retain hits from this
+                // same scope; options still validates current provenance and visibility.
+                let failed = Set(search.failures.map(\.id))
+                let previous = failed.isEmpty ? [] : cards
                 let work = Task.detached(priority: .utility) {
                     let wanted = Self.key(title)
-                    let matching = items.filter { item in
+                    let retained = previous.flatMap { $0.group.resources }.filter { failed.contains($0.site.id) }
+                    let matching = (items + retained).filter { item in
                         guard Self.key(item.video.name) == wanted, item.video.action == nil, !item.video.isFolder else { return false }
                         if let year, let actual = item.video.year, !actual.isEmpty, actual != year { return false }
                         if let movie = movie, Self.conflictsWithMediaType(item.video.category, movie: movie) { return false }
@@ -125,16 +138,27 @@ struct LocalFilmPosterResources: View {
                     return LocalFilmSearchPresentation.build(items: matching, filters: LocalFilmSearchFilters()).cards
                 }
                 let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
-                guard !Task.isCancelled, requestedScope == scope, loadedScope == requestedScope else { return }
+                guard !Task.isCancelled, requestedScope == scope, loadedScope == requestedScope,
+                      revision == search.publicationRevision else { return }
+                refreshStage = nil
                 cards = result
                 let ids = options.map(\.id)
                 // Freeze the first selection. A higher-ranked site answering late
                 // must not tear down the detail currently resolving a file.
                 if selectedID == nil || !ids.contains(selectedID ?? "") { selectedID = ids.first }
             }
-            .onDisappear { search.suspend() }
+            .onDisappear { refreshStage = nil; search.suspend() }
             .accessibilityIdentifier("discover.playback.resources")
         }
+    }
+
+    private func refreshResources() {
+        guard pageActive, !refreshing, store.subscription != nil else { return }
+        refreshStage = .allSites
+        // This view owns this SearchModel. Bypass its five-minute cache only
+        // on explicit refresh, without touching the shared search or sources.
+        search.reset()
+        beginSearch()
     }
 
     private func beginSearch() {

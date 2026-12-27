@@ -328,26 +328,48 @@ public enum TMDBMatch {
     }
 
     /// One work's details: a candidate the viewer picked.
-    public static func details(_ type: MediaType, id: Int, season: Int?, language: String = TMDBMatch.language, session: URLSession = .shared) async throws -> Details {
+    public static func details(_ type: MediaType, id: Int, season: Int?, language: String = TMDBMatch.language, session: URLSession = .shared, refresh: Bool = false) async throws -> Details {
+        guard id > 0 else { throw URLError(.badURL) }
+        try Task.checkCancellation()
         if let custom = TMDBServiceSettings.load().custom {
-            return try await CustomTMDBService.details(type, id: id, season: season, language: language, config: custom, session: session)
+            return try await CustomTMDBService.details(type, id: id, season: season, language: language, config: custom, session: session, refresh: refresh)
         }
-        return try await builtinDetails(type, id: id, season: season, language: language, session: session)
+        // The hero and detail screen often request the same
+        // public work seconds apart. Never serve cached data as a season,
+        // private API response or alternate language. Never cache a failed reply.
+        if season != nil { return try await builtinDetails(type, id: id, season: season, language: language, session: session, refresh: refresh) }
+        try Task.checkCancellation()
+        let cache = MediaCache.shared
+        let ticket = cache.ticket()
+        let key = "tmdb.detail.v4|builtin|\(language)|\(type.rawValue)|\(id)"
+        if !refresh, let data = cache.data(for: key, kind: .catalog), data.count <= 512 * 1024,
+           let hit = try? JSONDecoder().decode(Details.self, from: data),
+           hit.id == id, hit.mediaType == type, !hit.name.isEmpty {
+            try Task.checkCancellation()
+            return hit
+        }
+        let value = try await builtinDetails(type, id: id, season: nil, language: language, session: session, refresh: refresh)
+        try Task.checkCancellation()
+        if value.id == id, value.mediaType == type, TMDBServiceSettings.load().custom == nil,
+           let data = try? JSONEncoder().encode(value), data.count <= 512 * 1024 {
+            cache.store(data, for: key, kind: .catalog, ttl: 900, ticket: ticket)
+        }
+        return value
     }
 
-    private static func builtinDetails(_ type: MediaType, id: Int, season: Int?, language: String, session: URLSession) async throws -> Details {
+    private static func builtinDetails(_ type: MediaType, id: Int, season: Int?, language: String, session: URLSession, refresh: Bool = false) async throws -> Details {
         var parts = URLComponents(url: base.appending(path: "details"), resolvingAgainstBaseURL: false)!
         parts.queryItems = [URLQueryItem(name: "type", value: type.rawValue), URLQueryItem(name: "id", value: String(id)),
                             URLQueryItem(name: "language", value: language), URLQueryItem(name: "v", value: "4")] + (season.map { [URLQueryItem(name: "season", value: String($0))] } ?? [])
         let value: Details
         do {
-            value = try await get(Details.self, parts.url!, session: session)
+            value = try await get(Details.self, parts.url!, session: session, refresh: refresh)
         } catch {
             // Some deployments cannot expand a requested season (e.g. not yet aired).
             // A different season must never supply stills for the requested one.
             guard type == .tv, season != nil, canUseAlternateRequest(error) else { throw error }
             parts.queryItems = parts.queryItems?.filter { $0.name != "season" }
-            value = try await get(Details.self, parts.url!, session: session, retry: false)
+            value = try await get(Details.self, parts.url!, session: session, retry: false, refresh: refresh)
         }
         guard value.mediaType == type, value.id == id else { throw URLError(.cannotParseResponse) }
         if let season, let returned = value.season, returned.number != season { throw URLError(.cannotParseResponse) }
@@ -394,12 +416,19 @@ public enum TMDBMatch {
     /// Keep the caller's session. A single fresh attempt is allowed for a transient
     /// transport/edge failure, not for cancellation, rate limits or invalid credentials.
     static func get<T: Decodable>(_ type: T.Type, _ url: URL, session: URLSession,
-                                  timeoutInterval: TimeInterval = 15, retry: Bool = true) async throws -> T {
+                                  timeoutInterval: TimeInterval = 15, retry: Bool = true, refresh: Bool = false) async throws -> T {
         var request = URLRequest(url: url, timeoutInterval: timeoutInterval)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if url.lastPathComponent == "search" {
+        if refresh {
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            request.timeoutInterval = min(timeoutInterval, 8)
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        }
+        let searching = url.lastPathComponent == "search"
+        if searching {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            // The directory can deliver a healthy first page after 10–13 seconds.
+            // Do not repeatedly cut a slow but live connection at eight seconds.
+            request.timeoutInterval = min(timeoutInterval, 15)
         }
         for attempt in 0...1 {
             try Task.checkCancellation()
@@ -417,6 +446,10 @@ public enum TMDBMatch {
                 }
             } catch {
                 guard retry, attempt == 0, transient(error) else { throw error }
+                // Slow grouped searches have an independent same-service recovery;
+                // do not double the wait with another copy of a timed-out GET.
+                if searching, (error as? URLError)?.code == .timedOut { throw error }
+                try Task.checkCancellation()
                 request.cachePolicy = .reloadIgnoringLocalCacheData
                 try await Task.sleep(nanoseconds: 300_000_000)
             }

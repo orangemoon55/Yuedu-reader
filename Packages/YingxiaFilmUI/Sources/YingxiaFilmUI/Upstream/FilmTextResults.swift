@@ -7,7 +7,10 @@ enum FilmQueryStatus {
     static func message(_ error: Error) -> String {
         if let failure = error as? TMDBMatch.Failure {
             switch failure.message {
-            case "HTTP 401", "HTTP 403": return "目录服务拒绝了请求，请检查 TMDB 设置"
+            case "HTTP 401", "HTTP 403":
+                return TMDBServiceSettings.load().enabled ? "自定义 TMDB 服务拒绝访问，请检查设置" : "内置 TMDB 目录暂时拒绝访问"
+            case "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504", "HTTP 520", "HTTP 522", "HTTP 524":
+                return "TMDB 目录服务暂时异常"
             case "HTTP 429": return "目录请求过于频繁，请稍后再试"
             default: break
             }
@@ -15,11 +18,13 @@ enum FilmQueryStatus {
         if let error = error as? URLError {
             switch error.code {
             case .notConnectedToInternet: return "当前没有网络连接"
-            case .timedOut, .cannotConnectToHost, .cannotFindHost: return "暂时连不上目录服务"
+            case .timedOut: return "TMDB 目录响应超时"
+            case .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed: return "暂时连不上 TMDB 目录"
+            case .cannotParseResponse, .cannotDecodeContentData, .badServerResponse: return "TMDB 目录返回的数据异常"
             default: break
             }
         }
-        return "目录暂时不可用，请重试"
+        return error is DecodingError ? "TMDB 目录返回的数据异常" : "暂时无法更新 TMDB 目录"
     }
 }
 
@@ -90,7 +95,9 @@ struct FilmTextResults: View {
                     if !failed { Text("没有找到相关影片").foregroundStyle(.secondary) }
                     if store.subscription != nil {
                         Button { approved = scope.choice; confirm() } label: {
-                            Label("补充查找本站点资源", systemImage: "magnifyingglass").frame(minHeight: 44)
+                            Label("搜索已启用站点", systemImage: "magnifyingglass")
+                                .font(.subheadline.weight(.medium)).padding(.horizontal, 16).frame(minHeight: 44)
+                                .glassSurface(.regular, in: Capsule())
                         }.accessibilityIdentifier("discover.search.confirmLibrary")
                     }
                 }

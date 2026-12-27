@@ -608,8 +608,13 @@ struct MobilePlayerView: View {
         Button {
             setLocked(!locked)
         } label: {
-            Image(systemName: locked ? "lock.fill" : "lock.open.fill")
-                .appSymbolReplaceTransition().playerControlTarget()
+            if isLandscapePlayer {
+                PlayerToolbarGlyph(symbol: locked ? "lock.fill" : "lock.open.fill")
+                    .appSymbolReplaceTransition()
+            } else {
+                Image(systemName: locked ? "lock.fill" : "lock.open.fill")
+                    .appSymbolReplaceTransition().playerControlTarget()
+            }
         }
         .buttonStyle(PlayerToolbarButtonStyle(selected: locked))
         .environment(\.colorScheme, .dark)
@@ -872,10 +877,11 @@ struct MobilePlayerView: View {
     }
 
     private var landscapeTitle: String {
-        let title = channel.historyContext?.videoName ?? channel.name
-        guard let episode = channel.historyContext?.episodeName, !episode.isEmpty,
-              episode != channel.historyContext?.videoName else { return title }
-        return title + "  " + episode
+        // File information belongs to the queue, never to the landscape work title.
+        guard !session.isLive else { return channel.name }
+        if let title = channel.historyContext?.videoName, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
+        if let title = store.catalog(for: channel)?.video.name, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
+        return channel.name
     }
 
     /// Preserve the title artwork and the user's media-format badges in landscape instead of dropping infoRow.
@@ -1206,7 +1212,7 @@ struct MobilePlayerView: View {
                                           height: popupHeight(panel)))
                     ZStack(alignment: .topTrailing) {
                         Color.black.opacity(0.10).contentShape(Rectangle()).onTapGesture { localPanel = nil; poke() }
-                        CompactPlayerPopup(title: panel.title, scrolls: ![.episodes, .danmakuList, .danmakuConfiguration].contains(panel), close: { localPanel = nil; poke() }) {
+                        CompactPlayerPopup(title: panel == .episodes ? nil : panel.title, scrolls: ![.episodes, .danmakuList, .danmakuConfiguration].contains(panel), close: { localPanel = nil; poke() }) {
                             localPanelContent(panel)
                         }
                         .accessibilityIdentifier("player.popup." + panel.rawValue)
@@ -1297,7 +1303,7 @@ struct MobilePlayerView: View {
         case .speed: speedPanel
         case .volume: volumePanel
         case .information: CompactPlayerInformationPanel(session: session, channel: channel)
-        case .episodes: CompactPlayerQueuePanel(channel: channel)
+        case .episodes: CompactPlayerQueuePanel(channel: channel) { localPanel = nil; poke() }
         case .quality: qualityPanel
         case .video: trackChoices(.video)
         case .audio: audioPanel

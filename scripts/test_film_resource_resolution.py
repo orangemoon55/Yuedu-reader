@@ -28,7 +28,7 @@ def labels(text):
 
 
 class ResolutionPolicyTests(unittest.TestCase):
-    def test_production_has_exact_six_display_groups(self):
+    def test_classifier_keeps_exact_six_categories(self):
         self.assertIn('case all, uhd4K, fullHD, hd720, other, unconfirmed', SOURCE)
         self.assertEqual([name for name, _ in RULES], ORDER[:4])
         for title in ['全部', '4K', '1080P', '720P', '其他画质', '待确认']:
@@ -75,18 +75,22 @@ class ResolutionPolicyTests(unittest.TestCase):
         self.assertIn('[FilmResourceResolution.all] + categories', SOURCE)
         self.assertNotIn('sorted', SOURCE)
 
-    def test_view_uses_cross_site_quality_not_selected_site_filter(self):
-        self.assertIn('ForEach(index.available)', VIEW)
+    def test_pills_show_every_distinct_hit_and_no_filter_or_summary(self):
         self.assertIn('ForEach(visibleOptions)', VIEW)
-        self.assertIn('FilmResolutionIndex.build(requested)', VIEW)
-        self.assertNotIn('ForEach(sites)', VIEW)
+        self.assertIn('return options.filter { seen.insert($0.id).inserted }', VIEW)
+        for noise in ['index.available', 'quality =', 'index.visibleIDs', 'index.count(',
+                      'index.sourceCount(', 'detail.resourceQuality', '待确认', '筛选不会切换播放来源']:
+            self.assertNotIn(noise, VIEW)
         self.assertNotIn('option.site.id ==', VIEW)
-        self.assertNotIn('frame(width: min(max(width - 76', VIEW)
+        self.assertEqual(VIEW.count('ScrollView(.horizontal'), 1)
         self.assertIn('LazyVStack(alignment:', VIEW)
-        self.assertIn('categories.map(\\.title)', VIEW)
+        self.assertIn('if let text = selected.resourceDetail', VIEW)
 
-    def test_selecting_quality_never_selects_a_resource_or_file(self):
-        self.assertIn('Button { quality = category }', VIEW)
+    def test_only_declared_quality_is_annotation_not_a_filter(self):
+        self.assertIn('FilmResolutionIndex.build(requested)', VIEW)
+        self.assertIn('.filter { $0 != .unconfirmed && $0 != .all }', VIEW)
+        self.assertIn('if indexIsCurrent, !categories.isEmpty', VIEW)
+        self.assertIn('categories.map(\\.title)', VIEW)
         self.assertEqual(VIEW.count('selectResource(option.id)'), 1)
         task = VIEW.split('.task(id: snapshot)', 1)[1]
         for forbidden in ['selectResource(', 'selectSite(', '.play(', 'preferredEpisode', 'preferredFlag']:
@@ -94,7 +98,6 @@ class ResolutionPolicyTests(unittest.TestCase):
         self.assertIn('guard !Task.isCancelled, requested == inputs else { return }', task)
         self.assertIn('onCancel: { work.cancel() }', task)
         self.assertIn('Task.detached(priority: .utility)', task)
-        self.assertIn('筛选不会切换播放来源', VIEW)
         self.assertIn('未实测视频尺寸', VIEW)
 
     def test_high_contrast_selection_and_single_poster_heading(self):

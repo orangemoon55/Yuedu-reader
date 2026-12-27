@@ -2,6 +2,9 @@ import SwiftUI
 import Perception
 import YingxiaFilmCore
 import OSLog
+#if os(iOS)
+import UIKit
+#endif
 
 /// Static event labels only. OSLog also covers exits before Diagnostics' delayed drain.
 enum FilmHomeTrace {
@@ -144,6 +147,7 @@ private enum FilmHomeResults {
                     if pages[feed]?.items != page.items || pages[feed]?.page != page.page || pages[feed]?.totalPages != page.totalPages {
                         pages[feed] = page
                     }
+                    FilmCatalogRecall.shared.remember(page.items, scope: identity)
                     received[feed] = page
                     refreshedAt[feed] = page.fetchedAt ?? now
                     failures.remove(feed)
@@ -176,6 +180,7 @@ private enum FilmHomeResults {
             }
             if !Task.isCancelled, loadGeneration == generation, identity == FilmPeoplePool.scope {
                 if let fresh {
+                    FilmCatalogRecall.shared.rememberPeople(TMDBCatalog.collectionSuggestions(fresh.people), scope: identity)
                     collections = fresh; collectionsFailed = false
                     // A late collections response can rescue a failed trending feed,
                     // but must not reshuffle the visible people a second time.
@@ -197,13 +202,19 @@ private enum FilmHomeResults {
         let generation = peopleGeneration
         let scope = serviceIdentity
         peopleFailed = false
+        let preview = FilmPeoplePool.shared.preview(feed: .week, scope: scope)
+        if !preview.isEmpty { people = FilmPeoplePool.shared.home(preview, popular: collections?.people ?? []) }
         peopleTask = Task {
             defer { if peopleGeneration == generation { peopleTask = nil } }
             let pages = try? await FilmPeoplePool.shared.pages(feed: .week, scope: scope)
             guard !Task.isCancelled, peopleGeneration == generation, scope == FilmPeoplePool.scope else { return }
-            let fresh = FilmPeoplePool.shared.home(pages ?? [], popular: collections?.people ?? [])
-            if !fresh.isEmpty { people = fresh }
-            peopleFailed = fresh.isEmpty
+            let incoming = Set((pages ?? []).flatMap { $0.people.map(\.id) })
+            let shown = Set(preview.flatMap { $0.people.map(\.id) })
+            if people?.isEmpty != false || (!incoming.isEmpty && incoming != shown) {
+                let fresh = FilmPeoplePool.shared.home(pages ?? [], popular: collections?.people ?? [])
+                if !fresh.isEmpty { people = fresh }
+            }
+            peopleFailed = people?.isEmpty != false
         }
     }
 
@@ -994,8 +1005,24 @@ struct DiscoverView: View {
         return generation
     }
 
+    #if os(iOS)
+    private let feedback = UISelectionFeedbackGenerator()
+
+    // Only the native pager's settlement and a deliberate dot tap enter here.
+    // First display, data changes and programmatic selection are silent.
+    func finishManualPage(from previous: String?, to requested: String) {
+        setDragging(false)
+        if DiscoverHeroPaging.shouldNotify(from: previous, to: requested, selected: id) {
+            feedback.selectionChanged()
+        }
+    }
+    #endif
+
     func setDragging(_ dragging: Bool) {
         guard self.dragging != dragging else { return }
+        #if os(iOS)
+        if dragging { feedback.prepare() }
+        #endif
         self.dragging = dragging
         if !dragging, let pendingItems { _ = prepare(pendingItems) }
     }
@@ -1025,12 +1052,23 @@ struct DiscoverView: View {
         let neighbours = [index + 1, index - 1].compactMap { items.indices.contains($0) ? items[$0] : nil }
         let keep = Set([selected.key] + neighbours.map(\.key))
         if !paints.keys.allSatisfy(keep.contains) { paints = paints.filter { keep.contains($0.key) } }
+        #if os(iOS)
+        // Only the visible title competes at foreground priority. Each adjacent
+        // cover can start even when the other neighbour's metadata is slow.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask(priority: .userInitiated) { await self.warmItem(selected, request: request) }
+            for neighbour in neighbours {
+                group.addTask(priority: .utility) { await self.warmItem(neighbour, request: request) }
+            }
+        }
+        #else
         async let primary: Void = warmItem(selected, request: request)
         for neighbour in neighbours {
             guard !Task.isCancelled, window == request else { break }
             await warmItem(neighbour, request: request)
         }
         await primary
+        #endif
     }
 
     private func metadata(for item: TMDBCatalog.Item) async -> TMDBMatch.Details? {
@@ -1049,24 +1087,30 @@ struct DiscoverView: View {
         #else
         let fallback = item.poster
         #endif
+        let owner = FilmPeoplePool.scope
         async let response = metadata(for: item)
+        #if os(iOS)
+        let showEarly = paints[item.key] == nil && details[item.key] == nil
+        #else
         let showEarly = item.key == request.selection && paints[item.key] == nil && details[item.key] == nil
-        if showEarly, let fallback, let cover = await DiscoverPainter.shared.paint(fallback) {
+        #endif
+        if showEarly, let fallback, let cover = await DiscoverPainter.shared.poster(fallback) {
             guard !Task.isCancelled, window == request else { return }
             paints[item.key] = cover
         }
         let info = await response
-        guard !Task.isCancelled, window == request else { return }
+        guard !Task.isCancelled, window == request, owner == FilmPeoplePool.scope else { return }
+        if let info { FilmCatalogRecall.shared.remember(info, for: item, scope: owner) }
         #if os(tvOS)
         let preferred = info?.backdrop
         #else
         let preferred = info?.heroPoster
         #endif
         var paint: DiscoverPaint?
-        if let preferred, preferred != fallback { paint = await DiscoverPainter.shared.paint(preferred) }
+        if let preferred, preferred != fallback { paint = await DiscoverPainter.shared.poster(preferred) }
         guard !Task.isCancelled, window == request else { return }
         if paint == nil, paints[item.key] == nil, !showEarly, let fallback {
-            paint = await DiscoverPainter.shared.paint(fallback)
+            paint = await DiscoverPainter.shared.poster(fallback)
         }
         guard !Task.isCancelled, window == request else { return }
         if item.key == firstKey { FilmHomeTrace.event("hero.first.receive") }
@@ -1195,8 +1239,15 @@ private struct DiscoverHeroCarousel: View {
                     ForEach(items, id: \.key) { item in
                         WithPerceptionTracking {
                             Button {
+                                #if os(iOS)
+                                let previous = state.id
+                                if state.dragging { pageCommand = UUID() }
+                                #endif
                                 state.pageProgress = CGFloat(items.firstIndex(where: { $0.key == item.key }) ?? 0)
-                                withAnimation(.easeInOut(duration: 0.35)) { state.id = item.key }
+                                withAnimation(.easeOut(duration: 0.24)) { state.id = item.key }
+                                #if os(iOS)
+                                state.finishManualPage(from: previous, to: item.key)
+                                #endif
                             } label: {
                                 Circle().fill(Color.primary.opacity(item.key == (state.id ?? items.first?.key) ? 1 : 0.3))
                                     .frame(width: 7, height: 7).frame(width: 18, height: 24).contentShape(Rectangle())
@@ -1257,13 +1308,14 @@ private struct DiscoverHeroStrip: View {
                                   state.setDragging(true)
                                   state.pageProgress = progress
                               }, onEnd: { page in
-                                  guard items.indices.contains(page) else {
+                                  guard state.dragging, items.indices.contains(page) else {
                                       state.setDragging(false)
                                       return
                                   }
+                                  let previous = state.id
                                   state.pageProgress = CGFloat(page)
                                   state.id = items[page].key
-                                  state.setDragging(false)
+                                  state.finishManualPage(from: previous, to: items[page].key)
                               }, onTap: { page in
                                   guard items.indices.contains(page) else { return }
                                   state.setDragging(false)

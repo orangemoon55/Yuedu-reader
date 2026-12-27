@@ -7,17 +7,25 @@ import XCTest
 @MainActor
 final class ChannelPanelSearchEditingTests: XCTestCase {
     private final class Model: ObservableObject {
-        @Published var query = ""
+        var commits: [String] = []
+        @Published var query = "" { didSet { commits.append(query) } }
         @Published var revision = 0
         var focus: [Bool] = []
     }
     private struct Harness: View {
         @ObservedObject var model: Model
         var body: some View {
-            VStack {
+            VStack(spacing: 0) {
+                Text("频道管理").padding()
                 ChannelPanelSearchField(text: $model.query) { model.focus.append($0) }
+                    .frame(maxWidth: .infinity)
                     .frame(height: 46)
-                Text("Parent redraw \(model.revision)")
+                    .padding(.horizontal, 18)
+                ScrollView {
+                    Text("Parent redraw \(model.revision)")
+                    Text(model.query)
+                }
+                .scrollDismissesKeyboard(.never)
             }
         }
     }
@@ -44,9 +52,15 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         for x in [CGFloat(12), native.bounds.midX, native.bounds.maxX - 12] {
             let point = CGPoint(x: x, y: native.bounds.midY)
             let hit = window.hitTest(native.convert(point, to: window), with: nil)
-            XCTAssertTrue(hit === native, "Not a direct editor hit at \(x)")
+            // UIKit may hit an internal text view. No overlaid sibling, button
+            // or SwiftUI header should own any part of the idle editor.
+            XCTAssertTrue(hit === native || hit?.isDescendant(of: native) == true, "Missed editor at \(x)")
+            XCTAssertFalse(hit is UIButton)
         }
-        native.beginEditingForPress(at: CGPoint(x: 12, y: 23))
+        XCTAssertTrue(model.focus.isEmpty)
+        // Hostless XCTest can exercise UIKit editing, not synthesize a real tap.
+        // The one-tap/keyboard assertions live in ChannelPanelSearchUITests.
+        XCTAssertTrue(native.becomeFirstResponder())
         XCTAssertTrue(native.isFirstResponder)
         editor.insertText("a")
         for revision in 1...20 {
@@ -78,6 +92,9 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         editor.unmarkText()
         editor.sendActions(for: .editingChanged)
         XCTAssertEqual(model.query, "中")
+        editor.delegate?.textFieldDidChangeSelection?(editor)
+        editor.sendActions(for: .editingChanged)
+        XCTAssertEqual(model.commits, ["中"], "Neither drafts nor duplicate commits drive filtering")
         XCTAssertTrue(editor.isFirstResponder)
     }
 
@@ -86,6 +103,7 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         defer { window.isHidden = true }
         XCTAssertTrue(editor.becomeFirstResponder())
         editor.insertText("红果")
+        XCTAssertEqual(model.query, "红果")
         let clear = editor.rightView as! UIButton
         // A hostless XCTest has no UIApplicationMain, so UIKit cannot dispatch a
         // control event (`UIApp is nil`). Verify the real wiring, then invoke the
@@ -96,13 +114,32 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertEqual(model.query, "")
         XCTAssertEqual(editor.text, "")
         XCTAssertTrue(editor.isFirstResponder)
+        editor.insertText("旧")
+        XCTAssertEqual(model.query, "旧")
+        let commits = model.commits
+        editor.setMarkedText("xin", selectedRange: NSRange(location: 3, length: 0))
+        XCTAssertNotNil(editor.markedTextRange)
+        _ = editor.perform(NSSelectorFromString("clearQuery"))
+        XCTAssertNil(editor.markedTextRange)
+        XCTAssertEqual(model.commits, commits + [""], "Clear must not briefly publish the marked draft")
+        XCTAssertEqual(editor.text, "")
+        XCTAssertTrue(editor.isFirstResponder)
         editor.insertText("新")
         XCTAssertEqual(model.query, "新")
         XCTAssertEqual(editor.delegate?.textFieldShouldReturn?(editor), true)
         XCTAssertFalse(editor.isFirstResponder)
-        guard let native = editor as? ChannelPanelTextField else { return XCTFail("Expected editor") }
-        native.beginEditingForPress(at: CGPoint(x: native.bounds.maxX - 8, y: 23))
-        XCTAssertTrue(native.isFirstResponder)
+        model.revision += 1
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        XCTAssertFalse(editor.isFirstResponder, "A redraw after Done must not reopen editing")
+        XCTAssertEqual(model.focus, [true, false])
+        XCTAssertEqual(editor.text, "新")
+        let edge = CGPoint(x: editor.bounds.maxX - 8, y: editor.bounds.midY)
+        let hit = window.hitTest(editor.convert(edge, to: window), with: nil)
+        XCTAssertTrue(hit === editor || hit?.isDescendant(of: editor) == true)
+        XCTAssertFalse(hit is UIButton)
+        XCTAssertTrue(editor.becomeFirstResponder())
+        XCTAssertTrue(editor.isFirstResponder)
         XCTAssertEqual(model.focus, [true, false, true])
     }
 }

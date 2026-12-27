@@ -39,6 +39,11 @@ class DeviceFeedbackContracts(unittest.TestCase):
             self.assertIn(token,s)
         block=(UI/'LocalFilmPosterResources.swift').read_text()
         self.assertNotIn('search.completed',block)
+        for label in ('重新搜索', '重试失败站点', '停止搜索'):
+            self.assertNotIn(label,block)
+        self.assertIn('onRefreshResources: refreshResources',block)
+        self.assertIn('LocalCatalogEpisodeToolbar(count: nil',block)
+        self.assertIn('refreshing: refreshing, refresh: refreshResources',block)
         self.assertIn('VideoDetailView(video: selected.video, client: selected.client',block)
         pills=(UI/'LocalFilmResourcesView.swift').read_text().split('selectResource(option.id)',1)[1]
         self.assertNotIn('minHeight: 92', pills)

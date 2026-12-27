@@ -11,12 +11,24 @@ struct DiscoverDetailView: View {
     #if os(iOS)
     @Environment(\.isLocalPageActive) private var localPageActive
     #endif
+    #if os(iOS)
+    // A listing has no catalog identity until a real, type-qualified match arrives.
+    let item: TMDBCatalog.Item?
+    #else
     let item: TMDBCatalog.Item
+    #endif
     var openingSeason: Int? = nil
     var initialSource: LocalFilmSourceOption? = nil
     #if os(iOS)
     var direct: FilmSourceContext? = nil
     var rematch: (() -> Void)? = nil
+    var listing: FilmDetailListing? = nil
+    @State private var requestedSources = false
+    @State private var metadataRetry = 0
+    private var work: TMDBCatalog.Item? {
+        guard let item, item.id > 0 else { return nil }
+        return item
+    }
     @State private var bridge = FilmPlaybackBridge()
     #endif
     @State private var model = DiscoverDetailModel()
@@ -49,10 +61,60 @@ struct DiscoverDetailView: View {
     @State private var tvScrolled = false
     @State private var tvOverviewShown = false
     #endif
-    private var details: TMDBMatch.Details? { model.details }
+    private var displayName: String {
+        #if os(iOS)
+        return details?.name ?? work?.name ?? listing?.name ?? ""
+        #else
+        return details?.name ?? item.name
+        #endif
+    }
+    private var displayYear: Int? {
+        #if os(iOS)
+        return details?.year ?? work?.year ?? listing?.year
+        #else
+        return details?.year ?? item.year
+        #endif
+    }
+    private var displayKind: TMDBMatch.MediaType? {
+        #if os(iOS)
+        return work?.mediaType ?? listing?.kind
+        #else
+        return item.mediaType
+        #endif
+    }
+    #if os(iOS)
+    private var displayPaint: DiscoverPaint? { model.artwork(for: work?.key) }
+    private struct LoadKey: Equatable {
+        let work: String?
+        let revision: Int
+        let retry: Int
+        let listingPoster: PosterResource?
+        let listingID: String?
+    }
+    private var loadKey: LoadKey {
+        LoadKey(work: work?.key, revision: detailRevision, retry: metadataRetry,
+                listingPoster: listing.flatMap { value in
+                    value.video.poster.map { PosterResource(url: $0, headers: value.video.posterHeaders) }
+                }, listingID: listing?.video.id)
+    }
+    #endif
+    private var details: TMDBMatch.Details? {
+        #if os(iOS)
+        guard let work, let value = model.details, value.id == work.id, value.mediaType == work.mediaType else { return nil }
+        return value
+        #else
+        return model.details
+        #endif
+    }
     private var detailOverview: String {
         let value = details?.overview.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        #if os(iOS)
+        if !value.isEmpty { return value }
+        if let summary = work?.overview, !summary.isEmpty { return summary }
+        return listing?.overview ?? ""
+        #else
         return value.isEmpty ? item.overview : value
+        #endif
     }
     private var dark: Bool {
         #if os(iOS)
@@ -101,15 +163,33 @@ struct DiscoverDetailView: View {
                 trailerOperation?.cancel(); trailerOperation = nil; trailerShown = false
                 #endif
             }
+            #if os(iOS)
+            .task(id: loadKey) { [loadKey] in
+                guard !Task.isCancelled else { return }
+                if let item = work {
+                    await model.load(item, fallback: listing?.video, refresh: loadKey.retry > 0)
+                } else {
+                    await model.showListing(listing?.video)
+                }
+            }
+            .appOnChange(of: work?.key) { _, _ in
+                seasonNumber = nil; season = nil; episodeChoice = nil
+                progressShown = false; calendarShown = false; receipt = nil; panShown = false
+                trailerOperation?.cancel(); trailerOperation = nil; trailerShown = false; trailerFailed = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed).receive(on: DispatchQueue.main)) { _ in
+                model = DiscoverDetailModel(); season = nil; seasonNumber = nil
+                episodeChoice = nil; progressShown = false; receipt = nil; detailRevision += 1
+                requestedSources = false; panShown = false
+            }
+            #else
             .task(id: item.key) { await model.load(item) }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
                 model = DiscoverDetailModel(); season = nil; seasonNumber = nil
-                #if os(iOS)
-                episodeChoice = nil; progressShown = false; receipt = nil; detailRevision += 1
-                #endif
                 let current = model
                 Task { await current.load(item) }
             }
+            #endif
             .appOnChange(of: details?.id) { _, _ in
                 if seasonNumber == nil {
                     seasonNumber = seasons.first { $0.number == openingSeason }?.number ?? seasons.first?.number ?? details?.season?.number
@@ -124,12 +204,12 @@ struct DiscoverDetailView: View {
             }
             .localGlassDialog(isPresented: $calendarShown, title: "播出日历", maxWidth: 510, layout: .calendar) {
                 WithPerceptionTracking {
-                    DiscoverBroadcastCalendarView(item: item, seasons: seasons, details: details)
+                    if let item = work { DiscoverBroadcastCalendarView(item: item, seasons: seasons, details: details) }
                 }
             }
             .localGlassDialog(isPresented: $overviewShown, title: "剧情简介", maxWidth: 560, layout: .centered) {
                 WithPerceptionTracking {
-                    LocalCatalogSynopsisSheet(title: details?.name ?? item.name, overview: detailOverview)
+                    LocalCatalogSynopsisSheet(title: displayName, overview: detailOverview)
                 }
             }
             #else
@@ -222,8 +302,8 @@ struct DiscoverDetailView: View {
                 let coverHeight = width < 600 ? width * 1.5 : min(760, width * 0.7)
                 ZStack(alignment: .top) {
                     #if os(iOS)
-                    (model.paint?.color ?? Color(white: 0.08))
-                        .overlay(Color.black.opacity(model.paint?.isDark == false ? 0.56 : 0.12))
+                    (displayPaint?.color ?? Color(red: 0.13, green: 0.14, blue: 0.18))
+                        .overlay(Color.black.opacity(displayPaint?.isDark == false ? 0.56 : 0.12))
                         .ignoresSafeArea().allowsHitTesting(false)
                     #else
                     DiscoverDetailBackground(model: model, width: width, height: coverHeight,
@@ -240,10 +320,20 @@ struct DiscoverDetailView: View {
                                     identity(width: width)
                                     #endif
                                     if model.failed {
+                                        #if os(iOS)
+                                        Button { metadataRetry += 1 } label: {
+                                            Label(details == nil ? "重新加载 TMDB 资料" : "更新 TMDB 资料", systemImage: "arrow.clockwise")
+                                                .font(.footnote.weight(.medium)).frame(minHeight: 44)
+                                        }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.horizontal, 18)
+                                        #else
                                         Button(L10n.text("Try Again")) { Task { await model.load(item) } }.padding(.horizontal, 20)
+                                        #endif
                                     }
                                     #if os(iOS)
-                                    if let details, details.mediaType == .tv,
+                                    if work == nil, let listing, let rematch {
+                                        FilmDetailLookupBar(listing: listing, choose: rematch)
+                                    }
+                                    if let item = work, let details, details.mediaType == .tv,
                                        !seasons.isEmpty || details.season != nil {
                                         FilmSeasonRail(item: item, details: details, number: $seasonNumber,
                                                        selected: $episodeChoice, progressShown: $progressShown,
@@ -255,8 +345,8 @@ struct DiscoverDetailView: View {
                                     resources(width: max(0, width - 36))
                                         .padding(.horizontal, 18)
                                         .id("discover.real.resources")
-                                    if panShown {
-                                        PanSearchView(title: details?.name ?? item.name, year: item.year.map(String.init),
+                                    if panShown, let item = work {
+                                        PanSearchView(title: displayName, year: displayYear.map(String.init),
                                                       metadataHint: MediaMetadataHint(id: item.id, mediaType: item.mediaType, season: seasonNumber,
                                                                                      poster: details?.poster ?? item.poster),
                                                       embedded: true, close: { panShown = false }, revealQuery: {
@@ -272,7 +362,7 @@ struct DiscoverDetailView: View {
                                     if let details {
                                         #if os(iOS)
                                         CatalogDetailSections(details: details) { detailSectionsPresented = $0 }
-                                            .id(item.key)
+                                            .id(work?.key)
                                         #else
                                         if !details.cast.isEmpty { people(details.cast, title: L10n.text("Cast")) }
                                         if details.crew.contains(where: { $0.profile != nil }) { people(details.crew, title: L10n.text("Crew")) }
@@ -287,6 +377,11 @@ struct DiscoverDetailView: View {
                                         #endif
                                     }
                                 }
+                                    #if os(iOS)
+                                    if details?.stills?.isEmpty != false, let photos = listing?.chart?.photos, !photos.isEmpty {
+                                        stillRail(photos)
+                                    }
+                                    #endif
                             }.padding(.bottom, 40)
                         }
                     }
@@ -411,16 +506,26 @@ struct DiscoverDetailView: View {
 
     #if os(iOS)
     @ViewBuilder private func resources(width: CGFloat) -> some View {
-        let hint = MediaMetadataHint(id: item.id, mediaType: item.mediaType, season: seasonNumber,
-                                     poster: details?.poster ?? item.poster)
+        let hint = work.map { item in
+            MediaMetadataHint(id: item.id, mediaType: item.mediaType, season: seasonNumber ?? openingSeason,
+                              poster: details?.poster ?? item.poster)
+        }
         if let direct {
+            // Keep exactly one live resource owner, even while the TMDB id changes.
             direct.resources(width: width, choice: episodeChoice, bridge: bridge, matched: hint)
-        } else {
-            LocalFilmPosterResources(title: details?.name ?? item.name,
-                                     year: (details?.year ?? item.year).map(String.init),
-                                     movie: item.mediaType == .movie, width: width,
+        } else if initialSource != nil || work != nil || requestedSources {
+            // Adding metadata must not replace the original query, line or file.
+            let original = listing?.query ?? ""
+            let keepSource = (initialSource != nil || requestedSources) && !original.isEmpty
+            LocalFilmPosterResources(title: keepSource ? original : displayName,
+                                     year: (keepSource ? listing?.year : displayYear).map(String.init),
+                                     movie: (keepSource ? listing?.kind : displayKind).map { $0 == .movie }, width: width,
                                      episodeChoice: episodeChoice, initialSource: initialSource,
                                      bridge: bridge, hint: hint)
+        } else if let listing, !listing.query.isEmpty {
+            Button { requestedSources = true } label: {
+                Label("在已启用站点查找片源", systemImage: "magnifyingglass").frame(minHeight: 44)
+            }.buttonStyle(.plain).font(.subheadline)
         }
     }
 
@@ -428,12 +533,16 @@ struct DiscoverDetailView: View {
         let count = details?.episodeCount ?? seasons.reduce(0) { sum, season in
             sum > 100000 ? sum : sum + min(100001, max(0, season.episodeCount))
         }
-        return FilmDetailFormat.facts(date: details?.date ?? item.date, year: details?.year ?? item.year,
-                                      minutes: details?.runtime, episodes: item.mediaType == .tv ? count : nil)
+        let facts = FilmDetailFormat.facts(date: details?.date ?? work?.date, year: displayYear,
+                                           minutes: details?.runtime, episodes: displayKind == .tv ? count : nil)
+        if details == nil, let note = listing?.video.remarks, !note.isEmpty, note.count <= 36 {
+            return [facts, note].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        }
+        return facts
     }
 
     private func mobileIdentity(width: CGFloat, height: CGFloat) -> some View {
-        let name = details?.name ?? item.name
+        let name = displayName
         let logoHeight = min(width * 0.24, 128)
         let compact = width < 365
         return VStack(spacing: 0) {
@@ -443,11 +552,11 @@ struct DiscoverDetailView: View {
                 .lineLimit(1).minimumScaleFactor(0.76).frame(height: 20).padding(.top, 8)
                 .accessibilityIdentifier("discover.detail.metadata")
             HStack(spacing: compact ? 7 : 14) {
-                FilmDetailTransport(ready: currentPlayable, fallback: item.mediaType == .tv ? "选集播放" : "选择片源") {
+                FilmDetailTransport(ready: currentPlayable, fallback: displayKind == .tv ? "选集播放" : "选择片源") {
                     if currentPlayable != nil { bridge.send(.resume) } else { scrollToResources += 1 }
                 }
                 HStack(spacing: compact ? 0 : 6) {
-                    FilmWatchButton(item: item, receipt: $receipt)
+                    if let item = work { FilmWatchButton(item: item, receipt: $receipt) }
                     Button {
                         if bridge.ready == nil { scrollToResources += 1 } else { bridge.send(.favorite) }
                     } label: {
@@ -469,17 +578,17 @@ struct DiscoverDetailView: View {
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).padding(.top, 10).accessibilityIdentifier("discover.detail.overview")
             }
-            FilmDetailScores(item: item, details: details).padding(.top, 5)
-            if model.loading && details == nil { ProgressView().controlSize(.small).padding(.top, 10) }
+            FilmDetailScores(item: work, details: details, chartRating: listing?.chart?.rating).padding(.top, 5)
+            if work != nil && model.loading && details == nil { ProgressView().controlSize(.small).padding(.top, 10) }
             if trailerFailed { Text("暂时无法加载预告片").font(.footnote).foregroundStyle(.secondary) }
         }
         .padding(.horizontal, 18).frame(width: width)
-        .background(alignment: .top) { FilmDetailCover(paint: model.paint, width: width, height: height) }
+        .background(alignment: .top) { FilmDetailCover(paint: displayPaint, width: width, height: height) }
     }
     // A season change must never make the large Play button play the last season's file.
     private var currentPlayable: FilmPlayable? {
         guard let ready = bridge.ready else { return nil }
-        if item.mediaType == .tv, let n = seasonNumber {
+        if displayKind == .tv, let n = seasonNumber ?? openingSeason {
             if let actual = ready.season { guard actual == n else { return nil } }
             else if n != 1 || seasons.count > 1 { return nil }
         }
@@ -501,18 +610,22 @@ struct DiscoverDetailView: View {
                 if details?.playableTrailer != nil {
                     Button("预告片", systemImage: "play.rectangle", action: playTrailer).disabled(trailerShown)
                 }
-                if item.mediaType == .tv {
+                if work?.mediaType == .tv {
                     Button("播出日历", systemImage: "calendar") { calendarShown = true }
                     if !seasons.isEmpty || details?.season != nil {
                         Button("追剧进度", systemImage: "checklist") { progressShown = true }
                     }
                 }
-                Button(panShown ? "关闭盘搜" : "盘搜", systemImage: "cloud") { panShown.toggle() }
-                    .accessibilityIdentifier("discover.panSearch")
-                Button("盘搜设置", systemImage: "slider.horizontal.3") { panSettingsShown = true }
-                    .accessibilityIdentifier("discover.panSettings")
-                ShareLink(item: details?.link ?? URL(string: "https://www.themoviedb.org/\(item.mediaType.rawValue)/\(item.id)")!) {
-                    Label("分享", systemImage: "square.and.arrow.up")
+                if let item = work {
+                    Button("刷新 TMDB 资料", systemImage: "arrow.clockwise") { metadataRetry += 1 }
+                        .disabled(model.loading)
+                    Button(panShown ? "关闭盘搜" : "盘搜", systemImage: "cloud") { panShown.toggle() }
+                        .accessibilityIdentifier("discover.panSearch")
+                    Button("盘搜设置", systemImage: "slider.horizontal.3") { panSettingsShown = true }
+                        .accessibilityIdentifier("discover.panSettings")
+                    ShareLink(item: details?.link ?? URL(string: "https://www.themoviedb.org/\(item.mediaType.rawValue)/\(item.id)")!) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                    }
                 }
             }
         } label: {
@@ -523,12 +636,16 @@ struct DiscoverDetailView: View {
     #endif
 
     private var metadata: String {
+        #if os(iOS)
+        return mobileFacts
+        #else
         var values = [details?.date ?? item.year.map(String.init) ?? ""]
         if let details {
             values += [countries(details), details.genres.prefix(2).joined(separator: " / ")]
             if let runtime = details.runtime, runtime > 0 { values.append("\(Int(runtime)) " + L10n.text("min")) }
         } else { values.append(item.genreNames) }
         return values.filter { !$0.isEmpty }.joined(separator: " · ")
+        #endif
     }
 
     private var sourceButton: some View {
@@ -666,7 +783,7 @@ struct DiscoverDetailView: View {
                     if let genres = details.genreItems, !genres.isEmpty {
                         ForEach(genres) { genre in
                             WithPerceptionTracking {
-                                RouteLink { WithPerceptionTracking { DiscoverBrowseView(title: genre.name, filter: .genre(genre.id, type: item.mediaType)) } } label: { WithPerceptionTracking { genreChip(genre.name) } }
+                                RouteLink { WithPerceptionTracking { DiscoverBrowseView(title: genre.name, filter: .genre(genre.id, type: details.mediaType)) } } label: { WithPerceptionTracking { genreChip(genre.name) } }
                                     .buttonStyle(.plain).accessibilityIdentifier("discover.detail.genre.\(genre.id)")
                             }
                         }
@@ -701,6 +818,13 @@ struct DiscoverDetailView: View {
         }
     }
 
+    private var trailerBackdrop: URL? {
+        #if os(iOS)
+        return details?.backdrop ?? work?.backdrop
+        #else
+        return details?.backdrop ?? item.backdrop
+        #endif
+    }
     private var trailerCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             heading(L10n.text("Trailer"))
@@ -711,7 +835,7 @@ struct DiscoverDetailView: View {
                 trailerShown = true
                 #endif
             } label: {
-                PosterImage(url: details?.backdrop ?? item.backdrop).frame(height: 210)
+                PosterImage(url: trailerBackdrop).frame(height: 210)
                     .overlay { WithPerceptionTracking { Image(systemName: "play.fill").font(.system(size: 28)).frame(width: 64, height: 64).glassSurface(.regular, in: Circle()) } }
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }.buttonStyle(.plain).padding(.horizontal, 20).accessibilityIdentifier("discover.detail.trailer")
@@ -740,7 +864,7 @@ struct DiscoverDetailView: View {
         guard localPageActive, onScreen, !trailerShown, let trailer = details?.playableTrailer else { return }
         let token = store.beginFilmPlayback()
         trailerOperation?.cancel(); trailerFailed = false; trailerShown = true
-        let title = details?.name ?? item.name
+        let title = displayName
         trailerOperation = Task {
             let stream = await DiscoverTrailerResolver.shared.resolve(trailer)
             guard !Task.isCancelled else { return }
@@ -799,6 +923,9 @@ struct DiscoverDetailView: View {
         return details.countries.map { locale.localizedString(forRegionCode: $0) ?? $0 }.joined(separator: " / ")
     }
     private func loadSeason() async {
+        #if os(iOS)
+        guard let item = work else { return }
+        #endif
         guard let number = seasonNumber else { return }
         loadingSeason = true; seasonFailed = false; season = nil
         defer { if !Task.isCancelled { loadingSeason = false } }
@@ -818,6 +945,28 @@ struct DiscoverDetailView: View {
     private var generation = 0
     private var displayedKey: String?
     private var paintedURL: URL?
+    private var listingImage: DiscoverPaint?
+    private var listingResource: PosterResource?
+
+    func artwork(for key: String?) -> DiscoverPaint? {
+        // Never briefly display the previous TMDB work during rematching.
+        if let key, key == displayedKey, let paint { return paint }
+        return listingImage
+    }
+
+    // A provider's headers are only valid for its original image, never a TMDB CDN.
+    private func loadListingArtwork(_ video: Video?, generation token: Int) async {
+        guard generation == token, !Task.isCancelled else { return }
+        guard let video, let url = video.poster else {
+            listingResource = nil; listingImage = nil; return
+        }
+        let source = PosterResource(url: url, headers: video.posterHeaders)
+        if listingResource != source { listingResource = source; listingImage = nil }
+        guard listingImage == nil, paint == nil else { return }
+        let image = await DiscoverPainter.shared.paint(url, headers: source.headers)
+        guard generation == token, !Task.isCancelled, listingResource == source, paint == nil else { return }
+        listingImage = image
+    }
 
     // Fetch the catalog cover in parallel, even if details never arrive. A late
     // list image cannot replace a successfully upgraded title-specific poster.
@@ -826,26 +975,39 @@ struct DiscoverDetailView: View {
         for case let url? in candidates where visited.insert(url).inserted {
             guard generation == token, !Task.isCancelled, upgrade || paint == nil else { return }
             if paintedURL == url { return }
-            guard let next = await DiscoverPainter.shared.paint(url) else { continue }
+            guard let next = await DiscoverPainter.shared.poster(url) else { continue }
             guard generation == token, !Task.isCancelled, upgrade || paint == nil else { return }
             paint = next; paintedURL = url
             return
         }
     }
 
-    func load(_ item: TMDBCatalog.Item) async {
+    func showListing(_ video: Video?) async {
         generation += 1
         let token = generation
+        displayedKey = nil; details = nil; paint = nil; paintedURL = nil
+        loading = false; failed = false
+        await loadListingArtwork(video, generation: token)
+    }
+
+    func load(_ item: TMDBCatalog.Item, fallback: Video? = nil, refresh: Bool = false) async {
+        generation += 1
+        let token = generation
+        let scope = FilmPeoplePool.scope
         if displayedKey != item.key {
-            displayedKey = item.key; details = nil; paint = nil; paintedURL = nil
+            displayedKey = item.key; paint = nil; paintedURL = nil
+            details = FilmCatalogRecall.shared.recentDetails(item, scope: scope)
         }
         loading = true; failed = false
         defer { if token == generation { loading = false } }
         async let initial: Void = loadArtwork([item.poster, item.backdrop], generation: token, upgrade: false)
+        async let original: Void = loadListingArtwork(fallback, generation: token)
         do {
-            let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil)
+            let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil, refresh: refresh)
             guard token == generation, !Task.isCancelled else { return }
+            guard scope == FilmPeoplePool.scope else { return }
             guard value.id == item.id, value.mediaType == item.mediaType else { throw URLError(.badServerResponse) }
+            FilmCatalogRecall.shared.remember(value, for: item, scope: scope)
             details = value; loading = false
             let alternatives: [URL?] = [value.heroPoster, value.poster, item.poster,
                                         value.posters?.first, value.backdrop, item.backdrop, value.stills?.first]
@@ -854,7 +1016,7 @@ struct DiscoverDetailView: View {
             guard token == generation, !Task.isCancelled else { return }
             failed = true; loading = false
         }
-        await initial
+        _ = await (initial, original)
     }
 }
 

@@ -28,7 +28,7 @@ struct FilmPeopleRotation {
     }
 }
 
-/// A bounded, in-memory cache for recommendation pages only. A short tab switch
+/// Coalesce requests for the first page, not the entire rail. A short tab switch
 /// shares the same finite request; it does not spawn another profile fan-out.
 @MainActor final class FilmPeoplePool {
     static let shared = FilmPeoplePool()
@@ -49,30 +49,79 @@ struct FilmPeopleRotation {
         }
     }
 
+    private struct Snapshot: Codable {
+        let scope: String
+        let date: Date
+        let page: Page
+    }
+    private let snapshotKey = "local.film.people.lastSuccess.v1"
+
+    // A bounded public recommendation rail only, never a query, custom service
+    // URL, private image URL or credential. Older recommendations can survive
+    // an outage but are never given a new timestamp when read.
+    private func persist(_ page: Page, scope: String) {
+        guard scope == Self.scope, scope.hasPrefix("builtin|") else { return }
+        let people = page.people.prefix(32).filter { person in
+            let urls = [person.profile] + person.works.flatMap { [$0.poster, $0.backdrop] }
+            return person.id > 0 && !person.name.isEmpty && urls.compactMap { $0 }.allSatisfy { url in
+                url.scheme == "https" && ["image.tmdb.org", "images.tmdb.org"].contains(url.host?.lowercased() ?? "")
+                && url.user == nil && url.password == nil && url.port == nil && url.query == nil && url.fragment == nil
+            }
+        }
+        guard !people.isEmpty else { return }
+        let value = Snapshot(scope: scope, date: Date(), page: TMDBCatalog.suggestedPage(people))
+        guard let data = try? JSONEncoder().encode(value), data.count <= 384 * 1024 else { return }
+        YingxiaFilmStorage.defaults.set(data, forKey: snapshotKey)
+    }
+
+    func preview(feed: Feed, scope: String) -> [Page] {
+        do { try prepare(scope) } catch { return [] }
+        if let current = cache[feed], (0.0..<900.0).contains(Date().timeIntervalSince(current.date)) { return current.pages }
+        var people = FilmCatalogRecall.shared.people(scope: scope)
+        if scope.hasPrefix("builtin|"), let data = YingxiaFilmStorage.defaults.data(forKey: snapshotKey),
+           data.count <= 384 * 1024, let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data),
+           snapshot.scope == scope, (0.0..<604_800.0).contains(Date().timeIntervalSince(snapshot.date)) {
+            people = snapshot.page.people + people
+        }
+        return people.isEmpty ? [] : [TMDBCatalog.suggestedPage(people)]
+    }
+
     func pages(feed: Feed, scope: String) async throws -> [Page] {
         try Task.checkCancellation()
         try prepare(scope)
-        if let entry = cache[feed], Date().timeIntervalSince(entry.date) < 900 { return entry.pages }
+        if let entry = cache[feed], (0.0..<900.0).contains(Date().timeIntervalSince(entry.date)) { return entry.pages }
         if let request = requests[feed] { return try await request.task.value }
         let id = UUID()
         let task = Task { () throws -> [Page] in
             guard !Task.isCancelled, scope == Self.scope else { throw CancellationError() }
-            let first = try await TMDBCatalog.search(kind: .person, feed: feed)
-            var pages = [first]
-            if first.totalPages > 1, first.page == 1, !Task.isCancelled, scope == Self.scope,
-               let next = try? await TMDBCatalog.search(kind: .person, page: 2, feed: feed), next.page == 2 {
-                pages.append(next)
+            do {
+                let first = try await TMDBCatalog.search(kind: .person, feed: feed)
+                guard first.page == 1, first.people.contains(where: { $0.id > 0 && !$0.name.isEmpty }) else {
+                    throw URLError(.cannotParseResponse)
+                }
+                return [first]
+            } catch {
+                guard !Task.isCancelled, scope == Self.scope, TMDBCatalog.canRecoverTitleSearch(error),
+                      self.preview(feed: feed, scope: scope).isEmpty else { throw error }
+                // Only a recoverable failure with no real local rail warrants a
+                // second feed. Do not offer pagination from the wrong feed.
+                let fallback: Feed = feed == .week ? .popular : .week
+                let page = try await TMDBCatalog.search(kind: .person, feed: fallback)
+                guard !page.people.isEmpty else { throw error }
+                return [TMDBCatalog.suggestedPage(page.people)]
             }
-            guard !Task.isCancelled, scope == Self.scope else { throw CancellationError() }
-            return pages
         }
         requests[feed] = (id, task)
         defer { if requests[feed]?.id == id { requests[feed] = nil } }
         let result = try await task.value
         guard requests[feed]?.id == id, scope == Self.scope else { throw CancellationError() }
-        if result.contains(where: { $0.people.contains(where: { $0.id > 0 && !$0.name.isEmpty }) }) {
+        if let first = result.first {
             cache[feed] = (Date(), result)
+            FilmCatalogRecall.shared.rememberPeople(first.people, scope: scope)
+            persist(first, scope: scope)
         }
+        // Page 2 is requested by DiscoverSearchModel.more on demand, never on
+        // the critical path of an empty search or while typing a title.
         return result
     }
 

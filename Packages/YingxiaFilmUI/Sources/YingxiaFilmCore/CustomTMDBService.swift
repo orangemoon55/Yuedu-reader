@@ -82,22 +82,22 @@ enum CustomTMDBService {
     }
 
     static func details(_ type: TMDBMatch.MediaType, id: Int, season: Int?, language: String,
-                        config: TMDBServiceSettings, session: URLSession) async throws -> TMDBMatch.Details {
+                        config: TMDBServiceSettings, session: URLSession, refresh: Bool = false) async throws -> TMDBMatch.Details {
         let path = "\(type.rawValue)/\(id)"
         let json: [String: Any]
         do {
-            json = try await object(path, ["language": language, "append_to_response": "credits,images,recommendations,external_ids", "include_image_language": "zh,en,null"], config: config, session: session)
+            json = try await object(path, ["language": language, "append_to_response": "credits,images,recommendations,external_ids", "include_image_language": "zh,en,null"], config: config, session: session, refresh: refresh)
             guard json["id"] as? Int == id, item(json, kind: type, config: config) != nil else { throw URLError(.cannotParseResponse) }
         } catch {
             guard TMDBMatch.canUseAlternateRequest(error) || TMDBMatch.transient(error) else { throw error }
             let basic = try await object(path, ["language": language], config: config, session: session, refresh: true)
-            return try await assemble(basic, type: type, id: id, season: season, language: language, config: config, session: session)
+            return try await assemble(basic, type: type, id: id, season: season, language: language, config: config, session: session, refresh: refresh)
         }
-        return try await assemble(json, type: type, id: id, season: season, language: language, config: config, session: session)
+        return try await assemble(json, type: type, id: id, season: season, language: language, config: config, session: session, refresh: refresh)
     }
 
     private static func assemble(_ json: [String: Any], type: TMDBMatch.MediaType, id: Int, season: Int?, language: String,
-                                 config: TMDBServiceSettings, session: URLSession) async throws -> TMDBMatch.Details {
+                                 config: TMDBServiceSettings, session: URLSession, refresh: Bool = false) async throws -> TMDBMatch.Details {
         guard let title = item(json, kind: type, config: config), title.id == id else { throw URLError(.cannotParseResponse) }
         let credits = json["credits"] as? [String: Any] ?? [:]
         func person(_ value: [String: Any]) -> TMDBMatch.Person {
@@ -110,7 +110,7 @@ enum CustomTMDBService {
         var chosen: TMDBMatch.Season?
         try Task.checkCancellation()
         if type == .tv, let number = season ?? seasons.first(where: { $0.number > 0 })?.number,
-           let data = try? await object("tv/\(id)/season/\(number)", ["language": language], config: config, session: session, timeoutInterval: 8),
+           let data = try? await object("tv/\(id)/season/\(number)", ["language": language], config: config, session: session, refresh: refresh, timeoutInterval: 15),
            data["season_number"] as? Int == number, data["episodes"] is [Any] {
             chosen = TMDBMatch.Season(number: number, name: data["name"] as? String ?? "", overview: data["overview"] as? String ?? "",
                 poster: config.image(data["poster_path"] as? String), year: (data["air_date"] as? String).flatMap { Int($0.prefix(4)) },

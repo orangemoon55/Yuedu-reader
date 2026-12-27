@@ -2,6 +2,11 @@ import Foundation
 
 /// One page per completed flick. Never trust a stale index or a zero-width layout.
 enum DiscoverHeroPaging {
+    // Compare stable title keys after any deferred catalog refresh has been applied.
+    static func shouldNotify(from previous: String?, to requested: String, selected: String?) -> Bool {
+        guard let previous else { return false }
+        return previous != requested && selected == requested
+    }
     static func position(offset: CGFloat, width: CGFloat, count: Int) -> CGFloat {
         guard count > 0, width.isFinite, width > 0, offset.isFinite else { return 0 }
         return min(max(offset / width, 0), CGFloat(count - 1))
@@ -133,8 +138,10 @@ struct DiscoverHeroPager: UIViewRepresentable {
         func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint,
                                        targetContentOffset: UnsafeMutablePointer<CGPoint>) {
             guard moving else { return }
-            let page = DiscoverHeroPaging.target(start: start, current: progress(scrollView),
-                                                 velocity: velocity.x, count: model.count)
+            let state = scrollView.panGestureRecognizer.state
+            let page = state == .cancelled || state == .failed ? model.selection :
+                DiscoverHeroPaging.target(start: start, current: progress(scrollView),
+                                           velocity: velocity.x, count: model.count)
             target = page
             targetContentOffset.pointee = CGPoint(x: CGFloat(page) * model.width, y: 0)
         }
@@ -152,7 +159,8 @@ struct DiscoverHeroPager: UIViewRepresentable {
         private func settle(_ view: UIScrollView) {
             guard moving, !view.isDragging else { return }
             moving = false
-            let page = target ?? Int(progress(view).rounded())
+            // An interrupted pan may never supply a target. Do not manufacture a turn.
+            let page = target ?? model.selection
             target = nil
             view.setContentOffset(CGPoint(x: CGFloat(page) * model.width, y: 0), animated: false)
             model.onEnd(page)

@@ -50,6 +50,10 @@ final class ChannelPanelSearchUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             XCTAssertTrue(results.waitForExistence(timeout: 3))
             XCTAssertTrue(field.isHittable)
+            let title = app.staticTexts["sheet.title"].firstMatch
+            XCTAssertTrue(title.exists)
+            XCTAssertLessThanOrEqual(title.frame.maxY, field.frame.minY)
+            XCTAssertLessThanOrEqual(field.frame.maxY, results.frame.minY)
             XCTAssertFalse(keyboard.exists)
             XCTAssertEqual(field.frame.height, 46, accuracy: 1)
             XCTAssertEqual(field.frame.width, results.frame.width - 36, accuracy: 2)
@@ -63,7 +67,6 @@ final class ChannelPanelSearchUITests: XCTestCase {
             field.typeText("zz999notachannel")
             XCTAssertEqual(field.value as? String, "zz999notachannel")
             if region == "placeholder" {
-                let title = app.staticTexts["sheet.title"].firstMatch
                 let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))
                 assertKeyboardStaysVisible(app, seconds: 1)
@@ -87,8 +90,10 @@ final class ChannelPanelSearchUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertGreaterThanOrEqual(search.frame.height, 44)
         XCTAssertLessThanOrEqual(search.frame.height, 48)
-        search.tap() // Only tap once; no retry/refocus can hide the original regression.
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        search.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        assertKeyboardStaysVisible(app, seconds: 1)
         for character in ["h", "o", "n", "g"] {
             search.typeText(character)
             assertKeyboardStaysVisible(app, seconds: 0.4)
@@ -113,8 +118,13 @@ final class ChannelPanelSearchUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 3))
         done.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
-        search.tap()
+        XCTAssertEqual(search.value as? String, "红果a")
+        XCTAssertFalse(clear.exists)
+        // Tap once where Clear used to be, without an accessibility activation.
+        search.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        assertKeyboardStaysVisible(app, seconds: 1)
+        XCTAssertEqual(search.value as? String, "红果a")
         app.buttons["sheet.close"].firstMatch.tap()
         XCTAssertTrue(search.waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))

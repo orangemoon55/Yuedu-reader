@@ -85,8 +85,8 @@ struct LocalAboutView: View {
                 SettingsGroup {
                     LabeledContent("版本", value: updates.current)
                     LabeledContent("构建", value: String(updates.build))
-                    Text("ReadCC · 66 · iOS 17+").foregroundStyle(.secondary)
-                        .accessibilityIdentifier("film.about.revision.66")
+                    Text("ReadCC · 67 · iOS 17+").foregroundStyle(.secondary)
+                        .accessibilityIdentifier("film.about.revision.67")
                 }
                 SettingsGroup {
                     SettingsLinkRow(symbol: "doc.plaintext", title: "开源许可") { LicensesView() }

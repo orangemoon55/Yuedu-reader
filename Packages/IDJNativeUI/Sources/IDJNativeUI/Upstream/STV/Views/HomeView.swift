@@ -32,6 +32,8 @@ struct HomeView: View {
     @State private var headerSpan: VSpan?
     @State private var safeSpan: VSpan?
     @State private var showChannels = false
+    private enum ChannelFolderDestination { case create, edit(HomeFolder) }
+    @State private var channelFolderDestination: ChannelFolderDestination?
     @State private var novelSearching = false
     @State private var reorderingSources = false
     @State private var draggingSourceRow = false
@@ -182,7 +184,7 @@ struct HomeView: View {
         .overlay(alignment: .top) { header }
         .dsAmbient(visible: !pinned)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showChannels, onDismiss: { reorderingSources = false; draggingSourceRow = false }) { channelPanel }
+        .sheet(isPresented: $showChannels, onDismiss: channelPanelDismissed) { channelPanel }
         .sheet(item: $editingFolder) { f in
             HomeFolderEditorSheet(initialFolder: f, allSources: HomeSource.allManageable) { saved in
                 gate.updateFolder(saved)
@@ -840,11 +842,29 @@ struct HomeView: View {
         }
     }
 
+    // Hand off only after UIKit finishes dismissing the channel sheet and its
+    // keyboard, not after an assumed transition duration.
+    private func channelPanelDismissed() {
+        reorderingSources = false
+        draggingSourceRow = false
+        guard let destination = channelFolderDestination else { return }
+        channelFolderDestination = nil
+        switch destination {
+        case .create:
+            creatingFolderSeedKey = nil
+            showNewFolderSheet = true
+        case .edit(let folder):
+            editingFolder = folder
+        }
+    }
+
     private var channelPanel: some View {
         let allItems = HomeSource.allManageable
         let visibleItems = sources
         let hiddenItems = allItems.filter { gate.isHiddenOnHome($0.key) }
-        return DSSheet("频道管理", subtitle: "首页显示 \(visibleItems.count) 个 · 已收起 \(hiddenItems.count) 个（搜索均可用）") {
+        // Only results scroll. Keep the title and native editor in non-overlapping
+        // layout slots even on iOS 26+, without a floating safe-area bar above the field.
+        return DSSheet("频道管理", subtitle: "首页显示 \(visibleItems.count) 个 · 已收起 \(hiddenItems.count) 个（搜索均可用）", stackedBars: true) {
             ChannelPanelScrollView(isDragging: draggingSourceRow) { query in
                 channelPanelContent(query: query, allItems: allItems, visibleItems: visibleItems)
             }
@@ -1019,11 +1039,8 @@ struct HomeView: View {
                         .buttonStyle(PressScale())
                         Button {
                             DS.tick()
-                            creatingFolderSeedKey = nil
+                            channelFolderDestination = .create
                             showChannels = false
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                showNewFolderSheet = true
-                            }
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "plus").font(.system(size: 10.5, weight: .bold))
@@ -1046,10 +1063,8 @@ struct HomeView: View {
                                 ForEach(gate.homeFolders) { f in
                                     Button {
                                         DS.tick()
+                                        channelFolderDestination = .edit(f)
                                         showChannels = false
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                            editingFolder = f
-                                        }
                                     } label: {
                                         HStack(spacing: 6) {
                                             Image(systemName: HomeTopEntry.sfSymbol(for: f.icon, locked: f.locked))

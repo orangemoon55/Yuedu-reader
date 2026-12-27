@@ -40,15 +40,14 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertNotIn('ChannelPanelEditorHost', FIELD)
         self.assertNotIn('UITapGestureRecognizer', FIELD)
         self.assertNotIn('activation.addTarget', FIELD)
-        self.assertIn('super.hitTest(point, with: event)', FIELD)
-        self.assertIn('guard isEnabled, !isFirstResponder, bounds.contains(point)', FIELD)
-        self.assertIn('beginEditingForPress(at: touch.location(in: self))', FIELD)
-        self.assertIn('super.touchesBegan(touches, with: event)', FIELD)
-        activate = FIELD.split('func beginEditingForPress(', 1)[1].split('override func leftViewRect', 1)[0]
-        for guard in ['let window, !window.isHidden', 'isEnabled', 'delegate != nil',
-                      '!isFirstResponder', 'canBecomeFirstResponder', 'bounds.contains(point)']:
-            self.assertLess(activate.index(guard), activate.index('_ = becomeFirstResponder()'))
-        self.assertEqual(len(re.findall(r'\bbecomeFirstResponder\s*\(', FIELD)), 1)
+        # UIKit, not an early forced responder change, arbitrates taps, selection
+        # and cancellation. No manually re-routed subviews or fallback gestures.
+        self.assertNotRegex(FIELD, r'\b(?:becomeFirstResponder|hitTest|touches\w+|beginEditingForPress)\b')
+        self.assertNotIn('.gesture(', PANEL)
+        self.assertNotIn('.highPriorityGesture(', PANEL)
+        self.assertNotIn('.simultaneousGesture(', PANEL)
+        self.assertNotIn('.disabled(', PANEL)
+        self.assertNotIn('endEditing(', PANEL)
         for token in ('asyncAfter', 'DispatchQueue', 'Timer', 'Task {', 'Task.sleep', 'reloadInputViews'):
             self.assertNotIn(token, FIELD)
 
@@ -63,6 +62,14 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertIn('assertKeyboardStaysVisible', click)
         self.assertIn('thenDragTo:', test)
         self.assertIn('没有匹配的频道或片源', test)
+        self.assertIn('title.frame.maxY, field.frame.minY', test)
+        self.assertIn('field.frame.maxY, results.frame.minY', test)
+        after_done = ui.split('done.tap()', 1)[1].split('app.buttons["sheet.close"]', 1)[0]
+        self.assertEqual(after_done.count('.tap()'), 1)
+        self.assertLess(after_done.index('waitForNonExistence'), after_done.index('search.coordinate('))
+        self.assertLess(after_done.index('.tap()'), after_done.index('waitForExistence'))
+        self.assertIn('assertKeyboardStaysVisible', after_done)
+        self.assertNotIn('typeText(', after_done)
 
     def test_only_committed_text_publishes_and_model_sync_is_guarded(self):
         publish = FIELD.split('private func publishCommittedText', 1)[1].split('func textFieldDidChangeSelection', 1)[0]
@@ -75,7 +82,9 @@ class ChannelSearchContracts(unittest.TestCase):
 
     def test_clear_is_owned_by_native_editor_and_does_not_resign(self):
         clear = FIELD.split('@objc private func clearQuery()', 1)[1]
-        self.assertIn('unmarkText()', clear)
+        self.assertLess(clear.index('discardingDraft = true'), clear.index('unmarkText()'))
+        self.assertLess(clear.index('unmarkText()'), clear.index('discardingDraft = false'))
+        self.assertIn('?.discardingDraft != true', FIELD)
         self.assertIn('text = ""', clear)
         self.assertIn('sendActions(for: .editingChanged)', clear)
         self.assertNotIn('resignFirstResponder()', clear)
@@ -120,7 +129,7 @@ class ChannelSearchContracts(unittest.TestCase):
         except ImportError:
             self.skipTest('optional Swift parser unavailable; no native compilation implied')
         parser = Parser(Language(tree_sitter_swift.language()))
-        for path in [VIEWS / 'HomeView.swift', VIEWS / 'ChannelPanelSearchField.swift',
+        for path in [VIEWS / 'HomeView.swift', VIEWS / 'ChannelPanelSearchField.swift', VIEWS / 'DSOverlays.swift',
                      ROOT / 'Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift',
                      ROOT / 'Tests/iOS-UI/ChannelPanelSearchUITests.swift']:
             with self.subTest(file=str(path.relative_to(ROOT))):

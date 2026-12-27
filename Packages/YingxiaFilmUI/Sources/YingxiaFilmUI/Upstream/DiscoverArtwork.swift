@@ -15,9 +15,37 @@ struct DiscoverPaint: @unchecked Sendable {
     var isDark: Bool { red * 0.2126 + green * 0.7152 + blue * 0.0722 < 0.58 }
 }
 
+/// Only promote ordinary, unsigned TMDB portraits to the supported w780
+/// rendition. Keep mirrors, signed URLs and the configured original untouched.
+enum DiscoverPosterSize {
+    static func preferred(_ url: URL) -> URL {
+        guard url.scheme == "https", ["image.tmdb.org", "images.tmdb.org"].contains(url.host?.lowercased() ?? ""),
+              url.user == nil, url.password == nil, url.port == nil, url.query == nil, url.fragment == nil,
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        let path = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        guard path.count == 5, path[1] == "t", path[2] == "p", !path[4].isEmpty,
+              ["w92", "w154", "w185", "w342", "w500"].contains(String(path[3])) else { return url }
+        parts.percentEncodedPath = "/t/p/w780/" + path[4]
+        return parts.url ?? url
+    }
+}
+
+private struct DiscoverPosterSession: Equatable, Sendable {
+    let identity: String
+    let original: Bool
+    let revision: UInt64
+
+    init(_ settings: TMDBServiceSettings) {
+        identity = settings.serviceIdentity
+        original = settings.enabled && settings.ultraHD
+        revision = MediaCache.shared.revision
+    }
+
+    var current: Bool { self == DiscoverPosterSession(.load()) }
+}
+
 actor DiscoverPainter {
     static let shared = DiscoverPainter()
-    private let context = CIContext(options: [.cacheIntermediates: false])
     private var cache: [String: DiscoverPaint] = [:]
     private var order: [String] = []
     private struct Pending {
@@ -32,22 +60,50 @@ actor DiscoverPainter {
     private let maxPixels = 1600
     #endif
 
+    /// The home pager and the detail header share one rendition and one decode.
+    /// Smaller cards and soft backgrounds retain their previous resolution.
+    func poster(_ source: URL) async -> DiscoverPaint? {
+        #if os(iOS)
+        guard !Task.isCancelled else { return nil }
+        let settings = TMDBServiceSettings.load()
+        let session = DiscoverPosterSession(settings)
+        let configured = TMDBServiceSettings.artworkURL(source, settings: settings)
+        let preferred = DiscoverPosterSize.preferred(configured)
+        if let paint = await request(PosterResource(url: preferred), soft: false, session: session) {
+            return paint
+        }
+        guard preferred != configured, !Task.isCancelled, session.current else { return nil }
+        return await request(PosterResource(url: configured), soft: false, session: session)
+        #else
+        return await paint(source)
+        #endif
+    }
+
     /// `headers` for a source's poster; `soft` blurs the whole cover, for a poster standing in for a backdrop (Watch Now's
     /// Up Next), whose sharp half would show its low resolution at the size of the screen.
     func paint(_ source: URL, headers: [String: String] = [:], soft: Bool = false) async -> DiscoverPaint? {
         guard !Task.isCancelled else { return nil }
-        // Keep the supplied rendition: forcing all portrait posters to w1280 can
-        // replace a valid address with an unavailable size on an image service.
         let resource = PosterResource(url: TMDBServiceSettings.artworkURL(source), headers: headers)
-        let key = (soft ? "soft|" : "") + resource.cacheKey
-        if let cached = cache[key] { return cached }
+        return await request(resource, soft: soft, session: nil)
+    }
+
+    private func request(_ resource: PosterResource, soft: Bool, session: DiscoverPosterSession?) async -> DiscoverPaint? {
+        let key = (session.map { "hd|\($0.identity)|\($0.revision)|" } ?? (soft ? "soft|" : "")) + resource.cacheKey
+        if let cached = cache[key] {
+            order.removeAll { $0 == key }; order.append(key)
+            return cached
+        }
         let waiter = UUID()
         let request: Pending
         if var existing = pending[key] {
             existing.waiters.insert(waiter)
             request = existing
         } else {
-            let task = Task { await self.render(resource.url, headers: resource.headers, soft: soft) }
+            let limit = session == nil ? maxPixels : 1920
+            // Keep cache hits, cancellation and new waiters independent of disk and GPU work.
+            let task = Task.detached(priority: Task.currentPriority) {
+                await Self.render(resource, soft: soft, maxPixels: limit, session: session)
+            }
             request = Pending(id: UUID(), task: task, waiters: [waiter])
         }
         pending[key] = request
@@ -56,15 +112,21 @@ actor DiscoverPainter {
         } onCancel: {
             Task { await self.cancel(key, id: request.id, waiter: waiter) }
         }
+        let valid = session?.current != false
         if pending[key]?.id == request.id {
             pending[key] = nil
-            if let result, !request.task.isCancelled {
+            if let result, valid, !request.task.isCancelled {
                 cache[key] = result
                 order.append(key)
-                if order.count > 3 { cache.removeValue(forKey: order.removeFirst()) }
+                var bytes = cache.values.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+                while order.count > 3 || bytes > 32 * 1024 * 1024 {
+                    if let evicted = cache.removeValue(forKey: order.removeFirst()) {
+                        bytes -= evicted.image.bytesPerRow * evicted.image.height
+                    }
+                }
             }
         }
-        return Task.isCancelled ? nil : result
+        return Task.isCancelled || !valid ? nil : result
     }
 
     private func cancel(_ key: String, id: UUID, waiter: UUID) {
@@ -78,14 +140,47 @@ actor DiscoverPainter {
         }
     }
 
-    private func render(_ url: URL, headers: [String: String], soft: Bool) async -> DiscoverPaint? {
-        guard !Task.isCancelled,
-              let data = try? await TMDBServiceSettings.artworkData(for: url, headers: headers),
-              !Task.isCancelled else { return nil }
-        return autoreleasepool { makePaint(data, soft: soft) }
+    private static func render(_ resource: PosterResource, soft: Bool, maxPixels: Int,
+                               session: DiscoverPosterSession?) async -> DiscoverPaint? {
+        guard !Task.isCancelled else { return nil }
+        let renderer = DiscoverPaintRenderer.shared
+        guard let session else {
+            guard let data = try? await TMDBServiceSettings.artworkData(for: resource.url, headers: resource.headers),
+                  !Task.isCancelled else { return nil }
+            return await renderer.decode(data, soft: soft, maxPixels: maxPixels)
+        }
+        // A ticket predating a purge can never repopulate the cache. Persist only
+        // validated, compressed bytes; a corrupt hit falls through to a fresh request.
+        let disk = MediaCache.shared
+        let ticket = disk.ticket()
+        let scope = PosterResource.artworkScope(resource.url)
+        let key = "poster|" + session.identity + "|" + resource.cacheKey
+        guard session.current else { return nil }
+        if let data = disk.data(for: key, kind: .artwork, scope: scope), !Task.isCancelled,
+           let cached = await renderer.decode(data, soft: soft, maxPixels: maxPixels) {
+            return cached
+        }
+        guard !Task.isCancelled, session.current,
+              let data = try? await TMDBServiceSettings.artworkData(for: resource.url, headers: resource.headers),
+              !Task.isCancelled, session.current,
+              let paint = await renderer.decode(data, soft: soft, maxPixels: maxPixels),
+              !Task.isCancelled, session.current else { return nil }
+        disk.store(data, for: key, kind: .artwork, scope: scope, ttl: 30 * 86400, ticket: ticket)
+        return paint
+    }
+}
+
+/// Serialize full-resolution ImageIO/Core Image passes to bound transient memory.
+private actor DiscoverPaintRenderer {
+    static let shared = DiscoverPaintRenderer()
+    private let context = CIContext(options: [.cacheIntermediates: false])
+
+    func decode(_ data: Data, soft: Bool, maxPixels: Int) -> DiscoverPaint? {
+        guard !Task.isCancelled else { return nil }
+        return autoreleasepool { makePaint(data, soft: soft, maxPixels: maxPixels) }
     }
 
-    private func makePaint(_ data: Data, soft: Bool) -> DiscoverPaint? {
+    private func makePaint(_ data: Data, soft: Bool, maxPixels: Int) -> DiscoverPaint? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetCount(source) > 0,
               let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [

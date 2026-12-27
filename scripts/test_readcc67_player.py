@@ -1,0 +1,124 @@
+"""67: test the mounted iOS queue and landscape chrome, not the separate sheet.
+
+The source and regex checks do not replace iOS layout/VoiceOver testing. If
+swiftc exists, also run the actual Foundation labels and landscape title getter.
+"""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+UI = Path(__file__).resolve().parents[1] / 'Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream'
+PLAYER = (UI / 'MobilePlayer.swift').read_text()
+QUEUE = (UI / 'CompactPlayerQueuePanel.swift').read_text()
+PANELS = (UI / 'CompactPlayerPanels.swift').read_text()
+TITLE = PLAYER.split('private var landscapeTitle: String {', 1)[1].split('\n    }', 1)[0]
+
+
+class Player67(unittest.TestCase):
+    def test_landscape_title_not_a_filename_parser_or_metadata_rewrite(self):
+        self.assertIn('Text(landscapeTitle)', PLAYER)
+        self.assertIn('guard !session.isLive else { return channel.name }', TITLE)
+        self.assertIn('channel.historyContext?.videoName', TITLE)
+        self.assertIn('store.catalog(for: channel)?.video.name', TITLE)
+        self.assertTrue(TITLE.strip().endswith('return channel.name'))
+        for wrong in ('episodeName', 'regularExpression', 'components(', 'replacingOccurrences'):
+            self.assertNotIn(wrong, TITLE)
+        self.assertIn('Text(episode)', PLAYER.split('private var topRow:', 1)[1].split('private var infoRow:', 1)[0])
+        self.assertIn('nowPlaying.update(title: channel.name, session: session)', PLAYER)
+
+    def test_lock_uses_toolbar_artwork_and_target(self):
+        lock = PLAYER.split('private var lockButton:', 1)[1].split('private func setLocked(', 1)[0]
+        self.assertRegex(lock, r'if isLandscapePlayer \{\s*PlayerToolbarGlyph\(symbol: locked \? "lock.fill" : "lock.open.fill"\)')
+        for token in ('setLocked(!locked)', '"Unlock Controls" : "Lock Controls"', '"player.lock"',
+                      '.allowsHitTesting(visible && !settling)'):
+            self.assertIn(token, lock)
+        glyph = (UI / 'PlayerToolbarGlyph.swift').read_text()
+        for token in ('artworkSize: CGFloat = 24', 'targetSize: CGFloat = 44', '.scaledToFit()', '.contentShape(Rectangle())'):
+            self.assertIn(token, glyph)
+
+    def test_one_combined_header_and_one_search_surface(self):
+        self.assertIn('CompactPlayerPopup(title: panel == .episodes ? nil : panel.title', PLAYER)
+        self.assertIn('case .episodes: CompactPlayerQueuePanel(channel: channel) { localPanel = nil; poke() }', PLAYER)
+        self.assertIn('panelContent.textFieldStyle(LocalGlassTextFieldStyle())\n            } else { panelContent }', PANELS)
+        self.assertIn('queueHeader(nil)', QUEUE)
+        header = QUEUE.split('private func queueHeader(', 1)[1].split('private func lineName(', 1)[0]
+        for token in ('Text("选集")', 'value.episodes.count', 'lineChoice(value)', 'CompactPlayerCloseButton(close: close)'):
+            self.assertIn(token, header)
+        self.assertEqual(QUEUE.count('TextField('), 1)
+        self.assertIn('.textFieldStyle(.plain).focused($editingSearch)', QUEUE)
+        self.assertNotIn('LocalGlassTextFieldStyle', QUEUE)
+        self.assertIn('if !editingSearch { queueHeader(value) }', QUEUE)
+        self.assertIn('.scrollDismissesKeyboard(.interactively)', QUEUE)
+
+    def test_display_filters_never_replace_the_source_or_start_playback(self):
+        for token in ('PlayerQueueFilter.visibleIndices(names: names, query: query, group: group,',
+                      'let names = episodes.map(\\.name)', 'descending.toggle()', 'selectedFlag = item; group = 0',
+                      'selectedFlag = value.current?.flag', 'index / 100 + 1', 'locateRevision += 1',
+                      'group = index; query = ""', 'proxy.scrollTo(id, anchor: .center)',
+                      'viewMode == "tmdb" && hasMetadata', 'store.autoPlayNext', 'local.playback.prefetchNext'):
+            self.assertIn(token, QUEUE)
+        self.assertEqual(QUEUE.count('store.selectEpisode('), 1)
+        button = QUEUE.split('private func episodeButton(', 1)[1].split('private func episodeTile(', 1)[0]
+        for token in ('let episode = value.episodes[index]', 'episode.id == value.current?.id',
+                      'value.flag == value.current?.flag', 'guard !active, store.resolvingEpisode == nil',
+                      'store.selectEpisode(episode, from: playing)', '.disabled(store.resolvingEpisode != nil)',
+                      '.accessibilityAddTraits(active ? .isSelected : [])', 'CompactQueueLabels.sourceTitle(episode.name)'):
+            self.assertIn(token, button)
+
+    def test_dense_tiles_are_still_tappable_and_selection_is_not_color_only(self):
+        grid = QUEUE.split('private func episodeGrid(', 1)[1].split('private func thumbnail(', 1)[0]
+        for token in ('GridItem(.adaptive(minimum: width), spacing: 6)', 'minHeight: 44',
+                      '.contentShape(Rectangle())', '"play.fill"', 'shape.strokeBorder', 'value.titles[index]'):
+            self.assertIn(token, grid)
+        self.assertNotIn('index + 1', grid)
+        self.assertNotIn('String(format:', grid)
+
+    def test_actual_pattern_is_conservative(self):
+        # Exercise the production regex (common ICU/Python subset), not a second parser.
+        pattern = re.compile(QUEUE.split('pattern: #"', 1)[1].split('"#', 1)[0], re.I)
+        for name, marker in [('E11 · 1.2G · MKV', 'E11'), ('S02E01 · 4K · 600MiB · mp4', 'S02E01'),
+                             ('第3集 · 1080p', '第3集'), ('EP04 · 2GB', 'EP04')]:
+            self.assertEqual(pattern.fullmatch(name)[1], marker)
+        for name in ('花絮', '普通话 · 4K', '首映 · 特别版', '预告 E11 · 1.2G', 'E01 · 上', 'E1-E4 · MKV'):
+            self.assertIsNone(pattern.fullmatch(name))
+
+    @unittest.skipUnless(shutil.which('swiftc'), 'swiftc absent; Foundation fixture not run')
+    def test_production_swift_getter_and_labels(self):
+        labels = QUEUE[QUEUE.index('private enum CompactQueueLabels {'):].split('#endif', 1)[0]
+        code = 'import Foundation\n' + labels + '''
+struct Context { let videoName: String }
+struct Channel { let name: String; let historyContext: Context? }
+struct Catalog { let name: String; var video: Self { self } }
+struct Fixture {
+    let channel: Channel, isLive: Bool, fallback: Catalog?
+    var session: Self { self }
+    var store: Self { self }
+    func catalog(for channel: Channel) -> Catalog? { fallback }
+    var title: String {
+''' + TITLE + '''
+    }
+}
+let channel = Channel(name: "嫁金钗 · E01 · 1.7G · MKV", historyContext: Context(videoName: "嫁金钗"))
+precondition(Fixture(channel: channel, isLive: false, fallback: nil).title == "嫁金钗")
+precondition(Fixture(channel: channel, isLive: true, fallback: nil).title == channel.name)
+let raw = Channel(name: "星际 · E01", historyContext: Context(videoName: " "))
+precondition(Fixture(channel: raw, isLive: false, fallback: nil).title == raw.name)
+precondition(Fixture(channel: raw, isLive: false, fallback: Catalog(name: "星际 · 2049")).title == "星际 · 2049")
+let names = ["E11 · 1.2G · MKV", "E12 · 1.2G · MKV", "预告", "星际 · 特别版", " "]
+precondition(CompactQueueLabels.titles(names) == ["E11", "E12", "预告", "星际 · 特别版", "未命名剧集"])
+let variants = ["E01 · 1G · MKV", "E01 · 2G · MKV", "S02E01", "花絮"]
+precondition(CompactQueueLabels.titles(variants) == variants)
+'''
+        with tempfile.TemporaryDirectory() as temp:
+            src = Path(temp) / 'main.swift'
+            exe = Path(temp) / 'fixture'
+            src.write_text(code)
+            subprocess.run(['swiftc', str(src), '-o', str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

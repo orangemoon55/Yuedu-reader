@@ -14,11 +14,20 @@ class LibraryContracts(unittest.TestCase):
         self.assertIn('FilmTitleDestination(video: video, client: client)',path)
         self.assertIn('!autoPlayOnOpen && preferredFlag == nil && preferredEpisode == nil',path)
         title=read('FilmTitleDestination')
-        for s in ['DoubanCatalog.verifiedMatch', 'DiscoverDetailView(item: match, openingSeason: opening, initialSource: seed,',
-                  'direct: direct, rematch:', 'direct.resources(', 'FilmTitlePicker(initial: term,',
-                  'FilmTitlePolicy.accepts(', 'LocalFilmPosterResources(', 'hits.count == 1',
+        for s in ['DoubanCatalog.catalogMatches', 'DiscoverDetailView(item: match, openingSeason: opening, initialSource: seed,',
+                  'direct: direct, rematch:', 'listing: FilmDetailListing(', 'FilmTitlePicker(initial: term,',
+                  'FilmTitlePolicy.accepts(', 'retry: { restart() }', 'hits.count == 1',
                   'generation == attempt', 'service == TMDBServiceSettings.identity']:
             self.assertIn(s,title)
+        self.assertNotIn('provisional',title)
+        self.assertEqual(title.count('DiscoverDetailView('),1)
+        self.assertNotIn('direct.resources(',title)
+        self.assertNotIn('LocalFilmPosterResources(',title)
+        surface = read('DiscoverDetailView').split('private func resources(width:',1)[1].split('private var mobileFacts:',1)[0]
+        self.assertEqual(surface.count('direct.resources('),1)
+        self.assertEqual(surface.count('LocalFilmPosterResources('),1)
+        self.assertIn('initialSource: initialSource', surface)
+        self.assertIn('keepSource ? original : displayName', surface)
         self.assertNotIn('store.searchVideos(',title)
         self.assertNotIn('隐瞒之事',title)
 

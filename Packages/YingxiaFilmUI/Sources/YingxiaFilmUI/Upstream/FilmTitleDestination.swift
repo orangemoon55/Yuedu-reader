@@ -19,9 +19,8 @@ struct FilmTitleDestination: View {
     @Environment(\.isLocalPageActive) private var active
     @State private var visible = false
     @State private var selecting = false
-    @State private var manualResources = false
     @State private var selectedSeason: Int?
-    @State private var requestFailed = false
+    @State private var matchIssue: String?
     @State private var candidates: [TMDBCatalog.Item] = []
     @State private var rejected = false
 
@@ -53,9 +52,18 @@ struct FilmTitleDestination: View {
         return lookup.year
     }
     private var matchKey: String? {
+        if let douban, !douban.id.isEmpty {
+            return TMDBMatchStore.key(source: "douban:" + douban.mediaType.rawValue, video: douban.id)
+        }
         guard let seed else { return nil }
         let source = PosterPresentation.matchSourceIdentity(origin: seed.origin, sourceKey: seed.site.sourceKey)
         return TMDBMatchStore.key(source: source, video: video.id)
+    }
+    private var identity: FilmDetailIdentity? {
+        guard let key = matchKey, !term.isEmpty else { return nil }
+        return FilmDetailIdentity(service: TMDBServiceSettings.identity, language: TMDBMatch.language,
+                                  source: key, title: FilmTitlePolicy.normalized(term), year: year,
+                                  kind: media, season: season ?? lookup.season)
     }
     private var term: String {
         if let douban { return FilmLookupName.clean(douban.title).isEmpty ? "" : String(douban.title.prefix(200)) }
@@ -64,15 +72,14 @@ struct FilmTitleDestination: View {
     private var opening: Int? { selectedSeason ?? season ?? lookup.season }
     var body: some View {
         WithPerceptionTracking {
-            Group {
-                if let match {
-                    DiscoverDetailView(item: match, openingSeason: opening, initialSource: seed,
-                                       direct: direct, rematch: { selecting = true })
-                        .id(match.key)
-                } else {
-                    provisional
-                }
-            }
+            // Keep the same scroll view and actual file owner during metadata lookup,
+            // including offline, ambiguity and retry. Nil is NOT a fabricated TMDB ID.
+            DiscoverDetailView(item: match, openingSeason: opening, initialSource: seed,
+                               direct: direct, rematch: { showPicker() },
+                               listing: FilmDetailListing(video: video, chart: douban, query: term,
+                                   year: year, kind: media, resolving: resolving,
+                                   issue: matchIssue, rejected: rejected, choices: candidates.count,
+                                   retry: { restart() }))
             .onAppear { visible = true }
             .onDisappear { visible = false }
             .preference(key: FilmDetailChromeKey.self, value: visible && active)
@@ -83,7 +90,7 @@ struct FilmTitleDestination: View {
             .sheet(isPresented: $selecting) {
                 FilmTitlePicker(initial: term, candidates: candidates) { title in
                     guard active, title.id > 0 else { return }
-                    attempt = UUID(); resolving = false; rejected = false; requestFailed = false
+                    attempt = UUID(); resolving = false; rejected = false; matchIssue = nil
                     let chosenSeason = title.mediaType == .tv ? season ?? lookup.season : nil
                     selectedSeason = chosenSeason; match = title; selecting = false
                     if let key = matchKey {
@@ -95,21 +102,25 @@ struct FilmTitleDestination: View {
             .accessibilityIdentifier("film.title.destination")
         }
     }
+    private func showPicker() {
+        attempt = UUID(); resolving = false; selecting = true
+    }
     private func restart() {
-        manualResources = false; match = nil; selectedSeason = nil; selecting = false; candidates = []
-        rejected = false; resolving = true; requestFailed = false; attempt = UUID()
+        match = nil; selectedSeason = nil; selecting = false; candidates = []
+        rejected = false; resolving = true; matchIssue = nil; attempt = UUID()
     }
 
     private func resolve() async {
         let generation = attempt, service = TMDBServiceSettings.identity
+        let lookupKey = identity, ticket = MediaCache.shared.ticket()
         let config = URLSessionConfiguration.default
-        config.timeoutIntervalForResource = 8
+        config.timeoutIntervalForResource = 20
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         var found: TMDBCatalog.Item?
         var rows: [TMDBCatalog.Item] = []
-        var preferred = direct?.hint
-        var denied = false, failed = false
+        var preferred = direct?.hint.flatMap { $0.id > 0 ? $0 : nil }
+        var denied = false, issue: String?
         if let key = matchKey, let choice = await TMDBMatchStore.shared.choice(for: key) {
             switch choice {
             case .none: denied = true
@@ -117,6 +128,11 @@ struct FilmTitleDestination: View {
             }
         }
         guard !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
+        // An explicit exclusion or correction always outranks hints and automatic answers.
+        if !denied, preferred == nil, let lookupKey {
+            preferred = await lookupKey.read()
+        }
+        guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
         do {
             if !denied, let hint = preferred, hint.id > 0 {
                 // Load details by an actual TMDB identity, not a guessed search result.
@@ -133,10 +149,15 @@ struct FilmTitleDestination: View {
                     if found != nil { break }
                 }
             }
-        } catch { failed = true }
+        } catch { issue = FilmQueryStatus.message(error) }
         guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
+        if let found, preferred == nil, let lookupKey {
+            // Cache unique automatic hits only, not user overrides, stale tasks or failures.
+            await lookupKey.save(found, ticket: ticket)
+            guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
+        }
         var seen = Set<String>()
-        candidates = rows.filter { seen.insert($0.key).inserted }; rejected = denied; requestFailed = failed
+        candidates = rows.filter { seen.insert($0.key).inserted }; rejected = denied; matchIssue = issue
         selectedSeason = preferred?.season; match = found; resolving = false
     }
     private func resolveTitle(_ title: String, session: URLSession, service: String) async throws
@@ -146,27 +167,39 @@ struct FilmTitleDestination: View {
             guard service == TMDBServiceSettings.identity else { throw CancellationError() }
         }
         var rows = [TMDBCatalog.Item]()
-        if let kind = media {
+        let local = douban.map { DoubanCatalog.catalogMatches($0, in: known) } ?? []
+        // A failed connection cannot negate a unique exact match already on the shelf.
+        // Preserve ambiguity if two different IDs fit the same year, kind and name.
+        if local.count > 1 { return (nil, local) }
+        // The compact query does not wait for a slow catalog page and also returns
+        // years and original names. Individual types still recover a missing hit.
+        do {
+            let more = try await TMDBMatch.search(title, language: "zh-CN", session: session)
+            rows = more.map(\.catalogItem)
+        } catch {
+            guard media != nil, TMDBCatalog.canRecoverTitleSearch(error) else {
+                if local.count == 1 { return (local.first, local) }
+                throw error
+            }
+        }
+        try check()
+        if let kind = media, !rows.contains(where: { accepts($0, title: title) }) {
             do {
                 let page = try await TMDBCatalog.search(query: title, kind: kind == .movie ? .movie : .tv,
                                                         language: "zh-CN", session: session)
-                rows = page.items
-            } catch { guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error } }
-        }
-        try check()
-        if !rows.contains(where: { accepts($0, title: title) }) {
-            do {
-                let more = try await TMDBMatch.search(title, language: "zh-CN", session: session)
-                rows += more.map(\.catalogItem)
-            } catch { if rows.isEmpty { throw error } }
+                rows += page.items
+            } catch {
+                if rows.isEmpty && !local.isEmpty { rows = local }
+                if rows.isEmpty { throw error }
+            }
         }
         try check()
         var seen = Set<String>()
         let remote = rows.filter { $0.id > 0 && seen.insert($0.key).inserted }
         if let item = douban, item.year != nil {
             let hits = DoubanCatalog.catalogMatches(item, in: remote + known)
-            let verified = try await DoubanCatalog.verifiedMatch(item, candidates: hits, session: session)
-            return (verified, hits.isEmpty ? remote : hits)
+            guard hits.count == 1, let hit = hits.first else { return (nil, hits.isEmpty ? remote : hits) }
+            return (hit, hits)
         }
         let hits = remote.filter { accepts($0, title: title) }
         guard hits.count == 1, let hit = hits.first else { return (nil, hits.isEmpty ? remote : hits) }
@@ -186,71 +219,4 @@ struct FilmTitleDestination: View {
                                 candidateKind: row.mediaType.rawValue)
     }
 
-    /// The same poster and inline resource surface also works without a verified
-    /// external id. No synthetic metadata, fake season ids or second navigation.
-    private var provisional: some View {
-        GeometryReader { proxy in
-            let cover = min(560, max(300, proxy.size.height * 0.57))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ZStack(alignment: .bottom) {
-                        PosterImage(url: video.poster, headers: video.posterHeaders)
-                            .frame(width: proxy.size.width, height: cover).clipped()
-                        LinearGradient(colors: [.clear, .black.opacity(0.28), .black.opacity(0.94)], startPoint: .top, endPoint: .bottom)
-                        VStack(spacing: 9) {
-                            Text(video.name).font(.largeTitle.bold()).lineLimit(2).multilineTextAlignment(.center)
-                            Text([video.year, video.remarks, douban?.rating.map { String(format: "豆瓣 %.1f", $0) }]
-                                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                                .font(.subheadline.weight(.medium)).lineLimit(2)
-                        }.padding(.horizontal, 18).padding(.bottom, 6)
-                    }.frame(width: proxy.size.width, height: cover)
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let item = douban, !item.subtitle.isEmpty {
-                            Text(item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
-                        }
-                        if !video.synopsis.isEmpty {
-                            Text(video.synopsis).font(.subheadline).lineLimit(5).lineSpacing(3)
-                                .accessibilityIdentifier("discover.douban.overview")
-                        }
-                        if resolving {
-                            ProgressView("正在匹配 TMDB…").controlSize(.small)
-                        } else {
-                            Text(rejected ? "此片已设置为不匹配，可重新选择。" : requestFailed ? "TMDB 连接失败，暂时显示原始资料。" : "尚未确定对应的 TMDB 作品，请手动选择。")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: 16) {
-                            Button { attempt = UUID(); resolving = false; selecting = true } label: {
-                                Label("匹配 TMDB", systemImage: "magnifyingglass")
-                            }.frame(minHeight: 44).accessibilityIdentifier("detail.match")
-                            if !resolving && !rejected {
-                                Button("重新匹配", action: restart).frame(minHeight: 44)
-                            }
-                        }
-                        if !resolving {
-                            if let direct {
-                                direct.resources(width: max(0, proxy.size.width - 36), choice: nil, bridge: nil, matched: nil)
-                            } else if seed != nil || manualResources {
-                                LocalFilmPosterResources(title: term, year: year.map(String.init), movie: media.map { $0 == .movie },
-                                                         width: max(0, proxy.size.width - 36), initialSource: seed)
-                            } else if !term.isEmpty {
-                                Button("在已启用站点查找片源") { manualResources = true }.frame(minHeight: 44)
-                            }
-                        }
-                        if let item = douban, !item.photos.isEmpty {
-                            Text("剧照").font(.headline)
-                            ScrollView(.horizontal) {
-                                LazyHStack(spacing: 10) {
-                                    ForEach(item.photos, id: \.self) { photo in
-                                        PosterImage(url: photo).frame(width: 196, height: 114).clipShape(RoundedRectangle(cornerRadius: 10))
-                                    }
-                                }
-                            }.scrollIndicators(.hidden)
-                        }
-                    }.padding(.horizontal, 18).padding(.bottom, 110)
-                }.frame(width: proxy.size.width)
-            }.background(Color.black.ignoresSafeArea()).foregroundStyle(.white).tint(.white)
-                .toolbarBackground(.hidden, for: .navigationBar).preferredColorScheme(.dark)
-                .navigationBarTitleDisplayMode(.inline)
-        }
-    }
 }

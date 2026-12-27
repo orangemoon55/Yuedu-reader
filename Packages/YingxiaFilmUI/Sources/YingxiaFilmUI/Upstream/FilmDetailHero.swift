@@ -49,12 +49,14 @@ struct FilmDetailWordmark: View {
 }
 
 struct FilmDetailScores: View {
-    let item: TMDBCatalog.Item
+    let item: TMDBCatalog.Item?
     let details: TMDBMatch.Details?
+    var chartRating: Double? = nil
     @State private var score: DoubanRating.Score?
+    private var workKey: String { item?.key ?? "listing" }
     var body: some View {
         HStack(spacing: 9) {
-            if let rating = LocalCatalogSearchPolicy.rating(details?.rating ?? item.rating), rating > 0 {
+            if let rating = LocalCatalogSearchPolicy.rating(details?.rating ?? item?.rating), rating > 0 {
                 HStack(spacing: 3) {
                     TMDBBadge()
                     Text(rating, format: .number.precision(.fractionLength(1)))
@@ -64,16 +66,16 @@ struct FilmDetailScores: View {
                 Text("豆").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 12, height: 12).background(Color(red: 0, green: 0.51, blue: 0.18))
                     .accessibilityLabel("豆瓣")
-                if let score, score.value.isFinite, score.value > 0, score.value <= 10 {
-                    Text(score.value, format: .number.precision(.fractionLength(1)))
+                if let value = score?.value ?? chartRating, value.isFinite, value > 0, value <= 10 {
+                    Text(value, format: .number.precision(.fractionLength(1)))
                 }
             }.accessibilityElement(children: .combine)
         }.font(.system(size: 12, weight: .semibold)).frame(height: 16)
-            .task(id: item.key) { [key = item.key] in
+            .task(id: workKey) { [key = workKey, item] in
                 score = nil
-                guard item.id > 0 else { return }
+                guard let item, item.id > 0 else { return }
                 let fresh = await DoubanRating.score(tmdbID: item.id, mediaType: item.mediaType)
-                guard !Task.isCancelled, key == item.key else { return }
+                guard !Task.isCancelled, key == workKey else { return }
                 score = fresh
             }
     }

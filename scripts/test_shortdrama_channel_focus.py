@@ -13,28 +13,33 @@ class ChannelFocusTests(unittest.TestCase):
         for token in ('UITapGestureRecognizer','addGestureRecognizer','ChannelPanelEditorHost',
                       'pendingActivation', 'transitionCoordinator', 'hostController', 'presentedViewController'):
             self.assertNotIn(token, FIELD)
-        hit = FIELD.split('override func hitTest(',1)[1].split('override func touchesBegan',1)[0]
-        for marker in ('super.hitTest(point, with: event)', '!isFirstResponder',
-                       'bounds.contains(point) else { return hit }', 'return self'):
-            self.assertIn(marker, hit)
+        self.assertIn('final class ChannelPanelTextField: UITextField', FIELD)
+        self.assertIn('return field', FIELD)
+        self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
+        for token in ('hitTest(', 'point(inside', 'touchesBegan', 'touchesEnded', 'touchesCancelled',
+                      'touchesMoved', 'beginEditingForPress', 'beginTracking', 'sendEvent(', '.touchDown'):
+            self.assertNotIn(token, FIELD)
         self.assertIn('rightView = clear', FIELD)
         self.assertIn('rightViewMode = .never', FIELD)
         self.assertIn('clearQuery', FIELD)
 
-    def test_press_does_not_wait_for_touch_up_or_reactivate_after_done(self):
-        press = FIELD.split('override func touchesBegan(',1)[1].split('override func leftViewRect',1)[0]
-        self.assertLess(press.index('beginEditingForPress('),press.index('super.touchesBegan('))
-        self.assertEqual(FIELD.count('becomeFirstResponder()'),1)
-        for token in ('touches.count == 1', 'isEnabled', 'isUserInteractionEnabled', 'alpha > 0.01',
-                      'let window, !window.isHidden', 'bounds.contains(point)', 'delegate != nil',
-                      '!isFirstResponder', 'canBecomeFirstResponder'):
-            self.assertIn(token,press)
-        for token in ('asyncAfter','RunLoop.main','sleep(', 'reloadInputViews', 'makeKey', 'override func resignFirstResponder'):
+    def test_only_uikit_activates_and_done_does_not_reactivate(self):
+        for token in ('becomeFirstResponder', 'asyncAfter', 'DispatchQueue', 'RunLoop.main', 'Timer',
+                      'Task {', 'sleep(', 'reloadInputViews', 'makeKey', 'override func resignFirstResponder',
+                      'UIApplication.shared', '.onTapGesture', 'FocusState'):
             self.assertNotIn(token, FIELD)
+        self.assertEqual(FIELD.count('.touchUpInside'), 1)
+        self.assertIn('clear.addTarget(self, action: #selector(clearQuery), for: .touchUpInside)', FIELD)
         tests = (Path(__file__).resolve().parents[1]/'Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift').read_text()
-        self.assertIn('window.hitTest(native.convert(point, to: window)',tests)
-        self.assertGreaterEqual(tests.count('native.beginEditingForPress('),2)
-        self.assertIn('XCTAssertEqual(model.focus, [true, false, true])',tests)
+        self.assertIn('window.hitTest(native.convert(point, to: window)', tests)
+        self.assertIn('hit === native || hit?.isDescendant(of: native) == true', tests)
+        self.assertIn('native.bounds.midX, native.bounds.maxX - 12', tests)
+        self.assertIn('window.hitTest(editor.convert(edge, to: window)', tests)
+        self.assertGreaterEqual(tests.count('XCTAssertFalse(hit is UIButton)'), 2)
+        self.assertIn('XCTAssertEqual(model.focus, [true, false])', tests)
+        self.assertIn('XCTAssertEqual(model.focus, [true, false, true])', tests)
+        self.assertIn('XCTAssertEqual(model.commits, ["中"]', tests)
+        self.assertIn('XCTAssertEqual(model.commits, commits + [""]', tests)
 
     def test_search_not_under_scroll_or_decorative_hit_regions(self):
         panel = HOME.split('private struct ChannelPanelScrollView', 1)[1].split('private var channelPanel:', 1)[0]
@@ -42,6 +47,17 @@ class ChannelFocusTests(unittest.TestCase):
         self.assertIn('.allowsHitTesting(false)', editor)
         self.assertIn('.zIndex(1)', editor)
         self.assertIn('.contentShape(.interaction, Rectangle())', results)
+        bars = (VIEWS / 'DSOverlays.swift').read_text()
+        self.assertIn('stackedBars: Bool = false', bars)
+        self.assertIn('if #available(iOS 26.0, *), !stackedBars {', bars)
+        self.assertIn('VStack(spacing: 0) { header; content; footer }', bars)
+        self.assertIn('stackedBars: true', HOME.split('return DSSheet("频道管理"', 1)[1].split('{', 1)[0])
+        self.assertIn('.sheet(isPresented: $showChannels, onDismiss: channelPanelDismissed)', HOME)
+        dismiss = HOME.split('private func channelPanelDismissed()', 1)[1].split('private var channelPanel:', 1)[0]
+        self.assertLess(dismiss.index('channelFolderDestination = nil'), dismiss.index('switch destination'))
+        self.assertIn('showNewFolderSheet = true', dismiss)
+        self.assertIn('editingFolder = folder', dismiss)
+        self.assertNotIn('asyncAfter', HOME.split('private func channelPanelContent(', 1)[1].split('private var onboardingSheet:', 1)[0])
 
 
 if __name__ == '__main__':

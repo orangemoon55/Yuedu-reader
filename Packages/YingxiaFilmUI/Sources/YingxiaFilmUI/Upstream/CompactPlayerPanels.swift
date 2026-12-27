@@ -257,29 +257,39 @@ struct PlayerAspectPanel: View {
     }
 }
 
+struct CompactPlayerCloseButton: View {
+    let close: () -> Void
+    var body: some View {
+        Button(action: close) {
+            Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel("关闭面板").accessibilityIdentifier("player.popup.close")
+    }
+}
+
 /// A popup lives inside the picture, leaving playback and the active control visible around it.
 struct CompactPlayerPopup<Content: View>: View {
-    let title: String
+    /// The queue supplies its own combined title, line selector and close button.
+    let title: String?
     var subtitle: String? = nil
     var scrolls = true
     let close: () -> Void
     @ViewBuilder let content: () -> Content
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 14, weight: .semibold))
-                    if let subtitle { Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
-                }
-                Spacer(minLength: 4)
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).accessibilityLabel("关闭面板").accessibilityIdentifier("player.popup.close")
-            }.padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
-            Divider().opacity(0.5)
-            if scrolls {
-                ScrollView { VStack(alignment: .leading, spacing: 12) { content() }.padding(14).frame(maxWidth: .infinity, alignment: .leading) }
-                    .scrollDismissesKeyboard(.interactively)
-            } else { content().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if let title {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(title).font(.system(size: 14, weight: .semibold))
+                        if let subtitle { Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    Spacer(minLength: 4)
+                    CompactPlayerCloseButton(close: close)
+                }.padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
+                Divider().opacity(0.5)
+                panelContent.textFieldStyle(LocalGlassTextFieldStyle())
+            } else { panelContent }
         }
         .foregroundStyle(.white.opacity(0.96))
         .localPlayerGlassSurface(cornerRadius: 22)
@@ -287,8 +297,14 @@ struct CompactPlayerPopup<Content: View>: View {
         .tint(.accentColor)
         .font(.system(size: 14))
         .environment(\.colorScheme, .dark)
-        .textFieldStyle(LocalGlassTextFieldStyle())
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var panelContent: some View {
+        if scrolls {
+            ScrollView { VStack(alignment: .leading, spacing: 12) { content() }.padding(14).frame(maxWidth: .infinity, alignment: .leading) }
+                .scrollDismissesKeyboard(.interactively)
+        } else { content().frame(maxWidth: .infinity, maxHeight: .infinity) }
     }
 }
 
