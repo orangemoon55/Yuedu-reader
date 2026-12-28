@@ -7,8 +7,8 @@
     "historical_readcc64_review_sha256": "dab5c32291bf7717be7a38289a31e972cb5392d089bb8653a40e247dd8d6aa50",
     "historical_readcc65_review_sha256": "f01e0e47b00f22de186f7c3cc0594f6d853ad74974ce2bcf78e70934f24cac5e",
     "historical_readcc66_review_sha256": "fc76d88bd0b22fa2e34a02358cbfe420cc7dd1e761ab1211bfa0f2778a86e1e5",
-    "main_readiness_evidence_sha256": "e0735b1b238775e740061b9806efd103dc6d29803bb2bc49bf6a529451ff387a",
-    "metadata_input_delta_sha256": "0786246daad947b6d9b00a8bee33ec8feadfbd13d7ebcedfcc79e98e940ae23a",
+    "main_readiness_evidence_sha256": "9c322c2453c0e88ebd885cae298a001ed6ba88abd306b867bc65643326e99a84",
+    "metadata_input_delta_sha256": "d656fdbb59cd39e3a4614222b839e2ce43abb828d94d0320767944c3db4fe582",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -77,7 +77,8 @@
         "scripts/test_hero67.py",
         "scripts/test_library67.py",
         "scripts/test_readcc67_catalog.py",
-        "scripts/test_readcc67_player.py"
+        "scripts/test_readcc67_player.py",
+        "scripts/test_readcc_55.py"
       ],
       "reviewer": "Minis source and regression review; Xcode 27 owns native compilation and evidence",
       "status": "ACCEPTED"
@@ -438,12 +439,12 @@
       "sha256": "fc76d88bd0b22fa2e34a02358cbfe420cc7dd1e761ab1211bfa0f2778a86e1e5"
     },
     "Build/ReadccUnified/READCC67_SOURCE_REVIEW.json": {
-      "bytes": 13027,
+      "bytes": 13358,
       "category": "provenance",
       "mode": 420,
       "owner": "ReadCC 67 integration",
       "reason": "67 exact source scope and local validation evidence: READCC67_SOURCE_REVIEW.json",
-      "sha256": "e0735b1b238775e740061b9806efd103dc6d29803bb2bc49bf6a529451ff387a"
+      "sha256": "9c322c2453c0e88ebd885cae298a001ed6ba88abd306b867bc65643326e99a84"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -18199,11 +18200,12 @@
       "sha256": "300a8ee616d7ded834bc92107777ee4852664eab87e856dfc4d6b1f04c78bdab"
     },
     "scripts/test_readcc_55.py": {
-      "bytes": 12705,
+      "bytes": 13617,
       "category": "test",
       "mode": 420,
-      "reason": "Local regression/source-contract test for the ReadCC 59 navigation, aggregation, numeric-safety, or presentation change; skips native execution when Swift is unavailable.",
-      "sha256": "2fe705860a2b94d89c2cbb250a6060121b55bae26de248ed3751d3709ade93d1"
+      "owner": "ReadCC 67 integration",
+      "reason": "67 portable regression or native workflow test: test_readcc_55.py",
+      "sha256": "3b5955f9b380cf37a7f668d87034eb945278e47d9f13caa18a54f9c7b15aa3bb"
     },
     "scripts/test_readcc_56.py": {
       "bytes": 8035,
@@ -19147,6 +19149,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc67-source-only:0786246daad947b6d9b00a8bee33ec8feadfbd13d7ebcedfcc79e98e940ae23a",
+  "snapshot_created": "readcc67-source-only:d656fdbb59cd39e3a4614222b839e2ce43abb828d94d0320767944c3db4fe582",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

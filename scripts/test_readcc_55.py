@@ -82,7 +82,19 @@ class Presentation(unittest.TestCase):
 class FilmReentry(unittest.TestCase):
     def test_film_ui_isolated_from_producer(self):
         home = (UI / 'DiscoverView.swift').read_text()
-        producer, observer = home.split('/// Catalog browsing is independent', 1)
+        producer, page = home.split('/// Catalog browsing is independent', 1)
+        # Feed observation must still use the detached producer. Only the separate
+        # iOS carousel warmer may start its own bounded group for adjacent covers.
+        observer, views = page.split('struct DiscoverView: View', 1)
+        self.assertIn('private final class DiscoverModel {', observer)
+        before_hero, hero = views.split('private final class DiscoverHeroState {', 1)
+        before_warm, warm = hero.split('func warm(_ request: Window) async {', 1)
+        warm, after_warm = warm.split('private func metadata(for item:', 1)
+        self.assertNotIn('withTaskGroup(', before_hero + before_warm + after_warm)
+        self.assertEqual(warm.count('withTaskGroup('), 1)
+        self.assertIn('await withTaskGroup(of: Void.self)', warm)
+        self.assertIn('await self.warmItem(selected, request: request)', warm)
+        self.assertIn('await self.warmItem(neighbour, request: request)', warm)
         self.assertIn('let producer = Task.detached', producer)
         self.assertIn('continuation.onTermination', producer)
         self.assertIn('producer.cancel()', producer)

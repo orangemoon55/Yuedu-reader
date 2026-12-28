@@ -15,10 +15,11 @@
     "Worldwide rotating people recommendations without actor/country eligibility gates; preserve correction and ambiguity controls.",
     "Improve artwork paging, resource module iteration/refresh, episode grouping and landscape player title/selection UI.",
     "Restore the native first-press channel editor flow and focus regression coverage.",
-    "Freeze exact 1.0.3 (67) metadata and extend Xcode 27 unsigned build workflow with four ReadCC67 Swift fixture suites."
+    "Freeze exact 1.0.3 (67) metadata and extend Xcode 27 unsigned build workflow with four ReadCC67 Swift fixture suites.",
+    "Fix the legacy 55 assertion: the bounded hero warmer is independent; keep task-group exclusion for the feed observer and all other UI code. No app source change."
   ],
   "input_delta_definition": "Frozen ReadCC66 to ReadCC67 source-only delta. Excludes this review and COMBINED_SOURCE_MANIFEST.json; no prior historical source review or Music paths are rewritten.",
-  "input_delta_sha256": "0786246daad947b6d9b00a8bee33ec8feadfbd13d7ebcedfcc79e98e940ae23a",
+  "input_delta_sha256": "d656fdbb59cd39e3a4614222b839e2ce43abb828d94d0320767944c3db4fe582",
   "inputs": {
     ".github/workflows/trollstore-test.yml": {
       "bytes": 7945,
@@ -260,6 +261,11 @@
       "mode": 420,
       "sha256": "7f287a23016d60669b478aea58cffa2af3c4cfa9d09953e74453b384fb23c8a3"
     },
+    "scripts/test_readcc_55.py": {
+      "bytes": 13617,
+      "mode": 420,
+      "sha256": "3b5955f9b380cf37a7f668d87034eb945278e47d9f13caa18a54f9c7b15aa3bb"
+    },
     "scripts/test_readcc_56.py": {
       "bytes": 8035,
       "mode": 420,
@@ -296,7 +302,7 @@
     "failures": 0,
     "native_compilation": false,
     "parser_report_sha256": "18840cc0e2b1aabecdba8e132a1dbf28c72416417dba83ec8f963d747a22a390",
-    "preflight_log_sha256": "49e8923a8dfa3c6f348a849bdc94de0b0fd93687988ec0b864202f6e80f612e6",
+    "preflight_log_sha256": "8a6402c9860968398901dda1eb1844d383496e74d80cd98e45d8143ca00551cd",
     "preflight_skips": 8,
     "preflight_tests": 382,
     "scope": "Portable local source/regression checks only; Xcode compilation, native evidence and device validation are not claimed.",
@@ -305,10 +311,10 @@
     "source_tests": 162,
     "swift_parser_files": 32,
     "tests_run": 544,
-    "validation_summary_sha256": "c1d415eacbc62a5b1f16fa825982ed582b19c71a5b719f7111c3eaff50d7983f"
+    "validation_summary_sha256": "169ebf717947b3bba40670816792443cf2625c900744ccd15b641a77d73a9d9f"
   },
   "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
-  "reviewer": "Minis: source and local regression review; native and device acceptance deferred to Xcode 27 workflow",
+  "reviewer": "Minis: source and portable regression review; Xcode 27 native and device validation still pending",
   "schema": 1,
   "status": "ACCEPTED_FOR_NATIVE_VALIDATION"
 }
