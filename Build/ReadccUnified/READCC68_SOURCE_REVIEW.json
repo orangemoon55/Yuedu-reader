@@ -1,0 +1,182 @@
+{
+  "build_identity": {
+    "base": "28d590a6813d2df7f8cc78389ec9f5e710349381",
+    "branch": "minis/readcc68-feedback-20261229",
+    "build": "68",
+    "distribution": "UNSIGNED_NO_TEAM",
+    "goal_id": "readcc-68-feedback-20261229",
+    "music_reference_commit": "9e55c5ed11c2664cdce939964c05569fa40dc633",
+    "music_reference_tree": "460374b24ccafbe4889a026417148ca3ff67d8fa",
+    "version": "1.0.3"
+  },
+  "candidate_baseline": "f8fecc353f97f46563a0e5801269cca47b7f3d11",
+  "changes": [
+    "Release-time hero paging feedback, short snap animation and isolated caption/artwork updates.",
+    "Builtin cold people/title fallback race and bounded saved-detail preview; preserve service and identity scope.",
+    "Freeze 1.0.3 (68), exact source review and Xcode 27 workflow; preserve all existing native evidence gates.",
+    "Advance only fixed build assertions in legacy 56/59 tests. Channel first-press behavior is not claimed fixed in this release."
+  ],
+  "input_delta_definition": "Successful ReadCC67 tree to ReadCC68 source-only delta. Excludes this review and COMBINED_SOURCE_MANIFEST.json; historical reviews and Music paths are frozen.",
+  "input_delta_sha256": "87f6e49f2b15c8dd1aa102accdfaa1f16ff4031b58a196a15a8159c3334a5d32",
+  "inputs": {
+    ".github/workflows/trollstore-test.yml": {
+      "bytes": 8028,
+      "mode": 420,
+      "sha256": "2c3cdbdb6f54567d700486ec5eb8143c2465dbe0549eec5a81875c54e71b4c6d"
+    },
+    "Build/ReadccUnified/BUILD_METADATA.json": {
+      "bytes": 368,
+      "mode": 420,
+      "sha256": "bb3d06bba27ef1bba354e88bf4b441abbc52883284172afec5f75599a6060294"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBMatch.swift": {
+      "bytes": 34299,
+      "mode": 420,
+      "sha256": "e53529794044f462b80e0a2d0c4b45bd6e7d5ebee29e775761dded7e34df7b85"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverArtwork.swift": {
+      "bytes": 17704,
+      "mode": 420,
+      "sha256": "65f7d6623a636da03eab922d25991c54e2ccae7087697f830c5234d9bc22a416"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverDetailView.swift": {
+      "bytes": 81510,
+      "mode": 420,
+      "sha256": "b1f833ded53be149691e46236ec72a783ff70c97c0bfdae5e037c1219aed72b4"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverHeroPager.swift": {
+      "bytes": 10332,
+      "mode": 420,
+      "sha256": "7b6fda02a235eb6f1ee45562217445d03f88989b38009ac753e3b30bd4b9fd10"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverSearchView.swift": {
+      "bytes": 65656,
+      "mode": 420,
+      "sha256": "9d542b3a3f93217335487fbdf9e18dd00144008adaa56c1eed512aeac66adb86"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverView.swift": {
+      "bytes": 118301,
+      "mode": 420,
+      "sha256": "b17c6560e56028897cf7d6b458eb05b57bf8fe57cdb94a51e797d0ed6094d90b"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmCatalogRecall.swift": {
+      "bytes": 4862,
+      "mode": 420,
+      "sha256": "39d46b8fa96c279b62a57e0ada77434f03c556fe35bc9a9e6b3fdc5829712972"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmPeoplePool.swift": {
+      "bytes": 11977,
+      "mode": 420,
+      "sha256": "d3fefe5ccd0913447e93c3bc51faa5e56c926074cc852c0499ad434098f49575"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTextResults.swift": {
+      "bytes": 9425,
+      "mode": 420,
+      "sha256": "3c147193090ba5e22568442f6bbe7865c2530aac749f66f75542cfe2b6b69f8c"
+    },
+    "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitleDestination.swift": {
+      "bytes": 14505,
+      "mode": 420,
+      "sha256": "61ce6775d5c5d04d1313b28e5af26f8709fa2c4aca7661606515f40ded4515af"
+    },
+    "Yuedu-Reader.xcodeproj/project.pbxproj": {
+      "bytes": 68726,
+      "mode": 420,
+      "sha256": "586bd029ce01d83a259100f4e9717ed82de963e9448b92102482c0425c2fb130"
+    },
+    "scripts/test_player_ui59.py": {
+      "bytes": 11624,
+      "mode": 420,
+      "sha256": "8e8f59aceeb3523687194c37a55e89ce46f43b979eff4246c52b3e4c22a0f1ef"
+    },
+    "scripts/test_readcc61_manifest.py": {
+      "bytes": 57159,
+      "mode": 420,
+      "sha256": "fcd7afb5ac24adf4dc16f1322e58edad93bfc44ea1171bc15e6d9f9b68efa7c3"
+    },
+    "scripts/test_readcc68_feedback.py": {
+      "bytes": 6368,
+      "mode": 420,
+      "sha256": "c1f7d511f370d21f584eaa550b232693ddfed46339994e3685eb15a53a633c60"
+    },
+    "scripts/test_readcc_56.py": {
+      "bytes": 8035,
+      "mode": 420,
+      "sha256": "d915707565b8b3b0efd5473f2a99d280dbf596663af6e38e0c739378f8b9c66f"
+    },
+    "scripts/verify_combined_manifest.py": {
+      "bytes": 29926,
+      "mode": 420,
+      "sha256": "52eb784740739c29fc1e580a0606015ab9a9fdf1a4672812d82f7e507cd49f37"
+    },
+    "xcconfig/Yuedu-reader_version.xcconfig": {
+      "bytes": 252,
+      "mode": 420,
+      "sha256": "a6946debb093473ae1059b8add1c9aba0717b5433e7abf6b53903f8fabca3c89"
+    }
+  },
+  "local_validation": {
+    "device_tested": false,
+    "failures": 0,
+    "independent_product_review_sha256": "982cc05d9020e71d1977766d7bee1262d7e3e3a4d43c5d5ab88e422b693c8d61",
+    "native_compilation": false,
+    "new_parser_diagnostics": false,
+    "parser_report_sha256": "ab1f8530f1886402718d9b3cddfd64f34f86bc0f3b0fa84d89baaf2abc23528c",
+    "scope": "Portable source/regression checks only; no Swift compiler, Xcode/native or device pass is claimed.",
+    "skipped": 30,
+    "swift_parser_files": 10,
+    "test_commands": [
+      {
+        "acceptance": "LOCAL_PARTIAL_NOT_NATIVE_PASS",
+        "command": "python3 -B scripts/run_readcc61_validation.py --allow-missing-swift --output /var/minis/workspace/cloud68/validation-final",
+        "cwd": "/var/minis/workspace/readcc66/readcc64",
+        "exit_code": 0,
+        "log_sha256": "1f15ea82ad59a796f8cd9e7202498303453b8c6889076601fb8a82e048ae66c4",
+        "name": "validation",
+        "skipped": 11,
+        "tests": 162
+      },
+      {
+        "command": "python3 -B -m unittest -v test_readcc68_feedback test_readcc67_catalog test_readcc67_player test_hero67 test_library67 test_readcc66_search test_readcc66_detail test_readcc65_library test_readcc64_feedback test_shortdrama_channel_focus test_python_catalog_detail test_tmdb_recovery test_rex_film_replica.RexFilmReplicaContracts test_readcc61_manifest test_player_ui59 test_readcc_56 test_readcc_55 test_unsigned_policy test_trollstore_packaging test_native_test_evidence test_shaderc_bundle_id test_login_redirect_policy test_channel_search_native test_readcc61_validation_runner",
+        "cwd": "/var/minis/workspace/readcc66/readcc64/scripts",
+        "exit_code": 0,
+        "log_sha256": "2686124f82548e1860e6fdbb9fd9a1888aca863e4ff4108f0764d7e0546b94fb",
+        "name": "preflight",
+        "skipped": 11,
+        "tests": 429
+      },
+      {
+        "command": "python3 -B -m unittest -v test_readcc_232 test_media_floating_bar test_book_source_file_import test_idj_source_search test_local_catalog_presentation test_player_ui58 test_config_center56 test_python56",
+        "cwd": "/var/minis/workspace/readcc66/readcc64/scripts",
+        "exit_code": 0,
+        "log_sha256": "f8bb00a8eba76ffce2fca9f10ba66cc7c9398e4da39fb2d660e96fb0086875fe",
+        "name": "packaging-source",
+        "skipped": 7,
+        "tests": 42
+      },
+      {
+        "command": "python3 -B scripts/tests/idj_home_pager_test.py",
+        "cwd": "/var/minis/workspace/readcc66/readcc64",
+        "exit_code": 0,
+        "log_sha256": "12667789aafa1e1f014289a72a253378fe5d95b5beb9363371189445731b55ec",
+        "name": "home-pager",
+        "skipped": 1,
+        "tests": 9
+      },
+      {
+        "command": "python3 -B Packages/CodaMusic/Tests/PlayerRegression/test_local_collection_navigation.py",
+        "cwd": "/var/minis/workspace/readcc66/readcc64",
+        "exit_code": 0,
+        "log_sha256": "a403b031ca53505b1068c5c1262f30475f8ef294ae83636c47835f0a12e632af",
+        "name": "music-navigation",
+        "skipped": 0,
+        "tests": 11
+      }
+    ],
+    "tests_run": 653
+  },
+  "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
+  "reviewer": "Minis source and portable regression review; Xcode 27 and device validation remain required",
+  "schema": 1,
+  "status": "ACCEPTED_FOR_NATIVE_VALIDATION"
+}

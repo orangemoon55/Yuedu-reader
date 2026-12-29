@@ -327,6 +327,26 @@ public enum TMDBMatch {
             numbering: .season, unmatched: "", candidates: [], details: value)
     }
 
+    private struct SavedDetail: Codable {
+        let date: Date
+        let value: Details
+    }
+
+    /// A preview is not a fresh lookup, a season, or a match by title. Keep
+    /// the service/language/type part of the identity even during an outage.
+    public static func savedDetails(_ type: MediaType, id: Int, language: String = TMDBMatch.language) async -> Details? {
+        guard id > 0, !Task.isCancelled, TMDBServiceSettings.load().custom == nil else { return nil }
+        let key = "tmdb.detail.v4|builtin|\(language)|\(type.rawValue)|\(id)"
+        let cache = MediaCache.shared
+        let epoch = cache.revision
+        guard let data = cache.data(for: key, kind: .catalog), data.count <= 512 * 1024,
+              let entry = try? JSONDecoder().decode(SavedDetail.self, from: data),
+              (0.0..<259_200.0).contains(Date().timeIntervalSince(entry.date)),
+              entry.value.id == id, entry.value.mediaType == type, !entry.value.name.isEmpty,
+              cache.revision == epoch, !Task.isCancelled, TMDBServiceSettings.load().custom == nil else { return nil }
+        return entry.value
+    }
+
     /// One work's details: a candidate the viewer picked.
     public static func details(_ type: MediaType, id: Int, season: Int?, language: String = TMDBMatch.language, session: URLSession = .shared, refresh: Bool = false) async throws -> Details {
         guard id > 0 else { throw URLError(.badURL) }
@@ -343,7 +363,7 @@ public enum TMDBMatch {
         let ticket = cache.ticket()
         let key = "tmdb.detail.v4|builtin|\(language)|\(type.rawValue)|\(id)"
         if !refresh, let data = cache.data(for: key, kind: .catalog), data.count <= 512 * 1024,
-           let hit = try? JSONDecoder().decode(Details.self, from: data),
+           let hit = freshDetail(data),
            hit.id == id, hit.mediaType == type, !hit.name.isEmpty {
             try Task.checkCancellation()
             return hit
@@ -351,10 +371,19 @@ public enum TMDBMatch {
         let value = try await builtinDetails(type, id: id, season: nil, language: language, session: session, refresh: refresh)
         try Task.checkCancellation()
         if value.id == id, value.mediaType == type, TMDBServiceSettings.load().custom == nil,
-           let data = try? JSONEncoder().encode(value), data.count <= 512 * 1024 {
-            cache.store(data, for: key, kind: .catalog, ttl: 900, ticket: ticket)
+           let data = try? JSONEncoder().encode(SavedDetail(date: Date(), value: value)), data.count <= 512 * 1024 {
+            cache.store(data, for: key, kind: .catalog, ttl: 259_200, ticket: ticket)
         }
         return value
+    }
+
+    private static func freshDetail(_ data: Data) -> Details? {
+        let decoder = JSONDecoder()
+        if let entry = try? decoder.decode(SavedDetail.self, from: data) {
+            return (0.0..<900.0).contains(Date().timeIntervalSince(entry.date)) ? entry.value : nil
+        }
+        // 67 used a 15-minute disk TTL without the wrapper.
+        return try? decoder.decode(Details.self, from: data)
     }
 
     private static func builtinDetails(_ type: MediaType, id: Int, season: Int?, language: String, session: URLSession, refresh: Bool = false) async throws -> Details {
@@ -363,7 +392,7 @@ public enum TMDBMatch {
                             URLQueryItem(name: "language", value: language), URLQueryItem(name: "v", value: "4")] + (season.map { [URLQueryItem(name: "season", value: String($0))] } ?? [])
         let value: Details
         do {
-            value = try await get(Details.self, parts.url!, session: session, refresh: refresh)
+            value = try await get(Details.self, parts.url!, session: session, timeoutInterval: 18, refresh: refresh)
         } catch {
             // Some deployments cannot expand a requested season (e.g. not yet aired).
             // A different season must never supply stills for the requested one.
@@ -448,7 +477,8 @@ public enum TMDBMatch {
                 guard retry, attempt == 0, transient(error) else { throw error }
                 // Slow grouped searches have an independent same-service recovery;
                 // do not double the wait with another copy of a timed-out GET.
-                if searching, (error as? URLError)?.code == .timedOut { throw error }
+                if (searching || url.lastPathComponent == "details"),
+                   (error as? URLError)?.code == .timedOut { throw error }
                 try Task.checkCancellation()
                 request.cachePolicy = .reloadIgnoringLocalCacheData
                 try await Task.sleep(nanoseconds: 300_000_000)
@@ -463,11 +493,14 @@ public enum TMDBMatch {
         }
         guard let code = (error as? URLError)?.code else { return false }
         return code == .networkConnectionLost || code == .timedOut || code == .cannotConnectToHost
+            || (code == .cancelled && !Task.isCancelled)
     }
 
     static func canUseAlternateRequest(_ error: Error) -> Bool {
         guard !Task.isCancelled, !(error is CancellationError) else { return false }
-        if let failure = error as? Failure, ["HTTP 401", "HTTP 403", "HTTP 429"].contains(failure.message) { return false }
+        if let failure = error as? Failure, failure.code == "http" {
+            return transient(error) || ["HTTP 404", "HTTP 405", "HTTP 422"].contains(failure.message)
+        }
         if let code = (error as? URLError)?.code {
             return [.badServerResponse, .cannotParseResponse, .cannotDecodeContentData, .dataLengthExceedsMaximum].contains(code)
         }

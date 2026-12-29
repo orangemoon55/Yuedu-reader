@@ -28,6 +28,64 @@ struct FilmPeopleRotation {
     }
 }
 
+/// Only public requests can be hedged. A missing or incomplete result is not
+/// decisive. Both branches are cancellable children, never orphan retries.
+enum FilmCatalogRace {
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForResource = 18
+        config.httpMaximumConnectionsPerHost = 4
+        config.waitsForConnectivity = false
+        return URLSession(configuration: config)
+    }()
+
+    private enum Reply<Value: Sendable>: Sendable {
+        case rows(Value, Bool)
+        case failed(Error)
+    }
+
+    static func first<Value: Sendable>(delay: UInt64 = 950_000_000,
+        primary: @escaping @Sendable () async throws -> Value,
+        alternate: @escaping @Sendable () async throws -> Value,
+        hasRows: @escaping @Sendable (Value) -> Bool = { _ in true },
+        useful: @escaping @Sendable (Value) -> Bool,
+        combine: @escaping @Sendable (Value, Value) -> Value) async throws -> Value {
+        try Task.checkCancellation()
+        return try await withThrowingTaskGroup(of: Reply<Value>.self) { group in
+            defer { group.cancelAll() }
+            for backup in [false, true] {
+                group.addTask {
+                    if backup { try await Task.sleep(nanoseconds: delay) }
+                    try Task.checkCancellation()
+                    do {
+                        let run = backup ? alternate : primary
+                        return .rows(try await run(), backup)
+                    } catch { return .failed(error) }
+                }
+            }
+            var partial: Value?
+            var fault: Error?
+            while let event = try await group.next() {
+                try Task.checkCancellation()
+                switch event {
+                case .rows(let value, let backup):
+                    if useful(value) {
+                        if let partial { return backup ? combine(partial, value) : combine(value, partial) }
+                        return value
+                    }
+                    if let old = partial { partial = backup ? combine(old, value) : combine(value, old) }
+                    else { partial = value }
+                case .failed(let error):
+                    guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                    if fault == nil { fault = error }
+                }
+            }
+            if let partial, fault == nil || hasRows(partial) { return partial }
+            throw fault ?? URLError(.cannotParseResponse)
+        }
+    }
+}
+
 /// Coalesce requests for the first page, not the entire rail. A short tab switch
 /// shares the same finite request; it does not spawn another profile fan-out.
 @MainActor final class FilmPeoplePool {
@@ -91,9 +149,29 @@ struct FilmPeopleRotation {
         try prepare(scope)
         if let entry = cache[feed], (0.0..<900.0).contains(Date().timeIntervalSince(entry.date)) { return entry.pages }
         if let request = requests[feed] { return try await request.task.value }
+        let fallback: Feed = feed == .week ? .popular : .week
+        let global = scope.hasPrefix("builtin|") && (feed == .week || feed == .popular)
+        // Home and search may be opened while the same global recommendations
+        // are in flight. Do not fork a second pair or attach another feed's cursor.
+        if global, let shared = requests[fallback] {
+            let pages = try await shared.task.value
+            try Task.checkCancellation()
+            guard scope == Self.scope else { throw CancellationError() }
+            return [TMDBCatalog.suggestedPage(pages.flatMap(\.people))]
+        }
         let id = UUID()
+        let cold = preview(feed: feed, scope: scope).isEmpty
         let task = Task { () throws -> [Page] in
             guard !Task.isCancelled, scope == Self.scope else { throw CancellationError() }
+            if global && cold {
+                let page = try await FilmCatalogRace.first(primary: {
+                    try await Self.globalPage(feed, scope: scope)
+                }, alternate: {
+                    let other = try await Self.globalPage(fallback, scope: scope)
+                    return TMDBCatalog.suggestedPage(other.people)
+                }, useful: { !$0.people.isEmpty }, combine: { a, b in a.people.isEmpty ? b : a })
+                return [page]
+            }
             do {
                 let first = try await TMDBCatalog.search(kind: .person, feed: feed)
                 guard first.page == 1, first.people.contains(where: { $0.id > 0 && !$0.name.isEmpty }) else {
@@ -101,13 +179,10 @@ struct FilmPeopleRotation {
                 }
                 return [first]
             } catch {
-                guard !Task.isCancelled, scope == Self.scope, TMDBCatalog.canRecoverTitleSearch(error),
+                guard cold, !Task.isCancelled, scope == Self.scope, TMDBCatalog.canRecoverTitleSearch(error),
                       self.preview(feed: feed, scope: scope).isEmpty else { throw error }
-                // Only a recoverable failure with no real local rail warrants a
-                // second feed. Do not offer pagination from the wrong feed.
-                let fallback: Feed = feed == .week ? .popular : .week
                 let page = try await TMDBCatalog.search(kind: .person, feed: fallback)
-                guard !page.people.isEmpty else { throw error }
+                guard page.page == 1, !page.people.isEmpty else { throw error }
                 return [TMDBCatalog.suggestedPage(page.people)]
             }
         }
@@ -123,6 +198,17 @@ struct FilmPeopleRotation {
         // Page 2 is requested by DiscoverSearchModel.more on demand, never on
         // the critical path of an empty search or while typing a title.
         return result
+    }
+
+    private static func globalPage(_ feed: Feed, scope: String) async throws -> Page {
+        guard scope == Self.scope else { throw CancellationError() }
+        let page = try await TMDBCatalog.search(kind: .person, feed: feed, session: FilmCatalogRace.session)
+        try Task.checkCancellation()
+        guard scope == Self.scope else { throw CancellationError() }
+        guard page.page == 1, page.people.contains(where: { $0.id > 0 && !$0.name.isEmpty }) else {
+            throw URLError(.cannotParseResponse)
+        }
+        return page
     }
 
     func home(_ pages: [Page], popular: [TMDBCatalog.Person]) -> [FilmPeopleProfile] {

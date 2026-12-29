@@ -271,6 +271,7 @@ struct DiscoverBackdrop: View {
     let scrollY: CGFloat
     let trailer: TMDBMatch.Trailer?
     let playsTrailer: Bool
+    var panX: CGFloat = 0
     @State private var videoReady = false
     /// Mac: the floating sidebar's width, which the split view reports as a leading inset.
     @State private var leadingInset: CGFloat = 0
@@ -324,7 +325,7 @@ struct DiscoverBackdrop: View {
         return Image(decorative: paint.image, scale: 1).resizable().scaledToFill()
             .frame(width: width, height: heroHeight)
             .scaleEffect(1.2 + max(0, -scrollY) / max(heroHeight, 1), anchor: .center)
-            .offset(y: -scrollY * 0.78)
+            .offset(x: panX, y: -scrollY * 0.78)
             .opacity(Double(fade))
             .opacity(videoReady ? 0 : 1)
             .frame(width: width, height: heroHeight, alignment: .top).clipped()

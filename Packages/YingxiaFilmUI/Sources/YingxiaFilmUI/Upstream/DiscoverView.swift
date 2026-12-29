@@ -129,7 +129,7 @@ private enum FilmHomeResults {
             defer { if loadGeneration == generation { loading = false; carouselLoading = false } }
             var received: [TMDBCatalog.Feed: TMDBCatalog.Page] = [:]
             var answered = Set<TMDBCatalog.Feed>()
-            async let metadata = try? TMDBCatalog.collections()
+            async let metadata = collectMetadata(generation: generation, identity: identity)
             async let anime = try? TMDBCalendar.week(.anime)
             async let series = try? TMDBCalendar.week(.tv)
             let requests = pending.map { feed in
@@ -180,7 +180,6 @@ private enum FilmHomeResults {
             }
             if !Task.isCancelled, loadGeneration == generation, identity == FilmPeoplePool.scope {
                 if let fresh {
-                    FilmCatalogRecall.shared.rememberPeople(TMDBCatalog.collectionSuggestions(fresh.people), scope: identity)
                     collections = fresh; collectionsFailed = false
                     // A late collections response can rescue a failed trending feed,
                     // but must not reshuffle the visible people a second time.
@@ -194,6 +193,17 @@ private enum FilmHomeResults {
         loadTask = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         if loadGeneration == generation { loadTask = nil }
+    }
+
+    private func collectMetadata(generation: UUID, identity: String) async -> TMDBCatalog.Collections? {
+        guard let fresh = try? await TMDBCatalog.collections(), !Task.isCancelled,
+              loadGeneration == generation, identity == FilmPeoplePool.scope else { return nil }
+        FilmCatalogRecall.shared.rememberPeople(TMDBCatalog.collectionSuggestions(fresh.people), scope: identity)
+        if people?.isEmpty != false, !fresh.people.isEmpty {
+            people = FilmPeoplePool.shared.home([], popular: fresh.people)
+            peopleFailed = people?.isEmpty != false
+        }
+        return fresh
     }
 
     func startPeople() {
@@ -1008,13 +1018,18 @@ struct DiscoverView: View {
     #if os(iOS)
     private let feedback = UISelectionFeedbackGenerator()
 
-    // Only the native pager's settlement and a deliberate dot tap enter here.
-    // First display, data changes and programmatic selection are silent.
-    func finishManualPage(from previous: String?, to requested: String) {
-        setDragging(false)
-        if DiscoverHeroPaging.shouldNotify(from: previous, to: requested, selected: id) {
+    // One pulse at the native release decision (or a deliberate dot tap), not
+    // at deceleration completion. Programmatic resets never enter this path.
+    func pulse(from previous: String?, to requested: String) {
+        let survivor = (pendingItems ?? items).first { $0.key == requested }?.key
+        if DiscoverHeroPaging.shouldNotify(from: previous, to: requested, selected: survivor) {
             feedback.selectionChanged()
         }
+    }
+
+    func finishManualPage(from previous: String?, to requested: String, dot: Bool = false) {
+        setDragging(false)
+        if dot, id == requested { pulse(from: previous, to: requested) }
     }
     #endif
 
@@ -1155,16 +1170,26 @@ private struct DiscoverHeroBackground: View {
             // Keep the task on a stable container as drag and idle layers swap.
             ZStack(alignment: .top) {
                 if state.dragging, state.pageProgress.isFinite, !items.isEmpty {
+                    // Follow the finger even if a neighbour has no image yet.
+                    // Never fade a loaded image into an empty layer mid-gesture.
                     let position = min(max(state.pageProgress, 0), CGFloat(items.count - 1))
                     let first = Int(position.rounded(.down))
                     let next = min(first + 1, items.count - 1)
                     let mix = position - CGFloat(first)
-                    ZStack {
-                        DiscoverBackdrop(paint: state.paints[items[first].key], width: width, heroHeight: height, scrollY: state.scrollY,
-                                         trailer: nil, playsTrailer: false)
-                        DiscoverBackdrop(paint: state.paints[items[next].key], width: width, heroHeight: height, scrollY: state.scrollY,
-                                         trailer: nil, playsTrailer: false).opacity(mix)
+                    let a = state.paints[items[first].key]
+                    let b = state.paints[items[next].key]
+                    let travel = reduceMotion ? CGFloat.zero : width * 0.085
+                    ZStack(alignment: .top) {
+                        DiscoverBackdrop(paint: a ?? b ?? state.paint, width: width, heroHeight: height,
+                                         scrollY: state.scrollY, trailer: nil, playsTrailer: false,
+                                         panX: -mix * travel)
+                        if next != first, a != nil, let b {
+                            DiscoverBackdrop(paint: b, width: width, heroHeight: height, scrollY: state.scrollY,
+                                             trailer: nil, playsTrailer: false, panX: (1 - mix) * travel)
+                                .opacity(mix)
+                        }
                     }
+                    .transaction { $0.animation = nil }
                 } else {
                     DiscoverBackdrop(paint: state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
                                      trailer: state.trailer, playsTrailer: active && state.scrollY < height * 0.35)
@@ -1246,7 +1271,7 @@ private struct DiscoverHeroCarousel: View {
                                 state.pageProgress = CGFloat(items.firstIndex(where: { $0.key == item.key }) ?? 0)
                                 withAnimation(.easeOut(duration: 0.24)) { state.id = item.key }
                                 #if os(iOS)
-                                state.finishManualPage(from: previous, to: item.key)
+                                state.finishManualPage(from: previous, to: item.key, dot: true)
                                 #endif
                             } label: {
                                 Circle().fill(Color.primary.opacity(item.key == (state.id ?? items.first?.key) ? 1 : 0.3))
@@ -1300,13 +1325,16 @@ private struct DiscoverHeroStrip: View {
     var body: some View {
         let index = selectedIndex
         ZStack {
-            foreground
+            DiscoverHeroCaptions(items: items, state: state, index: index, width: width, height: height)
                 .allowsHitTesting(false)
             DiscoverHeroPager(width: width, count: items.count, selection: index,
                               generation: state.generation, command: command,
                               onMove: { progress in
-                                  state.setDragging(true)
-                                  state.pageProgress = progress
+                                  if !state.dragging { state.setDragging(true) }
+                                  if state.pageProgress != progress { state.pageProgress = progress }
+                              }, onCommit: { page in
+                                  guard state.dragging, items.indices.contains(page) else { return }
+                                  state.pulse(from: state.id, to: items[page].key)
                               }, onEnd: { page in
                                   guard state.dragging, items.indices.contains(page) else {
                                       state.setDragging(false)
@@ -1327,26 +1355,34 @@ private struct DiscoverHeroStrip: View {
         .accessibilityIdentifier(items.indices.contains(index) ? "discover.hero.\(items[index].key)" : "discover.hero")
     }
 
-    @ViewBuilder private var foreground: some View {
-        if items.isEmpty {
-            Color.clear
-        } else if state.dragging, state.pageProgress.isFinite {
-            let position = min(max(state.pageProgress, 0), CGFloat(items.count - 1))
-            let first = min(max(Int(position.rounded(.down)), 0), items.count - 1)
-            let next = min(first + 1, items.count - 1)
-            let mix = position - CGFloat(first)
-            DiscoverHero(item: items[first], details: state.details[items[first].key])
-                .frame(width: width, height: height)
-                .opacity(1 - mix)
-                .overlay {
-                    DiscoverHero(item: items[next], details: state.details[items[next].key])
-                        .frame(width: width, height: height)
-                        .opacity(mix)
-                }
-        } else {
-            DiscoverHero(item: items[selectedIndex], details: state.details[items[selectedIndex].key])
-                .frame(width: width, height: height)
+}
+
+private struct DiscoverHeroCaptions: View {
+    let items: [TMDBCatalog.Item]
+    let state: DiscoverHeroState
+    let index: Int
+    let width: CGFloat
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let position = state.dragging ? state.pageProgress : CGFloat(index)
+        let visible = max(0, index - 1)..<max(0, min(items.count, index + 2))
+        ZStack {
+            ForEach(visible, id: \.self) { page in
+                let key = items[page].key
+                let delta = CGFloat(page) - position
+                DiscoverHero(item: items[page], details: state.details[key])
+                    .equatable()
+                    .frame(width: width, height: height)
+                    .offset(x: reduceMotion ? 0 : delta * width)
+                    .opacity(max(0, 1 - abs(delta)))
+                    .accessibilityHidden(page != index)
+            }
         }
+        .frame(width: width, height: height)
+        .clipped()
+        .transaction { if state.dragging { $0.animation = nil } }
     }
 }
 #endif
@@ -1414,9 +1450,14 @@ struct DiscoverScrollObserver: ViewModifier {
     }
 }
 
-private struct DiscoverHero: View {
+private struct DiscoverHero: View, Equatable {
     let item: TMDBCatalog.Item
     let details: TMDBMatch.Details?
+    // Large cast, episode and recommendation arrays do not affect the caption.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.details?.logo == rhs.details?.logo &&
+        lhs.details?.genres == rhs.details?.genres && lhs.details?.date == rhs.details?.date
+    }
     var body: some View {
         WithPerceptionTracking {
             GeometryReader { proxy in

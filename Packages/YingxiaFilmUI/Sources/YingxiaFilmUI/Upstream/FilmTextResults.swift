@@ -12,11 +12,24 @@ enum FilmQueryStatus {
             case "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504", "HTTP 520", "HTTP 522", "HTTP 524":
                 return "TMDB 目录服务暂时异常"
             case "HTTP 429": return "目录请求过于频繁，请稍后再试"
-            default: break
+            case "HTTP 404", "HTTP 405": return "TMDB 目录接口暂不可用"
+            case "HTTP 408": return "TMDB 目录响应超时"
+            case "HTTP 400", "HTTP 422": return "TMDB 目录未接受这次查询"
+            default:
+                if failure.code == "http", failure.message.hasPrefix("HTTP "),
+                   let code = Int(failure.message.dropFirst(5)), (100...599).contains(code) {
+                    return "TMDB 目录未能响应（HTTP \(code)）"
+                }
             }
         }
         if let error = error as? URLError {
             switch error.code {
+            case .cancelled: return "TMDB 请求中断，请重试"
+            case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                 .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
+                return "无法安全连接 TMDB 目录"
+            case .dataLengthExceedsMaximum: return "TMDB 目录返回的资料过大"
+            case .badURL, .unsupportedURL: return "TMDB 服务地址无效，请检查设置"
             case .notConnectedToInternet: return "当前没有网络连接"
             case .timedOut: return "TMDB 目录响应超时"
             case .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed: return "暂时连不上 TMDB 目录"

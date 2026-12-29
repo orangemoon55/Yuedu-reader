@@ -102,6 +102,9 @@ struct DiscoverSearchView: View {
                 if model.current != request { expanded.removeAll() }
                 await model.load(request)
             }
+            .onReceive(NotificationCenter.default.publisher(for: FilmCatalogRecall.profilesChanged)) { _ in
+                if isLanding, activeRequest == request { model.fillEmptyRail(request) }
+            }
             .appOnChange(of: keyword) { _, value in
                 if value != submitted { submitted = ""; allowLibrary = false }
                 filterSection = nil
@@ -126,7 +129,12 @@ struct DiscoverSearchView: View {
                         results(group, kind: kind, width: width)
                     } else if model.pending.contains(kind), model.isEmpty {
                         sectionHeading(kind, expandable: false)
-                        FilmSearchSkeleton(kind: kind, width: width).padding(.bottom, 6)
+                        if isLanding && kind == .person {
+                            ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 36)
+                                .accessibilityLabel(L10n.text("People"))
+                        } else {
+                            FilmSearchSkeleton(kind: kind, width: width).padding(.bottom, 6)
+                        }
                     }
                 }
             }
@@ -671,6 +679,17 @@ private extension DiscoverSearchGroup {
         opened = FilmSearchRecent.restore(YingxiaFilmStorage.defaults.data(forKey: key))
     }
 
+    // The home feed, a poster or a detail can supply real people before
+    // /popular answers. Fill an empty landing only, never replace text hits.
+    func fillEmptyRail(_ request: DiscoverSearchRequest) {
+        guard request.recentLanding, request.keyword.isEmpty, request.filter == nil,
+              current == request, scope == FilmPeoplePool.scope,
+              (visible(.person)?.count ?? 0) == 0 else { return }
+        let prior = FilmPeoplePool.shared.preview(feed: request.feed, scope: scope)
+        let people = FilmPeoplePool.shared.draw(prior, rail: .search(request.feed))
+        if !people.isEmpty { local[.person] = DiscoverSearchGroup(people: people) }
+    }
+
     func load(_ request: DiscoverSearchRequest) async {
         guard !Task.isCancelled else { return }
         let service = FilmPeoplePool.scope
@@ -705,6 +724,16 @@ private extension DiscoverSearchGroup {
                 if !prior.isEmpty {
                     let people = FilmPeoplePool.shared.draw(prior, rail: rail)
                     local[.person] = DiscoverSearchGroup(people: people)
+                }
+                if prior.isEmpty {
+                    let recent = opened.compactMap { entry -> TMDBCatalog.SearchPerson? in
+                        if case .person(let person) = entry { return person }
+                        return nil
+                    }
+                    if !recent.isEmpty {
+                        let page = TMDBCatalog.suggestedPage(recent)
+                        local[.person] = DiscoverSearchGroup(people: FilmPeoplePool.shared.draw([page], rail: rail))
+                    }
                 }
                 let pages = try await FilmPeoplePool.shared.pages(feed: request.feed, scope: service)
                 guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return }
@@ -798,6 +827,7 @@ private extension DiscoverSearchGroup {
             result.merge(page)
             result.restrict(to: kind, request: request)
             groups[kind] = result
+            if !result.items.isEmpty { FilmCatalogRecall.shared.remember(result.items, scope: service) }
             return true
         } catch {
             guard token == generation, !Task.isCancelled, service == FilmPeoplePool.scope else { return false }

@@ -321,6 +321,10 @@ struct DiscoverDetailView: View {
                                     #endif
                                     if model.failed {
                                         #if os(iOS)
+                                        if let reason = model.lastIssue {
+                                            Text((details == nil ? "" : "已显示上次资料 · ") + reason)
+                                                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 18)
+                                        }
                                         Button { metadataRetry += 1 } label: {
                                             Label(details == nil ? "重新加载 TMDB 资料" : "更新 TMDB 资料", systemImage: "arrow.clockwise")
                                                 .font(.footnote.weight(.medium)).frame(minHeight: 44)
@@ -944,6 +948,8 @@ struct DiscoverDetailView: View {
     var scrollY: CGFloat = 0
     private var generation = 0
     private var displayedKey: String?
+    private var displayedScope = ""
+    var lastIssue: String?
     private var paintedURL: URL?
     private var listingImage: DiscoverPaint?
     private var listingResource: PosterResource?
@@ -994,16 +1000,23 @@ struct DiscoverDetailView: View {
         generation += 1
         let token = generation
         let scope = FilmPeoplePool.scope
-        if displayedKey != item.key {
+        if displayedKey != item.key || displayedScope != scope {
+            displayedScope = scope
             displayedKey = item.key; paint = nil; paintedURL = nil
             details = FilmCatalogRecall.shared.recentDetails(item, scope: scope)
         }
-        loading = true; failed = false
+        loading = true; failed = false; lastIssue = nil
         defer { if token == generation { loading = false } }
         async let initial: Void = loadArtwork([item.poster, item.backdrop], generation: token, upgrade: false)
         async let original: Void = loadListingArtwork(fallback, generation: token)
         do {
-            let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil, refresh: refresh)
+            if details == nil, let saved = await TMDBMatch.savedDetails(item.mediaType, id: item.id) {
+                guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
+                details = saved
+            }
+            guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
+            let transport = scope.hasPrefix("builtin|") ? FilmCatalogRace.session : URLSession.shared
+            let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil, session: transport, refresh: refresh)
             guard token == generation, !Task.isCancelled else { return }
             guard scope == FilmPeoplePool.scope else { return }
             guard value.id == item.id, value.mediaType == item.mediaType else { throw URLError(.badServerResponse) }
@@ -1013,7 +1026,8 @@ struct DiscoverDetailView: View {
                                         value.posters?.first, value.backdrop, item.backdrop, value.stills?.first]
             await loadArtwork(alternatives, generation: token, upgrade: true)
         } catch {
-            guard token == generation, !Task.isCancelled else { return }
+            guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
+            lastIssue = FilmQueryStatus.message(error)
             failed = true; loading = false
         }
         _ = await (initial, original)

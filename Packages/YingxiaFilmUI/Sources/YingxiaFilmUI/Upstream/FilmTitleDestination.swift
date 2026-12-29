@@ -115,8 +115,9 @@ struct FilmTitleDestination: View {
         let lookupKey = identity, ticket = MediaCache.shared.ticket()
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForResource = 20
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
+        let customSession = service == "builtin" ? nil : URLSession(configuration: config)
+        let session = customSession ?? FilmCatalogRace.session
+        defer { customSession?.invalidateAndCancel() }
         var found: TMDBCatalog.Item?
         var rows: [TMDBCatalog.Item] = []
         var preferred = direct?.hint.flatMap { $0.id > 0 ? $0 : nil }
@@ -167,37 +168,74 @@ struct FilmTitleDestination: View {
             guard service == TMDBServiceSettings.identity else { throw CancellationError() }
         }
         var rows = [TMDBCatalog.Item]()
-        let local = douban.map { DoubanCatalog.catalogMatches($0, in: known) } ?? []
+        let shelf = known + FilmCatalogRecall.shared.titleSnapshot(scope: FilmPeoplePool.scope)
+        let local = douban.map { DoubanCatalog.catalogMatches($0, in: shelf) } ?? []
         // A failed connection cannot negate a unique exact match already on the shelf.
         // Preserve ambiguity if two different IDs fit the same year, kind and name.
         if local.count > 1 { return (nil, local) }
-        // The compact query does not wait for a slow catalog page and also returns
-        // years and original names. Individual types still recover a missing hit.
-        do {
-            let more = try await TMDBMatch.search(title, language: "zh-CN", session: session)
-            rows = more.map(\.catalogItem)
-        } catch {
-            guard media != nil, TMDBCatalog.canRecoverTitleSearch(error) else {
-                if local.count == 1 { return (local.first, local) }
-                throw error
-            }
-        }
-        try check()
-        if let kind = media, !rows.contains(where: { accepts($0, title: title) }) {
+        // Give the inexpensive endpoint a head start. Only an identified kind
+        // on the built-in catalog may issue a delayed, same-service second GET.
+        // Do not let a custom endpoint's query escape to the built-in service.
+        if service == "builtin", let kind = media {
+            let wantedYear = year
             do {
-                let page = try await TMDBCatalog.search(query: title, kind: kind == .movie ? .movie : .tv,
-                                                        language: "zh-CN", session: session)
-                rows += page.items
+                rows = try await FilmCatalogRace.first(primary: {
+                    guard service == TMDBServiceSettings.identity else { throw CancellationError() }
+                    let hits = try await TMDBMatch.search(title, language: "zh-CN", session: session)
+                    return hits.map(\.catalogItem)
+                }, alternate: {
+                    guard service == TMDBServiceSettings.identity else { throw CancellationError() }
+                    let page = try await TMDBCatalog.search(query: title, kind: kind == .movie ? .movie : .tv,
+                                                            language: "zh-CN", session: session)
+                    guard page.page == 1 else { throw URLError(.cannotParseResponse) }
+                    return page.items
+                }, hasRows: { !$0.isEmpty }, useful: { values in
+                    values.contains { row in
+                        FilmTitlePolicy.accepts(title, year: wantedYear, kind: kind.rawValue, id: row.id,
+                            name: row.name, original: row.originalName, candidateYear: row.year,
+                            candidateKind: row.mediaType.rawValue)
+                    }
+                }, combine: { $0 + $1 })
             } catch {
-                if rows.isEmpty && !local.isEmpty { rows = local }
-                if rows.isEmpty { throw error }
+                try check()
+                guard !local.isEmpty, TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                rows = local
+            }
+        } else {
+            do {
+                let more = try await TMDBMatch.search(title, language: "zh-CN", session: session)
+                rows = more.map(\.catalogItem)
+            } catch {
+                try check()
+                guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                if media == nil {
+                    if local.count == 1 { return (local.first, local) }
+                    throw error
+                }
+            }
+            try check()
+            if let kind = media, !rows.contains(where: { accepts($0, title: title) }) {
+                do {
+                    let page = try await TMDBCatalog.search(query: title, kind: kind == .movie ? .movie : .tv,
+                                                            language: "zh-CN", session: session)
+                    rows += page.items
+                } catch {
+                    try check()
+                    guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                    if rows.isEmpty { rows = local }
+                    if rows.isEmpty { throw error }
+                }
             }
         }
         try check()
+        // A compact row may lack a year which the grouped row supplies.
+        // Prefer fully matching evidence before collapsing duplicate work IDs.
+        let exact = rows.filter { accepts($0, title: title) }
+        rows = exact + rows
         var seen = Set<String>()
         let remote = rows.filter { $0.id > 0 && seen.insert($0.key).inserted }
         if let item = douban, item.year != nil {
-            let hits = DoubanCatalog.catalogMatches(item, in: remote + known)
+            let hits = DoubanCatalog.catalogMatches(item, in: remote + shelf)
             guard hits.count == 1, let hit = hits.first else { return (nil, hits.isEmpty ? remote : hits) }
             return (hit, hits)
         }

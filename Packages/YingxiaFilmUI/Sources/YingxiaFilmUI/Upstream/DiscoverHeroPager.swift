@@ -12,14 +12,27 @@ enum DiscoverHeroPaging {
         return min(max(offset / width, 0), CGFloat(count - 1))
     }
 
+    // Distances are in pages. Short completions should not crawl, even if the
+    // finger stops before lifting. A flick must still follow one physical page.
+    static func snapTime(distance: CGFloat, velocity: CGFloat) -> TimeInterval {
+        let span = min(1, abs(Double(distance)))
+        let speed = velocity.isFinite ? min(2, abs(Double(velocity))) : 0
+        return max(0.105, 0.120 + span * 0.075 - speed * 0.025)
+    }
+
+    static func eased(_ time: Double) -> CGFloat {
+        let t = max(0, min(1, time))
+        return CGFloat(1 - (1 - t) * (1 - t) * (1 - t))
+    }
+
     static func target(start: CGFloat, current: CGFloat, velocity: CGFloat, count: Int) -> Int {
         guard count > 1, start.isFinite, current.isFinite else { return 0 }
         let from = position(offset: start, width: 1, count: count)
         let now = position(offset: current, width: 1, count: count)
         let delta = now - from
         let direction: CGFloat
-        if velocity.isFinite && abs(velocity) >= 0.25 { direction = velocity > 0 ? 1 : -1 }
-        else if abs(delta) >= 0.12 { direction = delta > 0 ? 1 : -1 }
+        if velocity.isFinite && abs(velocity) >= 0.20 { direction = velocity > 0 ? 1 : -1 }
+        else if abs(delta) >= 0.085 { direction = delta > 0 ? 1 : -1 }
         else { return Int(now.rounded()) }
         let proposed = from.rounded() + direction
         return Int(min(max(proposed, 0), CGFloat(count - 1)))
@@ -39,6 +52,7 @@ struct DiscoverHeroPager: UIViewRepresentable {
     let generation: UUID
     let command: UUID
     let onMove: (CGFloat) -> Void
+    let onCommit: (Int) -> Void
     let onEnd: (Int) -> Void
     let onTap: (Int) -> Void
 
@@ -61,6 +75,7 @@ struct DiscoverHeroPager: UIViewRepresentable {
         view.showsHorizontalScrollIndicator = false
         view.showsVerticalScrollIndicator = false
         view.bounces = false
+        view.delaysContentTouches = false
         view.isDirectionalLockEnabled = true
         view.decelerationRate = .fast
         view.delegate = context.coordinator
@@ -76,6 +91,7 @@ struct DiscoverHeroPager: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: UIScrollView, coordinator: Coordinator) {
+        coordinator.stopSnap()
         view.delegate = nil
     }
 
@@ -85,6 +101,18 @@ struct DiscoverHeroPager: UIViewRepresentable {
         private var beganAtRest = false
         private var start: CGFloat = 0
         private var target: Int?
+        private var snapLink: CADisplayLink?
+        private weak var snapView: UIScrollView?
+        private var snapStart: CFTimeInterval = 0
+        private var snapDuration: TimeInterval = 0
+        private var snapFrom: CGFloat = 0
+        private var releaseVelocity: CGFloat = 0
+
+        func stopSnap() {
+            snapLink?.invalidate()
+            snapLink = nil
+            snapView = nil
+        }
 
         init(_ model: DiscoverHeroPager) { self.model = model }
 
@@ -95,7 +123,7 @@ struct DiscoverHeroPager: UIViewRepresentable {
             // Ordinary renders during a swipe (including new metadata) must never
             // write an offset back into the native drag or its deceleration.
             guard new.width.isFinite, new.width > 0, !moving || reset else { return }
-            if reset { moving = false; beganAtRest = false; target = nil }
+            if reset { stopSnap(); moving = false; beganAtRest = false; target = nil }
             let size = CGSize(width: new.width * CGFloat(new.count), height: 1)
             if view.contentSize != size { view.contentSize = size }
             let point = CGPoint(x: new.width * CGFloat(new.selection), y: 0)
@@ -109,6 +137,8 @@ struct DiscoverHeroPager: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard let view = gestureRecognizer.view as? UIScrollView else { return false }
             beganAtRest = !moving && !view.isDecelerating && !view.isDragging
+            // Interrupt the old motion without opening the poster under a new finger.
+            if snapLink != nil && !view.isDragging { settle(view) }
             return true
         }
 
@@ -124,6 +154,8 @@ struct DiscoverHeroPager: UIViewRepresentable {
         }
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            stopSnap()
+            releaseVelocity = 0
             beganAtRest = false
             moving = true
             target = nil
@@ -132,7 +164,10 @@ struct DiscoverHeroPager: UIViewRepresentable {
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
-            if moving { model.onMove(progress(scrollView)) }
+            guard moving else { return }
+            let anchor = start.rounded()
+            let value = min(anchor + 1, max(anchor - 1, progress(scrollView)))
+            model.onMove(value)
         }
 
         func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint,
@@ -142,22 +177,46 @@ struct DiscoverHeroPager: UIViewRepresentable {
             let page = state == .cancelled || state == .failed ? model.selection :
                 DiscoverHeroPaging.target(start: start, current: progress(scrollView),
                                            velocity: velocity.x, count: model.count)
+            // The system owns pan recognition, not the long inertial tail.
+            // Commit once at lift; no feedback for a cancelled pan or a bounce.
+            targetContentOffset.pointee = scrollView.contentOffset
+            guard target == nil else { return }
             target = page
-            targetContentOffset.pointee = CGPoint(x: CGFloat(page) * model.width, y: 0)
+            releaseVelocity = velocity.x
+            if page != model.selection { model.onCommit(page) }
         }
 
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-            guard moving, !decelerate else { return }
-            if let target, abs(progress(scrollView) - CGFloat(target)) * model.width > 1 {
-                scrollView.setContentOffset(CGPoint(x: CGFloat(target) * model.width, y: 0), animated: true)
-            } else { settle(scrollView) }
+            guard moving else { return }
+            let page = target ?? model.selection
+            let distance = CGFloat(page) - progress(scrollView)
+            guard !UIAccessibility.isReduceMotionEnabled, abs(distance) * model.width > 1 else {
+                settle(scrollView); return
+            }
+            stopSnap()
+            snapView = scrollView
+            snapFrom = progress(scrollView)
+            snapDuration = DiscoverHeroPaging.snapTime(distance: distance, velocity: releaseVelocity)
+            snapStart = CACurrentMediaTime()
+            let link = CADisplayLink(target: self, selector: #selector(advance(_:)))
+            snapLink = link
+            link.add(to: .main, forMode: .common)
         }
 
-        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { settle(scrollView) }
-        func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { settle(scrollView) }
+        @objc private func advance(_ link: CADisplayLink) {
+            guard link === snapLink else { return }
+            guard let view = snapView, moving, !view.isDragging else { stopSnap(); return }
+            if view.window == nil { settle(view); return }
+            let time = (link.targetTimestamp - snapStart) / snapDuration
+            if time >= 1 { settle(view); return }
+            let end = CGFloat(target ?? model.selection)
+            let page = snapFrom + (end - snapFrom) * DiscoverHeroPaging.eased(time)
+            view.setContentOffset(CGPoint(x: page * model.width, y: 0), animated: false)
+        }
 
         private func settle(_ view: UIScrollView) {
             guard moving, !view.isDragging else { return }
+            stopSnap()
             moving = false
             // An interrupted pan may never supply a target. Do not manufacture a turn.
             let page = target ?? model.selection

@@ -20,6 +20,9 @@ import YingxiaFilmCore
         return true
     }
 
+    static let profilesChanged = Notification.Name("readcc.film.suggestions.available")
+    func titleSnapshot(scope: String) -> [TMDBCatalog.Item] { prepare(scope) ? titles : [] }
+
     func remember(_ items: [TMDBCatalog.Item], scope: String) {
         guard !items.isEmpty, prepare(scope) else { return }
         var seen = Set<String>()
@@ -51,6 +54,7 @@ import YingxiaFilmCore
         profiles = Array((Array(people.prefix(40)) + profiles).filter {
             $0.id > 0 && !$0.name.isEmpty && seen.insert($0.id).inserted
         }.prefix(80))
+        if !profiles.isEmpty { NotificationCenter.default.post(name: Self.profilesChanged, object: self) }
     }
     func people(scope: String) -> [TMDBCatalog.SearchPerson] { prepare(scope) ? profiles : [] }
 
