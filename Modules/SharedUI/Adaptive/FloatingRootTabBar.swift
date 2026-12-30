@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import ReadccMediaChrome
 
 /// Geometry shared by the real controls and the layout tests. The bar never owns a
 /// horizontal scroll view: on narrow widths it wraps into a second row instead of moving
@@ -75,189 +76,32 @@ struct FloatingRootTabBar: View {
     /// Deterministic preview/testing input; nil follows the read-only system environment.
     var reduceTransparencyOverride: Bool? = nil
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var selectionGlass
-    @ScaledMetric(relativeTo: .caption) private var labelLineHeight: CGFloat = 15
-
-    private var reduceTransparency: Bool { reduceTransparencyOverride ?? systemReduceTransparency }
     var mainTabs: [RootTabItem] { tabs.filter { $0 != .search } }
     var hasSearch: Bool { tabs.contains(.search) }
-    private var drawnIconSize: CGFloat { RootTabIconRenderer.sanitizedIconSize(iconSize) }
-    private var barHeight: CGFloat {
-        FloatingRootTabBarLayout.visibleHeight(iconSize: drawnIconSize, lineHeight: labelLineHeight,
-            hidesLabels: hidesLabels || mainTabs.isEmpty, accessibilityText: dynamicTypeSize.isAccessibilitySize)
+
+    private func item(_ tab: RootTabItem) -> MediaFloatingTabBarItem {
+        let artwork = customIcon(tab).map { rendered in
+            AnyView(Image(uiImage: rendered.image)
+                .renderingMode(rendered.isTemplate ? .template : .original)
+                .resizable().scaledToFit())
+        }
+        let menu: AnyView? = (tab == .explore || tab == .bookshelf)
+            ? AnyView(RootTabMediaMenuItems(tab: tab, onSelect: mediaQuickAction, onDefault: mediaDefaultAction)) : nil
+        return MediaFloatingTabBarItem(id: tab.rawValue, title: localized(tab.titleKey),
+            symbol: tab.defaultSystemImage, detached: tab == .search, contextMenu: menu,
+            accessibilityIdentifier: "rootTab.\(tab.rawValue)", customIcon: artwork)
+    }
+
+    private func route(_ id: String) {
+        guard let destination = RootTabItem(rawValue: id), tabs.contains(destination) else { return }
+        selection = destination
     }
 
     var body: some View {
-        FloatingRootTabContentsLayout(mainCount: mainTabs.count, hasSearch: hasSearch, rowHeight: barHeight) {
-            if !mainTabs.isEmpty {
-                FloatingRootMainItemsLayout(rowHeight: barHeight + FloatingRootTabBarLayout.hitExpansion * 2) {
-                    ForEach(mainTabs) { tab in
-                        tabButton(tab, height: barHeight - FloatingRootTabBarLayout.surfacePadding * 2)
-                    }
-                }
-                .padding(.horizontal, FloatingRootTabBarLayout.surfacePadding)
-                .background { surface.padding(.vertical, FloatingRootTabBarLayout.hitExpansion).allowsHitTesting(false) }
-            }
-            if hasSearch { searchButton(diameter: FloatingRootTabBarLayout.compactHeight) }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityIdentifier("rootTab.floatingBar")
-    }
-
-    private func tabButton(_ tab: RootTabItem, height: CGFloat) -> some View {
-        let button = Button { selection = tab } label: {
-            VStack(spacing: DSSpacing.xxs) {
-                icon(for: tab)
-                if !hidesLabels {
-                    Text(localized(tab.titleKey))
-                        .font(DSFont.caption.weight(.semibold))
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .foregroundStyle(Color.primary)
-            .padding(.horizontal, 3)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .background {
-                if selection == tab {
-                    ReadccGlassSelection(
-                        shape: RoundedRectangle(cornerRadius: min(24, height / 2), style: .continuous),
-                        tint: tint, reduceTransparencyOverride: reduceTransparency, samplesBackdrop: false
-                    )
-                    .matchedGeometryEffect(id: "selection-glass", in: selectionGlass)
-                }
-            }
-            .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.88), value: selection)
-            .padding(.vertical, FloatingRootTabBarLayout.surfacePadding + FloatingRootTabBarLayout.hitExpansion)
-            .contentShape(Rectangle())
-        }
-        return Group {
-            if tab == .explore || tab == .bookshelf {
-                button.contextMenu {
-                    RootTabMediaMenuItems(tab: tab, onSelect: mediaQuickAction, onDefault: mediaDefaultAction)
-                }
-            } else {
-                button
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(localized(tab.titleKey))
-        .accessibilityAddTraits(selection == tab ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityIdentifier("rootTab.\(tab.rawValue)")
-    }
-
-    private func searchButton(diameter: CGFloat) -> some View {
-        Button { selection = .search } label: {
-            ZStack {
-                surface
-                if selection == .search {
-                    ReadccGlassSelection(shape: Circle(), tint: tint,
-                        reduceTransparencyOverride: reduceTransparency, samplesBackdrop: false).padding(5)
-                        .matchedGeometryEffect(id: "selection-glass", in: selectionGlass)
-                }
-                // The original bitmap sits above, never inside, the selection wash.
-                icon(for: .search).foregroundStyle(Color.primary)
-            }
-            .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.88), value: selection)
-            .frame(width: diameter, height: diameter)
-            .padding(FloatingRootTabBarLayout.hitExpansion)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(localized(RootTabItem.search.titleKey))
-        .accessibilityAddTraits(selection == .search ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityIdentifier("rootTab.search")
-    }
-
-    @ViewBuilder
-    private func icon(for tab: RootTabItem) -> some View {
-        if let rendered = customIcon(tab) {
-            Image(uiImage: rendered.image)
-                .renderingMode(rendered.isTemplate ? .template : .original)
-                .resizable()
-                .scaledToFit()
-                .frame(width: drawnIconSize, height: drawnIconSize)
-        } else {
-            Image(systemName: tab.defaultSystemImage)
-                .font(.system(size: drawnIconSize, weight: .regular))
-                .frame(width: drawnIconSize, height: drawnIconSize)
-        }
-    }
-
-    private var selectionFill: Color {
-        NavigationGlassCapsule.selectionFill(tint: tint, scheme: colorScheme, contrast: contrast)
-    }
-
-    private var surface: some View {
-        NavigationGlassCapsule(tint: tint, reduceTransparencyOverride: reduceTransparency)
-    }
-
-}
-
-/// Pure layout: the width offered by the parent determines wrapping and total height.
-/// No UIScreen geometry, state feedback, drag gesture, or scrolling viewport is involved.
-private struct FloatingRootTabContentsLayout: Layout {
-    let mainCount: Int
-    let hasSearch: Bool
-    let rowHeight: CGFloat
-
-    private func layout(_ width: CGFloat) -> FloatingRootTabBarLayout {
-        FloatingRootTabBarLayout(availableWidth: width, mainTabCount: mainCount, hasSearch: hasSearch, height: rowHeight)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = max(0, proposal.width ?? FloatingRootTabBarLayout.maximumWidth)
-        return CGSize(width: width, height: layout(width).totalHeight)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let geometry = layout(bounds.width)
-        let x = bounds.minX + (bounds.width - geometry.contentWidth) / 2
-        var index = 0
-        if mainCount > 0, subviews.indices.contains(index) {
-            subviews[index].place(at: CGPoint(x: x, y: bounds.midY - geometry.mainHeight / 2), anchor: .topLeading,
-                                 proposal: ProposedViewSize(width: geometry.capsuleWidth, height: geometry.mainHeight))
-            index += 1
-        }
-        if hasSearch, subviews.indices.contains(index) {
-            subviews[index].place(at: CGPoint(x: x + geometry.capsuleWidth + geometry.gap,
-                                             y: bounds.midY - geometry.searchHitWidth / 2), anchor: .topLeading,
-                                 proposal: ProposedViewSize(width: geometry.searchHitWidth, height: geometry.searchHitWidth))
-        }
-    }
-}
-
-private struct FloatingRootMainItemsLayout: Layout {
-    let rowHeight: CGFloat
-
-    private func metrics(_ width: CGFloat, count: Int) -> (columns: Int, itemWidth: CGFloat, height: CGFloat) {
-        guard count > 0 else { return (1, 0, 0) }
-        let columns = min(count, max(1, Int(max(0, width) / FloatingRootTabBarLayout.minimumHitSize)))
-        let rows = (count + columns - 1) / columns
-        return (columns, width / CGFloat(columns), CGFloat(rows) * rowHeight + CGFloat(max(0, rows - 1)) * DSSpacing.xs)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = max(0, proposal.width ?? CGFloat(subviews.count) * FloatingRootTabBarLayout.maximumItemWidth)
-        return CGSize(width: width, height: metrics(width, count: subviews.count).height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let geometry = metrics(bounds.width, count: subviews.count)
-        for index in subviews.indices {
-            subviews[index].place(at: CGPoint(x: bounds.minX + CGFloat(index % geometry.columns) * geometry.itemWidth,
-                                             y: bounds.minY + CGFloat(index / geometry.columns) * (rowHeight + DSSpacing.xs)),
-                                 anchor: .topLeading,
-                                 proposal: ProposedViewSize(width: geometry.itemWidth, height: rowHeight))
-        }
+        MediaFloatingTabBar(items: tabs.map { item($0) },
+            selection: Binding(get: { selection.rawValue }, set: { route($0) }),
+            hidesLabels: hidesLabels, tint: tint, iconSize: RootTabIconRenderer.sanitizedIconSize(iconSize),
+            reduceTransparencyOverride: reduceTransparencyOverride, onReselect: { route($0) })
+            .accessibilityIdentifier("rootTab.floatingBar")
     }
 }

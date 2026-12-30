@@ -306,7 +306,8 @@ class Review62SealTests(ReviewSealTests):
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review66_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
 
 
 class RestoredNode62GitDeltaTests(RestoredNodeGitDeltaTests):
@@ -427,7 +428,8 @@ class Review63SealTests(ReviewSealTests):
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review66_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
 
 
 class RestoredNode63GitDeltaTests(RestoredNodeGitDeltaTests):
@@ -548,7 +550,8 @@ class Review64SealTests(ReviewSealTests):
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review66_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
         self.assertEqual(gate.REVIEW64_BASE, '4673c149c6c22eda0e4a08c06f603611a516e00e')
 
 
@@ -670,7 +673,8 @@ class Review65SealTests(ReviewSealTests):
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review66_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
         self.assertEqual(gate.REVIEW65_BASE, '90da1956ccaee6d7fdf11924fcb5fc9767fa182e')
 
 
@@ -792,7 +796,8 @@ class Review66SealTests(ReviewSealTests):
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review66_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
         self.assertEqual(gate.REVIEW66_BASE, '52450734ae30537c1a72eb37eacf6ce87da7d24d')
 
 
@@ -914,7 +919,8 @@ class Review67SealTests(ReviewSealTests):
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review66_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
         self.assertEqual(gate.REVIEW67_BASE, 'c870d5666353056c0b197d0ab1d5f5876aa2f04e')
 
 
@@ -1035,7 +1041,8 @@ class Review68SealTests(ReviewSealTests):
         self.assertIn('verify_review64_historical(m,paths)', text)
         self.assertIn('verify_review65_historical(m,paths)', text)
         self.assertIn('verify_review67_historical(m,paths)', text)
-        self.assertIn('verify_review68(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
         self.assertEqual(gate.REVIEW68_BASE, 'f8fecc353f97f46563a0e5801269cca47b7f3d11')
 
 
@@ -1091,6 +1098,129 @@ class Historical67SealTests(unittest.TestCase):
              patch.object(gate.subprocess, 'check_output', side_effect=output), \
              patch.object(gate, 'historical_record', return_value=actual or self.entry):
             gate.verify_review67_historical(manifest, self.inputs)
+
+    def test_exact_history_passes(self):
+        self.check()
+
+    def test_current_history_edit_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'source review changed'):
+            self.check(mutate_current=True)
+
+    def test_unreviewed_historical_input_is_rejected(self):
+        self.delta.add('extra.swift')
+        with self.assertRaisesRegex(ValueError, 'historical input set mismatch'):
+            self.check()
+
+    def test_wrong_historical_record_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'historical input drift'):
+            self.check(actual=dict(self.entry, mode=493))
+
+    def test_historical_evidence_digest_is_checked(self):
+        with self.assertRaisesRegex(ValueError, 'historical evidence digest drift'):
+            self.check(evidence='b' * 64)
+
+    def test_historical_native_pass_cannot_be_invented(self):
+        self.review['native_validation'] = 'PASSED'
+        with self.assertRaisesRegex(ValueError, 'native validation must remain pending'):
+            self.check()
+
+
+class Review69SealTests(ReviewSealTests):
+    """Run all original seal negatives against the current 69 verifier."""
+    def setUp(self):
+        super().setUp()
+        self.build = {'build': '69', 'version': '1.0.3', 'branch': 'minis/readcc69-feedback-20261230'}
+        self.review.update(candidate_baseline=gate.REVIEW69_BASE, build_identity=self.build)
+        self.paths = {'product.swift': copy.deepcopy(self.record), gate.REVIEW69: {}}
+        self.delta = {'product.swift', gate.REVIEW69, 'COMBINED_SOURCE_MANIFEST.json'}
+        self.historical = Path(self.temp.name) / 'historical.json'
+        self.historical.write_bytes(b'frozen historical review')
+
+    def check(self):
+        historical = b'frozen historical review'
+        def git_output(args, **kwargs):
+            if 'ls-tree' in args:
+                return ('100755 blob ' + gate.NODE24_GIT_BLOB + '\t' + gate.NODE24 + '\0').encode()
+            return historical
+        with patch.object(gate, 'native', side_effect=lambda n: self.evidence if n == gate.REVIEW69 else self.historical), \
+             patch.object(gate, 'read', return_value=self.build), \
+             patch.object(gate, 'source_delta', return_value=self.delta), \
+             patch.object(gate, 'record', return_value=self.actual), \
+             patch.object(gate.subprocess, 'check_output', side_effect=git_output):
+            gate.verify_review69(self.manifest, self.paths)
+
+    def test_edited_historical_review_is_rejected(self):
+        self.seal()
+        self.historical.write_bytes(b'changed historical review')
+        with self.assertRaisesRegex(ValueError, 'historical ReadCC68 source review changed'):
+            self.check()
+
+    def test_main_requires_both_historical_and_current_seals(self):
+        text = (ROOT / 'scripts/verify_combined_manifest.py').read_text().split('def main():', 1)[1]
+        self.assertIn('verify_review61_historical(m,paths)', text)
+        self.assertIn('verify_review62_historical(m,paths)', text)
+        self.assertIn('verify_review63_historical(m,paths)', text)
+        self.assertIn('verify_review64_historical(m,paths)', text)
+        self.assertIn('verify_review65_historical(m,paths)', text)
+        self.assertIn('verify_review66_historical(m,paths)', text)
+        self.assertIn('verify_review67_historical(m,paths)', text)
+        self.assertIn('verify_review68_historical(m,paths)', text)
+        self.assertIn('verify_review69(m,paths)', text)
+        self.assertEqual(gate.REVIEW69_BASE, 'cbae154d51888eaa11f0cc0ae0f1a68d80809413')
+
+
+class RestoredNode69GitDeltaTests(RestoredNodeGitDeltaTests):
+    """Same real Git negative cases, using the new 69 normalization path."""
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(gate, 'REVIEW69_BASE', gate.REVIEW61_BASE))
+
+    def reviewed_delta(self):
+        return gate.reviewed_delta69(self.inputs, {})
+
+    def test_specific_69_baseline_node_drift_is_rejected(self):
+        self.restore_representation()
+        self.git('add', '--', gate.NODE24)
+        self.commit()
+        changed = self.git('rev-parse', 'HEAD').decode().strip()
+        self.node.write_bytes(b'another raw representation')
+        # Keep HEAD/source guard valid and isolate the extra 69-parent check.
+        with patch.object(gate, 'REVIEW69_BASE', changed), \
+             patch.object(gate, 'verify_node_transport_source'):
+            with self.assertRaisesRegex(ValueError, 'source drift: ' + changed):
+                self.reviewed_delta()
+
+
+class Historical68SealTests(unittest.TestCase):
+    """Synthetic historical records; real frozen Git verification runs in the full gate."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / 'review.json'
+        self.entry = {'sha256': 'a' * 64, 'bytes': 3, 'mode': 420}
+        self.inputs = {'old.swift': copy.deepcopy(self.entry)}
+        self.build = {'build': '68'}
+        self.review = dict(status='ACCEPTED_FOR_NATIVE_VALIDATION', reviewer='test',
+                           candidate_baseline=gate.REVIEW68_BASE,
+                           native_validation='PENDING_REQUIRED_IN_WORKFLOW',
+                           build_identity=self.build, inputs=self.inputs)
+        self.delta = {'old.swift', gate.REVIEW68, 'COMBINED_SOURCE_MANIFEST.json'}
+
+    def check(self, mutate_current=False, actual=None, evidence=None):
+        self.review['input_delta_sha256'] = gate.sha(json.dumps(self.inputs, sort_keys=True, separators=(',', ':')).encode())
+        raw = json.dumps(self.review).encode()
+        self.path.write_bytes(raw + (b' ' if mutate_current else b''))
+        def output(args, **kwargs):
+            if 'diff' in args:
+                return ('\0'.join(sorted(self.delta)) + '\0').encode()
+            if args[-1].endswith('BUILD_METADATA.json'):
+                return json.dumps(self.build).encode()
+            return raw
+        manifest = {'acceptance': {'historical_readcc68_review_sha256': evidence or gate.sha(raw)}}
+        with patch.object(gate, 'native', return_value=self.path), \
+             patch.object(gate.subprocess, 'check_output', side_effect=output), \
+             patch.object(gate, 'historical_record', return_value=actual or self.entry):
+            gate.verify_review68_historical(manifest, self.inputs)
 
     def test_exact_history_passes(self):
         self.check()

@@ -11,6 +11,14 @@ final class MEPlaybackSource: OutputRenderSourceDelegate {
     private let primaryDelegate = InputDelegate()
     private let companionDelegate = InputDelegate()
     private let lock = NSLock()
+    // Order native reader submissions separately from the short aggregate
+    // state lock. Client completions always run outside both locks.
+    private let submissionLock = NSRecursiveLock()
+    var hasFailed: Bool { lock.withLock { failed } }
+    var isClosedOrFailed: Bool { lock.withLock { closed || failed } }
+    func acceptsDecoderFailure(_ error: NSError) -> Bool {
+        !isClosedOrFailed && primary.acceptsDecoderFailure(error)
+    }
     private var opened = Set<Int>()
     private var ended = Set<Int>()
     private var loads: [Int: LoadingState] = [:]
@@ -88,21 +96,23 @@ final class MEPlaybackSource: OutputRenderSourceDelegate {
     func prepareToPlay() { primary.prepareToPlay(); companion?.prepareToPlay() }
 
     func shutdown() {
+        submissionLock.lock()
         let closing: (((Bool) -> Void)?)? = lock.withLock {
             guard !closed else { return nil }
             closed = true; seekGeneration &+= 1
             let completion = seekCompletion; seekCompletion = nil; seekPending.removeAll()
             return .some(completion)
         }
-        guard let completion = closing else { return }
+        guard let completion = closing else { submissionLock.unlock(); return }
         primary.delegate = nil; companion?.delegate = nil
         primary.shutdown(); companion?.shutdown()
+        submissionLock.unlock()
         completion?(false)
     }
 
     func seek(time: TimeInterval, completion: @escaping (Bool) -> Void) {
         let state: (UInt64, ((Bool) -> Void)?)? = lock.withLock {
-            guard !closed else { return nil }
+            guard !closed, !failed else { return nil }
             let previous = seekCompletion
             seekGeneration &+= 1; seekPending = Set(0..<inputCount)
             seekSucceeded = true; seekCompletion = completion
@@ -112,7 +122,11 @@ final class MEPlaybackSource: OutputRenderSourceDelegate {
         }
         guard let (generation, previous) = state else { completion(false); return }
         previous?(false)
+        submissionLock.lock()
+        defer { submissionLock.unlock() }
+        guard lock.withLock({ !closed && !failed && seekGeneration == generation }) else { return }
         primary.seek(time: time) { [weak self] success in self?.didSeek(index: 0, generation: generation, success: success) }
+        guard lock.withLock({ !closed && !failed && seekGeneration == generation }) else { return }
         companion?.seek(time: time) { [weak self] success in self?.didSeek(index: 1, generation: generation, success: success) }
     }
 

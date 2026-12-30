@@ -93,7 +93,7 @@ final class ChannelPanelSearchUITests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         search.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
-        assertKeyboardStaysVisible(app, seconds: 1)
+        assertKeyboardStaysVisible(app, seconds: 1.5)
         for character in ["h", "o", "n", "g"] {
             search.typeText(character)
             assertKeyboardStaysVisible(app, seconds: 0.4)
@@ -132,6 +132,24 @@ final class ChannelPanelSearchUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         XCTAssertFalse(app.keyboards.firstMatch.exists, "Reopening must not auto-focus")
         XCTAssertEqual(search.value as? String, "搜索频道、片源或分组…")
+        // A reopened sheet gets exactly one physical tap too; no stale first-
+        // responder flag from the previous presentation may mask a cold-start miss.
+        search.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        assertKeyboardStaysVisible(app, seconds: 1.5)
+        search.typeText("again")
+        XCTAssertEqual(search.value as? String, "again")
+        let reopenedClear = app.buttons["home.channelPanel.search.clear"].firstMatch
+        XCTAssertTrue(reopenedClear.waitForExistence(timeout: 2))
+        reopenedClear.tap()
+        assertKeyboardStaysVisible(app, seconds: 0.5)
+        XCTAssertEqual(search.value as? String, "搜索频道、片源或分组…")
+        search.typeText("retry")
+        XCTAssertEqual(search.value as? String, "retry")
+        assertKeyboardStaysVisible(app, seconds: 0.5)
+        app.buttons["sheet.close"].firstMatch.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
     }
 
     private func assertKeyboardStaysVisible(_ app: XCUIApplication, seconds: TimeInterval) {

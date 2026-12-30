@@ -184,7 +184,8 @@ struct HomeView: View {
         .overlay(alignment: .top) { header }
         .dsAmbient(visible: !pinned)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showChannels, onDismiss: channelPanelDismissed) { channelPanel }
+        // Keep the editor out of UISheetPresentationController's pan and detent transitions.
+        .fullScreenCover(isPresented: $showChannels, onDismiss: channelPanelDismissed) { channelPanel }
         .sheet(item: $editingFolder) { f in
             HomeFolderEditorSheet(initialFolder: f, allSources: HomeSource.allManageable) { saved in
                 gate.updateFolder(saved)
@@ -837,7 +838,6 @@ struct HomeView: View {
             }
             // Keep presentation policy fixed across keyboard transitions. Dragging
             // results or selecting IME candidates must not close the panel; use ×.
-            .presentationContentInteraction(.scrolls)
             .interactiveDismissDisabled()
         }
     }
@@ -885,10 +885,9 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.channelPanel")
-        // Set the sheet-wide environment too: nested horizontal chips must not
-        // inherit an ancestor's interactive keyboard-dismiss policy.
+        // Only the background extends behind the keyboard. The results keep their safe area.
+        .background(STVTheme.bg.ignoresSafeArea())
         .scrollDismissesKeyboard(.never)
-        .dsSheetChrome([.large])
     }
 
     /// Keep normal Swift filtering declarations outside the ViewBuilder closure.

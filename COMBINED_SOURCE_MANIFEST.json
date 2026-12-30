@@ -8,8 +8,9 @@
     "historical_readcc65_review_sha256": "f01e0e47b00f22de186f7c3cc0594f6d853ad74974ce2bcf78e70934f24cac5e",
     "historical_readcc66_review_sha256": "fc76d88bd0b22fa2e34a02358cbfe420cc7dd1e761ab1211bfa0f2778a86e1e5",
     "historical_readcc67_review_sha256": "9c322c2453c0e88ebd885cae298a001ed6ba88abd306b867bc65643326e99a84",
-    "main_readiness_evidence_sha256": "250f448df33357bda919bcca6491f3fe61ba275c28cf2f1df50eefa535474501",
-    "metadata_input_delta_sha256": "87f6e49f2b15c8dd1aa102accdfaa1f16ff4031b58a196a15a8159c3334a5d32",
+    "historical_readcc68_review_sha256": "250f448df33357bda919bcca6491f3fe61ba275c28cf2f1df50eefa535474501",
+    "main_readiness_evidence_sha256": "33a15d2b777e4efb61353ab465321ab36b756f2a1fbcee9e22eeb84280b0d634",
+    "metadata_input_delta_sha256": "43420d0b1afae90ce94270e27ffdebbdaba174ab3ab94b3e46a22e2c2902e881",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -81,7 +82,11 @@
         "scripts/test_readcc67_player.py",
         "scripts/test_readcc_55.py",
         "Build/ReadccUnified/READCC68_SOURCE_REVIEW.json",
-        "scripts/test_readcc68_feedback.py"
+        "scripts/test_readcc68_feedback.py",
+        "Build/ReadccUnified/READCC69_SOURCE_REVIEW.json",
+        "scripts/test_readcc69_feedback.py",
+        "scripts/test_readcc69_pip.py",
+        "scripts/test_readcc69_seek.py"
       ],
       "reviewer": "Minis source and regression review; Xcode 27 owns native compilation and evidence",
       "status": "ACCEPTED"
@@ -99,12 +104,12 @@
   },
   "paths": {
     ".github/workflows/trollstore-test.yml": {
-      "bytes": 8028,
+      "bytes": 8186,
       "category": "build",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: trollstore-test.yml",
-      "sha256": "2c3cdbdb6f54567d700486ec5eb8143c2465dbe0549eec5a81875c54e71b4c6d"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: trollstore-test.yml",
+      "sha256": "e806c2ac01b96a26cbf44a262e02b902b1208751cf609dc91e5cb48cf8c47ee5"
     },
     ".gitignore": {
       "bytes": 1338,
@@ -139,8 +144,9 @@
       "bytes": 241868,
       "category": "build",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "d2859de39803196d94527b7521f0f3ed65181389ecfedb71f5dcd7c547b7be63"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: MUSIC_CURRENT.json",
+      "sha256": "4df54953a01b6ff55b0679beecede9f715923d24cc071cac909f33f847beee46"
     },
     "Build/ReadccCombined/PREREQUISITES17.json": {
       "bytes": 8586,
@@ -160,9 +166,9 @@
       "bytes": 368,
       "category": "build",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: BUILD_METADATA.json",
-      "sha256": "bb3d06bba27ef1bba354e88bf4b441abbc52883284172afec5f75599a6060294"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: BUILD_METADATA.json",
+      "sha256": "6fc443bf63f4772c1d701164c516dcefb2327940b47f77796584f2c4795cffb8"
     },
     "Build/ReadccUnified/CATEGORY_SWITCH_ACCEPTANCE.json": {
       "bytes": 2342,
@@ -457,6 +463,14 @@
       "reason": "68 reviewed source, release identity or regression gate: READCC68_SOURCE_REVIEW.json",
       "sha256": "250f448df33357bda919bcca6491f3fe61ba275c28cf2f1df50eefa535474501"
     },
+    "Build/ReadccUnified/READCC69_SOURCE_REVIEW.json": {
+      "bytes": 13870,
+      "category": "provenance",
+      "mode": 420,
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: READCC69_SOURCE_REVIEW.json",
+      "sha256": "33a15d2b777e4efb61353ab465321ab36b756f2a1fbcee9e22eeb84280b0d634"
+    },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
       "category": "build",
@@ -630,11 +644,12 @@
       "sha256": "4bafec9e9224c99e7225641d7d46ee36cca27ccda5b8e6d984e51ae144b39435"
     },
     "Modules/Features/Music/CodaMusicDestination.swift": {
-      "bytes": 5696,
+      "bytes": 6832,
       "category": "integration",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "543da1b4bc896d88268481e36c035e460346106c6e59918a787a7aaab8f0695d"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: CodaMusicDestination.swift",
+      "sha256": "6ff4aaad0f86a4e03afc59240567716dffb72a10fc6842be377d622a5d082800"
     },
     "Modules/Features/Music/MediaHubKind.swift": {
       "bytes": 1672,
@@ -801,11 +816,12 @@
       "sha256": "5324516946c460bbad7dd3edce9a477d1bbd1b16d436b4823ca9ea34c83c1fa3"
     },
     "Modules/SharedUI/Adaptive/FloatingRootTabBar.swift": {
-      "bytes": 13217,
+      "bytes": 5408,
       "category": "integration",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "52da6a88a39d2f3439f3cb4f06f75401a30d91429712c33eb59947218007b14f"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: FloatingRootTabBar.swift",
+      "sha256": "7bf855d750f956b196a63f8ca3d63e6543bd2abe0a8d43a28ed4562d6dc8b65a"
     },
     "Modules/SharedUI/Adaptive/RootTabMediaMenuItems.swift": {
       "bytes": 2888,
@@ -975,6 +991,14 @@
       "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
       "sha256": "0430b81995b24896ac8f40b9b417f46f8fcd935db0bd1e23ccecb1fada583a8e"
     },
+    "Packages/CodaMusic/Sources/Coda/EmbeddedTabBarPolicy.swift": {
+      "bytes": 3767,
+      "category": "integration",
+      "mode": 420,
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: EmbeddedTabBarPolicy.swift",
+      "sha256": "a3b3d45bdb5c65c9e0de8f66b10f10e773b84ecf8e5cb6157547feabccc336f7"
+    },
     "Packages/CodaMusic/Sources/Coda/Features/Detail/CodaLocalPlaylistDetailView.swift": {
       "bytes": 17963,
       "category": "required-navigation-fix",
@@ -997,11 +1021,12 @@
       "sha256": "def2716fa304d134af783f647512b81e6c7f405f1b9c8eccd2a6e72e3cfa6dc2"
     },
     "Packages/CodaMusic/Sources/Coda/Features/GlassTabBar.swift": {
-      "bytes": 16373,
+      "bytes": 17760,
       "category": "integration",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "6eb30983ff73653ebbff4866ffad4f5277e3dd3adc706040f795f5b6656ecd01"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: GlassTabBar.swift",
+      "sha256": "e9c73ccf47b24285e58b446cabd16c6428fb3e0fcf8f81773f99f20c034ae844"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Home/HomeView.swift": {
       "bytes": 48441,
@@ -3681,12 +3706,12 @@
       "sha256": "4bd750db8664bb6affef8571dc5cd4ca8277ecb70de4fe32f3309b0bf69ab996"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HomeView.swift": {
-      "bytes": 82257,
+      "bytes": 82269,
       "category": "short-drama-gpl",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 channel editor native press handling: HomeView.swift",
-      "sha256": "493e4a7f44aaf376169117c451a3aeabfffcf4abbce11c875c2b6b6611f5ce8f"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: HomeView.swift",
+      "sha256": "0158b23eadd6765b14088fad298d399c7edc67fab0966c8f1d9d35a9a981d79c"
     },
     "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/HongguoLoginView.swift": {
       "bytes": 40106,
@@ -4837,11 +4862,12 @@
       "sha256": "a815a510068d668cf2441a983eceeffd4d1723915f2cc00f656d1ded4149bef7"
     },
     "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingTabBar.swift": {
-      "bytes": 13956,
+      "bytes": 15604,
       "category": "integration",
       "mode": 420,
-      "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
-      "sha256": "b2af911a1d88fbc46204dd87c623fd89d8612db4a512e35e9e8759a406731b29"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: MediaFloatingTabBar.swift",
+      "sha256": "552806f6b1d00701c2a55da00a9e83f1ac6c7567dc9cc8f1d05e2ac15623bbac"
     },
     "Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaGlass.swift": {
       "bytes": 6080,
@@ -8113,11 +8139,12 @@
       "sha256": "f02ee7e89c5526ed9daf95e998a649ecddee1636e0bcda8dd12d2824f9f32f67"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalDetailEpisodeNumbers.swift": {
-      "bytes": 9702,
+      "bytes": 10892,
       "category": "film",
       "mode": 420,
-      "reason": "Use checked integer arithmetic for provider-supplied episode offsets, season totals, and contiguous numbering.",
-      "sha256": "54be9a0a1840772205aa3b94983d17096546fe95f53bf5028df7bc80a9fc7039"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: LocalDetailEpisodeNumbers.swift",
+      "sha256": "7ace1988866254f7d8eb0722819a7d5d1ad7cdc1ef89e4e5c55fcdb0e1dd3831"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/LocalDockLayout.swift": {
       "bytes": 1006,
@@ -10043,12 +10070,12 @@
       "sha256": "51d5af6c8f6014015d77e89e9123131cfab4734bbbd6293802b9397726000d5e"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBMatch.swift": {
-      "bytes": 34299,
+      "bytes": 35747,
       "category": "film",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: TMDBMatch.swift",
-      "sha256": "e53529794044f462b80e0a2d0c4b45bd6e7d5ebee29e775761dded7e34df7b85"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: TMDBMatch.swift",
+      "sha256": "9e71c6f3d16c3acef1a7d5b9eeb5a7fa2f591ba3c0e4a9993c33e75e738ef393"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmCore/TMDBNetworkTransport.swift": {
       "bytes": 2925,
@@ -14411,20 +14438,20 @@
       "sha256": "3f11db7f1d2da768710510dfc03ddf04e3704cc3ea86159d94f62290e1325606"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/CompactPlayerPanels.swift": {
-      "bytes": 23681,
+      "bytes": 23760,
       "category": "film",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 TMDB detail, search, library, people, artwork and playback: CompactPlayerPanels.swift",
-      "sha256": "19f205c8631c7cbe92647d2fb10879d28dfa10c54e6c2761055e5069f7dea78e"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: CompactPlayerPanels.swift",
+      "sha256": "ab65ab996948ec7192101cdc97d677be6fafd33be38f1d97e88d7174d7312391"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/CompactPlayerQueuePanel.swift": {
-      "bytes": 19757,
+      "bytes": 22603,
       "category": "film",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 TMDB detail, search, library, people, artwork and playback: CompactPlayerQueuePanel.swift",
-      "sha256": "dd57094ed5ecfb691c0ef64e97d68a43930ce7eb6889800f97693bffe0ed22fb"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: CompactPlayerQueuePanel.swift",
+      "sha256": "3a05b21c38861e37167ff5687ef1d920c47c6000a69008c25a1fdd07fdd37710"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/CompositedPictureInPicture.swift": {
       "bytes": 9592,
@@ -14499,12 +14526,12 @@
       "sha256": "7b78a8a3e8c7409054341e86f5a7c9c999739b181e9f813aec4d710803f735d1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverDetailView.swift": {
-      "bytes": 81510,
+      "bytes": 81632,
       "category": "integration",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: DiscoverDetailView.swift",
-      "sha256": "b1f833ded53be149691e46236ec72a783ff70c97c0bfdae5e037c1219aed72b4"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: DiscoverDetailView.swift",
+      "sha256": "c27b585a4bcf16eec4491a99e5333d5d16c7b27c20fa728e04c0e9ac774c7e2a"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/DiscoverHeroPager.swift": {
       "bytes": 10332,
@@ -14738,12 +14765,12 @@
       "sha256": "6ea7d99f442fc52d044ef65118499f866b8bcdc60f676e0f5da068551350fdad"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmSeasonRail.swift": {
-      "bytes": 12382,
+      "bytes": 13024,
       "category": "film",
       "mode": 420,
-      "owner": "ReadCC 66 integration",
-      "reason": "66 people, search, TMDB details, original source and landscape timeline: FilmSeasonRail.swift",
-      "sha256": "a2cb168cdb1d2b6b30024e29c11b86ea20ab91d1d9abf5e83a620295c1e6ace6"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: FilmSeasonRail.swift",
+      "sha256": "7295e4883417ab77ad42ae968f6b8fe6d634d2f3a678541c446607e9469758e7"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmShelf.swift": {
       "bytes": 11983,
@@ -14838,12 +14865,12 @@
       "sha256": "7dfa752f8a9832154e524bd78d3c8418bfff468753eb3f8922e11d4b1268a616"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/IOSPlaybackSession.swift": {
-      "bytes": 60050,
+      "bytes": 60387,
       "category": "integration",
       "mode": 420,
-      "owner": "main62 source executor",
-      "reason": "Load actual DASH quality options before URL preprocessing, preserving virtual master.",
-      "sha256": "ba8e3c805d5fda5adc3fd1d218753fc96dd0bf295e601fe4f06e8e8adadd663e"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: IOSPlaybackSession.swift",
+      "sha256": "26b11f5b31ad6a096cb9b15037f3f03626be12c1c8f406ecd6a1de02838c2b63"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/IOSRemoteSkip.swift": {
       "bytes": 11092,
@@ -14853,20 +14880,20 @@
       "sha256": "0be3e9eb1b532c6440aebcff3a562385fe1b73b2518e3d15f4940e49314d9cac"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/KSCompositedPictureInPicture.swift": {
-      "bytes": 10380,
+      "bytes": 14511,
       "category": "integration",
       "mode": 420,
-      "owner": "main62 source executor",
-      "reason": "Candidate PiP color fix: tone-map only transfer-function-marked PQ/HLG input; device fix unproven.",
-      "sha256": "dfa6323cc30d33bf0206f9d86628fd0242dd5bc4c374a53605ed1f3b07a21419"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: KSCompositedPictureInPicture.swift",
+      "sha256": "ced242322bb4d5cdbe5e461563c9878b9c3e02879304cad945355d806f04acbd"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/KSPlaybackEngine.swift": {
-      "bytes": 49740,
+      "bytes": 51419,
       "category": "integration",
       "mode": 420,
-      "owner": "main61 source executor",
-      "reason": "Apply explicit decoder choice and normalize actual KS native error wrappers at the engine boundary.",
-      "sha256": "3391b07521d5f747c3b04b08400fdefb195ee0bb3f2f9f4fb7ecb78c7ed60d01"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: KSPlaybackEngine.swift",
+      "sha256": "669d87986a90f489c251a2d16984b7f4c4774c64f137e358b74c32d8ac0dff0c"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/KSPlaybackRecoveryOptions.swift": {
       "bytes": 1105,
@@ -14926,12 +14953,12 @@
       "sha256": "1b562ce8d9ca0dbb283971fc6bc88f5f9b030e7aa91aedcc280e31331bdbd40c"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalCatalogEpisodes.swift": {
-      "bytes": 9837,
+      "bytes": 10605,
       "category": "film",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 TMDB detail, search, library, people, artwork and playback: LocalCatalogEpisodes.swift",
-      "sha256": "110fa9f6cf238acc2194551ff47e0137efb153f4dd7294142b7f683c285d51fb"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: LocalCatalogEpisodes.swift",
+      "sha256": "a3da7dfa513a2bf2d2fad8fd6ff3e6374b97b79a9c86404b25a8845ffd810e04"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalCatalogPresentation.swift": {
       "bytes": 33107,
@@ -15324,12 +15351,12 @@
       "sha256": "54285bad6c03432d2e71977d690295d5ea64d8744ccd10e6580d9bebde932ca1"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MobilePlayer.swift": {
-      "bytes": 142583,
+      "bytes": 142880,
       "category": "integration",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 TMDB detail, search, library, people, artwork and playback: MobilePlayer.swift",
-      "sha256": "f52fe0a8227dc4fc52d305f27dacb84c22df31a63ff66a5b36dfe34c346848a3"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: MobilePlayer.swift",
+      "sha256": "0f3788aa7c29f1f80666b8c65ec987df0c0bca866b17a0c4781a4fa508590aab"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/MoreView.swift": {
       "bytes": 21818,
@@ -15638,11 +15665,12 @@
       "sha256": "3b1f426d9286dd530369a735f16a8be92e629b3171fd084b6a87b2037004fc7e"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlayerPopupLayout.swift": {
-      "bytes": 717,
+      "bytes": 1003,
       "category": "film",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "47257e5b803bb399d03026ea5bf285fbf5d1f5f8d2c8023d1a633e8147c78fa6"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: PlayerPopupLayout.swift",
+      "sha256": "9201bb80d77b6e2161a444876fae500dc859aa4e3c92fccdfa263f4d38c879d2"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/PlayerSeekGestures.swift": {
       "bytes": 3168,
@@ -16585,11 +16613,12 @@
       "sha256": "5558a90bde6d4254fea133d23a1ed1de0a8f3fc5618391333f23e67f5f9e69d7"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/AVPlayer/PlayerDefines.swift": {
-      "bytes": 10377,
+      "bytes": 10797,
       "category": "film",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "036e26d937c709b4f0bb0132ffa7ecb1326d52615ebfc6be98130259385d2905"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: PlayerDefines.swift",
+      "sha256": "f61265afdd2468320ee82c9239625e209ad82b9f09b38e31eba9e71b2e67373e"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/Audio/AudioPlayerView.swift": {
       "bytes": 1383,
@@ -16747,33 +16776,36 @@
       "sha256": "c98294a7dd9c7bfd9ecc59d59ebdaf3fe1ba4b4e9480fa6731441b4d79dc9568"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/KSMEPlayer.swift": {
-      "bytes": 27043,
+      "bytes": 27668,
       "category": "film",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "c15501215472f29ac265673bb48421fc72b60790b8cf9e1938ef36d06d305f5f"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: KSMEPlayer.swift",
+      "sha256": "0533b5a2aa348bbbdb6b15b4e8d435355adb1b674fd1c98df04d8392594f4a71"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/MEPlaybackSource.swift": {
-      "bytes": 11279,
+      "bytes": 12096,
       "category": "film",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "56be0beeaaf532089534eb07bab387ce13a78e9d3bffe1e7426759772765e199"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: MEPlaybackSource.swift",
+      "sha256": "80384abc3cc724ed622a16c4bc1f19193aad46db9d5761c3d7b7e334fbd315af"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/MEPlayerItem.swift": {
-      "bytes": 74559,
+      "bytes": 81328,
       "category": "film",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "da5cb35b4bdae20565311a9eb8829273d425bcd4aa327159ee3781fe71a001a8"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: MEPlayerItem.swift",
+      "sha256": "02fe98ba79220e46f1f225efb8fec271d28f15e4682210439f58720b8445cfe8"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/MEPlayerItemTrack.swift": {
-      "bytes": 18161,
+      "bytes": 19343,
       "category": "integration",
       "mode": 420,
-      "owner": "main61 source executor",
-      "reason": "Respect explicit backend choice and report structured decoder errors without hidden fallback.",
-      "sha256": "fc07b0f3a8e138f4bf8bba9e46268b0c9f33cf605e77ee1a31fedfdeae51bedc"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: MEPlayerItemTrack.swift",
+      "sha256": "a6ef23743ff9104690e301c025b705ab3d227db17db7396d44b25a1d6a40f630"
     },
     "Packages/YingxiaFilmUI/Vendor/KSPlayer/Sources/KSPlayer/MEPlayer/MetalPlayView.swift": {
       "bytes": 25710,
@@ -17457,19 +17489,20 @@
       "sha256": "14186e0171059cbe9a1ca649496dd861740e11251e3b9d1b8bfe5a936436ac3e"
     },
     "Targets/Yuedu/SharedApp/ContentView.swift": {
-      "bytes": 53561,
+      "bytes": 53660,
       "category": "integration",
       "mode": 420,
-      "reason": "ReadCC 59 owned-source change required for the reviewed source fix and its validation.",
-      "sha256": "f9635739a75b5e420b42e568e64163bdd4ff41d852afe9fce22d35e4f0f81123"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: ContentView.swift",
+      "sha256": "3f8e8faa5acd7593fd17913041ecbb5d787996e1f644ec01d59e504773d2ba14"
     },
     "Tests/iOS-UI/ChannelPanelSearchUITests.swift": {
-      "bytes": 8169,
+      "bytes": 9294,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: ChannelPanelSearchUITests.swift",
-      "sha256": "ffeac7f00553732f197b05684c6921dd4878fe22e69895e3df11cbb64367af0e"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: ChannelPanelSearchUITests.swift",
+      "sha256": "e01ddffd25a1889c6cfe54f06c4c4ee22bf7a4d787069abd9cbd7cf733a8e7e1"
     },
     "Tests/iOS-UI/CodaProviderSearchUITests.swift": {
       "bytes": 11567,
@@ -17508,12 +17541,12 @@
       "sha256": "85ce74f856bf4afbc35a60496b47ad7296779f62c4b1eef6169e42dd7ceaa44c"
     },
     "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift": {
-      "bytes": 7404,
+      "bytes": 8540,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: ChannelPanelSearchEditingTests.swift",
-      "sha256": "81a0b84a51dd96f429cf1426cc45699e526bdaed7747489f51ec08e07bf9ae05"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: ChannelPanelSearchEditingTests.swift",
+      "sha256": "2a431c9ae80a8b715655edbcb761daf0acbaf33d8d27f2b91781e4c87a786546"
     },
     "Tests/iOS/yuedu appTests/DiscoverViewModelReloadTests.swift": {
       "bytes": 6269,
@@ -17575,9 +17608,9 @@
       "bytes": 68726,
       "category": "build",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: project.pbxproj",
-      "sha256": "586bd029ce01d83a259100f4e9717ed82de963e9448b92102482c0425c2fb130"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: project.pbxproj",
+      "sha256": "26fda552bfa65972cc67049eff4ec4b572a8a38484162a970e59315ba27b7aca"
     },
     "Yuedu-Reader.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "bytes": 7526,
@@ -17652,11 +17685,12 @@
       "sha256": "1ebb198d288c77ce24b5c1910ed744a2ec243a421e6c1becd2b7cd78e2650886"
     },
     "scripts/fixtures/film_metadata_safety/cases.json": {
-      "bytes": 4329,
+      "bytes": 4733,
       "category": "test",
       "mode": 420,
-      "reason": "Synthetic, dependency-free fixtures for the matching bounded source regression; these do not substitute for native device evidence.",
-      "sha256": "30c6eec84e6a50e614696c53413d497fe434d50ed8042a7b9bc140775d54eb37"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: cases.json",
+      "sha256": "5ae179a2a72dd690f3c63d0acf2dd7223b7b4d01d9fb519dfd4f15739472b71e"
     },
     "scripts/fixtures/film_metadata_safety/main.swift": {
       "bytes": 6884,
@@ -17718,12 +17752,12 @@
       "sha256": "a157d04e2112a4b97bc39d74b9187c87b5556671beb5e3c490a1e33461ec6437"
     },
     "scripts/fixtures/player_native_error_wrapper.swift": {
-      "bytes": 3254,
+      "bytes": 3326,
       "category": "test",
       "mode": 420,
-      "owner": "main61 source executor",
-      "reason": "Compile the production player_native_error_wrapper.swift fixture in required-Swift CI; local Linux skip is not PASS.",
-      "sha256": "dfd828427ff97643f9e23388d77f88a17319b0dc3e48589a6a9a5c6c325efe88"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: player_native_error_wrapper.swift",
+      "sha256": "339291c124932a7c8d85377a1d70374ddaf6aed2491aab59f9d8ceffd296c411"
     },
     "scripts/fixtures/reading_player_gestures.swift": {
       "bytes": 2744,
@@ -17746,6 +17780,14 @@
       "owner": "main61 source executor",
       "reason": "Compile the production rex_search_policy.swift fixture in required-Swift CI; local Linux skip is not PASS.",
       "sha256": "270ccc3e44bb17a3d9764ff53388c018985b8f53d3fdcc6411353f27934a6784"
+    },
+    "scripts/fixtures/tmdb_detail_recovery.json": {
+      "bytes": 1192,
+      "category": "test",
+      "mode": 420,
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: tmdb_detail_recovery.json",
+      "sha256": "4781df4d5710c38cdaa3a9985369c97124a26aa067fce834dc0349488135707b"
     },
     "scripts/native4-data/INPUTS.lock.json": {
       "bytes": 20634,
@@ -17939,12 +17981,12 @@
       "sha256": "cc80f228cf5c8e329c9e1fcead959045ed1090ef53167df46c49aabb138e3aac"
     },
     "scripts/test_channel_panel_search.py": {
-      "bytes": 8505,
+      "bytes": 8776,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: test_channel_panel_search.py",
-      "sha256": "c66bb3149ff708393f2af94f6950f06d8129dfd368a61d048db9e5cc7033e624"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_channel_panel_search.py",
+      "sha256": "b8011611b9584a0c11adcf94be28c17ea19df2286bb0355ef3021e862f4db76c"
     },
     "scripts/test_channel_search_native.py": {
       "bytes": 7558,
@@ -18085,12 +18127,12 @@
       "sha256": "1e581be4d01704509e89380f0c8d970fbebf0fa98b8ac2374330a6432e24ae65"
     },
     "scripts/test_media_floating_bar.py": {
-      "bytes": 13852,
+      "bytes": 14101,
       "category": "integration",
       "mode": 420,
-      "owner": "ReadCC 63 integration",
-      "reason": "63 regression coverage and exact build identity checks: test_media_floating_bar.py",
-      "sha256": "5225baeba0799d1f38fe551935b3ea26d3983e23b382d72125b1626807bef01c"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_media_floating_bar.py",
+      "sha256": "1c76827219ed203259a38601e31537477d818a30fe726affc5eb1804a67a09af"
     },
     "scripts/test_native_test_evidence.py": {
       "bytes": 5335,
@@ -18119,9 +18161,9 @@
       "bytes": 11624,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: test_player_ui59.py",
-      "sha256": "8e8f59aceeb3523687194c37a55e89ce46f43b979eff4246c52b3e4c22a0f1ef"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_player_ui59.py",
+      "sha256": "6d0fde348c3dcec97d48ee9495d28e1aa62c922aa3ec9ad2a40641a468aa274d"
     },
     "scripts/test_python56.py": {
       "bytes": 6331,
@@ -18139,12 +18181,12 @@
       "sha256": "5dcb6f8e7b36388908005606ca3069154d48a0b5db38c15bf9177119e4f5337c"
     },
     "scripts/test_readcc61_manifest.py": {
-      "bytes": 57159,
+      "bytes": 64045,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: test_readcc61_manifest.py",
-      "sha256": "fcd7afb5ac24adf4dc16f1322e58edad93bfc44ea1171bc15e6d9f9b68efa7c3"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc61_manifest.py",
+      "sha256": "cdd919085314a89b5321331befd25ca506e91345fb4f651b52e66e35f9f76691"
     },
     "scripts/test_readcc61_validation_runner.py": {
       "bytes": 9257,
@@ -18195,12 +18237,12 @@
       "sha256": "8659f4a985b667b7dd0817ea5873b4d3b249faf3492c394becf5ec17f1d4f2e3"
     },
     "scripts/test_readcc67_player.py": {
-      "bytes": 7790,
+      "bytes": 9595,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: test_readcc67_player.py",
-      "sha256": "7f287a23016d60669b478aea58cffa2af3c4cfa9d09953e74453b384fb23c8a3"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc67_player.py",
+      "sha256": "e3bf9c7d693d7af6ac281596ee9cb2cc95dd919412058c84b38589aba7f8f016"
     },
     "scripts/test_readcc68_feedback.py": {
       "bytes": 6368,
@@ -18209,6 +18251,30 @@
       "owner": "ReadCC 68 integration",
       "reason": "68 reviewed source, release identity or regression gate: test_readcc68_feedback.py",
       "sha256": "c1f7d511f370d21f584eaa550b232693ddfed46339994e3685eb15a53a633c60"
+    },
+    "scripts/test_readcc69_feedback.py": {
+      "bytes": 11687,
+      "category": "test",
+      "mode": 420,
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc69_feedback.py",
+      "sha256": "f4bfd9e0d1bce5122a9c9a042892480e164d6638f1b8ca20e995bc989487799c"
+    },
+    "scripts/test_readcc69_pip.py": {
+      "bytes": 5550,
+      "category": "test",
+      "mode": 420,
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc69_pip.py",
+      "sha256": "13d2d9ffee5d1ac76f83780884ce7448fa37f4c9100c05b8752449745d9113c7"
+    },
+    "scripts/test_readcc69_seek.py": {
+      "bytes": 17370,
+      "category": "test",
+      "mode": 420,
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc69_seek.py",
+      "sha256": "95724a1bd51d16711e23f8a223c92ba1e634604dc568f526a3e1bd3f7c234bf5"
     },
     "scripts/test_readcc_232.py": {
       "bytes": 5730,
@@ -18219,20 +18285,20 @@
       "sha256": "300a8ee616d7ded834bc92107777ee4852664eab87e856dfc4d6b1f04c78bdab"
     },
     "scripts/test_readcc_55.py": {
-      "bytes": 13617,
+      "bytes": 13824,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: test_readcc_55.py",
-      "sha256": "3b5955f9b380cf37a7f668d87034eb945278e47d9f13caa18a54f9c7b15aa3bb"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc_55.py",
+      "sha256": "81fe63cd4a18afb52e85eedd7b3d9bfa32e90aca1d3f9b92012a14c68b03d5e7"
     },
     "scripts/test_readcc_56.py": {
       "bytes": 8035,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: test_readcc_56.py",
-      "sha256": "d915707565b8b3b0efd5473f2a99d280dbf596663af6e38e0c739378f8b9c66f"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_readcc_56.py",
+      "sha256": "d1dfa4b34831935ed4598495053d6965680703c00239624ce7312093e17d9daa"
     },
     "scripts/test_reading_player_ui.py": {
       "bytes": 7411,
@@ -18250,12 +18316,12 @@
       "sha256": "155ed48eea1c7632f21e7645d7a3e24b900d8f48b05fe13c12dafd7079b6ff77"
     },
     "scripts/test_rex_film_replica.py": {
-      "bytes": 16857,
+      "bytes": 18886,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: test_rex_film_replica.py",
-      "sha256": "284c291f57d8cdbe0e60c2db217e25835599ab85c7fe9b440ba069347bf6bd12"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_rex_film_replica.py",
+      "sha256": "3a317b9f8471e3ea853d0ad6325b37a5e8ec9722919377b4efb52914a8557f75"
     },
     "scripts/test_rex_search_ui.py": {
       "bytes": 7769,
@@ -18280,12 +18346,12 @@
       "sha256": "4ec8bf1a9ec020c9d417afea9a8ca3d4241881143788275631feabb609d42e5a"
     },
     "scripts/test_shortdrama_channel_focus.py": {
-      "bytes": 4349,
+      "bytes": 4439,
       "category": "test",
       "mode": 420,
-      "owner": "ReadCC 67 integration",
-      "reason": "67 portable regression or native workflow test: test_shortdrama_channel_focus.py",
-      "sha256": "8e7e23af3c75ec59c700992613022cf3775cc0d45237cb40f9c38e113023739f"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: test_shortdrama_channel_focus.py",
+      "sha256": "4ed5d6907505eea399d542a77d40d5a46f73a32b5bdf0f4638b55281120aa83e"
     },
     "scripts/test_shortdrama_player_ui.py": {
       "bytes": 7935,
@@ -18368,12 +18434,12 @@
       "sha256": "82436fc5ad65dcb3586da584600dac266cb270f21c718cb84efa0f32d42cd507"
     },
     "scripts/verify_combined_manifest.py": {
-      "bytes": 29926,
+      "bytes": 32324,
       "category": "build",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: verify_combined_manifest.py",
-      "sha256": "52eb784740739c29fc1e580a0606015ab9a9fdf1a4672812d82f7e507cd49f37"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: verify_combined_manifest.py",
+      "sha256": "f5484f4dc9db04073aab6a02955b25fd2e94f61d1ea5378223a3ca43e155dd28"
     },
     "scripts/verify_macro_inputs.py": {
       "bytes": 3255,
@@ -18386,9 +18452,9 @@
       "bytes": 252,
       "category": "build",
       "mode": 420,
-      "owner": "ReadCC 68 integration",
-      "reason": "68 reviewed source, release identity or regression gate: Yuedu-reader_version.xcconfig",
-      "sha256": "a6946debb093473ae1059b8add1c9aba0717b5433e7abf6b53903f8fabca3c89"
+      "owner": "ReadCC 69 integration",
+      "reason": "69 reviewed source, release identity or regression gate: Yuedu-reader_version.xcconfig",
+      "sha256": "dfd70f668889d0db220f71fe8a9f088e527d8024a75415daed5d0ca75bf26b38"
     }
   },
   "schema": 1,
@@ -19168,6 +19234,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc68-source-only:87f6e49f2b15c8dd1aa102accdfaa1f16ff4031b58a196a15a8159c3334a5d32",
+  "snapshot_created": "readcc69-source-only:43420d0b1afae90ce94270e27ffdebbdaba174ab3ab94b3e46a22e2c2902e881",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

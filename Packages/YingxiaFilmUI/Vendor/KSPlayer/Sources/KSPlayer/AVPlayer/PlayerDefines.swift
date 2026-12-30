@@ -222,6 +222,7 @@ public enum KSPlayerErrorCode: Int {
     case subtitleUnParse
     case subtitleFormatUnSupport
     case subtitleParamsEmpty
+    case formatSeek
 }
 
 extension KSPlayerErrorCode: CustomStringConvertible {
@@ -237,6 +238,14 @@ extension KSPlayerErrorCode: CustomStringConvertible {
             return "avformat_write_header fail"
         case .formatFindStreamInfo:
             return "avformat_find_stream_info return nil"
+        case .formatSeek:
+            return "无法跳转到指定位置，请重试或切换线路。"
+        case .readFrame:
+            return "读取视频数据失败，请重试或切换线路。"
+        case .codecVideoSendPacket:
+            return "无法将视频数据送入解码器。"
+        case .codecAudioSendPacket:
+            return "无法将音频数据送入解码器。"
         case .codecContextCreate:
             return "avcodec_alloc_context3 return nil"
         case .codecContextSetParam:

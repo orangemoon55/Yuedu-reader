@@ -391,17 +391,33 @@ public enum TMDBMatch {
         parts.queryItems = [URLQueryItem(name: "type", value: type.rawValue), URLQueryItem(name: "id", value: String(id)),
                             URLQueryItem(name: "language", value: language), URLQueryItem(name: "v", value: "4")] + (season.map { [URLQueryItem(name: "season", value: String($0))] } ?? [])
         let value: Details
+        var expectedSeason = season
         do {
             value = try await get(Details.self, parts.url!, session: session, timeoutInterval: 18, refresh: refresh)
         } catch {
-            // Some deployments cannot expand a requested season (e.g. not yet aired).
-            // A different season must never supply stills for the requested one.
-            guard type == .tv, season != nil, canUseAlternateRequest(error) else { throw error }
-            parts.queryItems = parts.queryItems?.filter { $0.name != "season" }
-            value = try await get(Details.self, parts.url!, session: session, retry: false, refresh: refresh)
+            try Task.checkCancellation()
+            guard type == .tv, TMDBServiceSettings.load().custom == nil else { throw error }
+            if season != nil {
+                guard canUseAlternateRequest(error) else { throw error }
+                parts.queryItems = parts.queryItems?.filter { $0.name != "season" }
+            } else {
+                // A TV series and its first-season expansion have distinct cache keys.
+                // Request the expansion once, only for a missing base representation.
+                guard let failure = error as? Failure, failure.code == "http",
+                      ["HTTP 404", "HTTP 405"].contains(failure.message) else { throw error }
+                expectedSeason = 1
+                parts.queryItems?.append(URLQueryItem(name: "season", value: "1"))
+            }
+            value = try await get(Details.self, parts.url!, session: session, timeoutInterval: 18, retry: false, refresh: true)
         }
-        guard value.mediaType == type, value.id == id else { throw URLError(.cannotParseResponse) }
-        if let season, let returned = value.season, returned.number != season { throw URLError(.cannotParseResponse) }
+        try Task.checkCancellation()
+        guard TMDBServiceSettings.load().custom == nil else { throw CancellationError() }
+        guard value.mediaType == type, value.id == id, !value.name.isEmpty else { throw URLError(.cannotParseResponse) }
+        if let expectedSeason {
+            if season == nil || value.season != nil {
+                guard value.season?.number == expectedSeason else { throw URLError(.cannotParseResponse) }
+            }
+        }
         return value
     }
 
@@ -453,11 +469,15 @@ public enum TMDBMatch {
             request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         }
         let searching = url.lastPathComponent == "search"
-        if searching {
+        let detailing = url.lastPathComponent == "details"
+        if searching || detailing {
+            // A cached edge 404/405 must not pin a title's detail page as unavailable.
+            // Successful details have their own identity-scoped MediaCache above.
             request.cachePolicy = .reloadIgnoringLocalCacheData
+            if detailing { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
             // The directory can deliver a healthy first page after 10–13 seconds.
             // Do not repeatedly cut a slow but live connection at eight seconds.
-            request.timeoutInterval = min(timeoutInterval, 15)
+            if searching { request.timeoutInterval = min(timeoutInterval, 15) }
         }
         for attempt in 0...1 {
             try Task.checkCancellation()
@@ -465,7 +485,12 @@ public enum TMDBMatch {
                 let (data, response) = try await session.data(for: request)
                 try Task.checkCancellation()
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                guard status == 200 else { throw Failure(code: "http", message: "HTTP \(status)") }
+                guard status == 200 else {
+                    // URLCache may retain a negative response. Remove only this exact
+                    // public details request; never clear another title/service's data.
+                    if detailing { session.configuration.urlCache?.removeCachedResponse(for: request) }
+                    throw Failure(code: "http", message: "HTTP \(status)")
+                }
                 guard data.count <= 12 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
                 do { return try JSONDecoder().decode(type, from: data) }
                 catch {

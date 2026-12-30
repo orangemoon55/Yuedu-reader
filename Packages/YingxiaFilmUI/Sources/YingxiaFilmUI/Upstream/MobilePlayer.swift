@@ -1208,7 +1208,7 @@ struct MobilePlayerView: View {
                     let overlap = keyboardTop.map { max(0, geometry.frame(in: .global).maxY - $0) } ?? 0
                     let availableHeight = max(0, geometry.size.height - overlap)
                     let panelSize = PlayerPopupLayout.size(viewport: geometry.size, keyboardOverlap: overlap,
-                        preferred: CGSize(width: panel == .speed || panel == .volume || panel == .aspect ? 300 : panel == .information ? 560 : 420,
+                        preferred: CGSize(width: popupWidth(panel, in: geometry.size),
                                           height: popupHeight(panel)))
                     ZStack(alignment: .topTrailing) {
                         Color.black.opacity(0.10).contentShape(Rectangle()).onTapGesture { localPanel = nil; poke() }
@@ -1238,10 +1238,20 @@ struct MobilePlayerView: View {
         .zIndex(20)
     }
 
+    private func popupWidth(_ panel: LocalPlayerPanel, in viewport: CGSize) -> CGFloat {
+        switch panel {
+        case .danmaku, .danmakuList, .danmakuConfiguration: PlayerPopupLayout.commentsWidth(in: viewport)
+        case .episodes: 368
+        case .speed, .volume, .aspect: 300
+        case .information: 560
+        default: 420
+        }
+    }
+
     private func popupHeight(_ panel: LocalPlayerPanel) -> CGFloat {
         switch panel {
         case .cast: 430
-        case .speed: 260
+        case .speed: 336
         case .volume: 180
         case .aspect: 410
         default: 520

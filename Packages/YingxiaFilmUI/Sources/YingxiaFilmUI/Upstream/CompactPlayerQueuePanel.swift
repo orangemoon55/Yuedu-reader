@@ -18,7 +18,7 @@ struct CompactPlayerQueuePanel: View {
     @State private var group = 0
     @State private var locateRevision = 0
     @State private var loadedIdentity: String?
-    @AppStorage("local.playback.queueView") private var viewMode = "list"
+    @AppStorage("local.playback.queueView") private var viewMode = "cards"
     @AppStorage("local.playback.prefetchNext") private var prefetch = true
     private var playing: Channel { store.playing.flatMap { store.catalog(for: $0) != nil ? $0 : nil } ?? channel }
     private var lookupIdentity: String {
@@ -70,10 +70,11 @@ struct CompactPlayerQueuePanel: View {
         let visible = PlayerQueueFilter.visibleIndices(names: names, query: query, group: group,
                                                       descending: descending, defaultSeason: season)
         let hasMetadata = loadedIdentity == lookupIdentity && tmdb.details != nil
-        let thumbnails = viewMode == "tmdb" && hasMetadata
-        let metadata: [Episode.ID: TMDBMatch.EpisodeInfo] = thumbnails ? tmdb.episodes(episodes) : [:]
+        // Do not switch grids when enrichment finishes or fails. Keep both old preferences.
+        let thumbnails = viewMode != "list"
+        let metadata: [Episode.ID: TMDBMatch.EpisodeInfo] = thumbnails && hasMetadata ? tmdb.episodes(episodes) : [:]
         return QueueSnapshot(flags: flags, flag: flag, current: current, episodes: episodes,
-                             titles: thumbnails ? [] : CompactQueueLabels.titles(names), visible: visible,
+                             titles: CompactQueueLabels.titles(names), visible: visible,
                              hasMetadata: hasMetadata, metadata: metadata, thumbnails: thumbnails)
     }
 
@@ -136,12 +137,12 @@ struct CompactPlayerQueuePanel: View {
             Spacer(minLength: 0)
             if let value {
                 lineChoice(value)
-                if value.hasMetadata {
-                    Button { viewMode = value.thumbnails ? "list" : "tmdb" } label: {
-                        Image(systemName: value.thumbnails ? "square.grid.3x3" : "photo").playerControlTarget()
-                    }.buttonStyle(.plain)
-                        .accessibilityLabel(value.thumbnails ? "切换为紧凑网格" : "切换为 TMDB 模式")
-                }
+                Button { viewMode = value.thumbnails ? "list" : "cards" } label: {
+                    Image(systemName: value.thumbnails ? "square.grid.3x3" : "rectangle.grid.2x2")
+                        .font(.body.weight(.medium)).playerControlTarget()
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(value.thumbnails ? "切换为紧凑网格" : "切换为剧照卡片")
+                    .accessibilityIdentifier("player.queue.layout")
             }
             CompactPlayerCloseButton(close: close)
         }.lineLimit(1).padding(.leading, 16).padding(.trailing, 6)
@@ -240,7 +241,6 @@ struct CompactPlayerQueuePanel: View {
 
     private var resolvingStatus: some View {
         WithPerceptionTracking {
-            if let pending = store.resolvingEpisode { ProgressView("正在打开 " + pending.name).font(.caption).lineLimit(1) }
             if let error = store.episodeError { Text(error).foregroundStyle(.orange).font(.caption) }
         }
     }
@@ -248,7 +248,7 @@ struct CompactPlayerQueuePanel: View {
     private func episodeGrid(_ value: QueueSnapshot, catalog: PlaybackCatalog) -> some View {
         let longest = value.titles.lazy.map(\.count).max() ?? 0
         let width = max(tileWidth, longest <= 3 ? 50 : longest <= 6 ? 84 : 120)
-        let columns = value.thumbnails ? [GridItem(.flexible()), GridItem(.flexible())]
+        let columns = value.thumbnails ? [GridItem(.adaptive(minimum: max(134, tileWidth * 2.5)), spacing: 10)]
                                        : [GridItem(.adaptive(minimum: width), spacing: 6)]
         return LazyVGrid(columns: columns, spacing: value.thumbnails ? 12 : 6) {
             ForEach(value.visible, id: \.self) { index in
@@ -260,20 +260,28 @@ struct CompactPlayerQueuePanel: View {
     private func episodeButton(index: Int, value: QueueSnapshot, catalog: PlaybackCatalog) -> some View {
         let episode = value.episodes[index]
         let active = episode.id == value.current?.id && value.flag == value.current?.flag
+        let pending = store.resolvingEpisode?.id == episode.id && store.resolvingEpisode?.flag == episode.flag
         return Button {
             guard !active, store.resolvingEpisode == nil else { return }
             editingSearch = false
             store.selectEpisode(episode, from: playing)
         } label: {
             if value.thumbnails {
-                thumbnail(episode, info: value.metadata[episode.id], active: active,
+                thumbnail(episode, title: value.titles[index], info: value.metadata[episode.id], active: active,
+                          backdrop: value.hasMetadata ? tmdb.details?.backdrop : nil,
                           fallback: catalog.video.poster, headers: catalog.video.posterHeaders)
             } else { episodeTile(value.titles[index], active: active) }
         }.buttonStyle(CompactPlayerControlStyle(selected: active, inset: false))
+            .overlay {
+                if pending {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.black.opacity(0.47))
+                        .overlay { ProgressView().tint(.white) }.allowsHitTesting(false)
+                }
+            }
             .disabled(store.resolvingEpisode != nil).id(episode.id)
             .accessibilityLabel("播放 " + CompactQueueLabels.sourceTitle(episode.name))
             .accessibilityAddTraits(active ? .isSelected : [])
-            .accessibilityValue(active ? "正在播放" : "")
+            .accessibilityValue(pending ? "正在打开" : active ? "正在播放" : "")
             .contextMenu { Text(CompactQueueLabels.sourceTitle(episode.name)) }
     }
 
@@ -292,23 +300,38 @@ struct CompactPlayerQueuePanel: View {
         .contentShape(Rectangle())
     }
 
-    private func thumbnail(_ episode: Episode, info: TMDBMatch.EpisodeInfo?, active: Bool, fallback: URL?, headers: [String: String]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                Rectangle().fill(Color.primary.opacity(0.05)).aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay {
-                        LocalCatalogEpisodeArtwork(primary: info?.still ?? tmdb.details?.backdrop, fallback: fallback, headers: headers)
-                    }.clipped()
-                HStack(alignment: .top, spacing: 4) {
-                    if let number = info?.number ?? PlayerQueueFilter.number(episode.name, query: false) { badge("第 \(number) 集") }
-                    Spacer(minLength: 0)
-                    if let detail = EpisodeFileInfo.summary(episode.name), let size = detail.components(separatedBy: " · ").last, size.hasSuffix("G") || size.hasSuffix("M") || size.hasSuffix("T") { badge(size) }
-                }.padding(6)
-                if active { badge("✓ 正在播放").frame(maxHeight: .infinity, alignment: .bottom).padding(6) }
-            }
-            Text(info?.name.isEmpty == false ? info!.name : episode.name).lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 9)
-        }.clipShape(RoundedRectangle(cornerRadius: 7))
+    private func thumbnail(_ episode: Episode, title: String, info: TMDBMatch.EpisodeInfo?, active: Bool,
+                           backdrop: URL?, fallback: URL?, headers: [String: String]) -> some View {
+        let number = info?.number ?? PlayerQueueFilter.number(episode.name, query: false)
+        let specification = EpisodeFileInfo.summary(episode.name)
+        let secondary = CompactQueueLabels.caption(title, source: episode.name, catalog: info?.name, specification: specification)
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            Color.white.opacity(0.06).aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .overlay {
+                    LocalCatalogEpisodeArtwork(primary: info?.still ?? backdrop, fallback: fallback, headers: headers)
+                }.clipped()
+                .overlay(alignment: .topLeading) {
+                    if let number, secondary != "第 \(number) 集" { badge("第 \(number) 集").padding(6) }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if active {
+                        Label("正在播放", systemImage: "play.fill").font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 4)
+                            .background(.black.opacity(0.76), in: Capsule()).padding(6)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(secondary).font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                    .lineLimit(1).truncationMode(.middle)
+                if let specification {
+                    Text(specification).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                }
+            }.frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
+                .padding(.horizontal, 8).padding(.vertical, 5)
+        }
+        .clipShape(shape).overlay { if active { shape.strokeBorder(.white.opacity(0.92), lineWidth: 1.5) } }
+        .contentShape(Rectangle())
     }
     private func badge(_ title: String) -> some View {
         Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(.white).lineLimit(1)
@@ -328,7 +351,7 @@ struct CompactPlayerQueuePanel: View {
 /// Only compact an explicit episode marker followed exclusively by technical tags.
 /// No synthetic row numbers, no splitting arbitrary titles on a middle dot. If two
 /// versions collapse to the same label, keep both source names to disambiguate them.
-private enum CompactQueueLabels {
+enum CompactQueueLabels {
     private static let numberedFile = try? NSRegularExpression(
         pattern: #"^((?:S\d{1,3}[ ._-]*)?EP?[ ._-]*\d{1,4}|(?:第\s*)?\d{1,4}\s*[集话話期回]?)(?:\s*·\s*(?:\d+(?:\.\d+)?\s*[KMGT](?:I?B)?|[248]K|\d{3,4}P|MKV|MP4|MOV|M4V|WEBM|AVI|M3U8))+$"#,
         options: .caseInsensitive)
@@ -341,6 +364,13 @@ private enum CompactQueueLabels {
     static func titles(_ names: [String]) -> [String] {
         let labels = names.map { name -> String in
             let text = sourceTitle(name)
+            if LocalDetailEpisodeNumbers.isNumberedFile(text) {
+                let n = LocalDetailEpisodeNumbers.numbers(text)
+                if let episode = n.episode, episode > 0 {
+                    let prefix = n.season.map { $0 > 1 ? "第 \($0) 季 · " : $0 == 0 ? "特别篇 · " : "" } ?? ""
+                    return prefix + "第 \(episode) 集"
+                }
+            }
             guard text.contains("·"),
                   let match = numberedFile?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                   let marker = Range(match.range(at: 1), in: text) else { return text }
@@ -349,7 +379,25 @@ private enum CompactQueueLabels {
         var seen = Set<String>(), duplicates = Set<String>()
         for label in labels where !seen.insert(label).inserted { duplicates.insert(label) }
         guard !duplicates.isEmpty else { return labels }
-        return labels.indices.map { duplicates.contains(labels[$0]) ? sourceTitle(names[$0]) : labels[$0] }
+        // Resolve different encodes by their actual tags, not an invented index.
+        let versions = labels.indices.map { i -> String in
+            guard duplicates.contains(labels[i]) else { return labels[i] }
+            guard LocalDetailEpisodeNumbers.isNumberedFile(names[i]),
+                  let spec = EpisodeFileInfo.summary(names[i]) else { return sourceTitle(names[i]) }
+            return labels[i] + " · " + spec
+        }
+        seen.removeAll(); duplicates.removeAll()
+        for title in versions where !seen.insert(title).inserted { duplicates.insert(title) }
+        return versions.indices.map { duplicates.contains(versions[$0]) ? sourceTitle(names[$0]) : versions[$0] }
+    }
+
+    static func caption(_ label: String, source: String, catalog: String?, specification: String?) -> String {
+        if label == sourceTitle(source), LocalDetailEpisodeNumbers.isNumberedFile(source) { return label }
+        if let name = catalog?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return name }
+        if let specification, label.hasSuffix(" · " + specification), LocalDetailEpisodeNumbers.isNumberedFile(source) {
+            return String(label.dropLast(specification.count + 3))
+        }
+        return label
     }
 }
 #endif

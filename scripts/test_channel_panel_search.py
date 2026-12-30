@@ -100,16 +100,19 @@ class ChannelSearchContracts(unittest.TestCase):
     def test_sheet_and_scroll_ancestry_does_not_own_editor_identity(self):
         body = HOME.split('    var body: some View {', 1)[1].split('    /// Commands originate', 1)[0]
         self.assertIn('ZStack { pagerContent }', body)
-        self.assertIn('.sheet(isPresented: $showChannels', body)
+        self.assertIn('.fullScreenCover(isPresented: $showChannels, onDismiss: channelPanelDismissed)', body)
+        self.assertNotIn('.sheet(isPresented: $showChannels', body)
         self.assertNotIn('.id(', body)
         self.assertLess(PANEL.index('ChannelPanelSearchField('), PANEL.index('ScrollView { content($query) }'))
         self.assertIn('.interactiveDismissDisabled()', PANEL)
-        self.assertIn('.presentationContentInteraction(.scrolls)', PANEL)
+        self.assertNotIn('.presentationContentInteraction(', PANEL)
         self.assertNotIn('searchEditing', PANEL)
         self.assertIn('.scrollDismissesKeyboard(.never)', PANEL)
         sheet = HOME.split('private var channelPanel:', 1)[1].split('private func channelPanelContent', 1)[0]
         self.assertIn('.scrollDismissesKeyboard(.never)', sheet)
-        self.assertIn('.dsSheetChrome([.large])', sheet)
+        self.assertIn('.background(STVTheme.bg.ignoresSafeArea())', sheet)
+        for modifier in ('.dsSheetChrome(', '.presentationDetents(', '.ignoresSafeArea(.keyboard'):
+            self.assertNotIn(modifier, sheet)
 
     def test_root_keyboard_chrome_keeps_navigation_content_unconditional(self):
         # Read-only guard on a suspected ancestor: changing bar visibility must

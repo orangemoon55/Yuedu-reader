@@ -54,7 +54,8 @@ class ChannelFocusTests(unittest.TestCase):
         self.assertIn('if #available(iOS 26.0, *), !stackedBars {', bars)
         self.assertIn('VStack(spacing: 0) { header; content; footer }', bars)
         self.assertIn('stackedBars: true', HOME.split('return DSSheet("频道管理"', 1)[1].split('{', 1)[0])
-        self.assertIn('.sheet(isPresented: $showChannels, onDismiss: channelPanelDismissed)', HOME)
+        self.assertEqual(HOME.count('.fullScreenCover(isPresented: $showChannels, onDismiss: channelPanelDismissed)'), 1)
+        self.assertNotIn('.sheet(isPresented: $showChannels', HOME)
         dismiss = HOME.split('private func channelPanelDismissed()', 1)[1].split('private var channelPanel:', 1)[0]
         self.assertLess(dismiss.index('channelFolderDestination = nil'), dismiss.index('switch destination'))
         self.assertIn('showNewFolderSheet = true', dismiss)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum IOSTab: Hashable {
+enum IOSTab: String, Hashable {
     case home, search, library
 }
 
@@ -26,6 +26,23 @@ extension EnvironmentValues {
     public var readccCategoryMenu: AnyView? {
         get { self[ReadccCategoryMenuKey.self] }
         set { self[ReadccCategoryMenuKey.self] = newValue }
+    }
+}
+
+/// A rendering slot, not a second tab controller. No dependency on the host UI package.
+public struct ReadccMusicDockRenderer {
+    let render: @MainActor (Binding<String>, AnyView, ReadccTabBarMetrics, Color) -> AnyView
+    public init(_ render: @escaping @MainActor (Binding<String>, AnyView, ReadccTabBarMetrics, Color) -> AnyView) {
+        self.render = render
+    }
+}
+private struct ReadccMusicDockKey: EnvironmentKey {
+    static let defaultValue: ReadccMusicDockRenderer? = nil
+}
+extension EnvironmentValues {
+    public var readccMusicDock: ReadccMusicDockRenderer? {
+        get { self[ReadccMusicDockKey.self] }
+        set { self[ReadccMusicDockKey.self] = newValue }
     }
 }
 
@@ -106,7 +123,22 @@ struct GlassTabBar: View {
         reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.30, dampingFraction: 0.88)
     }
 
+    @Environment(\.readccMusicDock) private var sharedDock
+
     var body: some View {
+        if let renderer = sharedDock, let metrics = hostMetrics, let menu = categoryMenu {
+            // Both compact iPad and iPhone arrive here. Keep the same path binding,
+            // tab-reset callback and native context menu. No overlay on legacy controls.
+            renderer.render(Binding(get: { selection.rawValue }, set: { id in
+                guard let tab = IOSTab(rawValue: id), items.contains(where: { $0.tab == tab }) else { return }
+                activate(tab)
+            }), menu, metrics, Theme.accent)
+        } else {
+            originalBar
+        }
+    }
+
+    private var originalBar: some View {
         GeometryReader { geo in
             let count = max(items.count, 1)
             let cellW = max(geo.size.width, 1) / CGFloat(count)

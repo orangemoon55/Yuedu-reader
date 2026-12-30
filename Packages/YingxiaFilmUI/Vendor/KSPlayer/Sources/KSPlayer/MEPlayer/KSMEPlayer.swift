@@ -408,13 +408,16 @@ extension KSMEPlayer: MediaPlayerProtocol {
 
     public var fileSize: Double { playerItem.fileSize }
 
-    public var seekable: Bool { playerItem.seekable }
+    public var hasFailed: Bool { playerItem.hasFailed }
+    public func acceptsDecoderFailure(_ error: NSError) -> Bool { playerItem.acceptsDecoderFailure(error) }
+    public var seekable: Bool { !playerItem.isClosedOrFailed && playerItem.seekable }
 
     public var dynamicInfo: DynamicInfo? {
         playerItem.dynamicInfo
     }
 
     public func seek(time: TimeInterval, completion: @escaping ((Bool) -> Void)) {
+        guard time.isFinite, !playerItem.isClosedOrFailed else { completion(false); return }
         let time = max(time, 0)
         seekPictureRevision &+= 1
         let pictureRevision = seekPictureRevision
@@ -434,13 +437,16 @@ extension KSMEPlayer: MediaPlayerProtocol {
         }
         playerItem.seek(time: seekTime) { [weak self] result in
             guard let self else { return }
-            if result {
+            // A negative completion can mean the demuxer rolled back to the
+            // prior position. Re-prime its outputs too, but never flush for
+            // a superseded request or restart a terminally failed source.
+            if !self.playerItem.isClosedOrFailed, self.seekPictureRevision == pictureRevision {
                 self.audioOutput.flush()
                 runOnMainThread { [weak self] in
                     guard let self, self.seekPictureRevision == pictureRevision else { return }
                     self.pendingSeekPicture = pictureRevision
                     if let controlTimebase = self.videoOutput?.displayLayer.controlTimebase {
-                        CMTimebaseSetTime(controlTimebase, time: CMTimeMake(value: Int64(self.currentPlaybackTime), timescale: 1))
+                        CMTimebaseSetTime(controlTimebase, time: CMTime(seconds: self.currentPlaybackTime, preferredTimescale: 60_000))
                     }
                 }
             }
@@ -458,7 +464,7 @@ extension KSMEPlayer: MediaPlayerProtocol {
     }
 
     public func play() {
-        guard options.readccAudioLeaseIsCurrent?() ?? true, !failedSource else { return }
+        guard options.readccAudioLeaseIsCurrent?() ?? true, !failedSource, !playerItem.isClosedOrFailed else { return }
         KSLog("play \(self)")
         // Same reason as `KSAVPlayer.play()`: iOS deactivates the session on an
         // interruption or a suspension, and only construction re-activated it.

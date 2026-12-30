@@ -8,15 +8,20 @@ public struct MediaFloatingTabBarItem: Identifiable {
     public let detached: Bool
     public let contextMenu: AnyView?
     public let accessibilityIdentifier: String?
+    /// Optional pre-rendered artwork supplied by a host (for example a user icon).
+    /// The shared bar still owns its size, hit target and selection treatment.
+    public let customIcon: AnyView?
 
     public init(id: String, title: String, symbol: String, detached: Bool = false,
-                contextMenu: AnyView? = nil, accessibilityIdentifier: String? = nil) {
+                contextMenu: AnyView? = nil, accessibilityIdentifier: String? = nil,
+                customIcon: AnyView? = nil) {
         self.id = id
         self.title = title
         self.symbol = symbol
         self.detached = detached
         self.contextMenu = contextMenu
         self.accessibilityIdentifier = accessibilityIdentifier
+        self.customIcon = customIcon
     }
 }
 
@@ -30,28 +35,36 @@ public struct MediaFloatingTabBar: View {
     @Binding private var selection: String
     public var hidesLabels: Bool
     public var tint: Color
+    public var iconSize: CGFloat
+    private let reduceTransparencyOverride: Bool?
     public var onReselect: (String) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.readccMediaGlassEnabled) private var glassEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .caption) private var labelLineHeight: CGFloat = 15
     @Namespace private var selectionNamespace
 
     public init(items: [MediaFloatingTabBarItem], selection: Binding<String>,
                 hidesLabels: Bool = true, tint: Color = .accentColor,
+                iconSize: CGFloat = 27, reduceTransparencyOverride: Bool? = nil,
                 onReselect: @escaping (String) -> Void = { _ in }) {
         self.items = items
         self._selection = selection
+        self.reduceTransparencyOverride = reduceTransparencyOverride
         self.hidesLabels = hidesLabels
         self.tint = tint
+        self.iconSize = FloatingMediaMetrics.sanitizedIconSize(iconSize)
         self.onReselect = onReselect
     }
 
     private var mainItems: [MediaFloatingTabBarItem] { items.filter { !$0.detached } }
     private var detachedItem: MediaFloatingTabBarItem? { items.first { $0.detached } }
     private var drawnLabelsHidden: Bool { hidesLabels || mainItems.isEmpty }
+    private var drawnIconSize: CGFloat { FloatingMediaMetrics.sanitizedIconSize(iconSize) }
     private var barHeight: CGFloat {
-        FloatingMediaMetrics.visibleHeight(lineHeight: labelLineHeight, hidesLabels: drawnLabelsHidden,
+        FloatingMediaMetrics.visibleHeight(iconSize: drawnIconSize, lineHeight: labelLineHeight,
+                                          hidesLabels: drawnLabelsHidden,
                                           accessibilityText: dynamicTypeSize.isAccessibilitySize)
     }
 
@@ -69,14 +82,14 @@ public struct MediaFloatingTabBar: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("mediaTab.floatingBar")
+        .environment(\.readccMediaGlassEnabled, glassEnabled && reduceTransparencyOverride != true)
     }
 
     private func tabButton(_ item: MediaFloatingTabBarItem, height: CGFloat) -> some View {
         let button = Button { select(item.id) } label: {
             VStack(spacing: 2) {
-                Image(systemName: item.symbol)
-                    .font(.system(size: 27, weight: .regular))
-                    .frame(width: 27, height: 27)
+                icon(for: item)
+                    .frame(width: drawnIconSize, height: drawnIconSize)
                 if !drawnLabelsHidden {
                     Text(item.title).font(.caption.weight(.semibold))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
@@ -110,6 +123,19 @@ public struct MediaFloatingTabBar: View {
         return AnyView(button)
     }
 
+    @ViewBuilder
+    private func icon(for item: MediaFloatingTabBarItem) -> some View {
+        if let customIcon = item.customIcon {
+            customIcon
+        } else {
+            Image(systemName: item.symbol)
+                .font(.system(size: drawnIconSize, weight: selection == item.id ? .medium : .regular))
+                .symbolRenderingMode(.hierarchical)
+                .imageScale(.medium)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func detachedButton(_ item: MediaFloatingTabBarItem, diameter: CGFloat) -> some View {
         let button = Button { select(item.id) } label: {
             ZStack {
@@ -118,7 +144,9 @@ public struct MediaFloatingTabBar: View {
                     MediaGlassSelectionSurface(shape: Circle(), tint: tint).padding(5)
                         .matchedGeometryEffect(id: "media-tab-selection", in: selectionNamespace)
                 }
-                Image(systemName: item.symbol).font(.system(size: 27, weight: .regular)).foregroundStyle(Color.primary)
+                icon(for: item)
+                    .frame(width: drawnIconSize, height: drawnIconSize)
+                    .foregroundStyle(Color.primary)
             }
             .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.88), value: selection)
             .frame(width: diameter, height: diameter)
@@ -156,9 +184,15 @@ struct FloatingMediaMetrics {
     static let topSpacing: CGFloat = 4
     static let rowSpacing: CGFloat = 4
 
-    static func visibleHeight(lineHeight: CGFloat, hidesLabels: Bool, accessibilityText: Bool) -> CGFloat {
+    static func sanitizedIconSize(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return Self.iconSize }
+        return min(max(value, 20), 36)
+    }
+
+    static func visibleHeight(iconSize: CGFloat = Self.iconSize, lineHeight: CGFloat,
+                              hidesLabels: Bool, accessibilityText: Bool) -> CGFloat {
         let text = hidesLabels ? 0 : lineHeight * (accessibilityText ? 2 : 1) + 2
-        return max(minimumContentHeight, iconSize + text + surfacePadding) + surfacePadding * 2
+        return max(minimumContentHeight, sanitizedIconSize(iconSize) + text + surfacePadding) + surfacePadding * 2
     }
 
     let capsuleWidth: CGFloat
@@ -195,7 +229,8 @@ private struct FloatingMediaContentsLayout: Layout {
     let rowHeight: CGFloat
 
     private func metrics(_ width: CGFloat) -> FloatingMediaMetrics {
-        FloatingMediaMetrics(availableWidth: width, mainCount: mainCount, hasDetached: hasDetached, rowHeight: rowHeight)
+        FloatingMediaMetrics(availableWidth: width, mainCount: mainCount, hasDetached: hasDetached,
+                             rowHeight: rowHeight)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

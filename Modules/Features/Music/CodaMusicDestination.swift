@@ -23,7 +23,21 @@ struct CodaMusicDestination: View {
                       onReturnToBookshelf: onReturnToBookshelf,
                       embeddedTabBarMetrics: ReadccTabBarMetrics(iconSize: FloatingRootTabBarLayout.defaultIconSize,
                           labelLineHeight: labelLineHeight, showsLabels: !tabBarHidesLabels,
-                          accessibilityText: dynamicTypeSize.isAccessibilitySize))
+                          accessibilityText: dynamicTypeSize.isAccessibilitySize, reservesSharedDock: true))
+            .environment(\.readccMusicDock, ReadccMusicDockRenderer { selected, menu, metrics, accent in
+                let tabs: [MediaFloatingTabBarItem] = [
+                    .init(id: "home", title: localized("排行"), symbol: "chart.bar.fill",
+                          contextMenu: menu, accessibilityIdentifier: "codaTab.home"),
+                    .init(id: "library", title: localized("我的"), symbol: "person.crop.circle.fill",
+                          contextMenu: menu, accessibilityIdentifier: "codaTab.library"),
+                    .init(id: "search", title: localized("发现"), symbol: "magnifyingglass", detached: true,
+                          contextMenu: menu, accessibilityIdentifier: "codaTab.search")
+                ]
+                return AnyView(MediaFloatingTabBar(items: tabs, selection: selected,
+                    hidesLabels: !metrics.showsLabels, tint: accent, iconSize: metrics.iconSize,
+                    onReselect: { selected.wrappedValue = $0 }))
+            })
+            .environment(\.readccMediaGlassEnabled, GlobalSettings.shared.interfaceFrostedGlass)
     }
 }
 

@@ -75,7 +75,30 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertEqual(editor.bounds.height, 46, accuracy: 1)
     }
 
+    private func checkWindowGeometryChangesKeepTheSameActiveEditor() {
+        let (model, window, host, editor) = render()
+        defer { window.isHidden = true }
+        XCTAssertTrue(editor.becomeFirstResponder())
+        editor.insertText("layout")
+        XCTAssertEqual(model.query, "layout")
+        for height: CGFloat in [760, 680, 844, 720, 844] {
+            window.frame = CGRect(x: 0, y: 0, width: 390, height: height)
+            host.view.frame = window.bounds
+            host.view.setNeedsLayout()
+            window.layoutIfNeeded()
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+            XCTAssertTrue(field(in: host.view) === editor, "Editor replaced at height \(height)")
+            XCTAssertTrue(editor.isFirstResponder, "Responder ended at height \(height)")
+            XCTAssertEqual(editor.text, "layout")
+            XCTAssertEqual(model.query, "layout")
+            XCTAssertEqual(editor.bounds.height, 46, accuracy: 1)
+        }
+        XCTAssertEqual(model.focus, [true])
+    }
+
     func testMarkedDraftSurvivesModelRedrawAndCommitsOnce() {
+        checkWindowGeometryChangesKeepTheSameActiveEditor()
         let (model, window, host, editor) = render()
         defer { window.isHidden = true }
         XCTAssertTrue(editor.becomeFirstResponder())

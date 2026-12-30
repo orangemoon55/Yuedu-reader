@@ -107,7 +107,9 @@ class RexFilmReplicaContracts(unittest.TestCase):
         self.assertIn("FilmResolutionIndex.build(requested)", (UI / "LocalFilmResourcesView.swift").read_text())
 
     def test_seasons_are_metadata_and_match_only_one_real_file(self):
-        self.assertIn("TMDBMatch.details(item.mediaType, id: item.id, season: input.season)", RAIL)
+        self.assertIn("TMDBMatch.details(item.mediaType, id: item.id, season: input.season, refresh: input.retry > 0)", RAIL)
+        self.assertIn('if input.retry == 0, let cached = details.season', RAIL)
+        self.assertIn('guard generation == token, !Task.isCancelled, request == input', RAIL)
         self.assertIn("value.number == input.season", RAIL)
         self.assertIn("let match = catalogChoice.match(in: detail.episodes, flag: activeFlag", (UI / "SitesView.swift").read_text())
         self.assertIn("let line = episodes.filter { $0.flag == activeFlag }", (CORE / "DetailPlaybackSelection.swift").read_text())
@@ -127,13 +129,22 @@ class RexFilmReplicaContracts(unittest.TestCase):
         self.assertIn("renderView: UIView?", ENGINE)
         self.assertIn("PlayerSurfaceLayout.apply(frame: frame, to: picture)", SURFACE)
         self.assertIn("pictureInPictureActive", SURFACE)
-        # Compare committed builds too. Only the approved row relocation may
-        # differ against the actual 63 release. Engines and gestures are frozen.
-        import subprocess
+        # Compare committed builds too. Pin the approved seek update below;
+        # retain exact surface comparisons and the approved chrome transforms.
+        import hashlib, subprocess
         baseline = '4673c149c6c22eda0e4a08c06f603611a516e00e'
         for filename in ('KSPlaybackEngine.swift', 'PlayerView.swift', 'PlaybackView.swift', 'MobilePlayer.swift'):
             path = UI / filename
             before = subprocess.check_output(['git', 'show', baseline + ':' + path.relative_to(ROOT).as_posix()], cwd=ROOT)
+            if filename == 'KSPlaybackEngine.swift':
+                # Identical 63–68 source; 69 changes only seek/failure ownership,
+                # cancellation and reentrancy. Pin both whole files independently
+                # of the candidate manifest. See also test_readcc69_seek.py.
+                self.assertEqual(hashlib.sha256(before).hexdigest(),
+                                 '3391b07521d5f747c3b04b08400fdefb195ee0bb3f2f9f4fb7ecb78c7ed60d01')
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                                 '669d87986a90f489c251a2d16984b7f4c4774c64f137e358b74c32d8ac0dff0c')
+                continue
             if filename == 'MobilePlayer.swift':
                 old = b'                        bottomRow\n                        localBottomControls'
                 self.assertEqual(before.count(old), 1)
@@ -160,6 +171,25 @@ class RexFilmReplicaContracts(unittest.TestCase):
                 original = b'        case .episodes: CompactPlayerQueuePanel(channel: channel)\n'
                 self.assertEqual(before.count(original), 1)
                 before = before.replace(original, b'        case .episodes: CompactPlayerQueuePanel(channel: channel) { localPanel = nil; poke() }\n')
+                # 69: the only additional edits allowed in the playback surface are popup sizes.
+                old = b'preferred: CGSize(width: panel == .speed || panel == .volume || panel == .aspect ? 300 : panel == .information ? 560 : 420,'
+                self.assertEqual(before.count(old), 1)
+                before = before.replace(old, b'preferred: CGSize(width: popupWidth(panel, in: geometry.size),')
+                anchor = b'    private func popupHeight(_ panel: LocalPlayerPanel) -> CGFloat {'
+                self.assertEqual(before.count(anchor), 1)
+                before = before.replace(anchor, b'''    private func popupWidth(_ panel: LocalPlayerPanel, in viewport: CGSize) -> CGFloat {
+        switch panel {
+        case .danmaku, .danmakuList, .danmakuConfiguration: PlayerPopupLayout.commentsWidth(in: viewport)
+        case .episodes: 368
+        case .speed, .volume, .aspect: 300
+        case .information: 560
+        default: 420
+        }
+    }
+
+''' + anchor)
+                self.assertEqual(before.count(b'case .speed: 260\n'), 1)
+                before = before.replace(b'case .speed: 260\n', b'case .speed: 336\n')
             self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved chrome changes')
 
 

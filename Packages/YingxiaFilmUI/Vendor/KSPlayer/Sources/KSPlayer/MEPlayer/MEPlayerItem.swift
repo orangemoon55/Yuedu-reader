@@ -7,6 +7,49 @@
 
 import AVFoundation
 import YingxiaFFmpegKit
+/// A position is usable only after a nonnegative native result. Anchor is
+/// where decoding starts; destination is where clock/filter output resumes.
+/// Nil is cancellation/supersession, never a failed decoder.
+struct KSSeekPlan {
+    enum Outcome: String { case target, tail, restored, failed }
+    let outcome: Outcome
+    let anchor: TimeInterval
+    let destination: TimeInterval
+    let firstStatus: Int32
+    let status: Int32
+    var reachedTarget: Bool { outcome == .target || outcome == .tail }
+
+    static func resolve(target: TimeInterval, previous: TimeInterval, duration: TimeInterval,
+                        accurate: Bool, hls: Bool, canReposition: (Int32) -> Bool,
+                        move: (TimeInterval) -> Int32?) -> KSSeekPlan? {
+        guard let first = move(target) else { return nil }
+        if first >= 0 {
+            return KSSeekPlan(outcome: .target, anchor: target, destination: target, firstStatus: first, status: first)
+        }
+        var last = first
+        // A finite HLS VOD may reject the last fraction of a second because
+        // its seek window starts on DTS, earlier than the reported first PTS.
+        // Retry once from an earlier anchor, not with an unbounded later key.
+        if accurate, hls, first == -1, canReposition(first), target > 0,
+           duration.isFinite, duration > 0, target < duration, duration - target <= 1 {
+            let earlier = max(0, target - 1)
+            guard let retry = move(earlier) else { return nil }
+            if retry >= 0 {
+                return KSSeekPlan(outcome: .tail, anchor: earlier, destination: target, firstStatus: first, status: retry)
+            }
+            last = retry
+        }
+        if accurate, canReposition(last), previous.isFinite, previous >= 0, abs(previous - target) >= 0.05 {
+            guard let rollback = move(previous) else { return nil }
+            if rollback >= 0 {
+                return KSSeekPlan(outcome: .restored, anchor: previous, destination: previous, firstStatus: first, status: rollback)
+            }
+            last = rollback
+        }
+        return KSSeekPlan(outcome: .failed, anchor: previous, destination: previous, firstStatus: first, status: last)
+    }
+}
+
 public final class MEPlayerItem: Sendable {
     private let url: URL
     private let options: KSOptions
@@ -20,7 +63,22 @@ public final class MEPlayerItem: Sendable {
     private var openOperation: BlockOperation?
     private var readOperation: BlockOperation?
     private var closeOperation: BlockOperation?
-    private var seekingCompletionHandler: ((Bool) -> Void)?
+    private struct ReaderSeek {
+        let time: TimeInterval
+        let generation: UInt64
+        let completion: (Bool) -> Void
+    }
+    // The same condition protects the pause predicate and queued seek work.
+    private var readerSeek: ReaderSeek?
+    private var readerState = MESourceState.idle
+    private func withReaderLock<T>(_ body: () -> T) -> T {
+        condition.lock()
+        defer { condition.unlock() }
+        return body()
+    }
+    private var state: MESourceState { withReaderLock { readerState } }
+    private var requestedSeekTime: TimeInterval? { withReaderLock { readerSeek?.time } }
+    private var canPublishRead: Bool { readerState == .reading || readerState == .paused }
     // 没有音频数据可以渲染
     private var isAudioStalled = true
     private var audioClock = KSClock()
@@ -46,7 +104,7 @@ public final class MEPlayerItem: Sendable {
     private var lastVideoDisplayTime = CACurrentMediaTime()
     public private(set) var chapters: [Chapter] = []
     public var currentPlaybackTime: TimeInterval {
-        state == .seeking ? seekTime : (mainClock().time - startTime).seconds
+        requestedSeekTime ?? (mainClock().time - startTime).seconds
     }
 
     /// 最近一帧绘制到 display layer 的 PTS——即画面上正在显示的那一帧。每次
@@ -54,11 +112,10 @@ public final class MEPlayerItem: Sendable {
     /// 与 `currentPlaybackTime` 的差别：后者跟 audioClock，而 audioClock 在 prefill /
     /// cold-start / seek 后会瞬间被推到音频 buffer 头，跑在画面之前。
     public var displayedVideoTime: TimeInterval {
-        state == .seeking ? seekTime : (videoClock.time - startTime).seconds
+        requestedSeekTime ?? (videoClock.time - startTime).seconds
     }
     func relativeVideoTime(for timestamp: CMTime) -> TimeInterval { (timestamp - startTime).seconds }
 
-    private var seekTime = TimeInterval(0)
     private var subtitlePrerollDeadline: CFTimeInterval?
     private var injectedSubtitlePackets: [Packet] = []
     private var colorProbeDeadline: TimeInterval?
@@ -69,6 +126,10 @@ public final class MEPlayerItem: Sendable {
     private var startTime = CMTime.zero
     public private(set) var duration: TimeInterval = 0
     public var hasReachedEndOfInput: Bool { state == .finished }
+    func acceptsDecoderFailure(_ error: NSError) -> Bool {
+        guard let token = error.userInfo["KSPlayer.DecodeGeneration"] as? NSNumber else { return true }
+        return videoTrack?.outputRenderQueue.generation == token.uint64Value
+    }
     #if DEBUG
     private var seekTracePacketsRemaining = 0
     private var seekTrace = ""
@@ -86,31 +147,41 @@ public final class MEPlayerItem: Sendable {
     #endif
     public private(set) var fileSize: Double = 0
     public private(set) var naturalSize = CGSize.zero
-    private var error: NSError? {
-        didSet {
-            if error != nil {
-                state = .failed
-            }
+    // Caller holds the condition. No delegate callbacks or FFmpeg calls here.
+    private func setReaderStateLocked(_ next: MESourceState) {
+        readerState = next
+        switch next {
+        case .reading: timer.fireDate = Date.distantPast
+        case .closed: timer.invalidate()
+        case .failed: timer.fireDate = Date.distantFuture
+        default: break
+        }
+        condition.broadcast()
+    }
+
+    @discardableResult
+    private func transitionReader(from expected: MESourceState, to next: MESourceState) -> Bool {
+        withReaderLock {
+            guard readerState == expected else { return false }
+            setReaderStateLocked(next)
+            return true
         }
     }
 
-    private var state = MESourceState.idle {
-        didSet {
-            switch state {
-            case .opened:
-                // Publish readiness after readThread can accept an immediate resume seek.
-                break
-            case .reading:
-                timer.fireDate = Date.distantPast
-            case .closed:
-                timer.invalidate()
-            case .failed:
-                delegate?.sourceDidFailed(error: error)
-                timer.fireDate = Date.distantFuture
-            case .idle, .opening, .seeking, .paused, .finished:
-                break
-            }
+    private func failReader(_ error: NSError, fromRead: Bool = false, generation: UInt64? = nil) {
+        let failure: (accepted: Bool, request: ReaderSeek?) = withReaderLock {
+            guard readerState != .closed, readerState != .failed,
+                  !fromRead || canPublishRead,
+                  generation == nil || readerSeek?.generation == generation else { return (false, nil) }
+            let request = readerSeek
+            readerSeek = nil
+            invalidateAudioClockUpdates()
+            setReaderStateLocked(.failed)
+            return (true, request)
         }
+        guard failure.accepted else { return }
+        delegate?.sourceDidFailed(error: error)
+        if let request = failure.request { DispatchQueue.main.async { request.completion(false) } }
     }
 
     private lazy var timer: Timer = .scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -212,7 +283,7 @@ extension MEPlayerItem {
         avformat_close_input(&self.formatCtx)
         formatCtx = avformat_alloc_context()
         guard let formatCtx else {
-            error = NSError(errorCode: .formatCreate)
+            failReader(NSError(errorCode: .formatCreate))
             return
         }
         var interruptCB = AVIOInterruptCB()
@@ -252,12 +323,11 @@ extension MEPlayerItem {
         var result = avformat_open_input(&self.formatCtx, urlString, nil, &avOptions)
         av_dict_free(&avOptions)
         if result == AVError.eof.code {
-            state = .finished
-            delegate?.sourceDidFinished()
+            if transitionReader(from: .opening, to: .finished) { delegate?.sourceDidFinished() }
             return
         }
         guard result == 0 else {
-            error = .init(errorCode: .formatOpenInput, avErrorCode: result)
+            failReader(.init(errorCode: .formatOpenInput, avErrorCode: result))
             avformat_close_input(&self.formatCtx)
             return
         }
@@ -275,7 +345,7 @@ extension MEPlayerItem {
         result = avformat_find_stream_info(formatCtx, nil)
         cacheInputIO.publishBytes()
         guard result == 0 else {
-            error = .init(errorCode: .formatFindStreamInfo, avErrorCode: result)
+            failReader(.init(errorCode: .formatFindStreamInfo, avErrorCode: result))
             avformat_close_input(&self.formatCtx)
             return
         }
@@ -315,10 +385,9 @@ extension MEPlayerItem {
             startRecord(url: outputURL)
         }
         if videoTrack == nil, audioTrack == nil {
-            error = NSError(description: "FFmpeg found no playable audio or video tracks.")
+            failReader(NSError(description: "FFmpeg found no playable audio or video tracks."))
         } else {
-            state = .opened
-            read()
+            if transitionReader(from: .opening, to: .opened) { read() }
         }
     }
 
@@ -414,7 +483,7 @@ extension MEPlayerItem {
                     convert: { try converter.convert($0) }, flush: { converter.flush() })
                 try DolbyVisionConfiguration.configureP81(parameters, frameRate: base.pointee.avg_frame_rate)
             } catch {
-                self.error = NSError(description: "杜比视界 P7 转 P8.1 初始化失败，请切换线路。")
+                self.failReader(NSError(description: "杜比视界 P7 转 P8.1 初始化失败，请切换线路。"))
                 return
             }
         }
@@ -434,7 +503,7 @@ extension MEPlayerItem {
                         try DolbyVisionConfiguration.configureP81(parameters, frameRate: coreStream.pointee.avg_frame_rate)
                         inlineP7 = true
                     } catch {
-                        self.error = NSError(description: "杜比视界 P7 单层转换初始化失败，请切换线路。")
+                        self.failReader(NSError(description: "杜比视界 P7 单层转换初始化失败，请切换线路。"))
                         return nil
                     }
                 }
@@ -562,146 +631,165 @@ extension MEPlayerItem {
                     do { try warmDolbyMetadata(at: options.startPlayTime) }
                     catch {
                         if state == .closed { return }
-                        self.error = NSError(description: "杜比视界 P8.1 续播元数据恢复失败，请从头播放或切换线路。")
+                        self.failReader(NSError(description: "杜比视界 P8.1 续播元数据恢复失败，请从头播放或切换线路。"))
                         return
                     }
                     guard avformat_seek_file(formatCtx, -1, Int64.min, timestamp.value, Int64.max, flags) >= 0 else {
                         if state == .closed { return }
-                        self.error = NSError(description: "杜比视界续播输入位置恢复失败，请重新播放。")
+                        self.failReader(NSError(description: "杜比视界续播输入位置恢复失败，请重新播放。"))
                         return
                     }
                 }
-                audioClockLock.withLock { audioClock.time = timestamp }
-                videoClock.time = timestamp
+                if result >= 0 {
+                    audioClockLock.withLock { audioClock.time = timestamp }
+                    videoClock.time = timestamp
+                }
                 KSLog("start PlayTime: \(timestamp.seconds) spend Time: \(CACurrentMediaTime() - seekStartTime)")
             }
-            state = .reading
+            guard transitionReader(from: .opened, to: .reading) else { return }
         }
+        guard state != .closed else { return }
         allPlayerItemTracks.forEach { $0.decode() }
         if notifyReady, state == .reading { delegate?.sourceDidOpened() }
-        while [MESourceState.paused, .seeking, .reading].contains(state) {
-            if state == .paused {
-                condition.wait()
+        while true {
+            let (state, request) = withReaderLock {
+                while readerState == .paused { condition.wait() }
+                return (readerState, readerSeek)
             }
-            if state == .seeking {
-                colorProbePackets.removeAll(); colorProbePacketIndex = 0
-                dolbyPacketPairer?.reset()
-                inlineDolbyConverters.values.forEach { $0.reset() }
-                let seekToTime = seekTime
-                let clockGeneration = audioClockLock.withLock { audioClockGeneration }
-                injectedSubtitlePackets = []
-                let subtitlePreroll = readSubtitlePreroll(at: seekToTime)
-                let time = mainClock().time
-                var increase = Int64(seekTime + startTime.seconds - time.seconds)
-                var seekFlags = options.seekFlags
-                let timeStamp: Int64
-                if seekByBytes {
-                    seekFlags |= AVSEEK_FLAG_BYTE
-                    if let bitRate = formatCtx?.pointee.bit_rate {
-                        increase = increase * bitRate / 8
-                    } else {
-                        increase *= 180_000
-                    }
-                    var position = Int64(-1)
-                    if position < 0 {
-                        position = videoClock.position
-                    }
-                    if position < 0 {
-                        position = audioClockLock.withLock { audioClock.position }
-                    }
-                    if position < 0 {
-                        position = avio_tell(formatCtx?.pointee.pb)
-                    }
-                    timeStamp = position + increase
-                } else {
-                    // Convert the complete absolute target once. Separately
-                    // truncating current and delta seconds lost up to two seconds.
-                    timeStamp = Int64(((seekToTime + startTime.seconds) * Double(AV_TIME_BASE)).rounded())
-                    increase = timeStamp - Int64((time.seconds * Double(AV_TIME_BASE)).rounded())
-                }
-                // seek_file clears BACKWARD and derives direction from bounds.
-                // Accurate seeking must decode forward from a preceding keyframe,
-                // never jump to the next HLS segment/keyframe after the target.
-                let seekMin = options.isAccurateSeek ? Int64.min : (increase > 0 ? timeStamp - increase + 2 : Int64.min)
-                let seekMax = options.isAccurateSeek ? timeStamp : (increase < 0 ? timeStamp - increase - 2 : Int64.max)
-                #if DEBUG
-                seekTrace = "target=\(seekToTime),min=\(seekMin),ts=\(timeStamp),max=\(seekMax),flags=\(seekFlags),default=\(av_find_default_stream_index(formatCtx)),format=\(options.formatName)"
-                seekTracePacketsRemaining = 20
-                #endif
-                // can not seek to key frame
-                let seekStartTime = CACurrentMediaTime()
-                var result = avformat_seek_file(formatCtx, -1, seekMin, timeStamp, seekMax, seekFlags)
-//                var result = av_seek_frame(formatCtx, -1, timeStamp, seekFlags)
-                // When seeking before the beginning of the file, and seeking fails,
-                // try again without the backwards flag to make it seek to the
-                // beginning.
-                if result < 0, seekFlags & AVSEEK_FLAG_BACKWARD == AVSEEK_FLAG_BACKWARD {
-                    KSLog("seek to \(seekToTime) failed. seekFlags remove BACKWARD")
-                    options.seekFlags &= ~AVSEEK_FLAG_BACKWARD
-                    seekFlags &= ~AVSEEK_FLAG_BACKWARD
-                    result = avformat_seek_file(formatCtx, -1, seekMin, timeStamp, seekMax, seekFlags)
-                }
-                if result >= 0, dolbyPacketPairer != nil || !inlineDolbyConverters.isEmpty {
-                    do { try warmDolbyMetadata(at: seekToTime) }
-                    catch {
-                        if state == .closed { return }
-                        if seekToTime != seekTime || audioClockLock.withLock({ audioClockGeneration != clockGeneration }) {
-                            continue
-                        }
-                        self.error = NSError(description: "杜比视界 P8.1 跳转元数据恢复失败，请从头播放或切换线路。")
-                        return
-                    }
-                    if seekToTime != seekTime || audioClockLock.withLock({ audioClockGeneration != clockGeneration }) {
-                        continue
-                    }
-                    result = avformat_seek_file(formatCtx, -1, seekMin, timeStamp, seekMax, seekFlags)
-                    if result < 0 {
-                        if state == .closed { return }
-                        if seekToTime != seekTime || audioClockLock.withLock({ audioClockGeneration != clockGeneration }) {
-                            continue
-                        }
-                        self.error = NSError(description: "杜比视界跳转输入位置恢复失败，请重新播放。")
-                        return
-                    }
-                }
-                KSLog("seek to \(seekToTime) spend Time: \(CACurrentMediaTime() - seekStartTime)")
-                if state == .closed {
-                    break
-                }
-                if seekToTime != seekTime || audioClockLock.withLock({ audioClockGeneration != clockGeneration }) {
-                    continue
-                }
-                #if DEBUG
-                seekTrace += ",result=\(result)"
-                #endif
-                isSeek = true
-                allPlayerItemTracks.forEach { $0.seek(time: seekToTime + startTime.seconds) }
-                if result >= 0 {
-                    injectedSubtitlePackets = subtitlePreroll
-                    for packet in subtitlePreroll { packet.assetTrack.subtitle?.putPacket(packet: packet) }
-                }
-                // Detach the completed request before invoking the application. Its callback
-                // can immediately enqueue the next seek and must keep its own completion.
-                let completion = seekingCompletionHandler
-                seekingCompletionHandler = nil
-                let seekClockTime = CMTime(seconds: seekToTime, preferredTimescale: time.timescale) + startTime
-                audioClockLock.withLock { audioClock.time = seekClockTime }
-                videoClock.time = CMTime(seconds: seekToTime, preferredTimescale: time.timescale) + startTime
-                state = .reading
-                let succeeded = result >= 0
-                DispatchQueue.main.async {
-                    // KSMEPlayer flushes the old audio output during completion.
-                    // Keep audio callbacks disabled until that flush has happened,
-                    // and only the current seek generation may re-enable them.
-                    completion?(succeeded)
-                    self.finishAudioClockSeek(time: seekClockTime, generation: clockGeneration)
-                }
-            } else if state == .reading {
-                autoreleasepool {
-                    _ = reading()
-                }
+            switch state {
+            case .seeking:
+                guard let request else { return }
+                performSeek(request)
+            case .reading:
+                autoreleasepool { _ = reading() }
+            default:
+                return
             }
         }
+    }
+
+    private func isCurrentSeek(_ request: ReaderSeek) -> Bool {
+        withReaderLock { readerState == .seeking && readerSeek?.generation == request.generation }
+    }
+
+    /// All FFmpeg calls stay on the serial read operation, outside the condition.
+    private func performSeek(_ request: ReaderSeek) {
+        guard isCurrentSeek(request), let formatCtx else {
+            failReader(.init(errorCode: .formatSeek, avErrorCode: AVError.invalidArgument.code), generation: request.generation)
+            return
+        }
+        let oldTime = mainClock().time
+        let oldPosition = (oldTime - startTime).seconds
+        colorProbePackets.removeAll(); colorProbePacketIndex = 0
+        dolbyPacketPairer?.reset()
+        inlineDolbyConverters.values.forEach { $0.reset() }
+        injectedSubtitlePackets = []
+
+        let started = CACurrentMediaTime()
+        var subtitlePreroll: [Packet] = []
+        let plan = KSSeekPlan.resolve(target: request.time, previous: oldPosition, duration: duration,
+                                       accurate: options.isAccurateSeek, hls: options.formatName == "hls",
+                                       canReposition: { status in
+            // Never retry refusals, cancellations or a known transport error.
+            // A consumed HLS manifest can be at EOF even for valid segment seeks.
+            let io = formatCtx.pointee.pb?.pointee.error ?? 0
+            guard io >= 0 || io == AVError.eof.code else { return false }
+            return status == -1 || status == AVError.invalidArgument.code || status == AVError.outOfRange.code
+        }, move: { anchor in
+            guard self.isCurrentSeek(request) else { return nil }
+            // Matroska subtitle index reads reposition this SAME demuxer.
+            // Always follow them with the final A/V seek, rollback included.
+            subtitlePreroll = self.readSubtitlePreroll(at: anchor, request: request)
+            guard self.isCurrentSeek(request) else { return nil }
+            let native = self.seekDemux(to: anchor, from: oldTime, format: formatCtx)
+            return self.isCurrentSeek(request) ? native : nil
+        })
+        guard let plan, isCurrentSeek(request) else { return }
+        guard plan.outcome != .failed else {
+            KSLog("seek stage=failed requested=\(plan.firstStatus) final=\(plan.status)")
+            failReader(.init(errorCode: .formatSeek, avErrorCode: plan.status), generation: request.generation)
+            return
+        }
+        if dolbyPacketPairer != nil || !inlineDolbyConverters.isEmpty {
+            do { try warmDolbyMetadata(at: plan.anchor) }
+            catch {
+                failReader(NSError(description: "杜比视界 P8.1 跳转元数据恢复失败，请从头播放或切换线路。"), generation: request.generation)
+                return
+            }
+            guard isCurrentSeek(request) else { return }
+            let result = seekDemux(to: plan.anchor, from: oldTime, format: formatCtx)
+            guard result >= 0 else {
+                failReader(.init(errorCode: .formatSeek, avErrorCode: result), generation: request.generation)
+                return
+            }
+        }
+        let clock = startTime + CMTime(seconds: plan.destination, preferredTimescale: AV_TIME_BASE)
+        let committed = withReaderLock {
+            guard readerState == .seeking, readerSeek?.generation == request.generation else { return false }
+            isSeek = true
+            allPlayerItemTracks.forEach { $0.seek(time: clock.seconds) }
+            injectedSubtitlePackets = subtitlePreroll
+            audioClockLock.withLock { audioClock.time = clock }
+            videoClock.time = clock
+            readerSeek = nil
+            setReaderStateLocked(.reading)
+            return true
+        }
+        guard committed else { return }
+        // Decoder work remains outside the condition; publish rejects packets
+        // if a newer request or close has already invalidated this generation.
+        for packet in subtitlePreroll { publish(packet, to: packet.assetTrack.subtitle) }
+        KSLog("seek stage=\(plan.outcome.rawValue) native=\(plan.firstStatus) elapsed=\(CACurrentMediaTime() - started)")
+        DispatchQueue.main.async {
+            // KSMEPlayer flushes old audio before completion returns. A later
+            // request/close must not re-enable callbacks for this generation.
+            request.completion(plan.reachedTarget)
+            self.finishAudioClockSeek(time: clock, generation: request.generation)
+        }
+    }
+
+    private func seekDemux(to destination: TimeInterval, from clock: CMTime,
+                           format: UnsafeMutablePointer<AVFormatContext>) -> Int32 {
+        let absolute = destination + startTime.seconds
+        let limit = Double(Int64.max) / Double(AV_TIME_BASE)
+        guard absolute.isFinite, abs(absolute) < limit else { return AVError.invalidArgument.code }
+        var flags = options.seekFlags
+        let timestamp: Int64
+        let delta: Int64
+        if seekByBytes {
+            flags |= AVSEEK_FLAG_BYTE
+            let bitRate = format.pointee.bit_rate
+            let seconds = clock.seconds.isFinite ? clock.seconds : startTime.seconds
+            let increase = ((absolute - seconds) * (bitRate > 0 ? Double(bitRate) / 8 : 180_000)).rounded()
+            guard let bytes = Int64(exactly: increase) else { return AVError.invalidArgument.code }
+            var position = videoClock.position
+            if position < 0 { position = audioClockLock.withLock { audioClock.position } }
+            if position < 0 { position = avio_tell(format.pointee.pb) }
+            let sum = position.addingReportingOverflow(bytes)
+            guard !sum.overflow else { return AVError.invalidArgument.code }
+            timestamp = sum.partialValue
+            delta = bytes
+        } else {
+            timestamp = Int64((absolute * Double(AV_TIME_BASE)).rounded())
+            let previous = (clock.seconds * Double(AV_TIME_BASE)).rounded()
+            let difference = timestamp.subtractingReportingOverflow(Int64(exactly: previous) ?? timestamp)
+            delta = difference.overflow ? 0 : difference.partialValue
+        }
+        // avformat_seek_file derives direction from these bounds, not BACKWARD.
+        // Accurate mode must decode forward from a keyframe at or before target.
+        let prior = timestamp.subtractingReportingOverflow(delta)
+        let minTime = !options.isAccurateSeek && delta > 2 && !prior.overflow ? prior.partialValue + 2 : Int64.min
+        let maxTime = options.isAccurateSeek ? timestamp :
+            (delta < -2 && !prior.overflow ? prior.partialValue - 2 : Int64.max)
+        #if DEBUG
+        seekTrace = "target=\(destination),min=\(minTime),ts=\(timestamp),max=\(maxTime),flags=\(flags),format=\(options.formatName)"
+        seekTracePacketsRemaining = 20
+        #endif
+        let result = avformat_seek_file(format, -1, minTime, timestamp, maxTime, flags)
+        #if DEBUG
+        seekTrace += ",result=\(result)"
+        #endif
+        return result
     }
 
     /// Start the source RPU parser from a preceding keyframe before restoring
@@ -841,7 +929,7 @@ extension MEPlayerItem {
     /// earlier cluster. Fetch only the selected cue through its subtitle index,
     /// then let the ordinary video seek restore the demuxer. No A/V pre-roll is
     /// decoded or queued here, and all reads share the existing authenticated IO.
-    private func readSubtitlePreroll(at target: TimeInterval) -> [Packet] {
+    private func readSubtitlePreroll(at target: TimeInterval, request: ReaderSeek) -> [Packet] {
         let requestedTrackIDs = options.subtitlePrerollTrackIDs
         guard options.isAccurateSeek, options.formatName.contains("matroska"),
               !requestedTrackIDs.isEmpty, let formatCtx else { return [] }
@@ -855,11 +943,11 @@ extension MEPlayerItem {
         for track in selected {
             guard attempts < 512, bytes < 4 * 1024 * 1024,
                   CACurrentMediaTime() < (subtitlePrerollDeadline ?? 0) else { break }
-            guard state == .seeking, seekTime == target, let stream = formatCtx.pointee.streams[Int(track.trackID)],
+            guard isCurrentSeek(request), let stream = formatCtx.pointee.streams[Int(track.trackID)],
                   avformat_index_get_entries_count(stream) > 0 else { continue }
             let timestamp = Int64((absoluteTarget * Double(track.timebase.den) / Double(track.timebase.num)).rounded())
             guard avformat_seek_file(formatCtx, track.trackID, Int64.min, timestamp, timestamp, AVSEEK_FLAG_BACKWARD) >= 0 else { continue }
-            while attempts < 512, bytes < 4 * 1024 * 1024, state == .seeking, seekTime == target,
+            while attempts < 512, bytes < 4 * 1024 * 1024, isCurrentSeek(request),
                   CACurrentMediaTime() < (subtitlePrerollDeadline ?? 0) {
                 let packet = Packet()
                 guard let native = packet.corePacket, av_read_frame(formatCtx, native) >= 0 else { break }
@@ -933,16 +1021,30 @@ extension MEPlayerItem {
         guard let corePacket = packet.corePacket else {
             return 0
         }
-        let readResult: Int32
-        do { readResult = try readColorPacket(into: corePacket) }
-        catch {
-            if state == .closed { return 0 }
-            self.error = NSError(description: "杜比视界 P7 转 P8.1 失败：原始 RPU 或对应视频帧不可用，请切换线路。")
+        guard withReaderLock({ canPublishRead }) else { return 0 }
+        var readResult: Int32
+        do {
+            var retries = 0
+            while true {
+                readResult = try readColorPacket(into: corePacket)
+                // EAGAIN means no packet is available yet, not a bad codec.
+                // Only this status gets a short, interruptible wait. Never
+                // spin on an unhealthy input or retry EOF/HTTP/other errors.
+                guard readResult == AVError.tryAgain.code, retries < 20 else { break }
+                retries += 1
+                av_packet_unref(corePacket)
+                let retry = withReaderLock {
+                    guard readerState == .reading else { return false }
+                    _ = condition.wait(until: Date(timeIntervalSinceNow: 0.025))
+                    return readerState == .reading
+                }
+                guard retry else { return 0 }
+            }
+        } catch {
+            failReader(NSError(description: "杜比视界 P7 转 P8.1 失败：原始 RPU 或对应视频帧不可用，请切换线路。"), fromRead: true)
             return AVError.invalidData.code
         }
-        if state == .closed {
-            return 0
-        }
+        guard withReaderLock({ canPublishRead }) else { return 0 }
         if readResult == 0 {
             if let outputFormatCtx, let formatCtx {
                 let index = Int(corePacket.pointee.stream_index)
@@ -989,7 +1091,7 @@ extension MEPlayerItem {
                         let target = startTime + CMTime(seconds: loopRange.lowerBound, preferredTimescale: CMTimeScale(AV_TIME_BASE))
                         do { try seekLoopDemux(to: target, relativeTime: loopRange.lowerBound) }
                         catch {
-                            self.error = NSError(description: "杜比视界循环元数据恢复失败，请重新播放。")
+                            failReader(NSError(description: "杜比视界循环元数据恢复失败，请重新播放。"), fromRead: true)
                             return AVError.invalidData.code
                         }
                         return readResult  // 当前 packet 已越界，丢弃；下一次 read 从 lowerBound 关键帧开始
@@ -1007,14 +1109,14 @@ extension MEPlayerItem {
                     if options.readVideoTime == 0 {
                         options.readVideoTime = CACurrentMediaTime()
                     }
-                    videoTrack?.putPacket(packet: packet)
+                    publish(packet, to: videoTrack)
                 } else if first.mediaType == .audio {
                     if options.readAudioTime == 0 {
                         options.readAudioTime = CACurrentMediaTime()
                     }
-                    audioTrack?.putPacket(packet: packet)
+                    publish(packet, to: audioTrack)
                 } else {
-                    if !consumesInjectedSubtitleDuplicate(packet) { first.subtitle?.putPacket(packet: packet) }
+                    if !consumesInjectedSubtitleDuplicate(packet) { publish(packet, to: first.subtitle) }
                 }
             }
         } else {
@@ -1026,19 +1128,32 @@ extension MEPlayerItem {
                     allPlayerItemTracks.forEach { $0.isLoopModel = true }
                     do { try seekLoopDemux(to: startTime, relativeTime: 0) }
                     catch {
-                        self.error = NSError(description: "杜比视界循环元数据恢复失败，请重新播放。")
+                        failReader(NSError(description: "杜比视界循环元数据恢复失败，请重新播放。"), fromRead: true)
                         return AVError.invalidData.code
                     }
                 } else {
-                    allPlayerItemTracks.forEach { $0.isEndOfFile = true }
-                    state = .finished
+                    withReaderLock {
+                        guard canPublishRead else { return }
+                        allPlayerItemTracks.forEach { $0.isEndOfFile = true }
+                        setReaderStateLocked(.finished)
+                    }
                 }
             } else {
                 //                        if IS_AVERROR_INVALIDDATA(readResult)
-                error = .init(errorCode: .readFrame, avErrorCode: readResult)
+                failReader(.init(errorCode: .readFrame, avErrorCode: readResult), fromRead: true)
             }
         }
         return readResult
+    }
+
+    private func publish<Frame: MEFrame>(_ packet: Packet, to track: SyncPlayerItemTrack<Frame>?) {
+        guard let track, let generation = withReaderLock({
+            canPublishRead ? track.outputRenderQueue.generation : nil
+        }) else { return }
+        // A synchronous decoder can block on a full output queue. Do not hold
+        // the reader condition while enqueueing/decoding. Carry the captured
+        // generation so a seek cannot adopt an old packet into its timeline.
+        track.putPacket(packet: packet, generation: generation)
     }
 
     /// The seamless-loop queues keep their existing ownership. Only the
@@ -1060,18 +1175,8 @@ extension MEPlayerItem {
         }
     }
 
-    private func pause() {
-        if state == .reading {
-            state = .paused
-        }
-    }
-
-    private func resume() {
-        if state == .paused {
-            state = .reading
-            condition.signal()
-        }
-    }
+    private func pause() { transitionReader(from: .reading, to: .paused) }
+    private func resume() { transitionReader(from: .paused, to: .reading) }
 }
 
 // MARK: MediaPlayback
@@ -1095,7 +1200,7 @@ extension MEPlayerItem: MediaPlayback {
     }
 
     public func prepareToPlay() {
-        state = .opening
+        guard transitionReader(from: .idle, to: .opening) else { return }
         openOperation = BlockOperation { [weak self] in
             guard let self else { return }
             Thread.current.name = (self.operationQueue.name ?? "") + "_open"
@@ -1110,15 +1215,22 @@ extension MEPlayerItem: MediaPlayback {
     }
 
     public func shutdown() {
-        guard state != .closed else { return }
-        invalidateAudioClockUpdates()
-        state = .closed
-        av_packet_free(&outputPacket)
-        stopRecord()
+        let closing: (accepted: Bool, request: ReaderSeek?) = withReaderLock {
+            guard readerState != .closed else { return (false, nil) }
+            let request = readerSeek
+            readerSeek = nil
+            invalidateAudioClockUpdates()
+            setReaderStateLocked(.closed)
+            return (true, request)
+        }
+        guard closing.accepted else { return }
+        if let request = closing.request { DispatchQueue.main.async { request.completion(false) } }
         // 故意循环引用。等结束了。才释放
         let closeOperation = BlockOperation {
             Thread.current.name = (self.operationQueue.name ?? "") + "_close"
             self.allPlayerItemTracks.forEach { $0.shutdown() }
+            av_packet_free(&self.outputPacket)
+            self.stopRecord()
             self.colorProbePackets.removeAll(); self.colorProbePacketIndex = 0
             self.dolbyPacketPairer = nil
             self.inlineDolbyConverters.removeAll()
@@ -1148,7 +1260,6 @@ extension MEPlayerItem: MediaPlayback {
             closeOperation.addDependency(openOperation)
         }
         operationQueue.addOperation(closeOperation)
-        condition.signal()
         if options.syncDecodeVideo || options.syncDecodeAudio {
             DispatchQueue.global().async { [weak self] in
                 self?.allPlayerItemTracks.forEach { $0.shutdown() }
@@ -1164,28 +1275,24 @@ extension MEPlayerItem: MediaPlayback {
     }
 
     public func seek(time: TimeInterval, completion: @escaping ((Bool) -> Void)) {
-        if state == .reading || state == .paused || state == .finished || state == .seeking {
-            invalidateAudioClockUpdates()
+        guard time.isFinite, time >= 0 else { DispatchQueue.main.async { completion(false) }; return }
+        let submitted: (accepted: Bool, previous: ReaderSeek?) = withReaderLock {
+            guard canPublishRead || readerState == .finished || readerState == .seeking else { return (false, nil) }
+            let restart = readerState == .finished
+            let previous = readerSeek
+            let generation = invalidateAudioClockUpdates()
+            readerSeek = ReaderSeek(time: time, generation: generation, completion: completion)
+            isAudioStalled = audioTrack == nil
+            // Wake a synchronous producer sitting on a full old output queue.
+            // Invalidate immediately, but install no target filter until the
+            // demuxer (or rollback) has actually reached a known position.
+            allPlayerItemTracks.forEach { $0.seek(time: 0) }
+            setReaderStateLocked(.seeking)
+            if restart { read() }
+            return (true, previous)
         }
-        if state == .reading || state == .paused {
-            seekTime = time
-            state = .seeking
-            seekingCompletionHandler = completion
-            condition.broadcast()
-            allPlayerItemTracks.forEach { $0.seek(time: time + startTime.seconds) }
-        } else if state == .finished {
-            seekTime = time
-            state = .seeking
-            seekingCompletionHandler = completion
-            read()
-        } else if state == .seeking {
-            seekTime = time
-            seekingCompletionHandler = completion
-        } else {
-            DispatchQueue.main.async { completion(false) }
-            return
-        }
-        isAudioStalled = audioTrack == nil
+        if !submitted.accepted { DispatchQueue.main.async { completion(false) } }
+        else if let previous = submitted.previous { DispatchQueue.main.async { previous.completion(false) } }
     }
 }
 
@@ -1329,10 +1436,12 @@ extension MEPlayerItem: OutputRenderSourceDelegate {
         audioClock.updatePlayback(isPlaying: isPlaying, rate: rate)
     }
 
-    private func invalidateAudioClockUpdates() {
+    @discardableResult
+    private func invalidateAudioClockUpdates() -> UInt64 {
         audioClockLock.lock(); defer { audioClockLock.unlock() }
         audioClockGeneration &+= 1
         audioClockUpdatesEnabled = false
+        return audioClockGeneration
     }
 
     private func finishAudioClockSeek(time: CMTime, generation: UInt64) {

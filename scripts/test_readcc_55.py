@@ -29,7 +29,7 @@ class Presentation(unittest.TestCase):
         panel = (DRAMA / 'HomeView.swift').read_text().split('private struct ChannelPanelScrollView')[1].split('private var onboardingSheet')[0]
         self.assertEqual(panel.count('home.channelPanel.search'), 1)
         self.assertLess(panel.index('home.channelPanel.search'), panel.index('ScrollView { content($query) }'))
-        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.dsSheetChrome([.large])']:
+        for token in ['@State private var query = ""', '@FocusState private var searchFocused: Bool', '.focused($searchFocused)', 'ChannelPanelScrollView(isDragging: draggingSourceRow) { query in', '.scrollDismissesKeyboard(.never)', 'content($query)', 'query.wrappedValue = ""', '.interactiveDismissDisabled()', 'ChannelPanelSearchField(text: $query)']:
             self.assertIn(token, panel)
         self.assertNotIn('DSTextField("搜索频道、片源或分组…", text: $query', panel)
         self.assertNotIn('query: $channelQuery', panel)
@@ -48,7 +48,9 @@ class Presentation(unittest.TestCase):
         self.assertLess(helper.index('func matches('), helper.index('return LazyVStack('))
         self.assertNotIn('@ViewBuilder', home.split('private func channelPanelContent(', 1)[0].split('    }')[-1])
         self.assertIn('query.wrappedValue = ""', helper)
-        self.assertIn('.dsSheetChrome([.large])', panel)
+        self.assertIn('.fullScreenCover(isPresented: $showChannels, onDismiss: channelPanelDismissed)', home)
+        self.assertNotIn('.dsSheetChrome(', panel)
+        self.assertNotIn('.presentationDetents(', panel)
 
     def test_initial_section_before_mount_and_cancel_during_restore(self):
         presenter = (FILM / 'YingxiaFilmUI/YingxiaFilmDestination.swift').read_text()

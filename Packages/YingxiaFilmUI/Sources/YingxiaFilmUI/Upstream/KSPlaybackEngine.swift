@@ -183,6 +183,7 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         return snapshot
     }
     var seekable: Bool { core?.seekable == true }
+    var inputFailed: Bool { failedVideo || core?.hasFailed == true }
     /// Direct picture time avoids a prefilling audio queue advancing danmaku ahead of the frame.
     var displayPosition: Double {
         guard let core else { return position }
@@ -277,6 +278,9 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         options.onVideoDecoderFailed = { @Sendable [weak self] message, cause in
             Task { @MainActor [weak self] in
                 guard let self, self.audioLease.map({ YingxiaFilmAudio.isCurrent($0) }) == true, self.mediaID == mediaID, self.openID == activeOpen else { return }
+                // Same openID does not imply the same timeline. An old decoder
+                // failure can already be queued on main when a jump flushes it.
+                guard self.core?.acceptsDecoderFailure(cause) == true else { return }
                 self.failVideo(message, terminalDecoder: true, cause: cause)
             }
         }
@@ -442,20 +446,25 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         renderingRevision = UUID()
     }
     func seek(to requested: Double, completion: @escaping (Bool) -> Void = { _ in }) {
-        guard requested.isFinite, let core, isReady, core.seekable else { completion(false); return }
+        guard requested.isFinite, let core, !failedVideo, !core.hasFailed, isReady, core.seekable else { completion(false); return }
         seekSequence += 1
         renderingTimeline &+= 1
         let target = min(max(0, requested), duration > 0 ? max(0, duration - 0.05) : max(0, requested))
         let request = SeekRequest(sequence: seekSequence, time: target, completion: completion)
-        if let previous = pendingSeek { previous.completion(false) }
+        let previous = pendingSeek, opening = openID, identity = mediaID
         pendingSeek = request
         clearSubtitleOutput()
         position = target
         pipPresenter?.invalidatePicture(at: target)
+        // Publish replacement before arbitrary cancellation code can reenter
+        // seek/shutdown/open. Nothing from this request may mutate a new input.
+        previous?.completion(false)
+        guard self.core === core, self.openID == opening, self.mediaID == identity,
+              self.pendingSeek?.sequence == request.sequence else { return }
         if currentSeek == nil { performNextSeek() }
     }
     private func performNextSeek() {
-        guard let request = pendingSeek, let player = core, let identity = mediaID else { return }
+        guard let request = pendingSeek, let player = core, !player.hasFailed, !failedVideo, let identity = mediaID else { return }
         let opening = openID, playerIdentity = ObjectIdentifier(player), sequence = request.sequence
         pendingSeek = nil; currentSeek = request
         Diagnostics.shared.record(.info, "player.seek", "stage=request sequence=\(sequence) target=\(request.time) native=\(Self.finite(player.currentPlaybackTime)) picture=\(Self.finite(player.displayedVideoTime))")
@@ -464,6 +473,12 @@ struct KSPlaybackChapter: Identifiable, Equatable {
                 guard let self, let player = self.core, ObjectIdentifier(player) == playerIdentity,
                       self.mediaID == identity, self.openID == opening,
                       let request = self.currentSeek, request.sequence == sequence else { return }
+                if player.hasFailed {
+                    // The aggregate marks failure before its outer completion,
+                    // even if the UI failure task has not reached main yet.
+                    self.cancelSeeks()
+                    return
+                }
                 self.currentSeek = nil
                 let superseded = self.pendingSeek != nil
                 Diagnostics.shared.record(.info, "player.seek", "stage=complete sequence=\(sequence) success=\(succeeded) superseded=\(superseded) target=\(request.time) native=\(Self.finite(player.currentPlaybackTime)) picture=\(Self.finite(player.displayedVideoTime))")
@@ -485,6 +500,11 @@ struct KSPlaybackChapter: Identifiable, Equatable {
                 self.sample()
             }
         }
+    }
+    private func cancelSeeks() {
+        let cancelled = [currentSeek, pendingSeek].compactMap { $0 }
+        currentSeek = nil; pendingSeek = nil; seekSequence += 1
+        for request in cancelled { request.completion(false) }
     }
     func selectVideo(id: String?) { select(.video, id: id) }
     func selectAudio(id: String?) { select(.audio, id: id) }
@@ -824,6 +844,9 @@ struct KSPlaybackChapter: Identifiable, Equatable {
         // Stop the failed output, retaining the viewer's transport intent for a
         // bounded decoder rebuild. An actual user pause still updates that intent.
         failedVideo = true; core?.pause(); buffering = false
+        let opening = openID
+        cancelSeeks()
+        guard openID == opening else { return }
         Diagnostics.shared.record(.error, "player.video", "decoder=\(currentDecoder) \(message)")
         onFinish?(KSPlaybackFailure(message: message, terminalDecoder: terminalDecoder, cause: cause))
     }
@@ -842,7 +865,14 @@ struct KSPlaybackChapter: Identifiable, Equatable {
     func playBack(player: some MediaPlayerProtocol, loopCount: Int) {}
     func finish(player: some MediaPlayerProtocol, error: Error?) {
         guard owns(player), !failedVideo else { return }
-        if error == nil { position = duration; wantsPlaying = false; paused = true; buffering = false }
+        if error != nil {
+            // Retire all native work before client callbacks. Do not change
+            // wantsPlaying: recovery snapshots the viewer's latest intent.
+            failedVideo = true
+            let opening = openID
+            cancelSeeks()
+            guard owns(player), openID == opening else { return }
+        } else { position = duration; wantsPlaying = false; paused = true; buffering = false }
         // formatOpenInput/readFrame wrap a Swift KSPlayer.AVError. Preserve its
         // native code before either the decoder classifier or reconnect gate.
         onFinish?(error.map { KSPlayerErrorNormalization.normalize($0) })

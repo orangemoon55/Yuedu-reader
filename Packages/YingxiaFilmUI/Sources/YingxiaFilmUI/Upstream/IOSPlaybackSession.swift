@@ -381,7 +381,12 @@ import YingxiaFilmCore
                 guard let self, (self.generation == active && self.ownsAudioLease) else { return }
                 self.restoringPosition = false; self.loading = false
                 if success { self.restoredPosition = self.position }
-                else if !self.engine.seeking { self.error = L10n.text("The player could not restore the saved position. Try again.") }
+                else if !self.engine.seeking, !self.engine.inputFailed, self.error == nil {
+                    // A failed target may have safely restored the old demux
+                    // position. Keep playback and the UI consistent, and never
+                    // replace a terminal input error with this generic notice.
+                    self.switchNotice = "未能恢复到保存位置，已保留当前播放进度。"
+                }
                 if self.editingSkip { self.engine.pause() }
                 self.keepPausedAfterRestore = false
             }
@@ -512,7 +517,7 @@ import YingxiaFilmCore
         onPlaybackEnded?()
     }
     func saveHistory(completed: Bool = false, item: AVPlayerItem? = nil) {
-        guard let context = historyContext, engine.isReady, pendingResume == nil, !restoringPosition, !seekingSegment, !engine.seeking else { return }
+        guard let context = historyContext, engine.isReady, !engine.inputFailed, pendingResume == nil, !restoringPosition, !seekingSegment, !engine.seeking else { return }
         history.record(context, position: completed && duration > 0 ? duration : position, duration: duration)
     }
     func choose(quality: Int?) {

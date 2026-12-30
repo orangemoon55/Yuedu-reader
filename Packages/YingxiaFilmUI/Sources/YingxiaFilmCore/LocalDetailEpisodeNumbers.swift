@@ -63,6 +63,13 @@ public enum LocalDetailEpisodeNumbers {
         let chineseEpisode = #"(?:第\s*)?("# + numeral + #")\s*[集话話期回章节節]"#
         let seasonTag = #"(?:\bSeason[ ._-]*|(?<![a-z\d])S[ ._-]*)(\d{1,3})(?!\d)"#
         var text = name.precomposedStringWithCompatibilityMapping
+        // A provider may append a directory label after the actual file extension.
+        // Only give the stem precedence if it contains a standalone episode marker.
+        if text.contains("【"),
+           let stem = groups(#"^(.+\.(?:mkv|mp4|m4v|mov|webm|avi|ts|m3u8))\s*【[^【】]+】\s*$"#, in: text)?.first {
+            if isExtra(text) { return (nil, nil) }
+            text = stem
+        }
         let cleanup = [
             #"[\u200b-\u200d\ufeff]|<[^>]*>|&nbsp;|&#160;"#,
             #"\.(?:mp4|mkv|m4v|avi|flv|m2ts|mts|ts|m3u8|webm|mov|wmv|rmvb|rm|mp3|m4a|aac|flac|wav|ogg)(?![a-z\d])"#,
@@ -95,7 +102,16 @@ public enum LocalDetailEpisodeNumbers {
         let digits = matches(#"(\d+)"#, in: loose).compactMap(\.first)
         return (season, digits.count == 1 && digits[0].count <= 4 ? Int(digits[0]) : nil)
     }
+    private static let annotatedVideo = #"^\s*((?:\[\s*\d{1,4}(?:\.\d+)?\s*[kmgt](?:i?b)?\s*\]\s*)?(?:(?:s\d{1,3}[ ._-]*)?ep?[ ._-]*\d{1,4}|第\s*\d{1,4}\s*[集话話]|(?!19\d\d|20\d\d)\d{1,4})(?:[ ._-]+(?:[248]k|\d{3,4}[pi]|高码率|高碼率|uhd|hdr(?:10)?|hevc|[hx]26[45]|10bit|蓝光|原画|杜比|国语|双语))*)\.(?:mkv|mp4|m4v|mov|webm|avi|ts|m3u8)\s*【[^【】]+】\s*$"#
+
+    /// Only shorten a recognized numbered video, never an arbitrary work title or extra.
+    public static func isNumberedFile(_ name: String) -> Bool {
+        guard name.contains("【"), !isExtra(name) else { return false }
+        return groups(annotatedVideo, in: name.precomposedStringWithCompatibilityMapping) != nil
+    }
+
     private static func chineseNumber(_ value: String) -> Int? {
+        guard !value.isEmpty, value.count <= 8 else { return nil }
         if let number = Int(value) { return number }
         let digits: [Character: Int] = ["零":0,"〇":0,"一":1,"二":2,"两":2,"兩":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9]
         let units: [Character: Int] = ["十":10,"百":100,"千":1000,"万":10000,"萬":10000]

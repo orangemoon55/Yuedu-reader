@@ -30,7 +30,9 @@ class SharedBar(unittest.TestCase):
             'MediaGlassSelectionSurface(shape: Circle(), tint: tint).padding(5)',
             '.matchedGeometryEffect(id: "media-tab-selection", in: selectionNamespace)',
             '.spring(response: 0.30, dampingFraction: 0.88)',
-            '.font(.system(size: 27, weight: .regular))',
+            'iconSize: CGFloat = 27', 'FloatingMediaMetrics.sanitizedIconSize(iconSize)',
+            '.font(.system(size: drawnIconSize, weight: selection == item.id ? .medium : .regular))',
+            '.symbolRenderingMode(.hierarchical)', 'if let customIcon = item.customIcon',
             '.padding(6)',
         ]:
             self.assertIn(expression, source)
@@ -50,7 +52,7 @@ class SharedBar(unittest.TestCase):
         self.assertIn('VStack(spacing: 2)', source)
         self.assertIn('Text(item.title).font(.caption.weight(.semibold))', source)
         self.assertIn('lineHeight * (accessibilityText ? 2 : 1) + 2', source)
-        self.assertIn('FloatingMediaMetrics.visibleHeight(lineHeight: labelLineHeight', source)
+        self.assertIn('FloatingMediaMetrics.visibleHeight(iconSize: drawnIconSize, lineHeight: labelLineHeight', source)
         self.assertIn('max(Self.compactHeight, rowHeight) + Self.hitExpansion * 2', source)
 
     def test_container_reserves_scroll_content_only(self):

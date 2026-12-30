@@ -58,7 +58,12 @@ class Player67(unittest.TestCase):
                       'let names = episodes.map(\\.name)', 'descending.toggle()', 'selectedFlag = item; group = 0',
                       'selectedFlag = value.current?.flag', 'index / 100 + 1', 'locateRevision += 1',
                       'group = index; query = ""', 'proxy.scrollTo(id, anchor: .center)',
-                      'viewMode == "tmdb" && hasMetadata', 'store.autoPlayNext', 'local.playback.prefetchNext'):
+                      'private var viewMode = "cards"', 'let thumbnails = viewMode != "list"',
+                      'thumbnails && hasMetadata ? tmdb.episodes(episodes) : [:]',
+                      'value.thumbnails ? "list" : "cards"', 'player.queue.layout',
+                      'backdrop: value.hasMetadata ? tmdb.details?.backdrop : nil',
+                      'fallback: catalog.video.poster, headers: catalog.video.posterHeaders',
+                      'store.autoPlayNext', 'local.playback.prefetchNext'):
             self.assertIn(token, QUEUE)
         self.assertEqual(QUEUE.count('store.selectEpisode('), 1)
         button = QUEUE.split('private func episodeButton(', 1)[1].split('private func episodeTile(', 1)[0]
@@ -87,7 +92,12 @@ class Player67(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('swiftc'), 'swiftc absent; Foundation fixture not run')
     def test_production_swift_getter_and_labels(self):
-        labels = QUEUE[QUEUE.index('private enum CompactQueueLabels {'):].split('#endif', 1)[0]
+        core = UI.parents[1] / 'YingxiaFilmCore'
+        labels = '\n'.join([
+            'public struct Episode: Identifiable { public let id: String; public let name: String }',
+            (core/'LocalDetailEpisodeNumbers.swift').read_text(),
+            (core/'EpisodeFileInfo.swift').read_text(),
+            QUEUE[QUEUE.index('enum CompactQueueLabels {'):].split('#endif', 1)[0]])
         code = 'import Foundation\n' + labels + '''
 struct Context { let videoName: String }
 struct Channel { let name: String; let historyContext: Context? }
@@ -111,6 +121,20 @@ let names = ["E11 · 1.2G · MKV", "E12 · 1.2G · MKV", "预告", "星际 · �
 precondition(CompactQueueLabels.titles(names) == ["E11", "E12", "预告", "星际 · 特别版", "未命名剧集"])
 let variants = ["E01 · 1G · MKV", "E01 · 2G · MKV", "S02E01", "花絮"]
 precondition(CompactQueueLabels.titles(variants) == variants)
+let files = ["[2.8GB]01 4K.mp4【两京十五日-6集】", "[816.0MB]01.mp4【两京十五日-6集】", "02-4K.高码率.mkv【两-京-十-五-日】"]
+let titles = CompactQueueLabels.titles(files)
+precondition(titles == ["第 1 集 · 4K · 2.8G", "第 1 集 · 816M", "第 2 集"])
+for i in 0...1 {
+    let spec = EpisodeFileInfo.summary(files[i])
+    precondition(CompactQueueLabels.caption(titles[i], source: files[i], catalog: nil, specification: spec) == "第 1 集")
+    precondition(CompactQueueLabels.caption(titles[i], source: files[i], catalog: "集名", specification: spec) == "集名")
+}
+let twins = ["[1GB]01.mkv【国语】", "[1GB]01.mkv【粤语】"]
+precondition(CompactQueueLabels.titles(twins) == twins)
+precondition(CompactQueueLabels.caption(twins[0], source: twins[0], catalog: "集名", specification: "1G") == twins[0])
+let specials = ["01.mp4【预告】", "花絮.mp4【共6集】", "E01-E02.mkv【6集】", "2026.mp4【6集】"]
+precondition(CompactQueueLabels.titles(specials) == specials)
+precondition(specials.allSatisfy { LocalDetailEpisodeNumbers.numbers($0).episode == nil })
 '''
         with tempfile.TemporaryDirectory() as temp:
             src = Path(temp) / 'main.swift'

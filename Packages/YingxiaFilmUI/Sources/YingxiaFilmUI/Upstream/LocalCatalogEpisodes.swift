@@ -73,7 +73,14 @@ struct LocalCatalogEpisodeToolbar: View {
 struct LocalCatalogDetailEpisode: Identifiable {
     let episode: Episode
     let info: TMDBMatch.EpisodeInfo?
-    let title: String
+    let sourceLabel: String
+    var specification: String? {
+        LocalDetailEpisodeNumbers.isNumberedFile(episode.name) ? EpisodeFileInfo.summary(episode.name) : fileDetail
+    }
+    var title: String {
+        CompactQueueLabels.caption(sourceLabel, source: episode.name, catalog: info?.name, specification: specification)
+    }
+    let movieTitle: String?
     let numberLabel: String?
     let fileDetail: String?
     let key: LocalCatalogDetailRules.EpisodeKey
@@ -83,6 +90,7 @@ struct LocalCatalogDetailEpisode: Identifiable {
                         sourceTitle: String, flag: String, fileDetails: [Episode.ID: String]) -> [Self] {
         let titleSeason = LocalCatalogDetailRules.numbers(flag).season ?? LocalCatalogDetailRules.numbers(sourceTitle).season ?? 1
         let movieTitle = details?.mediaType == .movie ? details?.name : nil
+        let labels = CompactQueueLabels.titles(episodes.map(\.name))
         return episodes.enumerated().map { index, episode in
             let numbers = LocalCatalogDetailRules.numbers(episode.name)
             let info = metadata[episode.id]
@@ -91,8 +99,8 @@ struct LocalCatalogDetailEpisode: Identifiable {
             let extra = LocalCatalogDetailRules.isExtra(episode.name)
             let prefix = season == 0 ? "特别篇 · " : season > 1 ? "第 \(season) 季 · " : ""
             let label = movieTitle == nil && !extra ? number.map { prefix + "第 \($0) 集" } : nil
-            let title = movieTitle ?? (info?.name.isEmpty == false ? info!.name : episode.name)
-            return Self(episode: episode, info: info, title: title, numberLabel: label, fileDetail: fileDetails[episode.id],
+            return Self(episode: episode, info: info, sourceLabel: labels[index], movieTitle: movieTitle,
+                        numberLabel: label, fileDetail: fileDetails[episode.id],
                         key: .init(index: index, season: season, number: number, extra: extra))
         }
     }
@@ -125,9 +133,12 @@ struct LocalCatalogDetailEpisodeCard: View {
                     }.clipped()
             } else { badges.padding([.top, .horizontal], 9) }
             VStack(alignment: overview.isEmpty ? .center : .leading, spacing: 6) {
-                Text(value.title).font(.system(size: 13, weight: .medium)).lineLimit(overview.isEmpty ? 2 : 1)
+                Text(value.movieTitle ?? value.title).font(.subheadline.weight(.semibold)).lineLimit(overview.isEmpty ? 2 : 1)
                     .frame(maxWidth: .infinity, alignment: overview.isEmpty ? .center : .leading)
-                if movie, value.title != value.episode.name {
+                if !movie, let spec = value.specification {
+                    Text(spec).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if movie, value.movieTitle != value.episode.name {
                     Text(value.episode.name).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if !overview.isEmpty { Text(overview).font(.system(size: 11)).lineSpacing(4).foregroundStyle(.secondary).lineLimit(3) }
@@ -138,9 +149,9 @@ struct LocalCatalogDetailEpisodeCard: View {
     }
     private var badges: some View {
         HStack(alignment: .top, spacing: 6) {
-            if let number = value.numberLabel { badge(number) }
+            if let number = value.numberLabel, value.title != number { badge(number) }
             Spacer(minLength: 0)
-            if let size { badge(size) }
+            if movie, let size { badge(size) }
         }
     }
     private func badge(_ title: String) -> some View {
@@ -179,9 +190,12 @@ struct LocalCatalogDetailEpisodeRow: View {
         HStack(spacing: 8) {
             if loading { ProgressView().controlSize(.small) } else { Image(systemName: "play.fill").font(.system(size: 12)) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(movie ? value.title : value.numberLabel ?? value.episode.name).font(.system(size: 13, weight: .medium)).lineLimit(2)
-                if value.episode.name != (movie ? value.title : value.numberLabel ?? value.episode.name) {
-                    Text(value.episode.name).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                let heading = value.movieTitle ?? value.numberLabel ?? value.title
+                Text(heading).font(.subheadline.weight(.semibold)).lineLimit(2)
+                let subtitle = movie ? value.episode.name : value.title
+                if subtitle != heading { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                if !movie, let spec = value.specification {
+                    Text(spec).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)

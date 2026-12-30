@@ -9,7 +9,8 @@ import Foundation
             .ECONNREFUSED, .ENETUNREACH, .EHOSTUNREACH, .ENETDOWN, .ENOTCONN, .EPIPE]
         let http: [Int32] = [-808465656, -825242872, -858797304, -875574520,
                              -1482175736, -1482175992]
-        for wrapper in [KSPlayerErrorCode.formatOpenInput, .readFrame] {
+        for wrapper in [KSPlayerErrorCode.formatOpenInput, .readFrame, .formatSeek] {
+            precondition(wrapper.description != "unknown")
             func normalized(_ code: Int32) -> NSError {
                 // Same constructor used by MEPlayerItem at avformat_open_input /
                 // av_read_frame failure. Verify it REALLY wraps a Swift AVError.

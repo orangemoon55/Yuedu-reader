@@ -339,7 +339,8 @@ struct CompactPlayerTabs: View {
             HStack(spacing: 4) {
                 ForEach(names, id: \.self) { name in
                     Button { selected = name } label: {
-                        Text(name).font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 44)
+                        Text(name).font(.footnote.weight(selected == name ? .semibold : .medium))
+                            .fixedSize().padding(.horizontal, 6).frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                             .background(selected == name ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
                     }.buttonStyle(.plain).accessibilityAddTraits(selected == name ? [.isSelected] : [])

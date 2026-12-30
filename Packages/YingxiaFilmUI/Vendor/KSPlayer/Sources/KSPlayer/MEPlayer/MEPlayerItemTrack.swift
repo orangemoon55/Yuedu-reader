@@ -84,7 +84,11 @@ class SyncPlayerItemTrack<Frame: MEFrame>: PlayerItemTrackProtocol, CustomString
     }
 
     func putPacket(packet: Packet) {
-        let generation = outputRenderQueue.generation
+        putPacket(packet: packet, generation: outputRenderQueue.generation)
+    }
+
+    func putPacket(packet: Packet, generation: UInt64) {
+        guard outputRenderQueue.generation == generation else { return }
         packet.decodeGeneration = generation
         if state == .flush {
             decoderMap.values.forEach { $0.doFlushCodec() }
@@ -201,7 +205,7 @@ class SyncPlayerItemTrack<Frame: MEFrame>: PlayerItemTrackProtocol, CustomString
                 let failure = error as NSError
                 // AVError is a Swift value: bridging it directly to NSError
                 // loses its native status. Preserve that numeric code only.
-                var details: [String: Any] = [:]
+                var details: [String: Any] = ["KSPlayer.DecodeGeneration": NSNumber(value: generation)]
                 if let cause = failure.userInfo[NSUnderlyingErrorKey] as? AVError {
                     details[NSUnderlyingErrorKey] = NSError(domain: "KSPlayer.NativeCodec", code: Int(cause.code))
                 } else if let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError {
@@ -240,7 +244,8 @@ class SyncPlayerItemTrack<Frame: MEFrame>: PlayerItemTrackProtocol, CustomString
 
 final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
     private let operationQueue = OperationQueue()
-    private var decodeOperation: BlockOperation!
+    private let workerLock = NSLock()
+    private var decodeOperation: BlockOperation?
     // 无缝播放使用的PacketQueue
     private var loopPacketQueue: CircularBuffer<Packet>?
     var packetQueue = CircularBuffer<Packet>()
@@ -255,9 +260,7 @@ final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
                     packetQueue.shutdown()
                     packetQueue = loopPacketQueue
                     self.loopPacketQueue = nil
-                    if decodeOperation.isFinished {
-                        decode()
-                    }
+                    decode()
                 }
             }
         }
@@ -270,8 +273,9 @@ final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
         operationQueue.qualityOfService = .userInteractive
     }
 
-    override func putPacket(packet: Packet) {
-        packet.decodeGeneration = outputRenderQueue.generation
+    override func putPacket(packet: Packet, generation: UInt64) {
+        guard outputRenderQueue.generation == generation else { return }
+        packet.decodeGeneration = generation
         if isLoopModel {
             loopPacketQueue?.push(packet)
         } else {
@@ -281,23 +285,38 @@ final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
 
     override func decode() {
         isEndOfFile = false
-        guard operationQueue.operationCount == 0 else { return }
-        decodeOperation = BlockOperation { [weak self] in
+        ensureWorker()
+    }
+
+    private func ensureWorker() {
+        workerLock.lock(); defer { workerLock.unlock() }
+        guard state != .closed, decodeOperation?.isFinished != false else { return }
+        let operation = BlockOperation { [weak self] in
             guard let self else { return }
             Thread.current.name = self.operationQueue.name
             Thread.current.stackSize = KSOptions.stackSize
             self.decodeThread()
         }
-        decodeOperation.queuePriority = .veryHigh
-        decodeOperation.qualityOfService = .userInteractive
-        operationQueue.addOperation(decodeOperation)
+        // A seek can arrive after a worker has chosen its terminal branch but
+        // before Operation.isFinished becomes true. The flush then needs a new
+        // consumer, not another packet pushed onto an abandoned queue.
+        operation.completionBlock = { [weak self] in
+            guard let self, self.state == .flush else { return }
+            self.ensureWorker()
+        }
+        operation.queuePriority = .veryHigh
+        operation.qualityOfService = .userInteractive
+        decodeOperation = operation
+        operationQueue.addOperation(operation)
     }
 
     private func decodeThread() {
-        state = .decoding
-        isEndOfFile = false
+        let generation = outputRenderQueue.generation
+        outputRenderQueue.perform(ifGeneration: generation) {
+            if self.state != .closed && self.state != .flush { self.state = .decoding }
+        }
         decoderMap.values.forEach { $0.decode() }
-        outerLoop: while !decodeOperation.isCancelled {
+        outerLoop: while true {
             switch state {
             case .idle:
                 break outerLoop
@@ -311,7 +330,12 @@ final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
                 outputRenderQueue.perform(ifGeneration: generation) { self.state = .decoding }
             case .decoding:
                 if isEndOfFile, packetQueue.count == 0 {
-                    state = .finished
+                    let ending = outputRenderQueue.generation
+                    outputRenderQueue.perform(ifGeneration: ending) {
+                        if self.state == .decoding && self.isEndOfFile && self.packetQueue.count == 0 {
+                            self.state = .finished
+                        }
+                    }
                 } else {
                     guard let packet = packetQueue.pop(wait: true), state != .closed,
                           let generation = packet.decodeGeneration,
@@ -336,12 +360,10 @@ final class AsyncPlayerItemTrack<Frame: MEFrame>: SyncPlayerItemTrack<Frame> {
     }
 
     override func seek(time: TimeInterval) {
-        if decodeOperation.isFinished {
-            decode()
-        }
         packetQueue.flush()
         super.seek(time: time)
         loopPacketQueue = nil
+        ensureWorker()
     }
 
     override func shutdown() {

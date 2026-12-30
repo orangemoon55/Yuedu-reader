@@ -1,5 +1,6 @@
 {
   "mapping": [
+    {"name":"annotated-video-variants","names":["[2.8GB]01 4K.mp4【两京十五日-6集】","[816.0MB]01.mp4【两京十五日-6集】","[4.1GB]02-4K.高码率.mkv【两-京-十-五-日】","S01E10.mp4【更新至26集】","E01-E03.mkv","[1.2GB]02.mp4【预告】","E999999999999999999999999999999集"],"season":1,"counts":{},"absolute":false,"offset":"0","expected":["1","1","2","10",null,null,null]},
     {"name":"ordinary-relative","names":["E01","E02","预告片","正片国语","S03E01"],"season":2,"counts":{"1":"12","2":"12"},"absolute":false,"offset":"0","expected":["1","2",null,null,null]},
     {"name":"ordinary-absolute","names":["E13","E14"],"season":2,"counts":{"1":"12","2":"12"},"absolute":true,"offset":"0","expected":["1","2"]},
     {"name":"continuous-auto","names":["E14","E13"],"season":2,"counts":{"1":"12","2":"12"},"absolute":false,"offset":"0","expected":["2","1"]},

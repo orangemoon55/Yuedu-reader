@@ -339,7 +339,7 @@ struct DiscoverDetailView: View {
                                     }
                                     if let item = work, let details, details.mediaType == .tv,
                                        !seasons.isEmpty || details.season != nil {
-                                        FilmSeasonRail(item: item, details: details, number: $seasonNumber,
+                                        FilmSeasonRail(item: item, details: details, revision: model.catalogRevision, number: $seasonNumber,
                                                        selected: $episodeChoice, progressShown: $progressShown,
                                                        ready: bridge.ready, trailerBusy: trailerShown,
                                                        trailerFailed: trailerFailed, playTrailer: playTrailer) {
@@ -942,6 +942,7 @@ struct DiscoverDetailView: View {
 
 @MainActor @Perceptible private final class DiscoverDetailModel {
     var details: TMDBMatch.Details?
+    private(set) var catalogRevision = 0
     var paint: DiscoverPaint?
     var loading = true
     var failed = false
@@ -1021,13 +1022,13 @@ struct DiscoverDetailView: View {
             guard scope == FilmPeoplePool.scope else { return }
             guard value.id == item.id, value.mediaType == item.mediaType else { throw URLError(.badServerResponse) }
             FilmCatalogRecall.shared.remember(value, for: item, scope: scope)
-            details = value; loading = false
+            details = value; catalogRevision += 1; loading = false
             let alternatives: [URL?] = [value.heroPoster, value.poster, item.poster,
                                         value.posters?.first, value.backdrop, item.backdrop, value.stills?.first]
             await loadArtwork(alternatives, generation: token, upgrade: true)
         } catch {
             guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
-            lastIssue = FilmQueryStatus.message(error)
+            lastIssue = "详情更新失败：\(FilmQueryStatus.message(error))"
             failed = true; loading = false
         }
         _ = await (initial, original)

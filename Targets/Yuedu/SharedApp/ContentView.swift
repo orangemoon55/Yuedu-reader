@@ -1,4 +1,5 @@
 import SwiftUI
+import ReadccMediaChrome
 
 struct ContentView: View {
     @EnvironmentObject private var store: BookStore
@@ -382,6 +383,7 @@ struct ContentView: View {
             mediaQuickAction: openMediaHub,
             mediaDefaultAction: closeMediaHub
         )
+        .environment(\.readccMediaGlassEnabled, gs.interfaceFrostedGlass)
         .padding(.top, FloatingRootTabBarLayout.topSpacing)
         .padding(.bottom, FloatingRootTabBarLayout.bottomSpacing)
     }

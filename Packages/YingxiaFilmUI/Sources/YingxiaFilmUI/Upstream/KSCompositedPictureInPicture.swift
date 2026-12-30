@@ -4,6 +4,38 @@ import CoreImage
 import KSPlayer
 import YingxiaFilmCore
 import UIKit
+import VideoToolbox
+import OSLog
+
+// Keep the decoder surface read-only. Transfer scales into the bounded BGRA
+// presentation pool; only subtitle pixels need a CPU bitmap draw.
+private final class PiPSDRTransfer {
+    private var session: VTPixelTransferSession?
+
+    func draw(_ source: CVPixelBuffer, into target: CVPixelBuffer, overlay: CGImage?) -> Bool {
+        guard source !== target, CVPixelBufferGetPixelFormatType(target) == kCVPixelFormatType_32BGRA else { return false }
+        if session == nil {
+            var next: VTPixelTransferSession?
+            guard VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &next) == noErr,
+                  let next else { return false }
+            session = next
+        }
+        guard let session, VTPixelTransferSessionTransferImage(session, from: source, to: target) == noErr else { return false }
+        // The destination geometry already includes the source pixel aspect ratio.
+        CVBufferRemoveAttachment(target, kCVImageBufferPixelAspectRatioKey)
+        CVBufferRemoveAttachment(target, kCVImageBufferCleanApertureKey)
+        guard let overlay else { return true }
+        guard CVPixelBufferLockBaseAddress(target, []) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(target, []) }
+        let width = CVPixelBufferGetWidth(target), height = CVPixelBufferGetHeight(target)
+        guard let data = CVPixelBufferGetBaseAddress(target), let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let canvas = CGContext(data: data, width: width, height: height, bitsPerComponent: 8,
+                  bytesPerRow: CVPixelBufferGetBytesPerRow(target), space: space,
+                  bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue) else { return false }
+        canvas.draw(overlay, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return true
+    }
+}
 
 /// Owns presentation buffers only. Audio, decode, seeks and the original decoded picture
 /// remain with the existing KS player while AVKit displays this independent layer.
@@ -15,6 +47,19 @@ import UIKit
     private weak var parkedFrom: UIView?
     private weak var engine: KSPlaybackEngine?
     private let context = CIContext(options: [.cacheIntermediates: false])
+    private let transfer = PiPSDRTransfer()
+    private let log = Logger(subsystem: "readcc.yingxia", category: "film.pip")
+    private var nextReport = 0.0
+    private var accepted = 0
+    private var lastState: UIApplication.State?
+    private func report(_ stage: String, active: Bool, now: Double) {
+        guard active else { lastState = nil; return }
+        let state = UIApplication.shared.applicationState
+        guard state != lastState || now >= nextReport else { return }
+        lastState = state; nextReport = now + 5
+        let count = accepted, status = layer.status.rawValue, code = (layer.error as NSError?)?.code ?? 0
+        log.notice("state=\(state.rawValue, privacy: .public) stage=\(stage, privacy: .public) accepted=\(count, privacy: .public) layer=\(status, privacy: .public) error=\(code, privacy: .public)")
+    }
     private let subtitles = PictureInPictureSubtitleRenderer()
     private var pool: CVPixelBufferPool?
     private var poolSize = CGSize.zero
@@ -94,9 +139,13 @@ import UIKit
         lastTime = time
         let now = ProcessInfo.processInfo.systemUptime
         guard force || active || !hasPresented || now - lastPrimed >= 0.5 else { return true }
+        var stage = "input"
+        defer { report(stage, active: active, now: now) }
         guard original.width > 0, original.height > 0, time.isFinite else { return false }
+        stage = "backpressure"
         if layer.status == .failed || layer.requiresFlushToResumeDecoding { layer.flush() }
         guard layer.isReadyForMoreMediaData else { return !active }
+        stage = "pool"
         let pixelRatio = original.aspectRatio
         let ratio = pixelRatio.width.isFinite && pixelRatio.height.isFinite && pixelRatio.width > 0 && pixelRatio.height > 0
             ? pixelRatio.width / pixelRatio.height : 1
@@ -107,24 +156,46 @@ import UIKit
         guard let buffer = makeBuffer(size: size) else { return false }
         let toneMapToSDR = original.transferFunction == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ
             || original.transferFunction == kCVImageBufferTransferFunction_ITU_R_2100_HLG
-        let imageOptions: [CIImageOption: Any] = toneMapToSDR ? [.toneMapHDRtoSDR: true] : [:]
-        let source: CIImage
-        if let pixelBuffer = original.cvPixelBuffer {
-            source = CIImage(cvPixelBuffer: pixelBuffer, options: imageOptions)
-        } else if let image = original.cgImage() {
-            source = CIImage(cgImage: image, options: imageOptions)
-        } else { return false }
-        var rendered = source.transformed(by: CGAffineTransform(scaleX: size.width / CGFloat(original.width),
-                                                                y: size.height / CGFloat(original.height)))
-        if let snapshot = engine?.pictureInPictureSubtitles(at: time),
-           let overlay = subtitles.image(primary: snapshot.primary, secondary: snapshot.secondary,
-                                         style: snapshot.style, size: size) {
-            rendered = CIImage(cgImage: overlay).composited(over: rendered)
+        var overlay: CGImage?
+        if let snapshot = engine?.pictureInPictureSubtitles(at: time) {
+            overlay = subtitles.image(primary: snapshot.primary, secondary: snapshot.secondary,
+                                      style: snapshot.style, size: size)
         }
-        // PiP is a bounded SDR presentation. CoreImage converts source color attachments;
-        // decoder-owned HDR/Dolby buffers and the inline renderer are never modified.
-        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-        context.render(rendered, to: buffer, bounds: CGRect(origin: .zero, size: size), colorSpace: colorSpace)
+        CVBufferRemoveAllAttachments(buffer)
+        var transferred = false
+        var attempted = false
+        if active, !toneMapToSDR, let pixel = original.cvPixelBuffer {
+            switch CVPixelBufferGetPixelFormatType(pixel) {
+            case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                 kCVPixelFormatType_32BGRA:
+                attempted = true
+                transferred = transfer.draw(pixel, into: buffer, overlay: overlay)
+            default: break
+            }
+        }
+        if !transferred {
+            stage = attempted ? "transfer-and-ci-failed" : "ci-failed"
+            if attempted { CVBufferRemoveAllAttachments(buffer) }
+            let imageOptions: [CIImageOption: Any] = toneMapToSDR ? [.toneMapHDRtoSDR: true] : [:]
+            let source: CIImage
+            if let pixelBuffer = original.cvPixelBuffer {
+                source = CIImage(cvPixelBuffer: pixelBuffer, options: imageOptions)
+            } else if let image = original.cgImage() {
+                source = CIImage(cgImage: image, options: imageOptions)
+            } else { return false }
+            var rendered = source.transformed(by: CGAffineTransform(scaleX: size.width / CGFloat(original.width),
+                                                                    y: size.height / CGFloat(original.height)))
+            if let overlay { rendered = CIImage(cgImage: overlay).composited(over: rendered) }
+            let destination = CIRenderDestination(pixelBuffer: buffer)
+            destination.colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+            do {
+                let task = try context.startTask(toRender: rendered, from: CGRect(origin: .zero, size: size),
+                                                 to: destination, at: .zero)
+                _ = try task.waitUntilCompleted()
+            } catch { return false }
+        }
+        stage = "format"
+        if let current = format, !CMVideoFormatDescriptionMatchesImageBuffer(current, imageBuffer: buffer) { format = nil }
         if format == nil {
             guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
                 imageBuffer: buffer, formatDescriptionOut: &format) == noErr else { return false }
@@ -137,8 +208,11 @@ import UIKit
             formatDescription: format, sampleTiming: &timing, sampleBufferOut: &sample) == noErr, let sample else { return false }
         if let entries = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as? [NSMutableDictionary],
            let entry = entries.first { entry[kCMSampleAttachmentKey_DisplayImmediately] = true }
+        stage = "enqueue"
         layer.enqueue(sample)
         guard layer.status != .failed else { return false }
+        if active { accepted &+= 1 }
+        stage = transferred ? "vt" : (attempted ? "ci-fallback" : "ci")
         synchronizeClock(time: time, rate: engine.map { $0.paused || $0.buffering || $0.seeking ? 0 : Double($0.speed) } ?? 0)
         lastPrimed = now
         hasPresented = true

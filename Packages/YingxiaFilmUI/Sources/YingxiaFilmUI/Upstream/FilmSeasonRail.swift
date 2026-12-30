@@ -33,6 +33,7 @@ struct FilmEpisodeChoice: Equatable, Sendable {
 struct FilmSeasonRail: View {
     let item: TMDBCatalog.Item
     let details: TMDBMatch.Details
+    let revision: Int
     @Binding var number: Int?
     @Binding var selected: FilmEpisodeChoice?
     @Binding var progressShown: Bool
@@ -43,6 +44,7 @@ struct FilmSeasonRail: View {
     let playTrailer: () -> Void
     let revealResources: () -> Void
     @State private var loadedSeason: Int?
+    @State private var installedRevision: Int?
     @State private var entries: [TMDBMatch.EpisodeInfo] = []
     @State private var failed = false
     @State private var page = 0
@@ -55,8 +57,16 @@ struct FilmSeasonRail: View {
     }
     private var current: Int { number ?? seasons.first?.number ?? details.season?.number ?? 1 }
     private var groupSize: Int { LocalCatalogDetailRules.groupSize }
-    private struct Request: Equatable { let key: String; let season: Int; let retry: Int; let active: Bool }
-    private var request: Request { Request(key: item.key, season: current, retry: retry, active: active) }
+    private struct Request: Equatable {
+        let key: String
+        let season: Int
+        let revision: Int
+        let retry: Int
+        let active: Bool
+    }
+    private var request: Request {
+        Request(key: item.key, season: current, revision: revision, retry: retry, active: active)
+    }
 
     var body: some View {
         WithPerceptionTracking {
@@ -83,6 +93,7 @@ struct FilmSeasonRail: View {
                         Button {
                             guard current != value.number else { return }
                             selected = nil; number = value.number; page = 0; loadedSeason = nil; entries = []; failed = false
+                            retry = 0; installedRevision = nil
                         } label: {
                             if current == value.number { Label(value.name, systemImage: "checkmark") }
                             else { Text(value.name) }
@@ -104,11 +115,12 @@ struct FilmSeasonRail: View {
             }.padding(.leading, 18).padding(.trailing, 16)
             if loadedSeason == current, !entries.isEmpty {
                 rail(entries, marks: marks)
-            } else if failed {
+            }
+            if failed {
                 Button { retry += 1 } label: {
                     Label("重新加载分集资料", systemImage: "arrow.clockwise").font(.subheadline)
                 }.padding(.horizontal, 18).frame(minHeight: 44)
-            } else {
+            } else if loadedSeason != current || entries.isEmpty {
                 ProgressView("正在读取分集资料").font(.caption).frame(maxWidth: .infinity, minHeight: 98)
             }
         }
@@ -202,18 +214,22 @@ struct FilmSeasonRail: View {
             .sorted { $0.number < $1.number }
         failed = entries.isEmpty
         loadedSeason = failed ? nil : season.number
+        installedRevision = failed ? nil : revision
+        if let choice = selected, choice.season == season.number, !failed,
+           !entries.contains(where: { $0.number == choice.episode }) { selected = nil }
     }
 
     @MainActor private func load(_ input: Request) async {
         guard input.active, input == request, !Task.isCancelled else { return }
         let token = UUID(); generation = token
-        if loadedSeason == input.season, !entries.isEmpty { return }
+        // A saved preview and its network replacement can have the same season number.
+        if loadedSeason == input.season, installedRevision == input.revision, !entries.isEmpty { return }
         failed = false
         if input.retry == 0, let cached = details.season, cached.number == input.season, !cached.episodes.isEmpty {
             install(cached); return
         }
         do {
-            let result = try await TMDBMatch.details(item.mediaType, id: item.id, season: input.season)
+            let result = try await TMDBMatch.details(item.mediaType, id: item.id, season: input.season, refresh: input.retry > 0)
             guard generation == token, !Task.isCancelled, request == input else { return }
             guard result.id == item.id, result.mediaType == item.mediaType,
                   let value = result.season, value.number == input.season, !value.episodes.isEmpty else {
