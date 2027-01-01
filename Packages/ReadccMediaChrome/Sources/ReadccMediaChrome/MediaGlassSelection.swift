@@ -71,35 +71,22 @@ public enum MediaGlassSelectionTint {
     }
 }
 
-/// The reading module's non-backdrop-sampling selected lens: a clean tint wash
-/// on the existing capsule with its small upper-edge sheen.
+/// Neutral selection on one continuous material. Do not sample the cover a
+/// second time or paint the host feature's brand colour behind a single tab.
 public struct MediaGlassSelectionSurface<SelectionShape: Shape>: View {
     private let shape: SelectionShape
-    private let tint: Color
-    @Environment(\.readccMediaGlassEnabled) private var enabled
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
-    public init(shape: SelectionShape, tint: Color) {
+    // Preserve the public call site for existing hosts.
+    public init(shape: SelectionShape, tint _: Color) {
         self.shape = shape
-        self.tint = tint
     }
 
     public var body: some View {
-        let color = MediaGlassSelectionTint.resolve(tint: tint, scheme: scheme, contrast: contrast)
-        if contrast == .increased || !enabled || reduceTransparency {
-            shape.fill(color)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        } else {
-            shape.fill(color.opacity(scheme == .dark ? 0.24 : 0.18))
-                .overlay {
-                    shape.fill(LinearGradient(colors: [.white.opacity(0.08), .clear],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing))
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        shape.stroke(Color.primary.opacity(contrast == .increased || differentiate ? 0.85 : 0.23),
+                     lineWidth: contrast == .increased || differentiate ? 2 : 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

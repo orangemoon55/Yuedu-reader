@@ -106,6 +106,21 @@ struct LocalCatalogDetailEpisode: Identifiable {
     }
 }
 
+/// Only use the episode's own text. Air dates are facts, not a substitute synopsis.
+struct FilmEpisodeSummary: View {
+    let info: TMDBMatch.EpisodeInfo?
+    var body: some View {
+        let overview = info?.overview.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !overview.isEmpty {
+            Text(overview).font(.caption).lineSpacing(2).foregroundStyle(.secondary)
+                .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("episode.overview")
+        } else if let date = info?.airDate, LocalCatalogDetailRules.date(date) != nil {
+            Text("播出日期 · " + date).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+}
+
 struct LocalCatalogDetailEpisodeCard: View {
     let value: LocalCatalogDetailEpisode
     let video: Video
@@ -119,10 +134,11 @@ struct LocalCatalogDetailEpisodeCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if artwork != nil {
                 Color.clear.aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .overlay { LocalCatalogEpisodeArtwork(primary: movieArtwork ?? value.info?.still, fallback: video.poster, headers: video.posterHeaders) }
+                    .overlay { LocalCatalogEpisodeArtwork(primary: movieArtwork ?? value.info?.still, fallback: video.poster, headers: video.posterHeaders,
+                                                        placeholderNumber: value.info?.number) }
                     .overlay {
                         if loading { ProgressView().tint(.white).padding(12).background(.black.opacity(0.5), in: Circle()) }
-                        else { Image(systemName: "play.fill").font(.system(size: 17)).foregroundStyle(.white).padding(11).background(.black.opacity(0.35), in: Circle()) }
+                        else if value.info == nil { Image(systemName: "play.fill").font(.system(size: 17)).foregroundStyle(.white).padding(11).background(.black.opacity(0.35), in: Circle()) }
                     }
                     .overlay(alignment: .top) { badges.padding(8) }
                     .overlay(alignment: .bottomTrailing) {
@@ -141,7 +157,7 @@ struct LocalCatalogDetailEpisodeCard: View {
                 if movie, value.movieTitle != value.episode.name {
                     Text(value.episode.name).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                 }
-                if !overview.isEmpty { Text(overview).font(.system(size: 11)).lineSpacing(4).foregroundStyle(.secondary).lineLimit(3) }
+                if !movie { FilmEpisodeSummary(info: value.info) }
             }.padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 14)
         }
         .frame(width: 216, alignment: .topLeading)
@@ -166,18 +182,26 @@ struct LocalCatalogEpisodeArtwork: View {
     let primary: URL?
     let fallback: URL?
     let headers: [String: String]
+    var placeholderNumber: Int? = nil
     @State private var loaded: CGImage?
+    @State private var loadedURL: URL?
     var body: some View {
         ZStack {
             PosterImage(url: fallback, headers: headers, symbol: "play.rectangle")
-            if let loaded { Color.clear.overlay { Image(decorative: loaded, scale: 1).resizable().scaledToFill() } }
+            if loadedURL == primary, let loaded {
+                Color.clear.overlay { Image(decorative: loaded, scale: 1).resizable().scaledToFill() }
+            } else if let number = placeholderNumber {
+                Color.black.opacity(0.46)
+                Text("第\(number)集").font(.headline.bold().monospacedDigit())
+                    .foregroundStyle(.white).shadow(radius: 3).accessibilityHidden(true)
+            }
         }.clipped()
             .task(id: primary) {
                 loaded = nil
                 guard let primary, primary != fallback else { return }
                 let image = await TMDBArtwork.load(primary, maxPixels: 720)
                 guard !Task.isCancelled else { return }
-                loaded = image
+                loadedURL = primary; loaded = image
             }
     }
 }

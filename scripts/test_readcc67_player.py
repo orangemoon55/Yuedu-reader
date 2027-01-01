@@ -19,14 +19,14 @@ TITLE = PLAYER.split('private var landscapeTitle: String {', 1)[1].split('\n    
 
 class Player67(unittest.TestCase):
     def test_landscape_title_not_a_filename_parser_or_metadata_rewrite(self):
-        self.assertIn('Text(landscapeTitle)', PLAYER)
+        self.assertIn('PlayerEpisodeTitle(work: landscapeTitle,', PLAYER)
         self.assertIn('guard !session.isLive else { return channel.name }', TITLE)
         self.assertIn('channel.historyContext?.videoName', TITLE)
         self.assertIn('store.catalog(for: channel)?.video.name', TITLE)
         self.assertTrue(TITLE.strip().endswith('return channel.name'))
         for wrong in ('episodeName', 'regularExpression', 'components(', 'replacingOccurrences'):
             self.assertNotIn(wrong, TITLE)
-        self.assertIn('Text(episode)', PLAYER.split('private var topRow:', 1)[1].split('private var infoRow:', 1)[0])
+        self.assertIn('playbackTitleLabel', PLAYER.split('private var topRow:', 1)[1].split('private var infoRow:', 1)[0])
         self.assertIn('nowPlaying.update(title: channel.name, session: session)', PLAYER)
 
     def test_lock_uses_toolbar_artwork_and_target(self):
@@ -59,9 +59,9 @@ class Player67(unittest.TestCase):
                       'selectedFlag = value.current?.flag', 'index / 100 + 1', 'locateRevision += 1',
                       'group = index; query = ""', 'proxy.scrollTo(id, anchor: .center)',
                       'private var viewMode = "cards"', 'let thumbnails = viewMode != "list"',
-                      'thumbnails && hasMetadata ? tmdb.episodes(episodes) : [:]',
+                      'thumbnails && hasMetadata && sameSeason ? tmdb.episodes(episodes) : [:]',
                       'value.thumbnails ? "list" : "cards"', 'player.queue.layout',
-                      'backdrop: value.hasMetadata ? tmdb.details?.backdrop : nil',
+                      'backdrop: value.preview?.work.backdrop ?? (value.hasMetadata ? tmdb.details?.backdrop : nil)',
                       'fallback: catalog.video.poster, headers: catalog.video.posterHeaders',
                       'store.autoPlayNext', 'local.playback.prefetchNext'):
             self.assertIn(token, QUEUE)

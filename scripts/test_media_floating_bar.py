@@ -31,12 +31,16 @@ class SharedBar(unittest.TestCase):
             '.matchedGeometryEffect(id: "media-tab-selection", in: selectionNamespace)',
             '.spring(response: 0.30, dampingFraction: 0.88)',
             'iconSize: CGFloat = 27', 'FloatingMediaMetrics.sanitizedIconSize(iconSize)',
-            '.font(.system(size: drawnIconSize, weight: selection == item.id ? .medium : .regular))',
-            '.symbolRenderingMode(.hierarchical)', 'if let customIcon = item.customIcon',
+            '.font(.system(size: drawnIconSize, weight: .regular))',
+            '.symbolRenderingMode(.monochrome)', 'if let customIcon = item.customIcon',
             '.padding(6)',
         ]:
             self.assertIn(expression, source)
-        self.assertIn('MediaGlassSelectionTint.resolve(tint: tint, scheme: scheme, contrast: contrast)', selection)
+        ring = selection.split('public struct MediaGlassSelectionSurface', 1)[1]
+        self.assertIn('shape.stroke(Color.primary.opacity(', ring)
+        self.assertNotIn('shape.fill(', ring)
+        self.assertNotIn('MediaGlassSelectionTint.resolve(', ring)
+        self.assertNotIn('.symbolRenderingMode(.hierarchical)', source)
         self.assertNotIn(' LiquidGlassGroup', source)
         self.assertNotIn('ymDockSurface', source)
         self.assertNotIn('capsuleStretching', source)

@@ -76,15 +76,18 @@ enum SharedCustomizationImportService {
                 document.data, format: .qiReader, fallbackName: nil
             ))
         case .nativePackage:
-            let payload = try await ReaderStylePackage.import(document.data, assetStore: .shared)
+            let payload = try await ReaderStylePackage.import(document.data, assetStore: nil)
             if payload.kind == .appearance {
                 let bundle = try payload.decode(AppearanceCustomizationBundle.self)
                 guard bundle.format == AppearanceCustomizationBundle.formatIdentifier else {
                     throw AppearanceThemeImportError.invalidFile
                 }
+                if !payload.assetIDs.isEmpty {
+                    _ = try await ReaderStylePackage.import(document.data, assetStore: .shared, expectedKind: .appearance)
+                }
                 return .appearance(payload.encodedModel)
             }
-            return .reader(try ReaderSettingsImportService.plan(from: payload))
+            return .reader(try ReaderSettingsImportService.nativePlan(from: payload, archive: document.data))
         }
     }
 
@@ -99,7 +102,7 @@ enum SharedCustomizationImportService {
             }
             return CustomizationImportOverview(appearance: summary, selectedTheme: selected)
         case .reader(let plan):
-            try ReaderSettingsImportService.apply(plan)
+            try await ReaderSettingsImportService.apply(plan)
             return CustomizationImportOverview(
                 readingSettings: plan,
                 placement: .current(for: plan.readingSettings)

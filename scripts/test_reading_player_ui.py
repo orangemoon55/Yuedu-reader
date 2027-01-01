@@ -37,17 +37,14 @@ class MockPlayer:
         self.original_brightness = 0.4
         self.brightness = self.original_brightness
         self.pan = None
-        self.episodes = False
         self.seeks = []
 
     def hold(self, active):
-        self.actual = 3 if active else self.rate
+        self.actual = 2 if active else self.rate
 
     def finish(self, translation):
         if self.pan == 'seek':
             self.seeks.append(translation[0])
-        elif self.pan == 'episodes' and translation[1] < -40:
-            self.episodes = True
         self.pan = None
 
     def cancel(self):
@@ -73,19 +70,15 @@ class ReadingPlayerUIRegression(unittest.TestCase):
         self.assertIn('VideoGestureMath.level(origin: origin', GESTURES)
         self.assertIn('VideoGestureMath.clampLevel(level)', GESTURES)
 
-    def test_edge_pans_never_open_episodes(self):
-        for edge in ('brightness', 'volume'):
-            player = MockPlayer()
-            player.pan = edge
-            player.finish((0, -200))
-            self.assertFalse(player.episodes)
-            self.assertEqual(player.seeks, [])
-        middle = MockPlayer()
-        middle.pan = 'episodes'
-        middle.finish((0, -200))
-        self.assertTrue(middle.episodes)
-        self.assertIn('case .brightness, .volume:\n                break', VIEW)
-        self.assertIn('case .episodes:\n                if hasEpisodes(controller)', VIEW)
+    def test_film_halves_replace_middle_episode_swipe(self):
+        self.assertNotIn('case .episodes:', VIEW + GESTURES)
+        self.assertIn('startX < max(width, 1) / 2 ? .brightness : .volume', POLICY)
+        self.assertIn('MediaHoldSpeed(rate:', VIEW)
+        self.assertIn('episodeID: controller.danmakuEpisodeID', VIEW)
+        self.assertIn('rate: Double(controller.playbackRate)', VIEW)
+        self.assertIn('video.next', VIEW)
+        self.assertIn('controller.playNext()', VIEW)
+        self.assertIn('transportButtons(controller)', VIEW)
 
     def test_cancel_background_exit_restore_temporary_state(self):
         for reason in ('cancel', 'background', 'close', 'sheet', 'episode'):

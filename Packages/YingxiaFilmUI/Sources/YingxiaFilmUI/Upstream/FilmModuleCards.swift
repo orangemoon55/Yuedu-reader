@@ -105,8 +105,7 @@ struct FilmModuleHero: View {
 struct FilmModuleNetwork: View {
     let brand: TMDBCatalog.Brand
     let width: CGFloat
-    let active: Bool
-    @State private var artworks: [URL] = []
+    let artworks: [URL]
     var body: some View {
         let height = width * 0.48
         return HStack(spacing: 9) {
@@ -128,12 +127,6 @@ struct FilmModuleNetwork: View {
             .background(LinearGradient(colors: [.white, Color(red: 0.91, green: 0.88, blue: 0.88)], startPoint: .topLeading, endPoint: .bottomTrailing))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .accessibilityLabel(brand.name)
-            .task(id: active) {
-                guard active, artworks.isEmpty else { return }
-                guard let page = try? await TMDBCatalog.page(brand.feed), !Task.isCancelled else { return }
-                var seen = Set<URL>()
-                artworks = Array(page.items.compactMap(\.poster).filter { seen.insert($0).inserted }.prefix(2))
-            }
     }
 }
 #endif

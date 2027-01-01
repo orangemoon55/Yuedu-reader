@@ -46,7 +46,7 @@ public struct MediaFloatingTabBar: View {
     @Namespace private var selectionNamespace
 
     public init(items: [MediaFloatingTabBarItem], selection: Binding<String>,
-                hidesLabels: Bool = true, tint: Color = .accentColor,
+                hidesLabels: Bool = false, tint: Color = .accentColor,
                 iconSize: CGFloat = 27, reduceTransparencyOverride: Bool? = nil,
                 onReselect: @escaping (String) -> Void = { _ in }) {
         self.items = items
@@ -129,8 +129,8 @@ public struct MediaFloatingTabBar: View {
             customIcon
         } else {
             Image(systemName: item.symbol)
-                .font(.system(size: drawnIconSize, weight: selection == item.id ? .medium : .regular))
-                .symbolRenderingMode(.hierarchical)
+                .font(.system(size: drawnIconSize, weight: .regular))
+                .symbolRenderingMode(.monochrome)
                 .imageScale(.medium)
                 .accessibilityHidden(true)
         }

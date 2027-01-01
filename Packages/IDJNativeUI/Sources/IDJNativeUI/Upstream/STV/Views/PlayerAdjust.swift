@@ -6,8 +6,6 @@ import AVFoundation
 /// Brightness (left) / volume (right) vertical-swipe adjustment for the player.
 /// Zones: outer 1/5 strips in both orientations (the middle keeps episode paging),
 /// always excluding the edge-back strip. Brightness is restored when the player goes away.
-enum AdjustSide { case brightness, volume }
-
 @MainActor
 final class PlayerAdjuster: ObservableObject {
     @Published var hud: (side: AdjustSide, value: Double)?
@@ -18,15 +16,6 @@ final class PlayerAdjuster: ObservableObject {
     /// Hidden MPVolumeView & its internal UISlider — the sanctioned iOS way to adjust system hardware volume.
     weak var volumeView: MPVolumeView?
     weak var volumeSlider: UISlider?
-
-    /// Outer 20% strips in both orientations (preserving middle 60% for episode swiping).
-    static func zone(x: CGFloat, width: CGFloat, landscape: Bool, edge: CGFloat) -> AdjustSide? {
-        guard width > 0, x >= edge, x <= width - 8 else { return nil }
-        _ = landscape
-        if x < width * 0.20 { return .brightness }
-        if x > width * 0.80 { return .volume }
-        return nil
-    }
 
     nonisolated static func findSlider(in root: UIView) -> UISlider? {
         if let s = root as? UISlider { return s }

@@ -173,12 +173,12 @@ struct DiscoverDetailView: View {
                 }
             }
             .appOnChange(of: work?.key) { _, _ in
-                seasonNumber = nil; season = nil; episodeChoice = nil
+                seasonNumber = nil; season = nil; episodeChoice = nil; bridge.preview = nil
                 progressShown = false; calendarShown = false; receipt = nil; panShown = false
                 trailerOperation?.cancel(); trailerOperation = nil; trailerShown = false; trailerFailed = false
             }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed).receive(on: DispatchQueue.main)) { _ in
-                model = DiscoverDetailModel(); season = nil; seasonNumber = nil
+                model = DiscoverDetailModel(); season = nil; seasonNumber = nil; bridge.preview = nil
                 episodeChoice = nil; progressShown = false; receipt = nil; detailRevision += 1
                 requestedSources = false; panShown = false
             }
@@ -339,7 +339,7 @@ struct DiscoverDetailView: View {
                                     }
                                     if let item = work, let details, details.mediaType == .tv,
                                        !seasons.isEmpty || details.season != nil {
-                                        FilmSeasonRail(item: item, details: details, revision: model.catalogRevision, number: $seasonNumber,
+                                        FilmSeasonRail(item: item, details: details, revision: model.catalogRevision, bridge: bridge, number: $seasonNumber,
                                                        selected: $episodeChoice, progressShown: $progressShown,
                                                        ready: bridge.ready, trailerBusy: trailerShown,
                                                        trailerFailed: trailerFailed, playTrailer: playTrailer) {
@@ -347,6 +347,7 @@ struct DiscoverDetailView: View {
                                         }.id("\(item.key).\(detailRevision)")
                                     }
                                     resources(width: max(0, width - 36))
+                                        .environment(\.filmEpisodeRevision, model.catalogRevision)
                                         .padding(.horizontal, 18)
                                         .id("discover.real.resources")
                                     if panShown, let item = work {

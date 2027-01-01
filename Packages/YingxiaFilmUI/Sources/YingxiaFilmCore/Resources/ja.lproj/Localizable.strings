@@ -1660,4 +1660,9 @@
 "Decoder" = "デコード方式";
 "Hardware Decoder" = "ハードウェア（VideoToolbox）";
 "Software Decoder" = "ソフトウェア（FFmpeg）";
-"Embedded danmaku has no enabled sources. Configure sources in Film settings." = "利用できる弾幕ソースがありません。映像設定でソースを設定してください。";
+"Embedded danmaku: enable a source, configure an API or import a file." = "有効な弾幕ソースがありません。このエピソードのファイルを読み込むか、下でソースを有効にするか API を設定してください。";
+"Embedded danmaku: no readable XML or JSON comments in this file." = "有効な弾幕がありません。UTF-8 の Bilibili XML または Dandanplay JSON ファイルを選択してください。";
+"Embedded danmaku: switch to online sources" = "オンラインの弾幕に戻す";
+"Embedded danmaku: use this episode’s file" = "このエピソードの読み込み済みの弾幕を使う";
+"Embedded danmaku: replace this episode’s track?" = "読み込みに成功したら、このエピソードの弾幕を置き換えますか？";
+"Embedded danmaku: file formats and session limits" = "Bilibili XML と Dandanplay JSON に対応。オフラインで利用できます。1 ファイルあたり 8 MiB、3 万件まで。今回の再生中のみ、直近に読み込んだ 3 話分を保持します。";

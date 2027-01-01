@@ -34,7 +34,7 @@ struct FilmTitlePicker: View {
                         Button("搜索", action: submit).buttonStyle(.borderless)
                             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                } footer: { Text("请核对类型、年份和海报。更换匹配不会更换原始播放文件。") }
+                } footer: { Text("也可输入 TMDB 编号，如 tv:123 或 movie:123。请核对类型、年份和海报，匹配不会更换播放文件。") }
                 if busy { ProgressView("正在查询 TMDB…") }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.secondary) }
                 if !busy && failure == nil && matches.isEmpty && request != nil {
@@ -71,10 +71,25 @@ struct FilmTitlePicker: View {
         guard id == request, service == TMDBServiceSettings.identity else { return }
         defer { if id == request { busy = false } }
         do {
-            let rows = try await TMDBMatch.search(name)
+            let rows: [TMDBCatalog.Item]
+            if let (kind, number) = FilmSearchRecovery.reference(name) {
+                let work = try await TMDBMatch.details(kind, id: number, season: nil, refresh: true)
+                guard work.id == number, work.mediaType == kind, !work.name.isEmpty else { throw URLError(.cannotParseResponse) }
+                rows = [TMDBCatalog.Item(id: work.id, mediaType: kind, name: work.name, originalName: work.originalName,
+                    year: work.year, overview: work.overview, poster: work.poster, backdrop: work.backdrop,
+                    rating: work.rating, genreIDs: [], date: work.date)]
+            } else {
+                do {
+                    rows = try await TMDBMatch.search(name).map(\.catalogItem)
+                } catch {
+                    guard service == "builtin", TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                    let fallback = try await FilmSearchRecovery.groups(name, service: service, session: FilmCatalogRace.session)
+                    rows = fallback.rows
+                }
+            }
             guard !Task.isCancelled, id == request, service == TMDBServiceSettings.identity else { return }
             var seen = Set<String>()
-            matches = rows.filter { $0.id > 0 && seen.insert($0.key).inserted }.map(\.catalogItem)
+            matches = rows.filter { $0.id > 0 && seen.insert($0.key).inserted }
         } catch {
             guard !Task.isCancelled, id == request, service == TMDBServiceSettings.identity else { return }
             failure = FilmQueryStatus.message(error)

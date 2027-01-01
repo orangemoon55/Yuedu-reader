@@ -816,12 +816,26 @@ struct MobilePlayerView: View {
     }
 
     private var landscapeTitleLabel: some View {
-        Text(landscapeTitle)
+        playbackTitleLabel
             .font(DSPlayerChrome.titleFont)
-            .lineLimit(1)
-            .truncationMode(.tail)
             .frame(minWidth: DSPlayerChrome.minimumTitleWidth, maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("player.title")
+    }
+
+    /// Read the committed channel on each render, never the pending episode or the queue order.
+    private var playbackTitleLabel: some View {
+        let title = PlayerEpisodeTitle(work: landscapeTitle, context: session.isLive ? nil : channel.historyContext,
+                                       video: store.catalog(for: channel)?.video)
+        return HStack(spacing: 5) {
+            if !title.name.isEmpty { Text(title.name).truncationMode(.tail) }
+            if let episode = title.episode {
+                Text(episode).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                    .accessibilityIdentifier("player.episodeTitle")
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: title.label))
+        .accessibilityIdentifier("player.title")
     }
 
     private var landscapeQuickTools: some View {
@@ -909,17 +923,9 @@ struct MobilePlayerView: View {
     private var topRow: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(channel.historyContext?.videoName ?? channel.name)
-                        .font(.system(size: inline ? 13 : 16, weight: .semibold)).lineLimit(1)
-                        .accessibilityIdentifier("player.title")
-                    if let episode = channel.historyContext?.episodeName, !episode.isEmpty,
-                       episode != channel.historyContext?.videoName {
-                        Text(episode).font(.system(size: inline ? 10 : 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-                            .accessibilityIdentifier("player.episodeTitle")
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                playbackTitleLabel
+                    .font(.system(size: inline ? 13 : 16, weight: .semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if playerSize.width > 600 {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         WithPerceptionTracking {
@@ -1207,9 +1213,10 @@ struct MobilePlayerView: View {
                 if let panel = localPanel {
                     let overlap = keyboardTop.map { max(0, geometry.frame(in: .global).maxY - $0) } ?? 0
                     let availableHeight = max(0, geometry.size.height - overlap)
+                    let strip = panel == .episodes && geometry.size.width > geometry.size.height && geometry.size.width >= 600
                     let panelSize = PlayerPopupLayout.size(viewport: geometry.size, keyboardOverlap: overlap,
-                        preferred: CGSize(width: popupWidth(panel, in: geometry.size),
-                                          height: popupHeight(panel)))
+                        preferred: CGSize(width: strip ? geometry.size.width - 36 : popupWidth(panel, in: geometry.size),
+                                          height: strip ? 256 : popupHeight(panel)))
                     ZStack(alignment: .topTrailing) {
                         Color.black.opacity(0.10).contentShape(Rectangle()).onTapGesture { localPanel = nil; poke() }
                         CompactPlayerPopup(title: panel == .episodes ? nil : panel.title, scrolls: ![.episodes, .danmakuList, .danmakuConfiguration].contains(panel), close: { localPanel = nil; poke() }) {
@@ -1218,8 +1225,9 @@ struct MobilePlayerView: View {
                         .accessibilityIdentifier("player.popup." + panel.rawValue)
                         .frame(width: panelSize.width, height: panelSize.height)
                         .clipped()
-                        .frame(maxWidth: .infinity, maxHeight: availableHeight, alignment: .trailing)
-                        .padding(.trailing, 12)
+                        .frame(maxWidth: .infinity, maxHeight: availableHeight, alignment: strip ? .bottom : .trailing)
+                        .padding(.bottom, strip ? 10 : 0)
+                        .padding(.trailing, strip ? 0 : 12)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                         .environment(\.colorScheme, .dark)
                         .environment(\.usesLocalDock, false)

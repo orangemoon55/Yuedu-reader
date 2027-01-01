@@ -12,7 +12,10 @@ enum FilmQueryStatus {
             case "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504", "HTTP 520", "HTTP 522", "HTTP 524":
                 return "TMDB 目录服务暂时异常"
             case "HTTP 429": return "目录请求过于频繁，请稍后再试"
-            case "HTTP 404", "HTTP 405": return "TMDB 目录接口暂不可用"
+            case "HTTP 404", "HTTP 405":
+                let service = TMDBServiceSettings.load().enabled ? "自定义 TMDB" : "内置 TMDB"
+                let reason = failure.message == "HTTP 404" ? "未找到资源" : "不支持该请求"
+                return "\(service) \(reason)（\(failure.message)）"
             case "HTTP 408": return "TMDB 目录响应超时"
             case "HTTP 400", "HTTP 422": return "TMDB 目录未接受这次查询"
             default:

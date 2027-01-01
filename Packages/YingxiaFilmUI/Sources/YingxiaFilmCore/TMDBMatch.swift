@@ -474,7 +474,7 @@ public enum TMDBMatch {
             // A cached edge 404/405 must not pin a title's detail page as unavailable.
             // Successful details have their own identity-scoped MediaCache above.
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            if detailing { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
             // The directory can deliver a healthy first page after 10–13 seconds.
             // Do not repeatedly cut a slow but live connection at eight seconds.
             if searching { request.timeoutInterval = min(timeoutInterval, 15) }
@@ -487,8 +487,8 @@ public enum TMDBMatch {
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 guard status == 200 else {
                     // URLCache may retain a negative response. Remove only this exact
-                    // public details request; never clear another title/service's data.
-                    if detailing { session.configuration.urlCache?.removeCachedResponse(for: request) }
+                    // public search/details request; never clear another title/service's data.
+                    if searching || detailing { session.configuration.urlCache?.removeCachedResponse(for: request) }
                     throw Failure(code: "http", message: "HTTP \(status)")
                 }
                 guard data.count <= 12 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }

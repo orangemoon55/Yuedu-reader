@@ -53,6 +53,7 @@ final class BookSourceAddFlow: ObservableObject {
     @Published var showsChooser = false
     @Published var showsEditor = false
     @Published var showsImport = false
+    @Published private(set) var readingDocument = false
     @Published var showsImportFile = false
     @Published var showsFirstLevelImportFile = false
     @Published var showsNetworkImport = false
@@ -77,12 +78,14 @@ final class BookSourceAddFlow: ObservableObject {
         importCoordinator = BookSourceImportCoordinator(store: store)
     }
 
+    // Some providers advertise a real .json as public.data in Recents. Do
+    // not let that type hint disable the row. Still parse the copied bytes as
+    // a source document and require the normal review before any write.
     static let importContentTypes: [UTType] = [
         .json,
         .plainText,
-        UTType(filenameExtension: "yds") ?? .data,
-        UTType(filenameExtension: "mrs") ?? .data,
-    ]
+        .data,
+    ] + ["yds", "mrs"].compactMap { UTType(filenameExtension: $0) }
 
     // MARK: Opening
 
@@ -128,6 +131,7 @@ final class BookSourceAddFlow: ObservableObject {
     // MARK: Local import
 
     func requestFileImport() {
+        guard showsImport, !readingDocument, !showsFirstLevelImportFile, !showsImportFile else { return }
         if BookSourceImportPresentationPolicy.requiresFirstLevelImporter {
             fileImportSequence.select(.document)
             showsImport = false
@@ -154,13 +158,11 @@ final class BookSourceAddFlow: ObservableObject {
     func handleImportFile(_ result: Result<URL, Error>) async {
         switch result {
         case .success(let url):
-            // Acquire the handoff's scope before leaving the picker callback's actor.
-            let isSecurityScoped = url.startAccessingSecurityScopedResource()
-            defer {
-                if isSecurityScoped {
-                    url.stopAccessingSecurityScopedResource()
-                }
-            }
+            guard !readingDocument else { return }
+            readingDocument = true
+            defer { readingDocument = false }
+            // ReadingFileAnchor holds the original grant through the asynchronous read.
+            // The reader also owns a balanced scope for non-picker callers.
             let data: Data
             do {
                 data = try await BookSourceStore.readImportData(contentsOf: url)
@@ -174,7 +176,8 @@ final class BookSourceAddFlow: ObservableObject {
                 return
             }
             do {
-                queueImportReview(try store.parseForImport(data: data, fileExtension: url.pathExtension))
+                let sources = try await store.parseDocument(data, fileExtension: url.pathExtension)
+                queueImportReview(sources)
             } catch {
                 fail(error.localizedDescription)
             }
@@ -266,6 +269,7 @@ final class BookSourceAddFlow: ObservableObject {
     }
 
     func commitImportReview() {
+        guard importCoordinator.pending != nil else { return }
         do {
             let count = try importCoordinator.confirmImport()
             message = Message(isError: false, text: String(format: localized("成功匯入 %d 個來源配置"), count))
@@ -276,6 +280,12 @@ final class BookSourceAddFlow: ObservableObject {
 
     private func fail(_ text: String) {
         message = Message(isError: true, text: text)
+    }
+
+    // The first-level host cannot present an alert behind the local JSON editor.
+    func errorBinding(inEditor: Bool) -> Binding<Bool> {
+        Binding(get: { self.message != nil && self.showsImport == inEditor },
+                set: { if !$0, self.showsImport == inEditor { self.message = nil } })
     }
 }
 
@@ -294,6 +304,12 @@ private struct BookSourceAddFlowPresentations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .disabled(flow.readingDocument)
+            .overlay {
+                if flow.readingDocument {
+                    ProgressView(localized("讀取中...")).padding().background(.regularMaterial, in: Capsule())
+                }
+            }
             .sheet(isPresented: $flow.showsChooser, onDismiss: flow.afterChooserDismissal) {
                 AdaptiveSheetContainer(maxWidth: DSLayout.readableCompactWidth) {
                     DismissalSequencedActionChooser(
@@ -315,11 +331,11 @@ private struct BookSourceAddFlowPresentations: ViewModifier {
                     BookSourceImportSheet(flow: flow)
                 }
             }
-            .fileImporter(
+            .readingFileImporter(
                 isPresented: $flow.showsFirstLevelImportFile,
                 allowedContentTypes: BookSourceAddFlow.importContentTypes,
                 onCompletion: { result in
-                    Task { await flow.handleImportFile(result) }
+                    await flow.handleImportFile(result)
                 }
             )
             .sheet(isPresented: $flow.showsNetworkImport, onDismiss: flow.presentQueuedImportReview) {
@@ -339,10 +355,7 @@ private struct BookSourceAddFlowPresentations: ViewModifier {
             }
             .alert(
                 flow.message?.isError == true ? localized("操作失敗") : localized("完成"),
-                isPresented: Binding(
-                    get: { flow.message != nil },
-                    set: { if !$0 { flow.message = nil } }
-                )
+                isPresented: flow.errorBinding(inEditor: false)
             ) {
                 Button(localized("確定"), role: .cancel) {}
             } message: {
@@ -461,11 +474,21 @@ private struct BookSourceImportSheet: View {
                 }
             }
         }
-        .fileImporter(
+        .disabled(flow.readingDocument)
+        .interactiveDismissDisabled(flow.readingDocument)
+        .alert(localized("操作失敗"), isPresented: flow.errorBinding(inEditor: true)) {
+            Button(localized("確定"), role: .cancel) {}
+        } message: { Text(flow.message?.text ?? "") }
+        .overlay {
+            if flow.readingDocument {
+                ProgressView(localized("讀取中...")).padding().background(.regularMaterial, in: Capsule())
+            }
+        }
+        .readingFileImporter(
             isPresented: $flow.showsImportFile,
             allowedContentTypes: BookSourceAddFlow.importContentTypes,
             onCompletion: { result in
-                Task { await flow.handleImportFile(result) }
+                await flow.handleImportFile(result)
             }
         )
     }

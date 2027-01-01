@@ -4,11 +4,10 @@ import Foundation
 @main
 struct ReadingPlayerGestureFixture {
     static func main() {
-        let edge = 1.0 / 3
-        assert(VideoGestureMath.panRegion(startX: 20, x: 30, y: 2, width: 900, edgeFraction: edge) == .seek)
-        assert(VideoGestureMath.panRegion(startX: 20, x: 2, y: -30, width: 900, edgeFraction: edge) == .brightness)
-        assert(VideoGestureMath.panRegion(startX: 880, x: 2, y: -30, width: 900, edgeFraction: edge) == .volume)
-        assert(VideoGestureMath.panRegion(startX: 450, x: 2, y: -30, width: 900, edgeFraction: edge) == .episodes)
+        assert(VideoGestureMath.panRegion(startX: 20, x: 30, y: 2, width: 900) == .seek)
+        assert(VideoGestureMath.panRegion(startX: 20, x: 2, y: -30, width: 900) == .brightness)
+        assert(VideoGestureMath.panRegion(startX: 880, x: 2, y: -30, width: 900) == .volume)
+        assert(VideoGestureMath.panRegion(startX: 450, x: 2, y: -30, width: 900) == .volume)
         assert(VideoGestureMath.level(origin: 0.5, translation: -200, height: 400) == 1)
         assert(VideoGestureMath.level(origin: 0.5, translation: 300, height: 400) == 0)
         assert(VideoGestureMath.level(origin: 0.5, translation: .nan, height: 400) == 0.5)

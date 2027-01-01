@@ -15,6 +15,7 @@ struct ReaderSettingsImportPlan {
     /// What the file asked for but could not be reproduced exactly. Reported
     /// alongside the success message so a lossy conversion is never silent.
     var notes: [String] = []
+    var pendingAssetPackage: Data? = nil
 
     var isEmpty: Bool {
         layout == nil && chapterTitleStyle == nil && regexHighlights == nil
@@ -61,7 +62,7 @@ enum ReaderSettingsImportService {
     /// because it is "the wrong kind of ours" is not a useful failure.
     static func loadReaderSettings(from url: URL) async throws -> ReaderSettingsImportPlan {
         guard url.pathExtension.lowercased() == "yuedustyle" else {
-            let data = try Data(contentsOf: url)
+            let data = try await ReadingPackageBytes.load(url)
             // Another reader's highlight-rule pack: only its rules, merged into the user's.
             if let format = HighlightPackImporter.format(fileExtension: url.pathExtension, data: data) {
                 return try await HighlightPackImportService.plan(
@@ -111,17 +112,23 @@ enum ReaderSettingsImportService {
                 )
             }
             return ReaderSettingsImportPlan(
-                layout: try await ReaderLayoutPresetImporter.importPreset(from: url),
+                layout: try await ReaderLayoutPresetImporter.importPreset(data: data, fileExtension: url.pathExtension),
                 chapterTitleStyle: nil,
                 regexHighlights: nil
             )
         }
 
-        let payload = try await ReaderStylePackage.import(
-            try Data(contentsOf: url),
-            assetStore: .shared
-        )
-        return try plan(from: payload)
+        let bytes = try await ReadingPackageBytes.load(url)
+        let payload = try await ReaderStylePackage.import(bytes, assetStore: nil)
+        return try nativePlan(from: payload, archive: bytes)
+    }
+
+    static func nativePlan(from payload: ReaderStylePackagePayload, archive: Data) throws -> ReaderSettingsImportPlan {
+        var result = try plan(from: payload)
+        guard !result.isEmpty else { throw ReaderSettingsImportError.emptyFile }
+        // Retain the snapshot, never a provider URL, until the user decides.
+        if !payload.assetIDs.isEmpty { result.pendingAssetPackage = archive }
+        return result
     }
 
     static func plan(from payload: ReaderStylePackagePayload) throws -> ReaderSettingsImportPlan {
@@ -183,8 +190,12 @@ enum ReaderSettingsImportService {
     /// writer that theme switches use too. It lands like an edit, setting by setting:
     /// on the worn theme for what 排版生效範圍 lets follow the theme, in 全域 for the rest.
     @discardableResult
-    static func apply(_ plan: ReaderSettingsImportPlan) throws -> ReaderSettingsImportSummary {
+    static func apply(_ plan: ReaderSettingsImportPlan) async throws -> ReaderSettingsImportSummary {
         guard !plan.isEmpty else { throw ReaderSettingsImportError.emptyFile }
+        try Task.checkCancellation()
+        if let bytes = plan.pendingAssetPackage {
+            _ = try await ReaderStylePackage.import(bytes, assetStore: .shared)
+        }
         try GlobalSettings.shared.writeReadingSettings(plan.readingSettings, origin: .userImport)
 
         var summary = ReaderSettingsImportSummary()

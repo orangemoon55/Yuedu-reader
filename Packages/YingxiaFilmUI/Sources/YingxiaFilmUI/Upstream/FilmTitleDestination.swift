@@ -142,15 +142,23 @@ struct FilmTitleDestination: View {
                     backdrop: nil, rating: nil, genreIDs: [])
             } else if !denied {
                 var tried = Set<String>()
-                for title in [term, FilmLookupName.clean(alternate ?? "")] where !title.isEmpty && tried.insert(title).inserted {
+                // Only shorten the query, never the evidence used to confirm a chart hit.
+                let other = douban.map { DoubanCatalog.searchTitle($0) } ?? alternate ?? ""
+                for title in [term, FilmLookupName.clean(other)] where !title.isEmpty && tried.insert(title).inserted {
                     try Task.checkCancellation()
                     guard service == TMDBServiceSettings.identity else { return }
-                    let result = try await resolveTitle(title, session: session, service: service)
-                    found = result.0; rows += result.1
-                    if found != nil { break }
+                    do {
+                        let result = try await resolveTitle(title, session: session, service: service)
+                        found = result.0; rows += result.1; issue = nil
+                        if found != nil || (douban != nil && !rows.isEmpty) { break }
+                    } catch {
+                        guard service == "builtin", TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                        issue = FilmQueryStatus.message(error)
+                    }
                 }
             }
         } catch { issue = FilmQueryStatus.message(error) }
+        if let note = issue { issue = "匹配失败 · " + note }
         guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
         if let found, preferred == nil, let lookupKey {
             // Cache unique automatic hits only, not user overrides, stale tasks or failures.
@@ -198,8 +206,31 @@ struct FilmTitleDestination: View {
                 }, combine: { $0 + $1 })
             } catch {
                 try check()
-                guard !local.isEmpty, TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
-                rows = local
+                guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                if !local.isEmpty {
+                    rows = local
+                } else {
+                    // A chart entry can still be on /catalog while both search routes are unavailable.
+                    // Only one public first page, no query forwarded, no cross-service requests.
+                    guard let chart = douban, let failure = error as? TMDBMatch.Failure,
+                          failure.code == "http", ["HTTP 404", "HTTP 405"].contains(failure.message),
+                          service == "builtin", title == term else { throw error }
+                    let chartFeed = FilmSearchRecovery.feed(title, kind: kind)
+                    let page = try await TMDBCatalog.page(chartFeed, page: 1, language: "zh-CN", session: session)
+                    try check()
+                    guard page.page == 1 else { throw URLError(.cannotParseResponse) }
+                    let hits = DoubanCatalog.catalogMatches(chart, in: page.items + shelf)
+                    if !hits.isEmpty { rows = hits }
+                    else {
+                        let options = page.items.filter {
+                            FilmTitlePolicy.accepts(title, year: nil, kind: kind.rawValue, id: $0.id,
+                                name: $0.name, original: $0.originalName, candidateYear: $0.year,
+                                candidateKind: $0.mediaType.rawValue)
+                        }
+                        guard !options.isEmpty else { throw error }
+                        return (nil, options)
+                    }
+                }
             }
         } else {
             do {
@@ -210,7 +241,12 @@ struct FilmTitleDestination: View {
                 guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
                 if media == nil {
                     if local.count == 1 { return (local.first, local) }
-                    throw error
+                    guard service == "builtin" else { throw error }
+                    let fallback = try await FilmSearchRecovery.groups(title, service: service, session: session)
+                    try check()
+                    // A missing movie or TV half cannot establish uniqueness.
+                    if !fallback.complete { return (nil, fallback.rows) }
+                    rows = fallback.rows
                 }
             }
             try check()
@@ -257,4 +293,44 @@ struct FilmTitleDestination: View {
                                 candidateKind: row.mediaType.rawValue)
     }
 
+}
+
+/// A typed id must be entered explicitly. Never interpret a bare number, site id or URL as a TMDB id.
+enum FilmSearchRecovery {
+    static func feed(_ title: String, kind: TMDBMatch.MediaType) -> TMDBCatalog.Feed {
+        if kind == .movie { return .movies }
+        return title.range(of: #"\p{Han}"#, options: .regularExpression) == nil ? .television : .chinese
+    }
+
+    static func reference(_ input: String) -> (TMDBMatch.MediaType, Int)? {
+        let parts = input.lowercased().split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, let kind = TMDBMatch.MediaType(rawValue: String(parts[0])),
+              parts[1].allSatisfy({ $0.isASCII && $0.isNumber }),
+              let id = Int(parts[1]), (1...2_147_483_647).contains(id) else { return nil }
+        return (kind, id)
+    }
+
+    static func groups(_ title: String, service: String, session: URLSession) async throws
+        -> (rows: [TMDBCatalog.Item], complete: Bool) {
+        var rows: [TMDBCatalog.Item] = []
+        var fault: Error?
+        for kind in [TMDBCatalog.SearchKind.tv, .movie] {
+            try Task.checkCancellation()
+            guard service == "builtin", service == TMDBServiceSettings.identity else { throw CancellationError() }
+            do {
+                let page = try await TMDBCatalog.search(query: title, kind: kind, language: "zh-CN", session: session)
+                guard service == TMDBServiceSettings.identity else { throw CancellationError() }
+                guard page.page == 1, page.items.allSatisfy({ $0.mediaType.rawValue == kind.rawValue }) else {
+                    throw URLError(.cannotParseResponse)
+                }
+                rows += page.items
+            } catch {
+                guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+                fault = error
+            }
+        }
+        try Task.checkCancellation()
+        if let fault, rows.isEmpty { throw fault }
+        return (rows, fault == nil)
+    }
 }

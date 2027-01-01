@@ -268,16 +268,16 @@ struct PlayerTimelineV3: View {
     var body: some View {
         let t = clock.scrubPreview ?? clock.sample.time
         HStack(spacing: 10) {
-            Text(Fmt.clock(Int(t)))
+            Text(Fmt.clock(t.isFinite ? Int(t) : 0))
                 .foregroundStyle(PlayerPalette.ivory)
                 .accessibilityIdentifier("player.time")
             PlayerProgressBar(co: co, scrubbing: $scrubbing, onInteract: onInteract, resetID: resetID)
-            Text(Fmt.clock(Int(max(0, clock.sample.duration))))
+            Text(Fmt.clock(clock.sample.duration.isFinite ? Int(max(0, clock.sample.duration)) : 0))
                 .foregroundStyle(.white.opacity(0.62))
                 .accessibilityIdentifier("player.remaining")
             if let onFullscreen { PlayerFullscreenButton(action: onFullscreen).padding(.leading, 2) }
         }
-        .font(.system(size: 11.5, weight: .medium, design: .monospaced).monospacedDigit())
+        .font(MediaCinema.timeFont)
     }
 }
 
@@ -337,66 +337,27 @@ struct PlayerClockValue: ViewModifier {
 
 /// Ultra-compact top-edge speed pill while long-pressing (never blocks the center video frame).
 struct PlayerSpeedHUD: View {
-    var rate: Double
-    var pendingLock: Bool
-    var pendingCancel: Bool
-    var hasLockedRate: Bool
-    @State private var pulse = false
-
-    private var statusTag: String {
-        if pendingCancel { return "松手恢复 1×" }
-        if pendingLock { return "松手锁定" }
-        return "倍速播放中"
-    }
-
-    private var tint: Color {
-        if pendingCancel { return Color(red: 1, green: 0.38, blue: 0.36) }
-        return pendingLock ? STVTheme.accent : .white
-    }
+    let rate: Double
+    let locked: Bool
+    let holding: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            if pendingCancel {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(tint)
-            } else if pendingLock {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(tint)
-            } else {
-                HStack(spacing: -2) {
-                    Image(systemName: "play.fill").opacity(pulse ? 0.35 : 1)
-                    Image(systemName: "play.fill").opacity(pulse ? 1 : 0.45)
-                }
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white)
-            }
-
+        HStack(spacing: 6) {
+            if locked { Image(systemName: "lock.fill") }
             Text(SpeedPopover.shortLabel(rate))
-                .font(.system(size: 14, weight: .bold).monospacedDigit())
-                .foregroundStyle(.white)
-
-            Rectangle()
-                .fill(.white.opacity(0.18))
-                .frame(width: 1, height: 11)
-
-            Text(statusTag)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.76))
+            Image(systemName: "forward.fill")
+            Text(holding ? (locked ? "松手保持" : "左右调速 · 下滑保持") : "点击恢复")
+                .font(.caption).foregroundStyle(.white.opacity(0.8))
         }
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(.white)
         .padding(.horizontal, 14)
-        .frame(height: 34)
+        .frame(minHeight: MediaCinema.target)
         .liquidGlassCapsule(tone: .clear, onMedia: true)
-        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) { pulse = true }
-        }
-        .onDisappear { pulse = false }
+        .contentShape(Capsule())
     }
 }
 
-/// Headless chrome states for simulator screenshots (`STV_SHOTS=1`).
 struct PlayerChromeShotHost: View {
     enum Phase: Int, CaseIterable { case rightMenu, speedHUD, locked }
 
@@ -421,8 +382,7 @@ struct PlayerChromeShotHost: View {
                     .overlay(alignment: .leading) { Capsule().fill(STVTheme.accent).frame(width: 140, height: 3) }.padding(.vertical)
             }.padding(.horizontal, 20)
             if phase != .rightMenu {
-                PlayerSpeedHUD(rate: phase == .locked ? 2 : 1.5, pendingLock: phase == .locked,
-                               pendingCancel: false, hasLockedRate: phase == .locked)
+                PlayerSpeedHUD(rate: phase == .locked ? 2 : 1.5, locked: phase == .locked, holding: phase != .locked)
             }
         }
         .preferredColorScheme(.dark)

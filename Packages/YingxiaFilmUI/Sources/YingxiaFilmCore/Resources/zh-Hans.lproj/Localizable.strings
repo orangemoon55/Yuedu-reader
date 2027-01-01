@@ -1660,4 +1660,9 @@
 "Decoder" = "解码方式";
 "Hardware Decoder" = "硬件解码（VideoToolbox）";
 "Software Decoder" = "软件解码（FFmpeg）";
-"Embedded danmaku has no enabled sources. Configure sources in Film settings." = "没有可用的已启用弹幕来源，请在影视设置中配置来源。";
+"Embedded danmaku: enable a source, configure an API or import a file." = "暂无已启用的弹幕来源。可直接导入本集弹幕文件，或在下方启用来源、配置 API。";
+"Embedded danmaku: no readable XML or JSON comments in this file." = "未读到可用弹幕，请选择 UTF-8 编码的 Bilibili XML 或弹弹play JSON 文件。";
+"Embedded danmaku: switch to online sources" = "切回在线弹幕";
+"Embedded danmaku: use this episode’s file" = "使用本集已导入的弹幕";
+"Embedded danmaku: replace this episode’s track?" = "导入成功后，替换本集弹幕？";
+"Embedded danmaku: file formats and session limits" = "支持 Bilibili XML 和弹弹play JSON，无需联网。每个文件最多 8 MiB、3 万条。仅在本次播放中保留最近导入的 3 集。";

@@ -4,10 +4,8 @@ import SwiftUI
 import YingxiaFilmUI
 import ReadccMediaChrome
 
-/// The video player, laid out as Swiftfin and plezy lay theirs out (maintainer, 2026-11-01:
-/// 「照開源的emby player」, 「plezy 這個也算吧」): the picture full screen, and over it a top
-/// bar (close, title, actions), rewind 15 s / play-pause / forward 15 s in the centre, and the
-/// timeline at the bottom. A tap shows and hides them; the episodes open in a sheet.
+/// Reading-owned playback with film toolbar tokens, bottom transport and picture gestures.
+/// The existing reading engine, episode sheet, subtitles and persistence remain authoritative.
 ///
 /// On an iPhone it opens in landscape and turns to portrait for a portrait picture, as the
 /// picture reports its size (maintainer, 2026-11-01: 「依影片比例」). A button turns it the other way
@@ -48,6 +46,8 @@ struct VideoPlayerView: View {
     @State private var scrubTime: Double?
     /// A drag on the picture in progress.
     @State private var pan: VideoPan?
+    @State private var boost: MediaHoldSpeed?
+    @State private var holding = false
     @State private var fillsScreen = false
     /// What the window was last turned to; nil until it is in one that turns (an iPhone's).
     @State private var orientation: FixedLayoutOrientation?
@@ -77,13 +77,13 @@ struct VideoPlayerView: View {
                 // audio ownership and subtitle rendering. Keep mounted even when off.
                 FilmEmbeddedDanmaku(title: controller.book.title,
                                      episodeTitle: controller.episodeTitle,
-                                     episodeNumber: nil,
+                                     episodeNumber: controller.episodeNumber,
                                      position: controller.currentTime,
                                      isPlaying: controller.phase == .playing && scenePhase == .active,
                                      isEnabled: $readingDanmakuEnabled,
                                      showsSettings: $showsReadingDanmakuSettings,
-                                     rate: Double(controller.isLongPressing
-                                         ? VideoPlaybackController.longPressRate : controller.rate))
+                                     rate: Double(controller.playbackRate),
+                                     episodeID: controller.danmakuEpisodeID)
                     .allowsHitTesting(false)
                 FilmSubtitleOverlay(parts: controller.ksKernel.subtitleParts).id(controller.subtitleClock)
                     .allowsHitTesting(false)
@@ -226,25 +226,20 @@ struct VideoPlayerView: View {
 
     // MARK: Gestures
 
-    /// Under the controls: a tap shows or hides them, a long press plays faster while held
-    /// (legado-E), a swipe across seeks (FB-144), and a swipe up opens the episodes (plezy). Each
-    /// has a control too: VoiceOver, which cannot reach the surface, keeps the labeled timeline.
+    /// Film picture gestures: tap/double tap, seek, left/right levels and movable hold speed.
+    /// VoiceOver uses the labeled controls and timeline rather than this picture surface.
     private func gestureSurface(_ controller: VideoPlaybackController) -> some View {
         VideoGestureSurface(
             isLocked: false,
             isEnabled: scenePhase == .active && !showsEpisodes && !showsReadingDanmakuSettings && !voiceOverEnabled,
             resetID: gestureReset,
             onTap: { point, size in pictureTapped(point, size, controller) },
-            onLongPress: { pressing in
-                pictureTaps = VideoPictureTaps()
-                controller.setLongPressing(pressing && controller.phase == .playing)
-                touched()
-            },
+            onLongPress: { held($0, controller) },
             onPan: { panned($0, controller) },
             onPinch: { scale in
                 pictureTaps = VideoPictureTaps()
                 fillsScreen = VideoGestureMath.fill(scale: Double(scale), current: fillsScreen,
-                                                    threshold: Double(DSLayout.videoPinchThreshold))
+                                                    threshold: 0.1)
                 touched()
             }
         )
@@ -271,12 +266,44 @@ struct VideoPlayerView: View {
         touched()
     }
 
+    private func held(_ event: VideoGestureSurface.HoldEvent, _ controller: VideoPlaybackController) {
+        switch event {
+        case .began:
+            guard controller.phase == .playing, controller.canSkip else { return }
+            pictureTaps = VideoPictureTaps()
+            let started = MediaHoldSpeed(rate: Double(VideoPlaybackController.longPressRate))
+            boost = started
+            holding = true
+            controller.setBoost(Float(started.rate))
+            showsControls = false
+        case .moved(let offset):
+            guard holding, var moved = boost else { return }
+            moved.moved(x: Double(offset.width), y: Double(offset.height))
+            boost = moved
+            controller.setBoost(Float(moved.rate))
+        case .ended:
+            guard holding else { return }
+            holding = false
+            if boost?.locked != true { endBoost() }
+        case .cancelled:
+            endBoost()
+        }
+        touched()
+    }
+
+    private func endBoost() {
+        boost = nil
+        holding = false
+        controller?.setLongPressing(false)
+        touched()
+    }
+
     private func resetPictureInteraction(restoreBrightness: Bool) {
         gestureReset += 1
         tapSettleGeneration += 1
         pictureSettling = false
         pictureTaps = VideoPictureTaps()
-        controller?.setLongPressing(false)
+        endBoost()
         pan = nil
         scrubTime = nil
         if restoreBrightness { systemControls.restoreBrightness() }
@@ -293,10 +320,9 @@ struct VideoPlayerView: View {
             pictureTaps = VideoPictureTaps()
             let kind = VideoPanKind(start: start, translation: translation, in: size)
             guard kind != .seek || controller.canSkip else { return }
-            guard kind != .episodes || hasEpisodes(controller) else { return }
             let origin: Double
             switch kind {
-            case .seek, .episodes: origin = controller.currentTime
+            case .seek: origin = controller.currentTime
             case .brightness: origin = systemControls.brightness
             case .volume: origin = systemControls.volume
             }
@@ -314,10 +340,6 @@ struct VideoPlayerView: View {
             case .seek:
                 controller.seek(to: finished.value)
                 scrubTime = nil
-            case .episodes:
-                if hasEpisodes(controller), translation.height < -DSLayout.videoSwipeThreshold {
-                    showsEpisodes = true
-                }
             case .brightness, .volume:
                 break // Edge slides must NEVER open episodes.
             }
@@ -343,24 +365,31 @@ struct VideoPlayerView: View {
             current.value = VideoPan.level(origin: current.origin, translation: translation.height, height: size.height)
             if current.kind == .brightness { systemControls.setBrightness(current.value) }
             else { systemControls.setVolume(current.value) }
-        case .episodes:
-            break
         }
         pan = current
     }
 
     private var longPressBadge: some View {
         VStack {
-            Label(VideoPlayerFormat.rate(VideoPlaybackController.longPressRate), systemImage: "forward.fill")
-                .font(DSFont.subheadline.weight(.semibold))
-                .foregroundStyle(DSColor.textOnFixedFill)
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.vertical, DSSpacing.xs)
-                .background(DSColor.videoControlScrim, in: Capsule())
-                .padding(.top, DSSpacing.xl)
+            Button(action: endBoost) {
+                HStack(spacing: 6) {
+                    if boost?.locked == true { Image(systemName: "lock.fill") }
+                    Label(VideoPlayerFormat.rate(controller?.playbackRate ?? 1), systemImage: "forward.fill")
+                }
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .frame(minHeight: MediaCinema.target)
+                .readccGlassSurface(cornerRadius: 24, onDark: true)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(boost?.locked == true)
+            .accessibilityLabel(localized("倍速"))
+            .accessibilityValue(VideoPlayerFormat.rate(controller?.playbackRate ?? 1))
+            .accessibilityIdentifier("video.holdSpeed")
+            .padding(.top, showsControls ? 64 : 24)
             Spacer()
         }
-        .allowsHitTesting(false)
     }
 
     // MARK: Controls
@@ -381,28 +410,30 @@ struct VideoPlayerView: View {
             VStack(spacing: 0) {
                 topBar(controller)
                 Spacer()
-                bottomBar(controller)
+                if controller.phase != .loading && !isFailure(controller.phase) {
+                    bottomBar(controller)
+                }
             }
-            .padding(.horizontal, DSSpacing.lg)
-            .padding(.vertical, DSSpacing.sm)
-            // A swipe across puts its time badge where the transport row sits.
-            if pan?.kind != .seek {
-                centerControls(controller)
+            .padding(.horizontal, MediaCinema.edge)
+            .padding(.vertical, MediaCinema.spacing)
+            // Loading/error remains central; film transport lives at the lower leading edge.
+            if controller.phase == .loading || isFailure(controller.phase) {
+                playPauseButton(controller)
             }
         }
         .foregroundStyle(DSColor.textOnFixedFill)
     }
 
     private func topBar(_ controller: VideoPlaybackController) -> some View {
-        HStack(spacing: DSSpacing.sm) {
+        HStack(spacing: MediaCinema.spacing) {
             Button(action: closePlayer) {
                 Image(systemName: "xmark")
-                    .font(DSFont.toolbarIconLarge)
-                    .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
+                    .font(MediaCinema.iconFont)
+                    .frame(width: MediaCinema.target, height: MediaCinema.target)
             }
             .accessibilityLabel(localized("關閉"))
             Text(controller.book.title)
-                .font(DSFont.headline)
+                .font(MediaCinema.titleFont)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -413,7 +444,7 @@ struct VideoPlayerView: View {
                 touched()
             } label: {
                 Image(systemName: "text.bubble")
-                    .font(DSFont.toolbarIcon)
+                    .font(MediaCinema.iconFont)
                     .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
             }
             .accessibilityLabel(localized("彈幕"))
@@ -425,6 +456,14 @@ struct VideoPlayerView: View {
                 .contentShape(Rectangle())
             Menu {
                 Button {
+                    controller.playPrevious()
+                    touched()
+                } label: {
+                    Label(localized("上一集"), systemImage: "backward.end.fill")
+                }
+                .disabled(!controller.hasPrevious)
+                .accessibilityIdentifier("video.previous")
+                Button {
                     fillsScreen.toggle()
                     touched()
                 } label: {
@@ -434,7 +473,7 @@ struct VideoPlayerView: View {
                 if let orientation { rotateButton(from: orientation) }
             } label: {
                 Image(systemName: "ellipsis.circle")
-                    .font(DSFont.toolbarIcon)
+                    .font(MediaCinema.iconFont)
                     .frame(width: DSLayout.minimumTapTarget, height: DSLayout.minimumTapTarget)
             }
             .accessibilityLabel(localized("更多"))
@@ -479,7 +518,7 @@ struct VideoPlayerView: View {
             }
         } label: {
             Text(VideoPlayerFormat.rate(controller.rate))
-                .font(DSFont.subheadline.weight(.semibold))
+                .font(MediaCinema.actionFont)
                 .monospacedDigit()
                 .frame(minWidth: DSLayout.minimumTapTarget, minHeight: DSLayout.minimumTapTarget)
         }
@@ -487,20 +526,27 @@ struct VideoPlayerView: View {
         .accessibilityValue(VideoPlayerFormat.rate(controller.rate))
     }
 
-    private func centerControls(_ controller: VideoPlaybackController) -> some View {
-        HStack(spacing: dynamicTypeSize.isAccessibilitySize ? DSSpacing.sm : DSSpacing.xxl) {
-            VideoSkipButton(direction: .backward) { seconds in
-                controller.skip(by: seconds)
-                touched()
-            }
-            .disabled(!controller.canSkip || scrubTime != nil || pan != nil)
+    private func isFailure(_ phase: VideoPlaybackController.Phase) -> Bool {
+        if case .failed = phase { return true }
+        return false
+    }
+
+    private func transportButtons(_ controller: VideoPlaybackController) -> some View {
+        HStack(spacing: dynamicTypeSize.isAccessibilitySize ? MediaCinema.spacing : MediaCinema.section) {
             playPauseButton(controller)
-            VideoSkipButton(direction: .forward) { seconds in
-                controller.skip(by: seconds)
+            Button {
+                controller.playNext()
                 touched()
+            } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(MediaCinema.transportFont)
+                    .frame(width: MediaCinema.target, height: MediaCinema.target)
             }
-            .disabled(!controller.canSkip || scrubTime != nil || pan != nil)
+            .disabled(!controller.hasNext)
+            .accessibilityLabel(localized("下一集"))
+            .accessibilityIdentifier("video.next")
         }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -523,11 +569,9 @@ struct VideoPlayerView: View {
         default:
             Button(action: { controller.togglePlayPause(); touched() }) {
                 Image(systemName: playSymbol(controller.phase))
-                    .font(.system(size: VideoTransportLayout.primaryGlyphSize))
-                    .frame(width: VideoTransportLayout.primaryVisibleSide, height: VideoTransportLayout.primaryVisibleSide)
-                    .readccGlassSurface(cornerRadius: VideoTransportLayout.primaryVisibleSide / 2, onDark: true)
-                    .frame(width: VideoTransportLayout.primaryHitSide, height: VideoTransportLayout.primaryHitSide)
-                    .contentShape(Circle())
+                    .font(MediaCinema.transportFont)
+                    .frame(width: MediaCinema.target, height: MediaCinema.target)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(controller.phase == .playing ? localized("暫停") : localized("播放"))
@@ -566,8 +610,15 @@ struct VideoPlayerView: View {
                 }
             )
             ViewThatFits(in: .horizontal) {
-                bottomActions(controller, compact: false)
-                bottomActions(controller, compact: true)
+                HStack(spacing: MediaCinema.section) {
+                    transportButtons(controller)
+                    Spacer(minLength: MediaCinema.spacing)
+                    bottomActions(controller, compact: false)
+                }
+                VStack(alignment: .leading, spacing: MediaCinema.spacing) {
+                    transportButtons(controller)
+                    bottomActions(controller, compact: true)
+                }
             }
         }
     }
@@ -581,7 +632,6 @@ struct VideoPlayerView: View {
                     .fixedSize(horizontal: true, vertical: false)
             }
             Spacer(minLength: 0)
-            speedMenu(controller)
             if hasEpisodes(controller) {
                 Button {
                     showsEpisodes = true
@@ -603,6 +653,7 @@ struct VideoPlayerView: View {
                 .accessibilityLabel(localized("選集"))
                 .accessibilityIdentifier("video.episodes")
             }
+            speedMenu(controller)
         }
     }
 }
@@ -691,7 +742,7 @@ struct VideoTimelineBar: View {
             Text(VideoPlayerFormat.time(end))
                 .lineLimit(1).fixedSize().accessibilityHidden(true)
         }
-        .font(DSFont.caption.monospacedDigit())
+        .font(MediaCinema.timeFont)
     }
 }
 

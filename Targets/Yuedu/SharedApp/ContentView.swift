@@ -1,5 +1,6 @@
 import SwiftUI
 import ReadccMediaChrome
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: BookStore
@@ -17,6 +18,7 @@ struct ContentView: View {
     /// 探索's browser, which 資源庫's pages open too: one browser, left as it was.
     @StateObject private var browser = BrowserState()
     @ObservedObject private var importDrainer = SharedImportQueueDrainer.shared
+    @State private var chooseImportCopy = false
     /// Whether any screen is hiding the tab bar — answered from every tab, not only the
     /// screen's own (`RootTabBarVisibility`).
     @StateObject private var rootTabBar = RootTabBarVisibility()
@@ -202,12 +204,29 @@ struct ContentView: View {
                 }
             ),
             presenting: importDrainer.lastOutcome
-        ) { _ in
+        ) { outcome in
+            if outcome.canChooseCopy {
+                Button(localized("從檔案匯入")) {
+                    importDrainer.lastOutcome = nil
+                    chooseImportCopy = true
+                }
+            }
             Button(localized("確定"), role: .cancel) {
                 importDrainer.lastOutcome = nil
             }
         } message: { outcome in
             Text(Self.sharedImportMessage(for: outcome))
+        }
+        .readingFileImporter(isPresented: $chooseImportCopy, allowedContentTypes: ReadingPackageBytes.types) { result in
+            do {
+                let url = try result.get()
+                guard ReadingPackageBytes.supports(url) else { throw CocoaError(.fileReadUnsupportedScheme) }
+                await importDrainer.importChosenCopy(url)
+            } catch {
+                var failure = SharedImportQueueDrainer.Outcome(importedCount: 0, failureCount: 0)
+                failure.recordFailure(error, item: nil)
+                importDrainer.lastOutcome = failure
+            }
         }
         // Screens that set a font of their own redraw with the new weight, as they do
         // when the global font changes; the root `.font` above reaches the rest.
@@ -477,8 +496,8 @@ struct ContentView: View {
     }
 
     private var shouldHideRootTabLabels: Bool {
-        // Every iPhone floating dock is icon-only, including regular-width landscape.
-        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact || gs.rootTabHidesLabels
+        // Show captions on phones too. Only an explicit user preference hides them.
+        gs.rootTabHidesLabels
     }
 
     private var usesCustomRootTabIconSize: Bool {

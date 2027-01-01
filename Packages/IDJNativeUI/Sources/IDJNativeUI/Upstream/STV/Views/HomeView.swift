@@ -831,6 +831,8 @@ struct HomeView: View {
                 // Keep scrolled/reordering rows' hit regions inside the results
                 // viewport, including while the keyboard resizes the sheet.
                 ScrollView { content($query) }
+                    // Only the result subtree resets to its top when a committed term changes.
+                    .id(query.trimmingCharacters(in: .whitespacesAndNewlines))
                     .contentShape(.interaction, Rectangle())
                     .scrollDisabled(isDragging)
                     .scrollDismissesKeyboard(.never)
@@ -845,6 +847,7 @@ struct HomeView: View {
     // Hand off only after UIKit finishes dismissing the channel sheet and its
     // keyboard, not after an assumed transition duration.
     private func channelPanelDismissed() {
+        channelFilter = "全部"
         reorderingSources = false
         draggingSourceRow = false
         guard let destination = channelFolderDestination else { return }
@@ -908,6 +911,7 @@ struct HomeView: View {
             let bucket = channelBucket(for: item)
             if !q.isEmpty
                 && !item.label.localizedCaseInsensitiveContains(q)
+                && !item.rawLabel.localizedCaseInsensitiveContains(q)
                 && !item.categoryTag.localizedCaseInsensitiveContains(q)
                 && !bucket.label.localizedCaseInsensitiveContains(q) {
                 return false
@@ -928,6 +932,11 @@ struct HomeView: View {
         let multiSubBuiltins = visibleItems.filter { $0.subs.count > 1 && matches($0) }
 
         return LazyVStack(alignment: .leading, spacing: 14) {
+            if !q.isEmpty {
+                let count = reorderingSources ? filteredVisible.count : filteredAll.count
+                Text("匹配 \(count) 个频道").font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("home.channelPanel.matches")
+            }
             // 1. 3-Card Health Overview Strip
             HStack(spacing: 8) {
                 channelOverviewCard(
@@ -1018,7 +1027,8 @@ struct HomeView: View {
                     }
                 }
 
-                // Folder Quick Actions & Active Folders Bar inside Workbench
+                // No folder management while filtering. Keep matches above the keyboard.
+                if q.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
                         Label("顶栏文件夹分组", systemImage: "folder.fill")
@@ -1090,6 +1100,7 @@ struct HomeView: View {
                 .padding(13)
                 .dsCard(16)
 
+                }
                 // Collapsible channel buckets
                 if activeBuckets.isEmpty {
                     VStack(spacing: 8) {

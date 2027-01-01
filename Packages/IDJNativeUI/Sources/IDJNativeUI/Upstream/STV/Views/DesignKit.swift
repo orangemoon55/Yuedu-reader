@@ -780,12 +780,12 @@ private struct DSNavigation<T: View>: ViewModifier {
             }
             .background(STVTheme.bg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .dramaNativeBackSwipe()
     }
 }
 
 extension View {
-    /// Sub-page chrome: floating glass back button, centred title, glass trailing actions. The navigation stack and its
-    /// swipe-back are untouched, only the stock bar is replaced.
+    /// Custom chrome over UIKit's interactive navigation transition.
     func dsNavigation<T: View>(_ title: String, back: (() -> Void)? = nil, @ViewBuilder trailing: @escaping () -> T) -> some View {
         modifier(DSNavigation(title: title, back: back, trailing: trailing))
     }

@@ -1100,17 +1100,17 @@ struct DiscoverView: View {
         #if os(tvOS)
         let fallback = item.backdrop ?? item.poster
         #else
-        let fallback = item.poster
+        let fallback = item.poster ?? item.backdrop
         #endif
         let owner = FilmPeoplePool.scope
         async let response = metadata(for: item)
         #if os(iOS)
-        let showEarly = paints[item.key] == nil && details[item.key] == nil
+        let showEarly = paints[item.key] == nil
         #else
         let showEarly = item.key == request.selection && paints[item.key] == nil && details[item.key] == nil
         #endif
         if showEarly, let fallback, let cover = await DiscoverPainter.shared.poster(fallback) {
-            guard !Task.isCancelled, window == request else { return }
+            guard !Task.isCancelled, window == request, owner == FilmPeoplePool.scope else { return }
             paints[item.key] = cover
         }
         let info = await response
@@ -1128,6 +1128,23 @@ struct DiscoverView: View {
             paint = await DiscoverPainter.shared.poster(fallback)
         }
         guard !Task.isCancelled, window == request else { return }
+        #if os(iOS)
+        // Only the visible title retries. Never substitute a neighbour, and
+        // don't wait for the alternate image to display the title's details.
+        guard owner == FilmPeoplePool.scope else { return }
+        if item.key == request.selection, paint == nil, paints[item.key] == nil {
+            receive(info, paint: nil, for: item, generation: request.generation)
+            let alternatives = DiscoverHeroFallback.candidates(
+                excluding: [fallback, preferred],
+                from: [info?.poster, item.backdrop, info?.backdrop, info?.posters?.first])
+            for url in alternatives {
+                guard !Task.isCancelled, window == request, owner == FilmPeoplePool.scope else { return }
+                paint = await DiscoverPainter.shared.poster(url)
+                if paint != nil { break }
+            }
+        }
+        guard !Task.isCancelled, window == request, owner == FilmPeoplePool.scope else { return }
+        #endif
         if item.key == firstKey { FilmHomeTrace.event("hero.first.receive") }
         receive(info, paint: paint, for: item, generation: request.generation)
     }
@@ -1138,6 +1155,20 @@ struct DiscoverView: View {
         if let paint { paints[item.key] = paint }
     }
 }
+
+#if os(iOS)
+enum DiscoverHeroFallback {
+    static func candidates(excluding tried: [URL?], from sources: [URL?]) -> [URL] {
+        var seen = Set(tried.compactMap { $0 })
+        var result: [URL] = []
+        for case let url? in sources where seen.insert(url).inserted {
+            result.append(url)
+            if result.count == 2 { break }
+        }
+        return result
+    }
+}
+#endif
 
 private struct DiscoverHeroTheme: ViewModifier {
     let state: DiscoverHeroState

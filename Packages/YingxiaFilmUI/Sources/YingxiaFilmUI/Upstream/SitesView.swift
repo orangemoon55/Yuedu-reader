@@ -2372,6 +2372,12 @@ struct VideoDetailView: View {
     #if os(iOS)
     var catalogChoice: FilmEpisodeChoice? = nil
     var playbackBridge: FilmPlaybackBridge? = nil
+    @Environment(\.filmEpisodeRevision) private var filmEpisodeRevision
+    private var verifiedPreview: FilmSeasonPreview? {
+        guard embeddedResourcesOnly, let preview = playbackBridge?.preview,
+              preview.revision == filmEpisodeRevision, preview.matches(metadataHint) else { return nil }
+        return preview
+    }
     var resourcesRefreshing = false
     var onRefreshResources: (() -> Void)? = nil
     @State private var playbackOwner = UUID()
@@ -3479,8 +3485,9 @@ struct VideoDetailView: View {
     }
     #if os(iOS)
     private func mobileEpisodePanel(_ items: [Episode]) -> some View {
-        let metadata = tmdb.episodes(items)
-        let entries = LocalCatalogDetailEpisode.entries(items, metadata: metadata, details: tmdb.details,
+        let preview = verifiedPreview
+        let metadata = preview?.entries(items, flag: activeFlag, title: currentVideo().name) ?? tmdb.episodes(items)
+        let entries = LocalCatalogDetailEpisode.entries(items, metadata: metadata, details: preview?.work ?? tmdb.details,
                                                         sourceTitle: currentVideo().name, flag: activeFlag, fileDetails: episodeDetails)
         let ordered = LocalCatalogDetailRules.ordered(entries.map(\.key))
         let count = (entries.count + LocalCatalogDetailRules.groupSize - 1) / LocalCatalogDetailRules.groupSize
@@ -3802,6 +3809,9 @@ struct VideoDetailView: View {
         if let saved = download(episode), saved.status == .completed {
             store.playing = store.catalogChannel(DownloadLibrary.shared.channel(for: saved), video: currentVideo(),
                                                  episode: episode, client: client, resumePosition: resume)
+            #if os(iOS)
+            store.playbackCatalog?.preview = verifiedPreview
+            #endif
             return
         }
         // A drive line goes to the plugin even without an app sign-in: the plugin asks for its account itself, with
@@ -3823,6 +3833,9 @@ struct VideoDetailView: View {
             #endif
             Diagnostics.shared.record(.info, "player.startup", "entry=detail request=\(startupRequest) stage=source-ready elapsed=\(Date().timeIntervalSince(sourceStarted))")
             store.playing = store.catalogChannel(resolved, video: currentVideo(), episode: episode, client: playback, resumePosition: resume)
+            #if os(iOS)
+            store.playbackCatalog?.preview = verifiedPreview
+            #endif
         } catch {
             guard store.acceptsFilmPlayback(token) else { return }
             fail(episode, error, mode: mode)

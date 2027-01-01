@@ -764,8 +764,15 @@ class BookSourceStore: @MainActor ObservableObject {
     /// Materialize owned bytes before leaving coordination/security scope. Check both
     /// metadata and actual bytes: providers may report no size, or a stale size.
     nonisolated static func importData(contentsOf url: URL) throws -> Data {
-        try withImportFileRead(at: url) { coordinatedURL in
-            if let size = try coordinatedURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+        try boundedImportData(contentsOf: url, maxImportBytes: maxImportBytes)
+    }
+
+    nonisolated static func boundedImportData(contentsOf url: URL, maxImportBytes: Int) throws -> Data {
+        guard url.isFileURL, (1...Self.maxImportBytes).contains(maxImportBytes) else { throw ImportError.invalidData }
+        return try withImportFileRead(at: url) { coordinatedURL in
+            // Some providers refuse the size lookup but allow opening the file. The
+            // streaming byte limit remains authoritative even without metadata.
+            if let size = try? coordinatedURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                size > maxImportBytes {
                 throw ImportError.tooLarge(size)
             }
@@ -777,6 +784,7 @@ class BookSourceStore: @MainActor ObservableObject {
                 guard chunk.count <= maxImportBytes - data.count else {
                     throw ImportError.tooLarge(data.count + chunk.count)
                 }
+                try Task.checkCancellation()
                 data.append(chunk)
             }
             return data
@@ -832,6 +840,21 @@ class BookSourceStore: @MainActor ObservableObject {
             }
             return try parseForImport(json: text)
         }
+    }
+
+    /// File picker and Open In share one off-main preview. Neither writes to the library.
+    @concurrent
+    nonisolated func parseDocument(_ data: Data, fileExtension: String) async throws -> [BookSource] {
+        try Task.checkCancellation()
+        // The tolerant Legado decoder supplies empty defaults for unrelated
+        // objects too. Never offer those as blank rows from a generic picker.
+        let sources = try parseForImport(data: data, fileExtension: fileExtension).filter {
+            !$0.bookSourceUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !$0.bookSourceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        try Task.checkCancellation()
+        guard !sources.isEmpty else { throw ImportError.invalidData }
+        return sources
     }
 
     nonisolated func parseForImport(json: String) throws -> [BookSource] {

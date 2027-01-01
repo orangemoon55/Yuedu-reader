@@ -1,4 +1,5 @@
 import SwiftUI
+import ReadccMediaChrome
 import AVFoundation
 
 /// Player controls and panels. White on glass; brand blue only for the current episode, the scrub delta and a non-1× rate.
@@ -65,95 +66,42 @@ struct PlayerDecodeSummary: View {
     }
 }
 
-// MARK: Centre controls
+// MARK: Cinema toolbar
 
 struct PlayerCinemaIconButton: View {
     let symbol: String
     let label: String
+    var font: Font = MediaCinema.iconFont
     let action: () -> Void
+
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: PlayerTransportLayout.toolbarGlyphSize, weight: .medium))
-                .frame(width: PlayerTransportLayout.toolbarHitSide, height: PlayerTransportLayout.toolbarHitSide)
+            Image(systemName: symbol).font(font)
+                .frame(width: MediaCinema.target, height: MediaCinema.target)
                 .contentShape(Rectangle()).accessibilityHidden(true)
         }
         .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel(label)
     }
 }
 
-/// Reader-sized ±15 s transport, rendered as plain white cinema controls. Live has play/pause only.
-struct PlayerCenterControls: View {
-    @ObservedObject var co: PlaybackCoordinator
-    let onInteract: () -> Void
-    var spacing: CGFloat = PlayerTransportLayout.spacing
-
-    private var operable: Bool {
-        PlayerTransportPolicy.canOperate(ready: co.current != nil && co.readyIndex == co.current,
-            firstFrame: co.hasFirstFrame, buffering: co.waitingForMedia,
-            failed: co.current.flatMap { co.errors[$0] } != nil)
-    }
+/// The compact variant keeps the same hit targets; only the label and spacing compress.
+struct PlayerCinemaAction: View {
+    let title: String
+    let compact: Bool
+    var quality = false
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: spacing) {
-            if !co.isLive { skip(-PlayerTransportPolicy.transportSeconds, "gobackward.15", "快退15秒", "player.seekBackward15") }
-            Button { guard operable else { return }; co.togglePause(); onInteract() } label: {
-                Image(systemName: co.paused ? "play.fill" : "pause.fill")
-                    .font(.system(size: PlayerTransportLayout.primaryGlyphSize))
-                    .offset(x: co.paused ? 2 : 0)
-                    .compatSymbolReplace()
-                    .frame(width: PlayerTransportLayout.primaryVisibleSide, height: PlayerTransportLayout.primaryVisibleSide)
-                    .frame(width: PlayerTransportLayout.primaryHitSide, height: PlayerTransportLayout.primaryHitSide)
-                    .contentShape(Rectangle())
-                    .accessibilityHidden(true)
-            }
-            .disabled(!operable)
-            .accessibilityLabel(co.paused ? "播放" : "暂停").accessibilityIdentifier("player.playPause")
-            if !co.isLive { skip(PlayerTransportPolicy.transportSeconds, "goforward.15", "快进15秒", "player.seekForward15") }
+        Button(action: action) {
+            Text(title)
+                .font(quality ? MediaCinema.qualityFont : MediaCinema.actionFont)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, compact ? 0 : MediaCinema.spacing)
+                .frame(minWidth: MediaCinema.target, maxWidth: compact ? MediaCinema.target : nil,
+                       minHeight: MediaCinema.target)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.7), radius: 3)
-        .playerControlShield()
-    }
-
-    private func skip(_ seconds: Double, _ symbol: String, _ label: String, _ id: String) -> some View {
-        PlayerSkipControl(co: co, seconds: seconds, symbol: symbol, label: label, identifier: id,
-                          operable: operable, onInteract: onInteract)
-    }
-}
-
-/// Observe only the clock for seek availability; the entire screen needn't redraw on every sample.
-private struct PlayerSkipControl: View {
-    let co: PlaybackCoordinator
-    let seconds: Double
-    let symbol: String
-    let label: String
-    let identifier: String
-    let operable: Bool
-    let onInteract: () -> Void
-    @ObservedObject private var clock: PlaybackClock
-
-    init(co: PlaybackCoordinator, seconds: Double, symbol: String, label: String, identifier: String,
-         operable: Bool, onInteract: @escaping () -> Void) {
-        self.co = co; self.seconds = seconds; self.symbol = symbol; self.label = label
-        self.identifier = identifier; self.operable = operable; self.onInteract = onInteract
-        _clock = ObservedObject(wrappedValue: co.clock)
-    }
-
-    var body: some View {
-        let fraction = PlayerTransportPolicy.seekFraction(time: clock.sample.time, delta: seconds, duration: clock.sample.duration)
-        Button {
-            guard operable, !co.isLive, let fraction else { return }
-            co.seek(fraction: fraction); onInteract()
-        } label: {
-            Image(systemName: symbol).font(.system(size: PlayerTransportLayout.skipGlyphSize, weight: .semibold))
-                .frame(width: PlayerTransportLayout.skipVisibleSide, height: PlayerTransportLayout.skipVisibleSide)
-                .frame(width: PlayerTransportLayout.skipHitSide, height: PlayerTransportLayout.skipHitSide)
-                .contentShape(Rectangle())
-                .accessibilityHidden(true)
-        }
-        .disabled(!operable || co.isLive || fraction == nil)
-        .accessibilityLabel(label).accessibilityIdentifier(identifier)
     }
 }
 
@@ -275,161 +223,6 @@ struct PlayerLiveBadge: View {
 enum PlayerPanel: String, Identifiable {
     case episodes, quality, rates, audio, subtitles, danmaku, more, guide
     var id: Self { self }
-}
-
-/// One entry of the bottom action bar; portrait and landscape draw the same list.
-struct PlayerAction: Identifiable {
-    let id: String
-    let a11y: String
-    let symbol: String
-    let title: String
-    var value: String? = nil
-    var active = false
-    var accent = false
-    var dimmed = false
-    let action: () -> Void
-}
-
-/// Uncrowded Direction 1 portrait bottom dock: Play/Pause + Episodes capsule on left, 3 crisp tools on right.
-struct PlayerPortraitDock: View {
-    let paused: Bool
-    let episodeBadge: String
-    let episodesActive: Bool
-    let rateLabel: String
-    let rateAccented: Bool
-    let rateActive: Bool
-    let danmakuAvailable: Bool
-    let danmakuEnabled: Bool
-    var isLive: Bool = false
-    var liveChannelsTitle: String = "频道"
-    var liveGuideActive: Bool = false
-    let onPlayPause: () -> Void
-    let onEpisodes: () -> Void
-    let onRateOrGuide: () -> Void
-    let onDanmakuOrQuality: () -> Void
-    let onFullscreen: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onPlayPause) {
-                Image(systemName: paused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .offset(x: paused ? 1 : 0)
-                    .foregroundStyle(PlayerPalette.ivory)
-                    .frame(width: 38, height: 38)
-                    .background(Color.white.opacity(0.12), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(paused ? "播放" : "暂停")
-            .accessibilityIdentifier("player.playPause")
-
-            Button(action: onEpisodes) {
-                HStack(spacing: 6) {
-                    Image(systemName: isLive ? "list.bullet" : "square.grid.2x2")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(episodesActive ? PlayerPalette.signal : PlayerPalette.ivory)
-                    Text(isLive ? liveChannelsTitle : episodeBadge)
-                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(episodesActive ? PlayerPalette.signal : PlayerPalette.ivory)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 13).frame(height: 38)
-                .background(episodesActive ? PlayerPalette.signalSoft : Color.white.opacity(0.11), in: Capsule())
-                .overlay(Capsule().strokeBorder(episodesActive ? PlayerPalette.signal.opacity(0.55) : .white.opacity(0.14), lineWidth: 0.5))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(isLive ? "频道" : "选集")
-            .accessibilityIdentifier("player.episodes")
-
-            Spacer(minLength: 6)
-
-            Button(action: onRateOrGuide) {
-                HStack(spacing: 4) {
-                    if isLive {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("节目单")
-                            .font(.system(size: 12.5, weight: .semibold))
-                    } else {
-                        Text(rateLabel)
-                            .font(.system(size: 12.5, weight: .bold, design: .monospaced).monospacedDigit())
-                    }
-                }
-                .foregroundStyle((isLive ? liveGuideActive : (rateAccented || rateActive)) ? PlayerPalette.signal : PlayerPalette.ivory)
-                .padding(.horizontal, 11).frame(height: 36)
-                .background((isLive ? liveGuideActive : (rateAccented || rateActive)) ? PlayerPalette.signalSoft : Color.white.opacity(0.10), in: Capsule())
-                .overlay(Capsule().strokeBorder((isLive ? liveGuideActive : (rateAccented || rateActive)) ? PlayerPalette.signal.opacity(0.5) : .white.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(isLive ? "节目单" : "播放倍速 \(rateLabel)")
-            .accessibilityIdentifier(isLive ? "player.guide" : "player.rate")
-
-            Button(action: onDanmakuOrQuality) {
-                Image(systemName: isLive ? "antenna.radiowaves.left.and.right" : (danmakuEnabled && danmakuAvailable ? "captions.bubble.fill" : "captions.bubble"))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(isLive ? PlayerPalette.ivory : (danmakuAvailable && danmakuEnabled ? PlayerPalette.signal : .white.opacity(danmakuAvailable ? 0.82 : 0.36)))
-                    .frame(width: 36, height: 36)
-                    .background((!isLive && danmakuAvailable && danmakuEnabled) ? PlayerPalette.signalSoft : Color.white.opacity(0.10), in: Circle())
-                    .overlay(Circle().strokeBorder((!isLive && danmakuAvailable && danmakuEnabled) ? PlayerPalette.signal.opacity(0.5) : .white.opacity(0.12), lineWidth: 0.5))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(isLive ? "线路" : (danmakuEnabled ? "关闭弹幕" : "开启弹幕"))
-            .accessibilityIdentifier(isLive ? "player.quality" : "player.danmaku")
-
-            Button(action: onFullscreen) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(PlayerPalette.ivory)
-                    .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.10), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel("横屏全屏")
-            .accessibilityIdentifier("player.fullscreen")
-        }
-        .frame(height: 44)
-    }
-}
-
-/// Landscape: labelled glass capsules.
-struct PlayerActionChips: View {
-    let actions: [PlayerAction]
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(actions) { PlayerChip(action: $0) }
-        }
-        .playerControlShield()
-    }
-}
-
-struct PlayerChip: View {
-    let action: PlayerAction
-    var body: some View {
-        let on = action.active || action.accent
-        Button(action: action.action) {
-            HStack(spacing: 6) {
-                Image(systemName: action.symbol).font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(on ? PlayerPalette.signal : PlayerPalette.ivory)
-                (Text(action.title).foregroundColor(on ? PlayerPalette.signal : .white.opacity(0.86))
-                 + Text(action.value.map { " " + $0 } ?? "").fontWeight(.semibold).foregroundColor(on ? PlayerPalette.signal : .white))
-                    .font(.system(size: 13)).lineLimit(1).fixedSize()
-            }
-            .padding(.horizontal, 8).frame(minWidth: PlayerTransportLayout.toolbarHitSide, minHeight: PlayerTransportLayout.toolbarHitSide)
-            .opacity(action.dimmed ? 0.45 : 1)
-            .contentShape(Rectangle())
-            .animation(DS.select, value: on)
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(action.a11y).accessibilityIdentifier(action.id)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
 }
 
 // MARK: Panel pieces
@@ -716,6 +509,11 @@ struct QualityPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             PlayerSectionTitle(text: streams.isEmpty && !lines.isEmpty ? "线路" : streamsTitle, heading: true)
+            if streams.isEmpty && lines.count < 2 && sources.isEmpty {
+                Text("当前片源没有可切换的清晰度或线路")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 10).frame(minHeight: MediaCinema.target)
+            }
             ForEach(streams) { s in
                 PlayerPopoverRow(title: s.quality ?? "自动", detail: Self.detail(s), selected: s == chosen, id: "player.stream") { onPick(s) }
             }
@@ -778,6 +576,8 @@ struct EpisodesPopover: View {
     let seasons: [(id: String, title: String)]
     let currentSeason: String?
     let style: Style
+    var horizontal = false
+    var episodeNumber: ((Int) -> Int)?
     var lines: [HGPlayLine] = []
     var lineIndex = 0
     var dateLine: String? = nil
@@ -794,28 +594,76 @@ struct EpisodesPopover: View {
             if episodes.isEmpty {
                 Text("分集还在加载").font(.system(size: 14)).foregroundStyle(.white.opacity(0.7)).frame(minHeight: 44)
             } else {
-                if style != .rows { header }
+                if horizontal || style != .rows { header }
                 if seasons.count > 1 {
                     PlayerChipScroller(titles: seasons.map(\.title), selected: seasons.firstIndex { $0.id == currentSeason }, id: "player.season") { onSeason(seasons[$0].id) }
                 }
                 if lines.count > 1 {
                     PlayerChipScroller(titles: lines.map(\.name), selected: lineIndex, id: "player.linechip", onTap: onLine)
                 }
-                if style != .rows, ranges.count > 1 {
+                if !horizontal, style != .rows, ranges.count > 1 {
                     PlayerChipScroller(titles: ranges.map { EpisodeGroups.label($0, episodes: episodes) }, selected: group, height: 28, id: "player.epgroup") { i in
                         withAnimation(.compatSnappy) { group = i }
                     }
                 }
-                switch style {
-                case .numbers: grid(ranges, columns: layout.episodeGridItems(spacing: 8)) { "\(episodes[$0].ep)" }
-                case .titles: grid(ranges, columns: [GridItem(.adaptive(minimum: 92), spacing: 8)]) { episodes[$0].title.isEmpty ? "第\(episodes[$0].ep)集" : episodes[$0].title }
-                case .rows: rows
+                if horizontal {
+                    episodeStrip
+                } else {
+                    switch style {
+                    case .numbers: grid(ranges, columns: layout.episodeGridItems(spacing: 8)) { "\(number($0))" }
+                    case .titles: grid(ranges, columns: [GridItem(.adaptive(minimum: 92), spacing: 8)]) { episodes[$0].title.isEmpty ? "第\(number($0))集" : episodes[$0].title }
+                    case .rows: rows
+                    }
                 }
             }
         }
         .foregroundStyle(.white)
         .padding(style == .rows ? 10 : 16)
         .onAppear { if let i = ranges.firstIndex(where: { current >= $0.start && current <= $0.end }) { group = i } }
+    }
+
+    private func number(_ i: Int) -> Int { episodeNumber?(i) ?? episodes[i].ep }
+
+    private var episodeStrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: MediaCinema.spacing) {
+                    ForEach(reversed ? Array(episodes.indices.reversed()) : Array(episodes.indices), id: \.self) { i in
+                        episodeCard(i).id(i)
+                    }
+                }
+            }
+            .frame(height: 80)
+            .onAppear { proxy.scrollTo(current, anchor: .center) }
+            .compatOnChange(of: reversed) { _ in proxy.scrollTo(current, anchor: .center) }
+            .compatOnChange(of: current) { i in proxy.scrollTo(i, anchor: .center) }
+            .accessibilityIdentifier("player.episodeStrip")
+        }
+    }
+
+    private func episodeCard(_ i: Int) -> some View {
+        let selected = current == i
+        let episode = episodes[i]
+        return Button { onPick(i) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 5) {
+                    if selected { Image(systemName: "play.fill").font(.caption) }
+                    Text("第\(number(i))集").font(MediaCinema.actionFont)
+                }
+                if style != .numbers && !episode.title.isEmpty {
+                    Text(episode.title).font(.caption).lineLimit(1)
+                } else if episode.duration > 0 {
+                    Text(Fmt.clock(episode.duration)).font(.caption.monospacedDigit())
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(width: style == .numbers ? 108 : 158, height: 76, alignment: .leading)
+            .foregroundStyle(selected ? PlayerPalette.signal : .white)
+            .background(Color.white.opacity(selected ? 0.20 : 0.08), in: RoundedRectangle(cornerRadius: 13))
+        }
+        .buttonStyle(PressScale())
+        .accessibilityIdentifier("player.ep.\(episode.ep)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var header: some View {

@@ -38,7 +38,7 @@ struct RootTabView: View {
     }
     private var items: [TabItem] { [
         .init(id: 0, title: "首页", symbol: "house.fill"),
-        .init(id: 2, title: "找剧", symbol: "square.grid.2x2.fill"),
+        .init(id: 2, title: "找剧", symbol: "play.square.stack.fill"),
         .init(id: 4, title: "我的", symbol: "person.crop.circle.fill")
     ] + (gate.showTVBoxTab ? [.init(id: 6, title: "TVBox", symbol: "tv.fill")] : []) }
     var body: some View {
@@ -72,7 +72,7 @@ struct RootTabView: View {
         }
     }
     private var hidesFloatingTabLabels: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
+        false
     }
     private var floatingTabItems: [MediaFloatingTabBarItem] {
         items.map { item in

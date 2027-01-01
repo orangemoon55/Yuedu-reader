@@ -3,6 +3,7 @@ import AVKit
 import MediaPlayer
 import Observation
 import UIKit
+import ReadccMediaChrome
 
 /// One video book's playback: which episode plays, where it is, and what comes next.
 ///
@@ -24,8 +25,8 @@ final class VideoPlaybackController {
 
     /// Speeds the speed menu offers (legado-E / MD3: 0.5–3.0).
     static let rates: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
-    /// legado-E's long-press speed default (`longPressSpeed` 30 = 3.0×).
-    static let longPressRate: Float = 3
+    /// Shared film hold semantics; this never changes the regular menu rate.
+    static let longPressRate = Float(MediaHoldSpeed.standard)
 
     /// AVFoundation is retained as a real fallback, not as a stand-in for KSPlayer.
     let player = AVPlayer()
@@ -48,7 +49,12 @@ final class VideoPlaybackController {
     private(set) var seekableRange: ClosedRange<Double>?
     /// The speed the player keeps; a long press only lends it another for a while.
     private(set) var rate: Float = 1
-    private(set) var isLongPressing = false
+    private(set) var boostRate: Float?
+    var isLongPressing: Bool { boostRate != nil }
+    var playbackRate: Float { boostRate ?? rate }
+    /// Local identity, not a source URL: repeated/blank labels and different books stay isolated.
+    var danmakuEpisodeID: String { VideoDanmakuIdentity.key(bookID: book.id, chapterIndex: chapterIndex) }
+    var episodeNumber: Int? { guide.episodeNumber(of: chapterIndex) }
     /// The picture's size once the stream reports it; the player turns to match it.
     private(set) var pictureSize: CGSize?
 
@@ -141,6 +147,7 @@ final class VideoPlaybackController {
 
     /// Saves where it is and lets the player go.
     func close() {
+        setBoost(nil)
         FilmAudioHost.release(self)
         saveProgress(force: true)
         loadTask?.cancel()
@@ -191,6 +198,7 @@ final class VideoPlaybackController {
     }
 
     private func load(at time: Double) {
+        setBoost(nil)
         loadTask?.cancel()
         ksKernel.stop()
         player.pause()
@@ -409,11 +417,11 @@ final class VideoPlaybackController {
                 ksKernel.seek(to: 0) { [weak self] finished in
                     guard let self, finished, self.usesKSPlayer, self.phase == .paused else { return }
                     self.currentTime = 0
-                    self.ksKernel.play(rate: self.isLongPressing ? Self.longPressRate : self.rate)
+                    self.ksKernel.play(rate: self.playbackRate)
                     self.phase = .playing
                 }
             } else {
-                ksKernel.play(rate: isLongPressing ? Self.longPressRate : rate)
+                ksKernel.play(rate: playbackRate)
                 phase = .playing
             }
             return
@@ -428,13 +436,13 @@ final class VideoPlaybackController {
                     guard let self, self.phase == .paused,
                           self.player.currentItem.map(ObjectIdentifier.init) == item else { return }
                     self.currentTime = 0
-                    self.player.playImmediately(atRate: self.isLongPressing ? Self.longPressRate : self.rate)
+                    self.player.playImmediately(atRate: self.playbackRate)
                     self.phase = .playing
                 }
             }
             return
         }
-        player.playImmediately(atRate: isLongPressing ? Self.longPressRate : rate)
+        player.playImmediately(atRate: playbackRate)
         phase = .playing
     }
 
@@ -453,7 +461,7 @@ final class VideoPlaybackController {
             ksKernel.seek(to: target) { [weak self] finished in
                 guard let self, self.usesKSPlayer, finished else { return }
                 if shouldResume, self.phase == .playing {
-                    self.ksKernel.play(rate: self.isLongPressing ? Self.longPressRate : self.rate)
+                    self.ksKernel.play(rate: self.playbackRate)
                 } else if self.phase == .paused {
                     self.ksKernel.pause()
                 }
@@ -485,13 +493,17 @@ final class VideoPlaybackController {
         } else if phase == .playing, !isLongPressing { player.rate = rate }
     }
 
-    /// legado-E's long press: a faster speed while the finger stays down.
+    /// Compatibility entry for resets; moving/locking holds supply a temporary value below.
     func setLongPressing(_ pressing: Bool) {
-        guard pressing != isLongPressing else { return }
-        isLongPressing = pressing
+        setBoost(pressing ? Self.longPressRate : nil)
+    }
+
+    func setBoost(_ value: Float?) {
+        if let value, (!value.isFinite || value <= 0) { return }
+        guard boostRate != value else { return }
+        boostRate = value
         if phase == .playing {
-            let value = pressing ? Self.longPressRate : rate
-            if usesKSPlayer { ksKernel.setRate(value) } else { player.rate = value }
+            if usesKSPlayer { ksKernel.setRate(playbackRate) } else { player.rate = playbackRate }
         }
     }
 

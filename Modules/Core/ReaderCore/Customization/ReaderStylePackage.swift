@@ -60,6 +60,21 @@ enum ReaderStylePackageError: Error, Equatable, Sendable {
     case unexpectedKind(expected: ReaderStylePackageKind, actual: ReaderStylePackageKind)
 }
 
+extension ReaderStylePackageError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .tooManyFiles, .expandedDataTooLarge:
+            return localized("外觀包過大，無法安全解壓。")
+        case .unsafePath:
+            return localized("外觀包含有不安全的檔案路徑，已停止匯入。")
+        case .hashMismatch, .missingAsset, .malformedManifest:
+            return localized("外觀包內容損毀，無法讀取。")
+        case .unsupportedVersion, .unexpectedKind:
+            return localized("不支援的排版檔案格式")
+        }
+    }
+}
+
 enum ReaderStylePackage {
     static let maximumFileCount = 128
     static let maximumExpandedBytes = 100 * 1_024 * 1_024
@@ -137,9 +152,11 @@ enum ReaderStylePackage {
         return try Data(contentsOf: archiveURL)
     }
 
+    /// Passing nil validates the entire package without installing its assets.
+    /// A preview must not overwrite a live image even if its UUID is reused.
     static func `import`(
         _ archiveData: Data,
-        assetStore: ReaderStyleAssetStore,
+        assetStore: ReaderStyleAssetStore?,
         expectedKind: ReaderStylePackageKind? = nil
     ) async throws -> ReaderStylePackagePayload {
         guard archiveData.count <= maximumExpandedBytes else {
@@ -224,7 +241,8 @@ enum ReaderStylePackage {
             )
         }
 
-        try await assetStore.importValidatedPackageAssets(
+        try Task.checkCancellation()
+        try await assetStore?.importValidatedPackageAssets(
             manifest.assets,
             from: contentRoot
         )

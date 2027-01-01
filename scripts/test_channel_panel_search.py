@@ -36,7 +36,13 @@ class ChannelSearchContracts(unittest.TestCase):
         self.assertNotIn('.focused(', FIELD)
         self.assertIn('leftView = icon', FIELD)
         self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
-        self.assertIn('makeUIView(context: Context) -> ChannelPanelTextField', FIELD)
+        self.assertIn('makeUIViewController(context: Context) -> EditorController', FIELD)
+        self.assertIn('struct ChannelPanelSearchField: UIViewControllerRepresentable', FIELD)
+        self.assertIn('static func dismantleUIViewController(', FIELD)
+        update = FIELD.split('func updateUIViewController(', 1)[1].split('static func dismantleUIViewController', 1)[0]
+        self.assertIn('let field = owner.field', update)
+        self.assertNotIn('ChannelPanelTextField(', update)
+        self.assertNotIn('resignFirstResponder', update)
         self.assertNotIn('ChannelPanelEditorHost', FIELD)
         self.assertNotIn('UITapGestureRecognizer', FIELD)
         self.assertNotIn('activation.addTarget', FIELD)
@@ -56,7 +62,11 @@ class ChannelSearchContracts(unittest.TestCase):
         test = ui.split('func testSingleScreenTapAfterOrdinarySearch', 1)[1].split('func testCompactEditor', 1)[0]
         self.assertLess(test.index('"search.cancel"'), test.index('"home.filter"'))
         self.assertIn('for region in ["placeholder", "icon", "trailing"]', test)
-        click = test.split('field.coordinate(withNormalizedOffset:', 1)[1].split('field.typeText', 1)[0]
+        self.assertNotRegex(ui, r'\b(?:field|search)\.typeText\(')
+        self.assertIn('app.typeText("zz999notachannel")', test)
+        self.assertIn('app.typeText(name)', ui)
+        self.assertIn('XCTAssertTrue(hit.waitForExistence', ui)
+        click = test.split('field.coordinate(withNormalizedOffset:', 1)[1].split('app.typeText(', 1)[0]
         self.assertEqual(click.count('.tap()'), 1)
         self.assertLess(click.index('.tap()'), click.index('keyboard.waitForExistence'))
         self.assertIn('assertKeyboardStaysVisible', click)

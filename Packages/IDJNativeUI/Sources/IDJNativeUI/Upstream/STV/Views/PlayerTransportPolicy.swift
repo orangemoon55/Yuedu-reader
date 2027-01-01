@@ -1,17 +1,6 @@
 import Foundation
 
-/// UI-only contracts. Keep the reader's transport geometry without importing its playback engine.
-enum PlayerTransportLayout {
-    static let skipVisibleSide: CGFloat = 54
-    static let skipHitSide: CGFloat = 72
-    static let skipGlyphSize: CGFloat = 26
-    static let primaryVisibleSide: CGFloat = 54
-    static let primaryHitSide: CGFloat = 76
-    static let primaryGlyphSize: CGFloat = 28
-    static let spacing: CGFloat = 20
-    static let toolbarHitSide: CGFloat = 44
-    static let toolbarGlyphSize: CGFloat = 17
-}
+enum AdjustSide { case brightness, volume }
 
 enum PlayerTransportPolicy {
     static let transportSeconds: Double = 15
@@ -37,13 +26,20 @@ enum PlayerTransportPolicy {
 
     enum PanIntent: Equatable { case none, page, adjust, seek }
 
-    /// Direction locks on the first deliberate movement; a vertical centre swipe always belongs to paging.
+    /// Use the touch-down point, not the finger position after crossing a strip boundary.
+    static func adjustmentSide(x: CGFloat, width: CGFloat, edge: CGFloat) -> AdjustSide? {
+        guard width > 0, x >= edge, x <= width else { return nil }
+        if x < width * 0.20 { return .brightness }
+        if x > width * 0.80 { return .volume }
+        return nil
+    }
+
     static func panIntent(dx: Double, dy: Double, edge: Bool, adjustmentZone: Bool,
-                          canSeek: Bool, speedMode: Bool) -> PanIntent {
+                          canSeek: Bool, speedMode: Bool, startY: CGFloat, height: CGFloat) -> PanIntent {
         guard dx.isFinite, dy.isFinite, !edge, !speedMode else { return .none }
-        if abs(dy) > abs(dx) * 1.2 { return adjustmentZone ? .adjust : .page }
-        if canSeek, abs(dx) > abs(dy) * 1.2 { return .seek }
-        return .none
+        if abs(dx) > abs(dy) { return canSeek ? .seek : .none }
+        guard abs(dy) > abs(dx), startY >= 44, startY <= height - 44 else { return .none }
+        return adjustmentZone ? .adjust : .page
     }
 
     static func pageStep(dy: Double, pageHeight: Double) -> Int {

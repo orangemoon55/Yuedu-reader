@@ -52,20 +52,17 @@ enum ReaderLayoutPresetImportError: LocalizedError {
 }
 
 enum ReaderLayoutPresetImporter {
-    static func importPreset(from url: URL) async throws -> ReaderLayoutPreset {
-        let ext = url.pathExtension.lowercased()
-        switch ext {
+    /// Work only on the bytes classified by the caller. Files need not keep
+    /// the provider URL readable after the first coordinated read.
+    @concurrent
+    static func importPreset(data: Data, fileExtension: String) async throws -> ReaderLayoutPreset {
+        try Task.checkCancellation()
+        switch fileExtension.lowercased() {
         case "json":
-            do {
-                return try decode(data: Data(contentsOf: url))
-            } catch let error as ReaderLayoutPresetImportError {
-                throw error
-            } catch {
-                throw ReaderLayoutPresetImportError.cannotReadFile
-            }
-        case "zip":
-            let data = try await readConfigData(in: url)
             return try decode(data: data)
+        case "zip":
+            let config = try await readConfigData(in: data)
+            return try decode(data: config)
         default:
             throw ReaderLayoutPresetImportError.unsupportedFile
         }
@@ -124,29 +121,38 @@ enum ReaderLayoutPresetImporter {
         return ReaderOverlayLayoutMigration.upgrade(layout)
     }
 
-    private static func readConfigData(in archiveURL: URL) async throws -> Data {
-        let archive: Archive
-        do {
-            archive = try await Archive(url: archiveURL, accessMode: .read)
-        } catch {
-            throw ReaderLayoutPresetImportError.cannotReadFile
+    private static func readConfigData(in snapshot: Data) async throws -> Data {
+        guard snapshot.count <= ReaderStylePackage.maximumExpandedBytes else {
+            throw ReaderStylePackageError.expandedDataTooLarge(snapshot.count)
         }
-
-        let entries = (try? await archive.entries()) ?? []
-        guard let entry = entries.first(where: { ($0.path as NSString).lastPathComponent == "readConfig.json" })
-            ?? entries.first(where: { ($0.path as NSString).pathExtension.lowercased() == "json" })
-        else {
-            throw ReaderLayoutPresetImportError.missingReadConfig
-        }
-
+        // Readium opens archives by URL. Stage only our own immutable copy,
+        // never the file provider's URL or a path supplied by an archive entry.
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("reader-layout-\(UUID().uuidString)", isDirectory: true)
+        let archiveURL = directory.appendingPathComponent("layout.zip")
         let outputURL = directory.appendingPathComponent("readConfig.json")
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             defer { try? FileManager.default.removeItem(at: directory) }
-            _ = try await archive.extract(entry, to: outputURL, skipCRC32: true)
-            return try Data(contentsOf: outputURL)
+            try snapshot.write(to: archiveURL, options: .atomic)
+            let archive = try await Archive(url: archiveURL, accessMode: .read)
+            let entries = try await archive.entries()
+            guard let entry = entries.first(where: { ($0.path as NSString).lastPathComponent == "readConfig.json" })
+                ?? entries.first(where: { ($0.path as NSString).pathExtension.lowercased() == "json" })
+            else { throw ReaderLayoutPresetImportError.missingReadConfig }
+            guard entry.type == .file,
+                  entry.uncompressedSize <= UInt64(ReaderStylePackage.maximumExpandedBytes) else {
+                throw ReaderLayoutPresetImportError.invalidReadConfig
+            }
+            try Task.checkCancellation()
+            _ = try await archive.extract(entry, to: outputURL)
+            return try BookSourceStore.boundedImportData(
+                contentsOf: outputURL, maxImportBytes: ReaderStylePackage.maximumExpandedBytes
+            )
+        } catch let error as ReaderLayoutPresetImportError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw ReaderLayoutPresetImportError.cannotReadFile
         }

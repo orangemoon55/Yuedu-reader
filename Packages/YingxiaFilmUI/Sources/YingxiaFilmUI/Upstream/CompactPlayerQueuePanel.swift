@@ -18,6 +18,7 @@ struct CompactPlayerQueuePanel: View {
     @State private var group = 0
     @State private var locateRevision = 0
     @State private var loadedIdentity: String?
+    @State private var filled: FilmSeasonPreview?
     @AppStorage("local.playback.queueView") private var viewMode = "cards"
     @AppStorage("local.playback.prefetchNext") private var prefetch = true
     private var playing: Channel { store.playing.flatMap { store.catalog(for: $0) != nil ? $0 : nil } ?? channel }
@@ -38,6 +39,9 @@ struct CompactPlayerQueuePanel: View {
 
             }
             .task(id: lookupIdentity) { await lookup() }
+            .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
+                loadedIdentity = nil; tmdb = TMDBLookup()
+            }
         }
     }
     private var playbackSettings: some View {
@@ -56,6 +60,7 @@ struct CompactPlayerQueuePanel: View {
         let titles: [String]
         let visible: [Int]
         let hasMetadata: Bool
+        let preview: FilmSeasonPreview?
         let metadata: [Episode.ID: TMDBMatch.EpisodeInfo]
         let thumbnails: Bool
     }
@@ -72,22 +77,44 @@ struct CompactPlayerQueuePanel: View {
         let hasMetadata = loadedIdentity == lookupIdentity && tmdb.details != nil
         // Do not switch grids when enrichment finishes or fails. Keep both old preferences.
         let thumbnails = viewMode != "list"
-        let metadata: [Episode.ID: TMDBMatch.EpisodeInfo] = thumbnails && hasMetadata ? tmdb.episodes(episodes) : [:]
+        let inherited = catalog.preview.flatMap { $0.current ? $0 : nil }
+        let preview = inherited ?? (hasMetadata && filled?.work == tmdb.details && filled?.current == true ? filled : nil)
+        let metadata: [Episode.ID: TMDBMatch.EpisodeInfo]
+        if thumbnails, let preview {
+            metadata = preview.entries(episodes, flag: flag, title: catalog.video.name)
+        } else {
+            let sameSeason = season == nil || tmdb.details?.season?.number == season
+            metadata = thumbnails && hasMetadata && sameSeason ? tmdb.episodes(episodes) : [:]
+        }
         return QueueSnapshot(flags: flags, flag: flag, current: current, episodes: episodes,
                              titles: CompactQueueLabels.titles(names), visible: visible,
-                             hasMetadata: hasMetadata, metadata: metadata, thumbnails: thumbnails)
+                             hasMetadata: hasMetadata, preview: preview, metadata: metadata, thumbnails: thumbnails)
     }
 
     private func queue(_ catalog: PlaybackCatalog) -> some View {
         let value = snapshot(catalog)
-        return VStack(spacing: 4) {
+        return GeometryReader { geometry in
+            WithPerceptionTracking {
+                let wide = geometry.size.width >= 540 && value.thumbnails
+                queueContent(value, catalog: catalog, wide: wide)
+            }
+        }
+    }
+
+    private func queueContent(_ value: QueueSnapshot, catalog: PlaybackCatalog, wide: Bool) -> some View {
+        VStack(spacing: 4) {
             // Keep the field mounted as the keyboard appears. Give the header's 44pt
             // back to the grid while typing, with Done and Close still in reach.
-            if !editingSearch { queueHeader(value) }
-            queueSearch(value, catalog: catalog)
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
+            layout {
+                if !editingSearch { queueHeader(value) }
+                queueSearch(value, catalog: catalog)
+            }
             ScrollViewReader { proxy in
                 WithPerceptionTracking {
-                    queueScroll(value, catalog: catalog)
+                    queueScroll(value, catalog: catalog, wide: wide)
+                        .appOnChange(of: wide) { _, _ in scrollToCurrent(value, proxy: proxy) }
+                        .appOnChange(of: value.current?.id) { _, _ in scrollToCurrent(value, proxy: proxy) }
                         .onAppear { scrollToCurrent(value, proxy: proxy) }
                         .appOnChange(of: value.flag) { _, _ in scrollToFirst(value, proxy: proxy) }
                         .appOnChange(of: value.visible.first) { _, _ in scrollToFirst(value, proxy: proxy) }
@@ -111,7 +138,7 @@ struct CompactPlayerQueuePanel: View {
         if let id = value.current?.id { proxy.scrollTo(id, anchor: .center) }
     }
 
-    private func queueScroll(_ value: QueueSnapshot, catalog: PlaybackCatalog) -> some View {
+    private func queueScroll(_ value: QueueSnapshot, catalog: PlaybackCatalog, wide: Bool) -> some View {
         ScrollView {
             WithPerceptionTracking {
                 VStack(spacing: 4) {
@@ -119,6 +146,17 @@ struct CompactPlayerQueuePanel: View {
                     if value.visible.isEmpty {
                         Text(value.episodes.isEmpty ? "当前线路暂无剧集" : "没有匹配的剧集")
                             .foregroundStyle(.secondary).padding()
+                    } else if wide {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .top, spacing: 12) {
+                                ForEach(value.visible, id: \.self) { index in
+                                    WithPerceptionTracking {
+                                        episodeButton(index: index, value: value, catalog: catalog)
+                                            .frame(width: max(142, tileWidth * 2.8), alignment: .topLeading)
+                                    }
+                                }
+                            }.scrollTargetLayout().padding(.horizontal, 14).padding(.vertical, 3)
+                        }.scrollTargetBehavior(.viewAligned).accessibilityIdentifier("player.queue.rail")
                     } else {
                         episodeGrid(value, catalog: catalog)
                     }
@@ -132,6 +170,9 @@ struct CompactPlayerQueuePanel: View {
         HStack(spacing: 6) {
             Text("选集").font(.system(size: 16, weight: .semibold)).accessibilityAddTraits(.isHeader)
             if let value {
+                if let season = PlayerQueueFilter.season(value.flag) ?? value.preview?.work.season?.number ?? (value.hasMetadata ? tmdb.details?.season?.number : nil) {
+                    Text("第\(season)季").font(.caption.bold())
+                }
                 Text("\(value.episodes.count) 集").font(.system(size: 13).monospacedDigit()).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -268,7 +309,7 @@ struct CompactPlayerQueuePanel: View {
         } label: {
             if value.thumbnails {
                 thumbnail(episode, title: value.titles[index], info: value.metadata[episode.id], active: active,
-                          backdrop: value.hasMetadata ? tmdb.details?.backdrop : nil,
+                          backdrop: value.preview?.work.backdrop ?? (value.hasMetadata ? tmdb.details?.backdrop : nil),
                           fallback: catalog.video.poster, headers: catalog.video.posterHeaders)
             } else { episodeTile(value.titles[index], active: active) }
         }.buttonStyle(CompactPlayerControlStyle(selected: active, inset: false))
@@ -280,6 +321,7 @@ struct CompactPlayerQueuePanel: View {
             }
             .disabled(store.resolvingEpisode != nil).id(episode.id)
             .accessibilityLabel("播放 " + CompactQueueLabels.sourceTitle(episode.name))
+            .accessibilityHint(Text(verbatim: value.metadata[episode.id]?.overview ?? ""))
             .accessibilityAddTraits(active ? .isSelected : [])
             .accessibilityValue(pending ? "正在打开" : active ? "正在播放" : "")
             .contextMenu { Text(CompactQueueLabels.sourceTitle(episode.name)) }
@@ -309,11 +351,13 @@ struct CompactPlayerQueuePanel: View {
         return VStack(alignment: .leading, spacing: 0) {
             Color.white.opacity(0.06).aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .overlay {
-                    LocalCatalogEpisodeArtwork(primary: info?.still ?? backdrop, fallback: fallback, headers: headers)
+                    LocalCatalogEpisodeArtwork(primary: info?.still ?? (info == nil ? backdrop : nil),
+                                                fallback: info != nil && backdrop != nil ? backdrop : fallback,
+                                                headers: info != nil && backdrop != nil ? [:] : headers,
+                                                placeholderNumber: info?.number)
                 }.clipped()
-                .overlay(alignment: .topLeading) {
-                    if let number, secondary != "第 \(number) 集" { badge("第 \(number) 集").padding(6) }
-                }
+                .clipShape(shape)
+                .overlay { if active { shape.strokeBorder(.white, lineWidth: 1.5) } }
                 .overlay(alignment: .bottomTrailing) {
                     if active {
                         Label("正在播放", systemImage: "play.fill").font(.caption2.weight(.semibold))
@@ -322,29 +366,45 @@ struct CompactPlayerQueuePanel: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 3) {
+                if let number, secondary != "第 \(number) 集" {
+                    HStack(spacing: 4) {
+                        Text("第\(number)集")
+                        if let runtime = info?.runtime, runtime.isFinite, let minutes = Int(exactly: runtime.rounded(.down)), minutes > 0 {
+                            Text("· \(minutes) 分钟")
+                        }
+                    }.font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Text(secondary).font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                    .lineLimit(1).truncationMode(.middle)
+                    .lineLimit(1).truncationMode(.tail)
+                FilmEpisodeSummary(info: info)
                 if let specification {
                     Text(specification).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 }
             }.frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
-                .padding(.horizontal, 8).padding(.vertical, 5)
+                .padding(.horizontal, 4).padding(.vertical, 5)
         }
-        .clipShape(shape).overlay { if active { shape.strokeBorder(.white.opacity(0.92), lineWidth: 1.5) } }
+        .clipShape(shape)
         .contentShape(Rectangle())
-    }
-    private func badge(_ title: String) -> some View {
-        Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-            .padding(.horizontal, 5).padding(.vertical, 3).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 4))
     }
     private func lookup() async {
         let identity = lookupIdentity
-        let lookup = TMDBLookup(); tmdb = lookup; loadedIdentity = identity
+        let lookup = TMDBLookup(); tmdb = lookup; loadedIdentity = identity; filled = nil
         guard let catalog = store.catalog(for: playing), TMDBLookup.applies(to: catalog.client.site) else { lookup.skip(); return }
-        let key = TMDBMatchStore.key(source: catalog.client.site.key, video: catalog.video.id)
+        // A confirmed season already contains all available summaries and stills.
+        if catalog.preview?.current == true { return }
+        let source = PosterPresentation.matchSourceIdentity(origin: catalog.client.origin, sourceKey: catalog.client.site.sourceKey)
+        let key = TMDBMatchStore.key(source: source, video: catalog.video.id)
         let request = TMDBMatch.Request(video: catalog.video, listVideo: catalog.video, source: .init(key: catalog.client.site.key, name: catalog.client.site.name))
         guard !TMDBMatch.labeledNotOnTMDB(request) else { lookup.skip(); return }
         await lookup.run(key: key, request: request)
+        guard !Task.isCancelled, lookup === tmdb, identity == lookupIdentity,
+              let work = lookup.details, work.mediaType == .tv, work.season != nil,
+              lookup.numbering == .season, lookup.offset == 0 else { return }
+        let scope = FilmPeoplePool.scope
+        let patches = await TMDBMatch.episodeGaps(work, session: FilmCatalogRace.session)
+        guard !patches.isEmpty, scope == FilmPeoplePool.scope, !Task.isCancelled, lookup === tmdb,
+              identity == lookupIdentity, lookup.details == work else { return }
+        filled = FilmSeasonPreview(scope: scope, work: work, revision: 0, patches: patches)
     }
 }
 

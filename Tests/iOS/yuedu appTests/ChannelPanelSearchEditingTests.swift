@@ -45,6 +45,15 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
     }
 
     func testParentRedrawKeepsSameEditorAndDoesNotEndEditing() {
+        typealias Policy = ChannelPanelSearchField.Coordinator
+        for t in [0.0, 0.15, 0.167, 0.20, 0.45, 0.799] {
+            XCTAssertTrue(Policy.protectsOpening(elapsed: t, shown: false, finishing: false))
+            XCTAssertFalse(Policy.protectsOpening(elapsed: t, shown: true, finishing: false))
+            XCTAssertFalse(Policy.protectsOpening(elapsed: t, shown: false, finishing: true))
+        }
+        for t: TimeInterval in [-1, 0.8, 5, .nan, .infinity] {
+            XCTAssertFalse(Policy.protectsOpening(elapsed: t, shown: false, finishing: false))
+        }
         let (model, window, host, editor) = render()
         defer { window.isHidden = true }
         guard let native = editor as? ChannelPanelTextField else { return XCTFail("Expected a native editor") }

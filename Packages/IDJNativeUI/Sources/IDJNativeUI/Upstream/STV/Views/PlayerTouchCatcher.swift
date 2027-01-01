@@ -19,8 +19,9 @@ struct PlayerTouchCatcher: UIViewRepresentable {
     var onPictureTap: (CGFloat) -> Void
     var onSpeedBegan: () -> Void
     var onSpeedChanged: (CGSize) -> Void
-    var onSpeedEnded: () -> Void
-    var landscape: Bool = false
+    var onSpeedEnded: (Bool) -> Void
+    /// iOS 17 only. iOS 18 forwards a centre drag to the native paging scroll view.
+    var onPage: ((CGFloat, CGFloat, Bool?) -> Void)?
     var onAdjustBegan: (AdjustSide) -> Void = { _ in }
     var onAdjustChanged: (AdjustSide, Double) -> Void = { _, _ in }
     var onAdjustEnded: () -> Void = {}
@@ -48,7 +49,7 @@ struct PlayerTouchCatcher: UIViewRepresentable {
         c.onSpeedBegan = onSpeedBegan
         c.onSpeedChanged = onSpeedChanged
         c.onSpeedEnded = onSpeedEnded
-        c.landscape = landscape
+        c.onPage = onPage
         c.speedMode = speedMode
         c.onAdjustBegan = onAdjustBegan
         c.onAdjustChanged = onAdjustChanged
@@ -61,9 +62,9 @@ struct PlayerTouchCatcher: UIViewRepresentable {
         c.pinch.isEnabled = playbackReady && !locked && !speedMode
         // While speed HUD is up, keep catcher receiving the finger; chrome is hit-disabled.
         uiView.isUserInteractionEnabled = true
-        c.longPress.isEnabled = playbackReady && !locked && speedEnabled
+        c.longPress.isEnabled = !locked && (speedMode || (playbackReady && speedEnabled))
         c.adjustPan.isEnabled = !locked
-        c.tap.isEnabled = playbackReady && !speedMode && !locked
+        c.tap.isEnabled = !speedMode
     }
 
     static func dismantleUIView(_ uiView: CatcherView, coordinator: Coordinator) {
@@ -71,12 +72,13 @@ struct PlayerTouchCatcher: UIViewRepresentable {
         coordinator.mountPinch(in: nil)
     }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var onPictureTap: (CGFloat) -> Void = { _ in }
         var onSpeedBegan: () -> Void = {}
         var onSpeedChanged: (CGSize) -> Void = { _ in }
-        var onSpeedEnded: () -> Void = {}
-        var landscape = false
+        var onSpeedEnded: (Bool) -> Void = { _ in }
+        var onPage: ((CGFloat, CGFloat, Bool?) -> Void)?
+        private var panStart = CGPoint.zero
         var speedMode = false
         var onAdjustBegan: (AdjustSide) -> Void = { _ in }
         var onAdjustChanged: (AdjustSide, Double) -> Void = { _, _ in }
@@ -104,7 +106,7 @@ struct PlayerTouchCatcher: UIViewRepresentable {
             tap.cancelsTouchesInView = false
             longPress.addTarget(self, action: #selector(handleLongPress))
             longPress.delegate = self
-            longPress.minimumPressDuration = 0.45
+            longPress.minimumPressDuration = 0.35
             // Small movement tolerance so a vertical page flick cancels speed long-press quickly.
             longPress.allowableMovement = 10
             longPress.cancelsTouchesInView = false
@@ -153,20 +155,15 @@ struct PlayerTouchCatcher: UIViewRepresentable {
                 // (vertical flick) must not call restoreLockedOrNormal().
                 if speedArmed {
                     speedArmed = false
-                    onSpeedEnded()
+                    onSpeedEnded(g.state == .ended)
                 }
             default:
                 break
             }
         }
 
-        private var pinchDecided = false
         @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
-            if g.state == .began { pinchDecided = false }
-            // Decide once, but never disable/re-enable the recognizer mid-stream: that can lose the
-            // following inward gesture while UIKit is still ending the cancelled previous gesture.
-            guard g.state == .changed, !pinchDecided, abs(g.scale - 1) > 0.12 else { return }
-            pinchDecided = true
+            guard g.state == .ended, abs(g.scale - 1) > 0.1 else { return }
             onPinchFill(g.scale > 1)
         }
 
@@ -176,18 +173,21 @@ struct PlayerTouchCatcher: UIViewRepresentable {
             case .began:
                 if panIntent == .seek { onSeekBegan() }
                 else if panIntent == .adjust {
-                    adjustSide = Coordinator.side(g, in: view, landscape: landscape)
+                    adjustSide = side(in: view)
                     if let s = adjustSide { onAdjustBegan(s) }
                 }
             case .changed:
                 if panIntent == .seek {
                     onSeekChanged(Double(g.translation(in: view).x / max(1, view.bounds.width)))
+                } else if panIntent == .page {
+                    onPage?(g.translation(in: view).y, view.bounds.height, nil)
                 } else if let s = adjustSide {
-                    let usable = max(200, view.bounds.height * 0.75)
+                    let usable = max(1, view.bounds.height * 0.75)
                     onAdjustChanged(s, Double(-g.translation(in: view).y / usable))
                 }
             case .ended, .cancelled, .failed:
                 if panIntent == .seek { onSeekEnded(g.state == .ended) }
+                if panIntent == .page { onPage?(g.translation(in: view).y, view.bounds.height, g.state == .ended) }
                 if adjustSide != nil { onAdjustEnded() }
                 panIntent = .none
                 adjustSide = nil
@@ -195,8 +195,8 @@ struct PlayerTouchCatcher: UIViewRepresentable {
             }
         }
 
-        static func side(_ g: UIGestureRecognizer, in view: CatcherView, landscape: Bool) -> AdjustSide? {
-            PlayerAdjuster.zone(x: g.location(in: view).x, width: view.bounds.width, landscape: landscape, edge: view.edgeBackWidth)
+        private func side(in view: CatcherView) -> AdjustSide? {
+            PlayerTransportPolicy.adjustmentSide(x: panStart.x, width: view.bounds.width, edge: view.edgeBackWidth)
         }
 
         func gestureRecognizer(
@@ -214,10 +214,12 @@ struct PlayerTouchCatcher: UIViewRepresentable {
             shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
             guard gestureRecognizer === adjustPan, otherGestureRecognizer !== adjustPan else { return false }
-            return otherGestureRecognizer is UIPanGestureRecognizer
+            guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return otherGestureRecognizer === scroll.panGestureRecognizer
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if gestureRecognizer === adjustPan, let view { panStart = touch.location(in: view) }
             // Pinch lives on the window so two fingers can span the video, but never claim chrome/panels.
             guard gestureRecognizer === pinch, let view else { return true }
             guard let touched = touch.view else { return false }
@@ -226,16 +228,15 @@ struct PlayerTouchCatcher: UIViewRepresentable {
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let view else { return true }
-            let x = gestureRecognizer.location(in: view).x
-            // Left strip reserved for interactive pop — never claim it.
-            if gestureRecognizer !== pinch, x < view.edgeBackWidth { return false }
             if gestureRecognizer === adjustPan, let pan = gestureRecognizer as? UIPanGestureRecognizer {
+                guard panStart.x >= view.edgeBackWidth else { return false }
                 let v = pan.velocity(in: view)
                 panIntent = PlayerTransportPolicy.panIntent(dx: Double(v.x), dy: Double(v.y),
-                    edge: x < view.edgeBackWidth,
-                    adjustmentZone: Coordinator.side(pan, in: view, landscape: landscape) != nil,
-                    canSeek: seekEnabled, speedMode: speedMode)
-                return panIntent == .seek || panIntent == .adjust
+                    edge: false, adjustmentZone: side(in: view) != nil, canSeek: seekEnabled,
+                    speedMode: speedMode || speedArmed, startY: panStart.y, height: view.bounds.height)
+                // Only a deliberate centre page may pass through to EpisodeFeed18. Consume
+                // rejected diagonals / non-seekable horizontal drags without selecting an episode.
+                return panIntent != .page || onPage != nil
             }
             return true
         }

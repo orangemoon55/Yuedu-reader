@@ -34,6 +34,7 @@ struct FilmSeasonRail: View {
     let item: TMDBCatalog.Item
     let details: TMDBMatch.Details
     let revision: Int
+    let bridge: FilmPlaybackBridge
     @Binding var number: Int?
     @Binding var selected: FilmEpisodeChoice?
     @Binding var progressShown: Bool
@@ -59,13 +60,14 @@ struct FilmSeasonRail: View {
     private var groupSize: Int { LocalCatalogDetailRules.groupSize }
     private struct Request: Equatable {
         let key: String
+        let scope: String
         let season: Int
         let revision: Int
         let retry: Int
         let active: Bool
     }
     private var request: Request {
-        Request(key: item.key, season: current, revision: revision, retry: retry, active: active)
+        Request(key: item.key, scope: FilmPeoplePool.scope, season: current, revision: revision, retry: retry, active: active)
     }
 
     var body: some View {
@@ -93,7 +95,7 @@ struct FilmSeasonRail: View {
                         Button {
                             guard current != value.number else { return }
                             selected = nil; number = value.number; page = 0; loadedSeason = nil; entries = []; failed = false
-                            retry = 0; installedRevision = nil
+                            retry = 0; installedRevision = nil; bridge.preview = nil
                         } label: {
                             if current == value.number { Label(value.name, systemImage: "checkmark") }
                             else { Text(value.name) }
@@ -169,7 +171,10 @@ struct FilmSeasonRail: View {
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 Color.primary.opacity(0.05).aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .overlay { PosterImage(url: episode.still ?? details.backdrop ?? item.poster) }
+                    .overlay {
+                        LocalCatalogEpisodeArtwork(primary: episode.still, fallback: details.backdrop ?? item.poster, headers: [:],
+                                                   placeholderNumber: episode.number)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(alignment: .bottomLeading) {
                         if playing, let position = ready?.time {
@@ -191,7 +196,7 @@ struct FilmSeasonRail: View {
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(chosen ? 0.95 : 0.06), lineWidth: 1)
+                            .strokeBorder(chosen ? Color.yellow : Color.primary.opacity(0.06), lineWidth: chosen ? 2 : 1)
                             .padding(chosen ? -3 : 0)
                     }
                 HStack(spacing: 6) {
@@ -200,33 +205,47 @@ struct FilmSeasonRail: View {
                        let minutes = Int(exactly: runtime.rounded(.towardZero)) { Text("· \(minutes) 分钟") }
                 }.font(.caption).foregroundStyle(.secondary)
                 if !episode.name.isEmpty { Text(episode.name).font(.subheadline.bold()).lineLimit(1) }
-                if !episode.overview.isEmpty {
-                    Text(episode.overview).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
+                FilmEpisodeSummary(info: episode)
             }.frame(width: 200, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
             .accessibilityHint("在真实片源中查找本集").accessibilityIdentifier("discover.detail.episode.\(episode.number)")
     }
 
-    @MainActor private func install(_ season: TMDBMatch.Season) {
+    @MainActor private func install(_ season: TMDBMatch.Season, from work: TMDBMatch.Details) {
+        guard work.id == item.id, work.mediaType == .tv, season.number == current else { return }
         var seen = Set<Int>()
         entries = season.episodes.filter { $0.number > 0 && seen.insert($0.number).inserted }
             .sorted { $0.number < $1.number }
         failed = entries.isEmpty
         loadedSeason = failed ? nil : season.number
         installedRevision = failed ? nil : revision
+        bridge.preview = failed ? nil : FilmSeasonPreview(scope: FilmPeoplePool.scope, work: work, revision: revision)
         if let choice = selected, choice.season == season.number, !failed,
            !entries.contains(where: { $0.number == choice.episode }) { selected = nil }
+    }
+
+    @MainActor private func supplement(_ work: TMDBMatch.Details, request input: Request, token: UUID) async {
+        guard !failed, input.scope == "builtin|zh-CN", generation == token, request == input else { return }
+        let patches = await TMDBMatch.episodeGaps(work, session: FilmCatalogRace.session)
+        guard !patches.isEmpty, generation == token, !Task.isCancelled, request == input,
+              var preview = bridge.preview, preview.work.id == work.id, preview.scope == input.scope,
+              preview.revision == input.revision, preview.work.season?.number == input.season else { return }
+        entries = entries.map { patches[$0.number] ?? $0 }
+        preview.patches = patches
+        bridge.preview = preview
     }
 
     @MainActor private func load(_ input: Request) async {
         guard input.active, input == request, !Task.isCancelled else { return }
         let token = UUID(); generation = token
         // A saved preview and its network replacement can have the same season number.
-        if loadedSeason == input.season, installedRevision == input.revision, !entries.isEmpty { return }
+        if loadedSeason == input.season, installedRevision == input.revision, !entries.isEmpty,
+           bridge.preview?.scope == input.scope, bridge.preview?.work.id == item.id { return }
         failed = false
         if input.retry == 0, let cached = details.season, cached.number == input.season, !cached.episodes.isEmpty {
-            install(cached); return
+            install(cached, from: details)
+            await supplement(details, request: input, token: token)
+            return
         }
         do {
             let result = try await TMDBMatch.details(item.mediaType, id: item.id, season: input.season, refresh: input.retry > 0)
@@ -235,7 +254,8 @@ struct FilmSeasonRail: View {
                   let value = result.season, value.number == input.season, !value.episodes.isEmpty else {
                 failed = true; return
             }
-            install(value)
+            install(value, from: result)
+            await supplement(result, request: input, token: token)
         } catch {
             guard generation == token, !Task.isCancelled, request == input else { return }
             failed = true

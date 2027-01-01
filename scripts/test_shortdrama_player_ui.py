@@ -2,7 +2,6 @@
 """Source contracts + independent Python policy examples; NOT Swift/UIKit runtime evidence."""
 from pathlib import Path
 import math
-import re
 import subprocess
 import unittest
 
@@ -24,49 +23,50 @@ def target(time, delta, duration):
 
 
 class ShortDramaPlayerUIContracts(unittest.TestCase):
-    def test_real_vod_mount_not_live_only_or_suppressed(self):
+    def test_real_transport_not_duplicated_in_the_picture(self):
         screen = read('VerticalPlayerView.swift')
-        mount = screen.split('if locked {', 1)[1].split('// Full controls', 1)[0]
-        self.assertIn('PlayerCenterControls(co: co', mount)
-        self.assertNotIn('else if co.isLive', mount)
-        self.assertNotIn('centerSuppressed', screen)
-        self.assertIn('feedSettled', mount)
-        self.assertIn('!scrubbing', mount)
-        self.assertIn('panel == nil', mount)
-        self.assertIn('co.errors[$0]', mount)
+        self.assertNotIn('PlayerCenterControls', screen + read('PlayerV3.swift'))
+        mount = screen.split('private func controls(', 1)[1].split('private func exitPlayer', 1)[0]
+        self.assertLess(mount.index('cinemaTopRow'), mount.index('PlayerTimelineV3'))
+        self.assertLess(mount.index('PlayerTimelineV3'), mount.index('transportRow(i,'))
+        self.assertIn('.disabled(!canSeek)', mount)
+        self.assertIn('if co.isLive', mount)
+        self.assertIn('.disabled(scrubbing || finaleVisible)', mount)
+        self.assertIn('co.finaleEnded && nextDramaPick != nil && !locked', screen)
+        row = screen.split('private func transportRow', 1)[1].split('private var lineName', 1)[0]
+        for marker in ('guard playbackOperable', 'co.togglePause()', '.disabled(!playbackOperable)',
+                       'player.playPause', 'player.next', 'selectEpisode(i + 1)',
+                       '.disabled(!co.episodes.indices.contains(i + 1))', 'co.select(index)'):
+            self.assertIn(marker, row)
+        self.assertEqual(screen.count('"player.playPause"'), 1)
+        self.assertIn('!pictureSettling && panel == nil && feedSettled', screen)
 
     def test_transport_symbols_hits_and_live_exclusion(self):
-        center = read('PlayerV3.swift').split('struct PlayerCenterControls:', 1)[1].split('private struct PlayerBufferRing', 1)[0]
-        for text in ('gobackward.15', 'goforward.15', 'player.seekBackward15', 'player.seekForward15', 'player.playPause'):
-            self.assertIn(text, center)
-        self.assertEqual(center.count('if !co.isLive { skip('), 2)
-        self.assertNotIn('liquidGlass', center)
-        self.assertIn('.disabled(!operable)', center)
-        self.assertIn('.disabled(!operable || co.isLive || fraction == nil)', center)
-        helper = read('PlayerTransportPolicy.swift')
-        reader = (ROOT / 'Modules/Features/Reader/Video/VideoPlayerView.swift').read_text()
-        for key in ('skipVisibleSide', 'skipHitSide', 'primaryVisibleSide', 'primaryHitSide', 'skipGlyphSize', 'primaryGlyphSize'):
-            value = lambda s: re.search(rf'static let {key}: CGFloat = (\d+)', s).group(1)
-            self.assertEqual(value(helper), value(reader), key)
+        screen = read('VerticalPlayerView.swift')
+        extra = screen.split('private var extraControls:', 1)[1].split('private var moreSettingsContent', 1)[0]
+        for marker in ('gobackward.15', 'goforward.15', 'player.seekBackward15', 'player.seekForward15',
+                       'if !co.isLive', 'guard canSeek', 'PlayerTransportPolicy.seekFraction', 'co.seek(fraction:'):
+            self.assertIn(marker, extra)
+        self.assertEqual(extra.count('.disabled(!canSeek)'), 2)
+        icon = read('PlayerV3.swift').split('struct PlayerCinemaIconButton:', 1)[1].split('private struct PlayerBufferRing', 1)[0]
+        self.assertIn('width: MediaCinema.target, height: MediaCinema.target', icon)
+        self.assertIn('minHeight: MediaCinema.target', icon)
+        self.assertNotIn('liquidGlass', icon)
 
     def test_cinema_hierarchy_and_real_primary_actions(self):
         screen = read('VerticalPlayerView.swift')
-        for name in ('portraitControls', 'landscapeControls'):
-            block = screen.split('private func ' + name + '(', 1)[1].split('\n    private ', 1)[0]
-            self.assertLess(block.index('cinemaTopRow'), block.index('PlayerTimelineV3'))
-            self.assertIn('primaryActions(i)', block)
-            self.assertNotIn('LiquidGlassGroup', block)
-            self.assertIn('.disabled(!canSeek)', block)
+        primary = screen.split('private func primaryActions', 1)[1].split('private func selectEpisode', 1)[0]
         for key in ('player.quality', 'player.episodes', 'player.rate', 'player.guide'):
-            self.assertIn(key, screen.split('private func primaryActions', 1)[1].split('private func displayEp', 1)[0])
-        for action in ('toggle(.quality)', 'toggle(.episodes)', 'toggle(.rates)'):
-            self.assertIn(action, screen)
+            self.assertIn(key, primary)
+        for action in ('toggle(.quality)', 'toggle(.episodes)', 'toggle(.rates)', 'toggle(.guide)', 'co.backToLive()'):
+            self.assertIn(action, primary)
+        self.assertIn('if co.isLive', primary)
 
     def test_taps_holds_and_directional_pan_are_mutually_exclusive(self):
         touch = read('PlayerTouchCatcher.swift')
         for statement in ('tap.require(toFail: longPress)',
                           'tap.require(toFail: adjustPan)',
-                          'panIntent == .seek || panIntent == .adjust'):
+                          'return panIntent != .page || onPage != nil'):
             self.assertIn(statement, touch)
         self.assertIn('onPictureTap', touch)
         self.assertNotIn('doubleTap', touch)
@@ -83,10 +83,21 @@ class ShortDramaPlayerUIContracts(unittest.TestCase):
         self.assertIn('if point.x < edgeBackWidth { return nil }', touch)
         self.assertIn('guard gestureRecognizer === pinch', touch)
 
-    def test_ios17_release_rechecks_direction_and_zone(self):
-        ended = read('VerticalPlayerView.swift').split('.onEnded { val in', 1)[1].split('.onAppear {', 1)[0]
-        for marker in ('val.startLocation.x >= edgeBackWidth', 'PlayerAdjuster.zone', ') == .page', 'PlayerTransportPolicy.pageStep'):
-            self.assertIn(marker, ended)
+    def test_ios17_and_native_paging_have_one_zone_decision(self):
+        screen = read('VerticalPlayerView.swift')
+        feed = screen.split('private func episodeFeed(', 1)[1].split('private var padSplitDrawer', 1)[0]
+        self.assertNotIn('DragGesture(', feed)
+        for token in ('if #available(iOS 18.0, *)', 'EpisodeFeed18(', 'onSelect: { co.select($0) }',
+                      'stage(cur, onPage: pageDrag)', 'finished == true && enabled',
+                      'PlayerTransportPolicy.pageStep', 'if next != cur { co.select(next) }'):
+            self.assertIn(token, feed)
+        touch = read('PlayerTouchCatcher.swift')
+        for token in ('panStart = touch.location(in: view)', 'side(in: view)', 'panIntent == .page',
+                      'panIntent != .page || onPage != nil', 'view.bounds.height, g.state == .ended'):
+            self.assertIn(token, touch)
+        native = read('VerticalPlayerComponents.swift')
+        self.assertIn('.scrollTargetBehavior(.paging)', native)
+        self.assertIn('.scrollDisabled(isScrollDisabled)', native)
 
     def test_seek_safety_source_and_python_boundary_examples(self):
         helper = read('PlayerTransportPolicy.swift')
@@ -123,7 +134,7 @@ class ShortDramaPlayerUIContracts(unittest.TestCase):
         self.assertIn('MediaPictureTaps.interval', screen)
         self.assertIn('pictureSettling', screen)
         self.assertIn('.allowsHitTesting(!pictureSettling)', screen)
-        self.assertGreaterEqual(screen.count('.allowsHitTesting(!pictureSettling)'), 2)
+        self.assertGreaterEqual(screen.count('.allowsHitTesting(!pictureSettling'), 2)
         self.assertIn('duration - 0.5', screen)
         self.assertNotIn('min(co.duration, 120)', screen)
 

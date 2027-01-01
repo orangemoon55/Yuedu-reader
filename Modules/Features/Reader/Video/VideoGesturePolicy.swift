@@ -1,5 +1,12 @@
 import Foundation
 
+/// Independent of labels and stream URLs, stable when the same chapter is retried.
+enum VideoDanmakuIdentity {
+    static func key(bookID: UUID, chapterIndex: Int) -> String {
+        "reading:\(bookID.uuidString):\(chapterIndex)"
+    }
+}
+
 /// Reader-local adapter of YingxiaFilmCore/PictureTaps. Core is not a public package product;
 /// keep the production constants and action semantics in sync (covered by the fixture).
 /// One tap toggles chrome immediately, two central taps undo that toggle then play/pause,
@@ -46,18 +53,15 @@ struct VideoPictureTaps: Sendable {
 /// Pure, finite-value-safe calculations shared by UIKit gestures and command-line fixtures.
 enum VideoGestureMath {
     enum Axis: Equatable, Sendable { case horizontal, vertical }
-    enum PanRegion: Equatable, Sendable { case seek, brightness, volume, episodes }
+    enum PanRegion: Equatable, Sendable { case seek, brightness, volume }
 
     static func axis(x: Double, y: Double) -> Axis {
         abs(x) > abs(y) ? .horizontal : .vertical
     }
 
-    static func panRegion(startX: Double, x: Double, y: Double, width: Double, edgeFraction: Double) -> PanRegion {
+    static func panRegion(startX: Double, x: Double, y: Double, width: Double) -> PanRegion {
         if axis(x: x, y: y) == .horizontal { return .seek }
-        let fraction = startX / max(width, 1)
-        if fraction < edgeFraction { return .brightness }
-        if fraction > 1 - edgeFraction { return .volume }
-        return .episodes
+        return startX < max(width, 1) / 2 ? .brightness : .volume
     }
 
     static func clampLevel(_ value: Double) -> Double {

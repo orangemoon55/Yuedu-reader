@@ -258,7 +258,7 @@ struct yuedu_appApp: App {
                         let importer = SharedImportQueueDrainer.shared
                         // A cold-launch URL may arrive before onAppear binds stores.
                         importer.bind(bookStore: bookStore)
-                        Task { await importer.openFile(incomingURL) }
+                        importer.receiveOpenIn(incomingURL)
                         return
                     }
                     // Google Sign-In OAuth callback: hand off first so a Google

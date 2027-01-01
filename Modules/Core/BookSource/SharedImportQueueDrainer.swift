@@ -37,6 +37,8 @@ final class SharedImportQueueDrainer: ObservableObject {
         /// Why each failed item failed, as the Files importer lists it: `name: reason`, or
         /// the reason alone for an item that arrived without a name.
         var failures: [String] = []
+        // Offer a fresh user-selected copy, never reopen a denied URL automatically.
+        var canChooseCopy = false
 
         mutating func record(_ result: ImportResult) {
             importedCount += result.count
@@ -156,6 +158,10 @@ final class SharedImportQueueDrainer: ObservableObject {
 
     var customizationRequest: SharedCustomizationDocument? { customizationRequests.first }
 
+    func enqueueNativeStyle(_ bytes: Data) {
+        customizationRequests.append(.init(data: bytes, kind: .nativePackage))
+    }
+
     func didPresentCustomization(requestID: UUID) {
         customizationRequests.removeAll { $0.id == requestID }
     }
@@ -190,6 +196,34 @@ final class SharedImportQueueDrainer: ObservableObject {
         if readerRequest?.id == requestID { readerRequest = nil }
     }
 
+    /// Acquire the grant synchronously inside onOpenURL, including on cold launch.
+    /// A false return is normal for a file already in our own Inbox.
+    @discardableResult
+    func receiveOpenIn(_ url: URL) -> Task<Outcome, Never> {
+        // Reserve an Inbox copy now as well: a background sweep or second
+        // handoff can occur before the MainActor task gets its first turn.
+        let reserved = url.isFileURL && openingURLs.insert(url).inserted
+        let scoped = reserved && url.startAccessingSecurityScopedResource()
+        return Task { @MainActor in
+            guard reserved else { return Outcome(importedCount: 0, failureCount: 0) }
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return await importReservedFile(url)
+        }
+    }
+
+    nonisolated static func canRequestCopy(of url: URL, after error: Error) -> Bool {
+        guard url.isFileURL,
+              ["json", "yuedustyle", "qitheme", "qihighlight", "red"].contains(url.pathExtension.lowercased()) else { return false }
+        var cause: NSError? = error as NSError
+        for _ in 0..<4 {
+            guard let current = cause else { break }
+            if current.domain == NSCocoaErrorDomain, current.code == CocoaError.Code.fileReadNoPermission.rawValue { return true }
+            if current.domain == NSPOSIXErrorDomain, [Int(EACCES), Int(EPERM)].contains(current.code) { return true }
+            cause = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
+
     /// Document handoff arrives in the main app, including on a cold launch.
     /// Keep provider access alive through the durable import; never move/delete
     /// the provider's original file. The queue and Open In share classification.
@@ -203,10 +237,20 @@ final class SharedImportQueueDrainer: ObservableObject {
         guard url.isFileURL, openingURLs.insert(url).inserted else {
             return Outcome(importedCount: 0, failureCount: 0)
         }
-        activeImportCount += 1
         let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        return await importReservedFile(url)
+    }
+
+    /// The picker owns its copy and its grant. It is not an Open In Inbox delivery.
+    func importChosenCopy(_ url: URL) async {
+        guard ReadingPackageBytes.supports(url), openingURLs.insert(url).inserted else { return }
+        _ = await importReservedFile(url, removeInboxCopy: false)
+    }
+
+    private func importReservedFile(_ url: URL, removeInboxCopy: Bool = true) async -> Outcome {
+        activeImportCount += 1
         defer {
-            if scoped { url.stopAccessingSecurityScopedResource() }
             openingURLs.remove(url)
             activeImportCount -= 1
         }
@@ -215,9 +259,10 @@ final class SharedImportQueueDrainer: ObservableObject {
             outcome.record(try await importFilePayload(url, suggestedFilename: url.lastPathComponent))
         } catch {
             outcome.recordFailure(error, item: url.lastPathComponent)
+            outcome.canChooseCopy = Self.canRequestCopy(of: url, after: error)
             AppLogger.error("Document import failed", error: error)
         }
-        if url.resolvingSymlinksInPath().deletingLastPathComponent().path == openInInboxPath {
+        if removeInboxCopy, url.resolvingSymlinksInPath().deletingLastPathComponent().path == openInInboxPath {
             removeOpenInCopy(url)
         }
         publish(outcome)
@@ -386,7 +431,7 @@ final class SharedImportQueueDrainer: ObservableObject {
             do {
                 outcome.record(
                     .init(
-                        count: try importBookSources(data, fileExtension: "json"),
+                        count: try await importBookSources(data, fileExtension: "json"),
                         category: .bookSource
                     )
                 )
@@ -411,7 +456,7 @@ final class SharedImportQueueDrainer: ObservableObject {
                 let data = try await fetchURL(url)
                 outcome.record(
                     .init(
-                        count: try importBookSources(data, fileExtension: "json"),
+                        count: try await importBookSources(data, fileExtension: "json"),
                         category: .bookSource
                     )
                 )
@@ -471,7 +516,7 @@ final class SharedImportQueueDrainer: ObservableObject {
             customizationRequests.append(.init(data: data, kind: kind))
             return .init(count: 0, category: .customization)
         case .bookSource(let data, let ext):
-            return .init(count: try importBookSources(data, fileExtension: ext), category: .bookSource)
+            return .init(count: try await importBookSources(data, fileExtension: ext), category: .bookSource)
         case .rssOPML(let data):
             return .init(count: try importOPMLData(data), category: .rss)
         case .rssLegadoJSON(let data):
@@ -509,22 +554,28 @@ final class SharedImportQueueDrainer: ObservableObject {
         fileExtension: String,
         suggestedFilename: String?
     ) async throws -> FilePayloadContents {
+        // A provider may grant only a single read. Keep the exact bytes used
+        // for classification instead of sampling, decoding and reopening JSON.
+        var snapshot: Data?
         let classification = try SharedImportPayloadClassifier.classify(
             fileURL: url,
             fileExtension: fileExtension,
-            suggestedFilename: suggestedFilename
+            suggestedFilename: suggestedFilename,
+            capturedJSON: &snapshot
         )
         switch classification {
         case .customization(let kind):
-            return .customization(try Data(contentsOf: url), kind)
+            if let snapshot { return .customization(snapshot, kind) }
+            return .customization(try ReadingPackageBytes.read(url, native: kind == .nativePackage), kind)
         case .bookSource(let ext):
+            if let snapshot { return .bookSource(snapshot, fileExtension: ext) }
             return .bookSource(try BookSourceStore.importData(contentsOf: url), fileExtension: ext)
         case .rssOPML:
-            return .rssOPML(try Data(contentsOf: url))
+            return .rssOPML(try snapshot ?? BookSourceStore.importData(contentsOf: url))
         case .rssLegadoJSON:
-            return .rssLegadoJSON(try Data(contentsOf: url))
+            return .rssLegadoJSON(try snapshot ?? BookSourceStore.importData(contentsOf: url))
         case .replaceRules:
-            return .replaceRules(try Data(contentsOf: url))
+            return .replaceRules(try snapshot ?? BookSourceStore.importData(contentsOf: url))
         case .localBook(let ext):
             let name = SharedImportPayloadClassifier.stagedFilename(
                 suggestedFilename: suggestedFilename ?? url.lastPathComponent,
@@ -550,7 +601,7 @@ final class SharedImportQueueDrainer: ObservableObject {
             customizationRequests.append(.init(data: data, kind: kind))
             return .init(count: 0, category: .customization)
         case .bookSource(let ext):
-            return .init(count: try importBookSources(data, fileExtension: ext), category: .bookSource)
+            return .init(count: try await importBookSources(data, fileExtension: ext), category: .bookSource)
         case .rssOPML:
             return .init(count: try importOPMLData(data), category: .rss)
         case .rssLegadoJSON:
@@ -568,7 +619,7 @@ final class SharedImportQueueDrainer: ObservableObject {
         }
     }
 
-    private func importBookSources(_ data: Data, fileExtension: String) throws -> Int {
+    private func importBookSources(_ data: Data, fileExtension: String) async throws -> Int {
         if let importDataOverride, fileExtension.lowercased() == "json" {
             return try importDataOverride(data)
         }
@@ -576,10 +627,7 @@ final class SharedImportQueueDrainer: ObservableObject {
         // hand the result to the confirmation list. Returning 0 keeps this out of the
         // "成功匯入 N 個項目" tally — nothing has been written yet — and `publish` skips the
         // alert entirely when a drain carried nothing but sources to review.
-        let sources = try BookSourceStore.shared.parseForImport(
-            data: data,
-            fileExtension: fileExtension
-        )
+        let sources = try await BookSourceStore.shared.parseDocument(data, fileExtension: fileExtension)
         bookSourceReviewRequests.append(BookSourceReviewRequest(sources: sources))
         return 0
     }
@@ -671,7 +719,27 @@ enum SharedImportPayloadClassifier {
         fileExtension: String,
         suggestedFilename: String?
     ) throws -> SharedImportPayloadClassification {
+        var unused: Data?
+        return try classify(fileURL: fileURL, fileExtension: fileExtension,
+                            suggestedFilename: suggestedFilename, capturedJSON: &unused)
+    }
+
+    static func classify(
+        fileURL: URL,
+        fileExtension: String,
+        suggestedFilename: String?,
+        capturedJSON: inout Data?
+    ) throws -> SharedImportPayloadClassification {
+        capturedJSON = nil
         let ext = normalizedExtension(fileExtension, suggestedFilename: suggestedFilename)
+        // A named JSON file can be classified directly from its bounded snapshot.
+        // classify(data:) still checks MOBI, OPML, theme, RSS and local-book routes.
+        if ext == "json" {
+            let data = try BookSourceStore.importData(contentsOf: fileURL)
+            let kind = try classify(data: data, fileExtension: ext, suggestedFilename: suggestedFilename)
+            capturedJSON = data
+            return kind
+        }
         if ext == "yuedustyle" { return .customization(.nativePackage) }
         if ext == "qitheme" || ext == "red" { return .customization(.qiTheme) }
         if ext == "qihighlight" { return .customization(.highlightPack) }
@@ -697,11 +765,12 @@ enum SharedImportPayloadClassifier {
             return .rssOPML
         }
 
-        if ext == "json" || looksLikeJSON(sample) {
-            // Read under the import size limit: no JSON this classifies is legitimately
-            // larger, and reading a 2.4 GB one whole is how an import aborted the app.
+        if looksLikeJSON(sample) {
+            // Preserve the bounded full read for files recognized by content too.
             let data = try BookSourceStore.importData(contentsOf: fileURL)
-            return try classify(data: data, fileExtension: ext, suggestedFilename: suggestedFilename)
+            let kind = try classify(data: data, fileExtension: ext, suggestedFilename: suggestedFilename)
+            capturedJSON = data
+            return kind
         }
 
         if textLocalBookExtensions.contains(ext) || looksLikeText(sample) {

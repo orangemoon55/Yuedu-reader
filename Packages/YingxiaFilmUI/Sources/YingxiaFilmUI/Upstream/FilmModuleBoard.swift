@@ -43,6 +43,8 @@ struct FilmModuleBoard: View {
     @Environment(Store.self) private var store
     @Environment(\.isLocalPageActive) private var active
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.localDockVisible) private var rootDockVisible
+    @Environment(\.usesLocalDock) private var usesRootDock
     @Environment(\.scenePhase) private var phase
     let site: Site
     let origin: URL
@@ -50,7 +52,15 @@ struct FilmModuleBoard: View {
     @State private var home = CatalogBrowser(usesInitialFilters: false)
     @State private var previews = ModulePreviews()
     @State private var layout = FilmModuleLayout()
-    @State private var brands: [TMDBCatalog.Brand] = []
+    private struct NetworkPreview: Identifiable, Sendable {
+        let brand: TMDBCatalog.Brand
+        let artworks: [URL]
+        var id: TMDBCatalog.Feed { brand.feed }
+    }
+    @State private var brands: [NetworkPreview] = []
+    private var wantsNetworks: Bool {
+        editing || (!layout.removed.contains("networks") && !layout.hidden.contains("networks"))
+    }
     @State private var editing = false
     @State private var visible = false
     @State private var copyTarget: ModuleRow?
@@ -58,11 +68,11 @@ struct FilmModuleBoard: View {
     @State private var copied: String?
     @State private var page = 0
     @State private var brandRevision = 0
-    @State private var platformFailed = false
     @State private var homeRevision = 0
     @State private var initialized = false
     private var client: CatalogClient { CatalogClient(site: site, origin: origin, jarURL: jarURL) }
     private var sourceName: String { SourceLabel(site.name).title }
+    private var ownsControls: Bool { active && visible }
     private var running: Bool { active && visible && phase == .active }
     private func storageKey(for target: Site) -> String {
         let owner = LocalHomeSourceSelection.stableOrigin(target.origin(or: origin).absoluteString)
@@ -82,8 +92,9 @@ struct FilmModuleBoard: View {
     }
     private var rows: [ModuleRow] {
         [ModuleRow(id: "resume", name: "继续观看"), ModuleRow(id: "favorites", name: "我的收藏"),
-         ModuleRow(id: "updates", name: "最近更新"), ModuleRow(id: "media", name: "我的媒体"),
-         ModuleRow(id: "networks", name: "播出平台")] + categories.map { ModuleRow(id: ModuleRow.categoryKey($0), name: $0.name, category: $0) }
+         ModuleRow(id: "updates", name: "最近更新"), ModuleRow(id: "media", name: "我的媒体")]
+        + (brands.isEmpty ? [] : [ModuleRow(id: "networks", name: "播出平台")])
+        + categories.map { ModuleRow(id: ModuleRow.categoryKey($0), name: $0.name, category: $0) }
     }
     private var ordered: [ModuleRow] {
         let entries = rows
@@ -126,17 +137,11 @@ struct FilmModuleBoard: View {
             }
             .background { FilmBoardBackground() }
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        editing.toggle(); page = 0
-                    } label: {
-                        if editing { Text("完成").fontWeight(.semibold) }
-                        else { Image(systemName: "rectangle.on.rectangle").overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 10, weight: .bold)).padding(1).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 2))
-                        } }
-                    }.accessibilityLabel(editing ? "完成" : "编辑栏目").accessibilityIdentifier("film.module.edit")
+            .toolbarBackground(Color(uiColor: .systemGroupedBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .overlay(alignment: .bottom) {
+                if ownsControls && !editing && (!usesRootDock || !rootDockVisible) {
+                    floatingControls.transition(.identity)
                 }
             }
             .preference(key: FilmModuleChromeKey.self, value: active && visible)
@@ -151,8 +156,13 @@ struct FilmModuleBoard: View {
                 guard running, !layout.bannerOff, let category = rows.first(where: { $0.id == layout.banner })?.category else { return }
                 await previews.fetch(category, client: client)
             }
+            // The optional row cannot own its own fetch: no data means no row.
+            .task(id: running && wantsNetworks ? brandRevision : -1) {
+                guard running, wantsNetworks, brands.isEmpty else { return }
+                await loadNetworks(revision: brandRevision)
+            }
             .onReceive(NotificationCenter.default.publisher(for: TMDBServiceSettings.changed)) { _ in
-                brands = []; platformFailed = false; brandRevision += 1
+                brands = []; brandRevision += 1
             }
             .confirmationDialog("从看板删除此栏目？可在编辑页恢复，不会删除原始内容。", isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), presenting: deletion) { row in
                 Button("删除“\(row.name)”", role: .destructive) { layout.remove(row.id) }
@@ -168,7 +178,8 @@ struct FilmModuleBoard: View {
         let items = ordered
         let first = data.isEmpty ? nil : items.first { $0.category != nil || !contents($0).isEmpty || $0.id == "media" || $0.id == "networks" }?.id
         let autoplay = running && !reduceMotion && store.playing == nil
-        return ZStack(alignment: .bottom) {
+        return VStack(spacing: 0) {
+            if ownsControls { moduleHeader }
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: editing ? 38 : 26) {
@@ -207,26 +218,69 @@ struct FilmModuleBoard: View {
                         }
                     }
                 }
-                .ignoresSafeArea(edges: data.isEmpty ? [] : .top)
+                .clipped()
                 .appOnChange(of: editing) { _, value in if value || !data.isEmpty { reader.scrollTo("top", anchor: .top) } }
                 .refreshable { await refresh() }
             }
-            if !editing { floatingControls }
+
         }
     }
+    // A logo alone does not imply that the destination has a catalogue.
+    // Probe at most two first pages concurrently, in catalogue order. Reuse
+    // their art in the cards instead of issuing a second series of requests.
+    private static func preview(_ brand: TMDBCatalog.Brand) async -> NetworkPreview? {
+        guard !Task.isCancelled else { return nil }
+        let filter = brand.feed.brandFilter
+        guard let page = try? await TMDBCatalog.search(page: 1, filter: filter),
+              !Task.isCancelled, page.page == 1 else { return nil }
+        let entries = page.items.filter { item in
+            item.id > 0 && !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                (filter.kind == .tv ? item.mediaType == .tv : item.mediaType == .movie)
+        }
+        guard !entries.isEmpty else { return nil }
+        var seen = Set<URL>()
+        let art = entries.compactMap { $0.poster ?? $0.backdrop }.filter { seen.insert($0).inserted }
+        return NetworkPreview(brand: brand, artworks: Array(art.prefix(2)))
+    }
+    private func loadNetworks(revision: Int) async {
+        let owner = TMDBServiceSettings.identity
+        guard let collection = try? await TMDBCatalog.collections(),
+              !Task.isCancelled, revision == brandRevision, owner == TMDBServiceSettings.identity else { return }
+        let supported: Set<TMDBCatalog.Feed> = [.netflix, .disney, .appleTV, .hbo, .warner, .universal, .paramount, .sony]
+        var seen = Set<TMDBCatalog.Feed>()
+        let candidates = collection.networks.filter {
+            supported.contains($0.feed) && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0.feed).inserted
+        }
+        var verified: [NetworkPreview] = []
+        for i in stride(from: 0, to: candidates.count, by: 2) {
+            guard !Task.isCancelled, revision == brandRevision, owner == TMDBServiceSettings.identity else { return }
+            async let first = Self.preview(candidates[i])
+            var second: NetworkPreview?
+            if i + 1 < candidates.count {
+                second = await Self.preview(candidates[i + 1])
+            }
+            let firstResult = await first
+            if let result = firstResult { verified.append(result) }
+            if let result = second { verified.append(result) }
+        }
+        guard !Task.isCancelled, running, wantsNetworks, revision == brandRevision,
+              owner == TMDBServiceSettings.identity else { return }
+        brands = verified
+    }
     private func reload() {
+        brands = []; brandRevision += 1
         home = CatalogBrowser(usesInitialFilters: false); previews = ModulePreviews(); homeRevision += 1; page = 0
     }
     private func refresh() async {
         guard running else { return }
-        previews = ModulePreviews(); page = 0; brandRevision += 1
+        previews = ModulePreviews(); page = 0; brands = []; brandRevision += 1
         await home.load(.home, client: client)
         if !Task.isCancelled { homeRevision += 1 }
     }
     @ViewBuilder private func section(_ row: ModuleRow, width: CGFloat, items: [ModuleRow], tinted: Bool) -> some View {
         let videos = contents(row)
         let pending = row.category.map { previews.videos[$0.id] == nil } ?? false
-        let hasContent = !videos.isEmpty || pending || (row.id == "media" && !categories.isEmpty) || row.id == "networks"
+        let hasContent = !videos.isEmpty || pending || (row.id == "media" && !categories.isEmpty) || (row.id == "networks" && !brands.isEmpty)
         if editing || hasContent {
             VStack(alignment: .leading, spacing: 9) {
                 if !editing && (row.category != nil || !videos.isEmpty) {
@@ -303,29 +357,16 @@ struct FilmModuleBoard: View {
         }.scrollIndicators(.hidden)
     }
     private func networks(width: CGFloat) -> some View {
-        Group {
-            if !brands.isEmpty {
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(brands) { brand in
-                            RouteLink { DiscoverBrowseView(title: brand.name, filter: brand.feed.brandFilter, logo: brand.logo) } label: {
-                                FilmModuleNetwork(brand: brand, width: min(width * 0.685, 344), active: running)
-                            }.buttonStyle(.plain)
-                        }
-                    }.padding(.horizontal, 16)
-                }.scrollIndicators(.hidden)
-            } else if platformFailed {
-                Button { platformFailed = false; brandRevision += 1 } label: { Label("重新加载平台", systemImage: "arrow.clockwise").frame(maxWidth: .infinity, minHeight: 72) }
-            } else { ProgressView().frame(maxWidth: .infinity, minHeight: 118) }
-        }.task(id: running ? brandRevision : -1) {
-            guard running, brands.isEmpty else { return }
-            let collection = try? await TMDBCatalog.collections()
-            guard !Task.isCancelled else { return }
-            var seen = Set<TMDBCatalog.Feed>()
-            let supported: Set<TMDBCatalog.Feed> = [.netflix, .disney, .appleTV, .hbo, .warner, .universal, .paramount, .sony]
-            brands = (collection?.networks ?? []).filter { supported.contains($0.feed) && seen.insert($0.feed).inserted }
-            platformFailed = brands.isEmpty
-        }
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 12) {
+                ForEach(brands) { preview in
+                    let brand = preview.brand
+                    RouteLink { DiscoverBrowseView(title: brand.name, filter: brand.feed.brandFilter, logo: brand.logo) } label: {
+                        FilmModuleNetwork(brand: brand, width: min(width * 0.685, 344), artworks: preview.artworks)
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 16)
+        }.scrollIndicators(.hidden)
     }
     private func badge(_ size: CGFloat) -> some View {
         Group {
@@ -333,6 +374,23 @@ struct FilmModuleBoard: View {
                 Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(.green).frame(width: size, height: size)
             } else { SourceIcon(site: site, label: SourceLabel(site.name), size: size) }
         }
+    }
+    // Page-owned, not contributed to the NavigationStack toolbar by retained pages.
+    private var moduleHeader: some View {
+        HStack(spacing: 12) {
+            Text(sourceName).font(.headline).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 0)
+            Button {
+                editing.toggle(); page = 0
+            } label: {
+                Group {
+                    if editing { Text("完成").fontWeight(.semibold) }
+                    else { Image(systemName: "slider.horizontal.3").font(.headline) }
+                }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(editing ? "完成" : "编辑栏目")
+                .accessibilityIdentifier("film.module.edit")
+        }.padding(.leading, 16).padding(.trailing, 8)
+            .background(Color(uiColor: .systemGroupedBackground))
     }
     private var floatingControls: some View {
         HStack {
@@ -342,14 +400,14 @@ struct FilmModuleBoard: View {
                 Button(action: reload) { Label("重新加载", systemImage: "arrow.clockwise") }
             } label: {
                 HStack(spacing: 8) {
-                    badge(29)
+                    badge(29).frame(width: 29, height: 29).clipShape(Circle())
                     Text(sourceName).font(.subheadline.bold()).lineLimit(1)
-                }.padding(.leading, 9).padding(.trailing, 15).frame(height: 46).glassSurface(.regular, in: Capsule())
+                }.padding(.leading, 9).padding(.trailing, 15).frame(height: 46).background(.regularMaterial, in: Capsule()).clipShape(Capsule())
             }.accessibilityIdentifier("film.module.source")
             Spacer(minLength: 12)
             RouteLink { FilmModuleGrid(client: client, title: "", category: nil, initial: [], searching: true) } label: {
-                Image(systemName: "magnifyingglass").font(.system(size: 21, weight: .bold)).frame(width: 46, height: 46).glassSurface(.regular, in: Circle())
-            }.accessibilityLabel("搜索当前站点").accessibilityIdentifier("film.module.search")
+                Image(systemName: "magnifyingglass").font(.system(size: 21, weight: .bold)).frame(width: 46, height: 46).background(.regularMaterial, in: Circle()).clipShape(Circle())
+            }.fixedSize().layoutPriority(1).accessibilityLabel("搜索当前站点").accessibilityIdentifier("film.module.search")
         }.buttonStyle(.plain).tint(.primary).padding(.horizontal, 16).padding(.bottom, 6)
     }
     private var editor: some View {

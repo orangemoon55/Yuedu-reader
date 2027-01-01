@@ -409,6 +409,7 @@ struct SearchView: View {
         }
         .background(STVTheme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .dramaNativeBackSwipe()
         .task {
             searchVisible = true
             await tvboxStore.ready()

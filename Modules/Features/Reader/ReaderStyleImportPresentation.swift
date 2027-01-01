@@ -143,10 +143,7 @@ private struct ReaderStyleImportPresentationModifier: ViewModifier {
     @Binding var route: ReaderStyleImportRoute?
     let onApplied: (ReaderSettingsImportSummary) -> Void
 
-    /// Mirrors `route` for the duration of the picker. `onCompletion` and the
-    /// `isPresented` reset are two separate SwiftUI updates with no defined
-    /// order, so the handler cannot rely on `route` still being set.
-    @State private var activeRoute: ReaderStyleImportRoute?
+    // The native importer snapshots its route before Files is presented.
     @State private var pendingPlan: PendingPlan?
     @State private var alert: ReaderStyleImportAlert?
     /// The 匯入完成 sheet: what the file changed and where it landed.
@@ -154,18 +151,16 @@ private struct ReaderStyleImportPresentationModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(
+            .readingFileImporter(
                 isPresented: Binding(
                     get: { route != nil },
                     set: { if !$0 { route = nil } }
                 ),
                 allowedContentTypes: (route ?? .readerSettings).contentTypes,
-                allowsMultipleSelection: false,
-                onCompletion: handleImport
+                onCompletion: { [selected = route ?? .readerSettings] result in
+                    await handleImport(result, scope: selected)
+                }
             )
-            .onChanged(of: route) { newValue in
-                if let newValue { activeRoute = newValue }
-            }
             .customizationImportPrompt($pendingPlan, prompt: \.prompt) { pending in
                 apply(pending.plan)
             }
@@ -183,60 +178,58 @@ private struct ReaderStyleImportPresentationModifier: ViewModifier {
             }
     }
 
-    private func handleImport(_ result: Result<[URL], Error>) {
-        let scope = activeRoute ?? .readerSettings
-        activeRoute = nil
-        Task { @MainActor in
-            do {
-                guard let url = try result.get().first else { return }
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+    private func handleImport(_ result: Result<URL, Error>, scope: ReaderStyleImportRoute) async {
+        do {
+            let url = try result.get()
 
-                if scope == .readerFont {
-                    // The new font is selected; the 字體 row and the preview show it.
-                    try GlobalSettings.shared.importReaderFont(from: url)
-                    return
-                }
-                if let target = scope.commentStyleTarget {
-                    let message = try ReaderCommentStyleImporter.importFile(at: url, into: target)
-                    alert = ReaderStyleImportAlert(titleKey: "SVG 匯入成功", message: message)
-                    return
-                }
-
-                let plan = scope.scoped(
-                    try await ReaderSettingsImportService.loadReaderSettings(from: url)
-                )
-                guard !plan.isEmpty else {
-                    throw ReaderSettingsImportError.emptyFile
-                }
-                // A layout replaces the whole reading setup — type, spacing, margins,
-                // page turn, header/footer — so it is confirmed first, in words that say
-                // so. A page's own 匯入 (章節標題、正則高亮、對話氣泡) never carries one and
-                // changes only what that page is about.
-                guard plan.layout != nil else {
-                    apply(plan)
-                    return
-                }
-                pendingPlan = PendingPlan(
-                    plan: plan,
-                    prompt: .readingSettings(
-                        named: plan.name,
-                        parts: ReadingSetupPart.parts(in: plan.readingSettings),
-                        themeName: GlobalSettings.shared.readingImportThemeName(for: plan.readingSettings.items)
-                    )
-                )
-            } catch {
-                alert = ReaderStyleImportAlert(
-                    titleKey: scope.failureTitleKey,
-                    message: error.localizedDescription
-                )
+            if scope == .readerFont {
+                // The new font is selected; the 字體 row and the preview show it.
+                try GlobalSettings.shared.importReaderFont(from: url)
+                return
             }
+            if let target = scope.commentStyleTarget {
+                let message = try ReaderCommentStyleImporter.importFile(at: url, into: target)
+                alert = ReaderStyleImportAlert(titleKey: "SVG 匯入成功", message: message)
+                return
+            }
+
+            let loaded = try await ReaderSettingsImportService.loadReaderSettings(from: url)
+            var plan = scope.scoped(loaded)
+            plan.pendingAssetPackage = loaded.pendingAssetPackage
+            guard !plan.isEmpty else {
+                throw ReaderSettingsImportError.emptyFile
+            }
+            // A layout replaces the whole reading setup — type, spacing, margins,
+            // page turn, header/footer — so it is confirmed first, in words that say
+            // so. A page's own 匯入 (章節標題、正則高亮、對話氣泡) never carries one and
+            // changes only what that page is about.
+            guard plan.layout != nil else {
+                apply(plan)
+                return
+            }
+            pendingPlan = PendingPlan(
+                plan: plan,
+                prompt: .readingSettings(
+                    named: plan.name,
+                    parts: ReadingSetupPart.parts(in: plan.readingSettings),
+                    themeName: GlobalSettings.shared.readingImportThemeName(for: plan.readingSettings.items)
+                )
+            )
+        } catch {
+            alert = ReaderStyleImportAlert(
+                titleKey: scope.failureTitleKey,
+                message: error.localizedDescription
+            )
         }
     }
 
     private func apply(_ plan: ReaderSettingsImportPlan) {
+        Task { @MainActor in await applyConfirmed(plan) }
+    }
+
+    private func applyConfirmed(_ plan: ReaderSettingsImportPlan) async {
         do {
-            let summary = try ReaderSettingsImportService.apply(plan)
+            let summary = try await ReaderSettingsImportService.apply(plan)
             onApplied(summary)
             // The import lands like an edit: on the worn theme for what follows the
             // theme, in 全域 for the rest. The sheet says which, and lists what a converted

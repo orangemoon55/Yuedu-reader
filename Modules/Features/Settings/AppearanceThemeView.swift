@@ -32,6 +32,7 @@ struct AppearanceThemeView: View {
     /// The theme 主題管理's 刪除主題 is asking about.
     @State private var deleteTarget: AppearanceThemePreset?
     @State private var showThemeImporter = false
+    @State private var readingTheme = false
     @State private var showResetAppearanceConfirm = false
     @State private var screenAlert: ThemeScreenAlert?
     /// The 匯入完成 sheet, up from the moment an import starts writing.
@@ -102,6 +103,11 @@ struct AppearanceThemeView: View {
         .navigationTitle(localized("外觀主題"))
         .toolbarTitleDisplayMode(.inline)
         .tint(activeTheme.isClassic ? nil : activeTheme.accentColor)
+        .readingFileImporter(
+            isPresented: $showThemeImporter,
+            allowedContentTypes: ReadingPackageBytes.appearanceTypes,
+            onCompletion: handleThemeImport
+        )
         .sheet(item: $paywallFeature) { feature in
             PaywallView(highlightedFeature: feature)
                 .environmentObject(subscriptionStore)
@@ -632,17 +638,8 @@ struct AppearanceThemeView: View {
         } label: {
             SettingsRowLabel(localized("導入主題"), systemImage: "square.and.arrow.down", role: .action)
         }
-        .fileImporter(
-            isPresented: $showThemeImporter,
-            allowedContentTypes: [
-                .json,
-                .yueduReaderStyle,
-                UTType(filenameExtension: "qitheme") ?? .data,
-                UTType(filenameExtension: "red") ?? .data,
-            ],
-            allowsMultipleSelection: false,
-            onCompletion: handleThemeImport
-        )
+        .disabled(readingTheme)
+        .overlay(alignment: .trailing) { if readingTheme { ProgressView() } }
 
         if let custom = selectedCustomTheme {
             Button(role: .destructive) {
@@ -681,39 +678,47 @@ struct AppearanceThemeView: View {
         )
     }
 
-    private func handleThemeImport(_ result: Result<[URL], Error>) {
+    @MainActor
+    private func handleThemeImport(_ result: Result<URL, Error>) async {
+        guard !readingTheme else { return }
+        readingTheme = true
+        defer { readingTheme = false }
         do {
-            guard let url = try result.get().first else { return }
-            let didAccess = url.startAccessingSecurityScopedResource()
-            defer {
-                if didAccess { url.stopAccessingSecurityScopedResource() }
+            let url = try result.get()
+            guard ReadingPackageBytes.supports(url), url.pathExtension.lowercased() != "qihighlight" else {
+                throw AppearanceThemeImportError.invalidFile
             }
-            let data = try Data(contentsOf: url)
+            let data = try await ReadingPackageBytes.load(url)
+            if url.pathExtension.lowercased() == "yuedustyle" {
+                // The same extension also carries reading settings. Use the actual
+                // manifest kind and the existing replacement prompt, not the name.
+                // Outside the standalone build, this additional entry must honor
+                // the same layout-import access policy as Reader Settings.
+                if !subscriptionStore.hasAccess(.layoutPresetImport) {
+                    let payload = try await ReaderStylePackage.import(data, assetStore: nil)
+                    if payload.kind == .readerSettings {
+                        paywallFeature = .layoutPresetImport
+                        return
+                    }
+                }
+                SharedImportQueueDrainer.shared.enqueueNativeStyle(data)
+                return
+            }
             if QiThemeImporter.hasQiThemeExtension(url) || ReedenThemeImporter.hasRedExtension(url) {
                 handleQiThemeImport(data)
                 return
             }
-            Task { @MainActor in
-                do {
-                    let summary = try await settings.importAppearanceCustomizationPackage(from: data)
-                    let selected = summary.selectedThemeID.flatMap { id in
-                        settings.customAppearanceThemes.first { $0.id == id }
-                    }
-                    // Up only once the import has finished — after an `await`, so never
-                    // while the document picker is still on its way out.
-                    importProgress = CustomizationImportProgress(phase: .finished(
-                        CustomizationImportOverview(appearance: summary, selectedTheme: selected)
-                    ))
-                } catch let error as AppearanceThemeImportError {
-                    showImportFailure(localized(error.messageKey))
-                } catch {
-                    showImportFailure(localized("匯入主題失敗。"))
-                }
+            let summary = try await settings.importAppearanceCustomizationPackage(from: data)
+            let selected = summary.selectedThemeID.flatMap { id in
+                settings.customAppearanceThemes.first { $0.id == id }
             }
-        } catch let error as AppearanceThemeImportError {
-            showImportFailure(localized(error.messageKey))
+            importProgress = CustomizationImportProgress(phase: .finished(
+                CustomizationImportOverview(appearance: summary, selectedTheme: selected)
+            ))
+        } catch let error as CocoaError {
+            showImportFailure(error.localizedDescription)
         } catch {
-            showImportFailure(localized("匯入主題失敗。"))
+            showImportFailure(SharedCustomizationImportFlow.message(for: error))
         }
     }
 

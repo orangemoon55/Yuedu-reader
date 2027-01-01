@@ -1171,6 +1171,11 @@ import YingxiaFilmCore
         // main thread.
         let kept = playbackCatalog.flatMap { $0.video == video ? $0 : nil }
         playbackCatalog = PlaybackCatalog(video: video, client: client, scope: context.id, labels: kept?.labels ?? [:], details: kept?.details ?? [:])
+        #if os(iOS)
+        if let kept, kept.scope == context.id, kept.preview?.current == true {
+            playbackCatalog?.preview = kept.preview
+        }
+        #endif
         guard kept == nil else { return }
         let episodes = video.episodes
         Task { [weak self] in
@@ -1487,6 +1492,9 @@ struct PlaybackCatalog {
     var labels: [Episode.ID: String] = [:]
     /// Resolution and size read from file names (4K · 5.2G, #620), shown under the episodes, by episode id.
     var details: [Episode.ID: String] = [:]
+    #if os(iOS)
+    var preview: FilmSeasonPreview? = nil
+    #endif
     var playlist: EpisodePlaylist { EpisodePlaylist(video.episodes) }
 }
 

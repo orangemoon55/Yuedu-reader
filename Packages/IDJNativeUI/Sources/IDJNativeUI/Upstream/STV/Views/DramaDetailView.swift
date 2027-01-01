@@ -159,7 +159,8 @@ struct DramaDetailView: View {
         .overlay(alignment: .top) { navBar }
         .overlay(alignment: .bottom) { if !isTabletLayout { playBar } }
         .toolbar(.hidden, for: .navigationBar)
-        .continuityZoomDestination(series.id, in: ns)
+        // Use the standard push/pop pair instead of zoom's separate dismissal gestures.
+        .dramaNativeBackSwipe()
         .navigationDestination(isPresented: $pushSheetPlay) {
             VerticalPlayerView(series: series, startIndex: sheetPlayIndex)
         }
@@ -198,12 +199,14 @@ struct DramaDetailView: View {
                 )
             }
         }
-        .fullScreenCover(isPresented: Binding(
+        .navigationDestination(isPresented: Binding(
             get: { lightboxImageURL != nil },
             set: { if !$0 { lightboxImageURL = nil } }
         )) {
             if let imgURL = lightboxImageURL {
                 RichBlockLightboxView(url: imgURL) { lightboxImageURL = nil }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .dramaNativeBackSwipe()
             }
         }
         .sheet(isPresented: $showAllEpisodes, onDismiss: {

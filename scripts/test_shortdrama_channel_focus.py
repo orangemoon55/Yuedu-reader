@@ -11,10 +11,14 @@ HOME = (VIEWS / 'HomeView.swift').read_text()
 class ChannelFocusTests(unittest.TestCase):
     def test_the_first_hit_belongs_to_the_native_field_not_a_sibling(self):
         for token in ('UITapGestureRecognizer','addGestureRecognizer','ChannelPanelEditorHost',
-                      'pendingActivation', 'transitionCoordinator', 'hostController', 'presentedViewController'):
+                      'pendingActivation', 'transitionCoordinator', 'hostController'):
             self.assertNotIn(token, FIELD)
         self.assertIn('final class ChannelPanelTextField: UITextField', FIELD)
-        self.assertIn('return field', FIELD)
+        self.assertEqual(FIELD.count('ChannelPanelTextField(frame:'), 1)
+        self.assertEqual(FIELD.count('container.addSubview(field)'), 1)
+        self.assertIn('return owner', FIELD)
+        self.assertEqual(FIELD.count('presentedViewController'), 1)
+        self.assertIn('page.presentedViewController != nil { return true }', FIELD)
         self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
         for token in ('hitTest(', 'point(inside', 'touchesBegan', 'touchesEnded', 'touchesCancelled',
                       'touchesMoved', 'beginEditingForPress', 'beginTracking', 'sendEvent(', '.touchDown'):

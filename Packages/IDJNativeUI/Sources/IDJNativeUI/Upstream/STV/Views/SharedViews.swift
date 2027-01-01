@@ -127,7 +127,7 @@ extension View {
             case .sources: SourcesView()
             case .licenses: LicensesView()
             case .plugins: PluginsView()
-            case .contentFilter: ContentFilterSettingsView()
+            case .contentFilter: ContentFilterSettingsView().dsNavigation("内容过滤")
             case .tvboxConfig: TVBoxConfigView()
             case .webdav: WebDAVSyncView()
             case .runtimeStatus: IDJRuntimeStatusView()
@@ -136,37 +136,130 @@ extension View {
     }
 }
 
-/// Keep the interactive edge-swipe pop working when the nav bar is hidden.
-/// Full-screen player gestures must not disable UINavigationController.interactivePopGestureRecognizer.
-/// Re-enable interactive pop on appear (SwiftUI may leave it disabled when the bar is hidden).
-struct InteractivePopEnabler: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView { PopEnablerView() }
-    func updateUIView(_ uiView: UIView, context: Context) {
-        (uiView as? PopEnablerView)?.enablePop()
+extension View {
+    /// Use at the destination, not the link: covers value, Boolean and inline pushes.
+    func dramaNativeBackSwipe() -> some View {
+        overlay(InteractivePopEnabler().frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
+/// A child of the pushed controller. UIKit owns the transition, cancellation and
+/// NavigationStack binding. Don't install a pan, invoke dismiss or replace nav.delegate.
+struct InteractivePopEnabler: UIViewControllerRepresentable {
+    @Environment(\.rootTabActive) private var tabActive
+    private let blocked: Bool
+
+    init(blocked: Bool = false) { self.blocked = blocked }
+
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+    func updateUIViewController(_ controller: Probe, context: Context) {
+        controller.blocked = blocked || !tabActive
+        controller.refresh()
+    }
+    static func dismantleUIViewController(_ controller: Probe, coordinator: ()) {
+        controller.detach()
     }
 
-    final class PopEnablerView: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            enablePop()
+    final class Probe: UIViewController, UIGestureRecognizerDelegate {
+        var blocked = false
+        private var appeared = false
+        private weak var page: UIViewController?
+        private weak var pop: UIGestureRecognizer?
+        private weak var savedDelegate: UIGestureRecognizerDelegate?
+        private var savedEnabled = false
+        private weak var alternate: UIGestureRecognizer?
+        private var alternateEnabled = false
+
+        override func loadView() {
+            view = UIView()
+            view.isUserInteractionEnabled = false
+            view.accessibilityElementsHidden = true
         }
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            enablePop()
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            appeared = true
+            refresh()
         }
-        func enablePop() {
-            guard let nav = nearestNavigationController() else { return }
-            nav.interactivePopGestureRecognizer?.isEnabled = true
-            nav.interactivePopGestureRecognizer?.delegate = nil
+
+        // Not willDisappear: an interactive pop may still be cancelled.
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            appeared = false
+            detach()
         }
-        private func nearestNavigationController() -> UINavigationController? {
-            var r: UIResponder? = self
-            while let cur = r {
-                if let nav = cur as? UINavigationController { return nav }
-                if let vc = cur as? UIViewController, let nav = vc.navigationController { return nav }
-                r = cur.next
+
+        func refresh() {
+            guard appeared, let nav = navigationController, nav.viewControllers.count > 1 else { return }
+            var destination: UIViewController = self
+            while let parent = destination.parent, parent !== nav { destination = parent }
+            guard nav.topViewController === destination else { return }
+
+            // As in the host reader, constrain iOS 26's native content pop to
+            // the first 30 pt. Earlier systems use UIKit's physical edge only.
+            let edge = nav.interactivePopGestureRecognizer
+            var selected = edge
+            if #available(iOS 26.0, *), let content = nav.interactiveContentPopGestureRecognizer {
+                selected = content
             }
-            return nil
+            guard let gesture = selected, gesture.state == .possible else { return }
+            if pop !== gesture || gesture.delegate !== self {
+                detach()
+                // Adjacent destinations may finish their callbacks in either order.
+                (gesture.delegate as? Probe)?.detach()
+                page = destination
+                pop = gesture
+                savedDelegate = gesture.delegate
+                savedEnabled = gesture.isEnabled
+                if gesture !== edge {
+                    alternate = edge
+                    alternateEnabled = edge?.isEnabled ?? false
+                }
+                gesture.delegate = self
+            }
+            alternate?.isEnabled = false
+            gesture.isEnabled = true
+        }
+
+        func detach() {
+            if let pop, pop.delegate === self {
+                pop.delegate = savedDelegate
+                pop.isEnabled = savedEnabled
+                alternate?.isEnabled = alternateEnabled
+            }
+            page = nil
+            pop = nil
+            alternate = nil
+            savedDelegate = nil
+        }
+
+        private var canBegin: Bool {
+            guard appeared, !blocked, viewIfLoaded?.window != nil,
+                  let nav = navigationController, let page,
+                  nav.topViewController === page, nav.viewControllers.count > 1,
+                  nav.transitionCoordinator == nil,
+                  nav.presentedViewController == nil, page.presentedViewController == nil else { return false }
+            return true
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard canBegin, let container = gestureRecognizer.view, container.bounds.width > 0 else { return false }
+            let x = touch.location(in: container).x
+            return (0...30).contains(x)
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard canBegin, let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  pan.numberOfTouches <= 1 else { return false }
+            let delta = pan.translation(in: pan.view)
+            let direction = delta == .zero ? pan.velocity(in: pan.view) : delta
+            return direction == .zero || (direction.x > 0 && direction.x >= abs(direction.y))
+        }
+
+        // Defer scroll pans only for a qualifying edge touch, never a button tap.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer
         }
     }
 }

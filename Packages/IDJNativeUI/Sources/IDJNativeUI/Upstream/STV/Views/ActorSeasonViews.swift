@@ -176,7 +176,6 @@ struct ActorView: View {
         }
         .compatDefaultScrollAnchor(DebugScroll.anchor)
         .dsNavigation(displayName)
-        .continuityZoomDestination("actor.\(actor.id)", in: ns)
         .task { if profile == nil && works.isEmpty { await load() } }
     }
 

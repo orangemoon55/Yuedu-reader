@@ -7,23 +7,18 @@ import ReadccMediaChrome
 
 // MARK: - What a drag does
 
-/// What a one-finger drag on the picture does, decided once from where it starts and which way it
-/// first moves: across seeks (Swiftfin), up and down on the left third sets the brightness and on
-/// the right third the volume (plezy's edge tracker), and up in the middle opens 選集 (plezy).
+/// Film picture gestures: horizontal seeks; vertical uses the left/right half for levels.
 enum VideoPanKind: Equatable, Sendable {
     case seek
     case brightness
     case volume
-    case episodes
 
     init(start: CGPoint, translation: CGSize, in size: CGSize) {
         switch VideoGestureMath.panRegion(startX: Double(start.x), x: Double(translation.width),
-                                          y: Double(translation.height), width: Double(size.width),
-                                          edgeFraction: Double(DSLayout.videoEdgeGestureFraction)) {
+                                          y: Double(translation.height), width: Double(size.width)) {
         case .seek: self = .seek
         case .brightness: self = .brightness
         case .volume: self = .volume
-        case .episodes: self = .episodes
         }
     }
 }
@@ -81,7 +76,8 @@ struct VideoGestureSurface: UIViewRepresentable {
     var isEnabled = true
     var resetID = 0
     let onTap: (CGPoint, CGSize) -> Void
-    let onLongPress: (Bool) -> Void
+    enum HoldEvent { case began, moved(CGSize), ended, cancelled }
+    let onLongPress: (HoldEvent) -> Void
     let onPan: (PanEvent) -> Void
     /// The pinch's final scale.
     let onPinch: (CGFloat) -> Void
@@ -98,7 +94,7 @@ struct VideoGestureSurface: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tapped(_:)))
         tap.numberOfTouchesRequired = 1
         let longPress = UILongPressGestureRecognizer(target: coordinator, action: #selector(Coordinator.longPressed(_:)))
-        longPress.minimumPressDuration = DSAnimation.videoLongPressSeconds
+        longPress.minimumPressDuration = 0.35 // Film PictureGestures
         let pan = UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.panned(_:)))
         pan.minimumNumberOfTouches = 1
         pan.maximumNumberOfTouches = 1
@@ -146,9 +142,10 @@ struct VideoGestureSurface: UIViewRepresentable {
         private var panBegan: TimeInterval = 0
         private var isPanning = false
         private var isHolding = false
+        private var holdStart = CGPoint.zero
 
         func cancel() {
-            if isHolding { surface?.onLongPress(false) }
+            if isHolding { surface?.onLongPress(.cancelled) }
             if isPanning { surface?.onPan(.cancelled) }
             isHolding = false
             isPanning = false
@@ -187,12 +184,23 @@ struct VideoGestureSurface: UIViewRepresentable {
         }
 
         @objc func longPressed(_ recognizer: UILongPressGestureRecognizer) {
+            let point = recognizer.location(in: recognizer.view)
             switch recognizer.state {
             case .began:
+                holdStart = point
                 isHolding = true
-                surface?.onLongPress(true)
-            case .ended, .cancelled, .failed:
-                if isHolding { surface?.onLongPress(false) }
+                surface?.onLongPress(.began)
+            case .changed:
+                guard isHolding else { return }
+                surface?.onLongPress(.moved(CGSize(width: point.x - holdStart.x, height: point.y - holdStart.y)))
+            case .ended:
+                if isHolding {
+                    surface?.onLongPress(.moved(CGSize(width: point.x - holdStart.x, height: point.y - holdStart.y)))
+                    surface?.onLongPress(.ended)
+                }
+                isHolding = false
+            case .cancelled, .failed:
+                if isHolding { surface?.onLongPress(.cancelled) }
                 isHolding = false
             default: break
             }

@@ -30,6 +30,79 @@ final class ChannelPanelSearchUITests: XCTestCase {
         return app
     }
 
+    // Cold entry, with no previous keyboard session to warm up the IME.
+    func testColdChannelSearchSurvivesRepeatedOpenWithoutFocusAssistance() throws {
+        let app = try launchShortDrama()
+        defer { app.terminate() }
+        let keyboard = app.keyboards.firstMatch
+        let field = app.textFields["home.channelPanel.search"].firstMatch
+        for cycle in 0..<10 {
+            let filter = app.buttons["home.filter"].firstMatch
+            XCTAssertTrue(filter.waitForExistence(timeout: 5))
+            filter.tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            XCTAssertTrue(field.isHittable)
+            XCTAssertFalse(keyboard.exists)
+            XCTAssertEqual(field.value as? String, "搜索频道、片源或分组…")
+            let x = [CGFloat(0.5), 0.06, 0.95][cycle % 3]
+            field.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 3), "First tap failed on cycle \(cycle)")
+            assertKeyboardStaysVisible(app, seconds: 1.2)
+            // Send to the application, not the field: no implicit refocus by XCTest.
+            app.typeText("zz999notachannel")
+            XCTAssertEqual(field.value as? String, "zz999notachannel")
+            XCTAssertTrue(app.staticTexts["没有匹配的频道或片源"].firstMatch.waitForExistence(timeout: 3))
+            let clear = app.buttons["home.channelPanel.search.clear"].firstMatch
+            XCTAssertTrue(clear.waitForExistence(timeout: 2))
+            clear.tap()
+            assertKeyboardStaysVisible(app, seconds: 0.4)
+            // The configured catalog may have zero external providers. Exercise
+            // the first actual source (including the built-in empty-library row)
+            // rather than assuming a particular provider has been installed.
+            if cycle == 0 {
+                let results = app.scrollViews["home.channelPanel.results"].firstMatch
+                let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "panel.source."))
+                let first = rows.firstMatch
+                // Search across workbench groups when a large bucket starts collapsed.
+                var found = false
+                for group in ["内置与功能", "短剧插件", "长视频插件", "采集站", "其他片源"] {
+                    app.typeText(group)
+                    XCTAssertEqual(field.value as? String, group)
+                    let count = app.staticTexts["home.channelPanel.matches"].firstMatch
+                    XCTAssertTrue(count.waitForExistence(timeout: 3))
+                    if !app.staticTexts["没有匹配的频道或片源"].firstMatch.waitForExistence(timeout: 0.5) {
+                        if !first.waitForExistence(timeout: 1) { results.swipeUp(velocity: .slow) }
+                        if first.waitForExistence(timeout: 2) {
+                            let key = first.identifier
+                            let name = String(key.dropFirst("panel.source.".count))
+                            XCTAssertFalse(name.isEmpty)
+                            clear.tap()
+                            assertKeyboardStaysVisible(app, seconds: 0.4)
+                            app.typeText(name)
+                            XCTAssertEqual(field.value as? String, name)
+                            let hit = app.buttons[key].firstMatch
+                            if !hit.waitForExistence(timeout: 1) { results.swipeUp(velocity: .slow) }
+                            XCTAssertTrue(hit.waitForExistence(timeout: 2))
+                            XCTAssertFalse(app.staticTexts["没有匹配的频道或片源"].firstMatch.exists)
+                            found = true
+                            break
+                        }
+                    }
+                    clear.tap()
+                    assertKeyboardStaysVisible(app, seconds: 0.4)
+                }
+                XCTAssertTrue(found, "No actual channel row was matched")
+            } else {
+                app.typeText("频道\(cycle)")
+                XCTAssertEqual(field.value as? String, "频道\(cycle)")
+            }
+            assertKeyboardStaysVisible(app, seconds: 0.4)
+            app.buttons["sheet.close"].firstMatch.tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 3))
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3))
+        }
+    }
+
     func testSingleScreenTapAfterOrdinarySearchAndAcrossSheetReopen() throws {
         let app = try launchShortDrama()
         defer { app.terminate() }
@@ -64,7 +137,7 @@ final class ChannelPanelSearchUITests: XCTestCase {
                 .withOffset(CGVector(dx: x, dy: 0)).tap()
             XCTAssertTrue(keyboard.waitForExistence(timeout: 3), region)
             assertKeyboardStaysVisible(app, seconds: 1)
-            field.typeText("zz999notachannel")
+            app.typeText("zz999notachannel")
             XCTAssertEqual(field.value as? String, "zz999notachannel")
             if region == "placeholder" {
                 let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -95,7 +168,7 @@ final class ChannelPanelSearchUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         assertKeyboardStaysVisible(app, seconds: 1.5)
         for character in ["h", "o", "n", "g"] {
-            search.typeText(character)
+            app.typeText(character)
             assertKeyboardStaysVisible(app, seconds: 0.4)
         }
         XCTAssertEqual(search.value as? String, "hong")
@@ -103,7 +176,7 @@ final class ChannelPanelSearchUITests: XCTestCase {
         XCTAssertTrue(clear.waitForExistence(timeout: 2))
         clear.tap()
         assertKeyboardStaysVisible(app, seconds: 1)
-        search.typeText("红果") // Committed Unicode, NOT a nine-key composition test.
+        app.typeText("红果") // Committed Unicode, NOT a nine-key composition test.
         XCTAssertEqual(search.value as? String, "红果")
         let results = app.scrollViews["home.channelPanel.results"].firstMatch
         results.swipeUp(velocity: .slow)
@@ -112,7 +185,7 @@ final class ChannelPanelSearchUITests: XCTestCase {
         assertKeyboardStaysVisible(app, seconds: 1)
         XCUIDevice.shared.orientation = .portrait
         assertKeyboardStaysVisible(app, seconds: 1)
-        search.typeText("a")
+        app.typeText("a")
         XCTAssertEqual(search.value as? String, "红果a")
         let done = app.keyboards.buttons.matching(NSPredicate(format: "label IN %@", ["完成", "Done", "done"])).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 3))
@@ -137,14 +210,14 @@ final class ChannelPanelSearchUITests: XCTestCase {
         search.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         assertKeyboardStaysVisible(app, seconds: 1.5)
-        search.typeText("again")
+        app.typeText("again")
         XCTAssertEqual(search.value as? String, "again")
         let reopenedClear = app.buttons["home.channelPanel.search.clear"].firstMatch
         XCTAssertTrue(reopenedClear.waitForExistence(timeout: 2))
         reopenedClear.tap()
         assertKeyboardStaysVisible(app, seconds: 0.5)
         XCTAssertEqual(search.value as? String, "搜索频道、片源或分组…")
-        search.typeText("retry")
+        app.typeText("retry")
         XCTAssertEqual(search.value as? String, "retry")
         assertKeyboardStaysVisible(app, seconds: 0.5)
         app.buttons["sheet.close"].firstMatch.tap()

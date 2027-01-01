@@ -125,7 +125,7 @@ class Feedback69(unittest.TestCase):
             self.assertIn(m,body)
         self.assertNotIn('try await builtinDetails(',body)
         self.assertNotIn('URLSession.shared',body)
-        self.assertIn('if detailing { session.configuration.urlCache?.removeCachedResponse(for: request) }',MATCH)
+        self.assertIn('if searching || detailing { session.configuration.urlCache?.removeCachedResponse(for: request) }',MATCH)
 
     def test_screenshot_stems_in_product_regex(self):
         rex=re.compile(NUMBER.split('static let annotatedVideo = #"')[1].split('"#')[0],re.I)
@@ -172,7 +172,7 @@ class Feedback69(unittest.TestCase):
     def test_layout_and_pending_identity(self):
         for m in ['store.resolvingEpisode?.flag == episode.flag','store.resolvingEpisode?.id == episode.id',
                   'EpisodeFileInfo.summary(episode.name','store.selectEpisode(episode, from: playing)',
-                  'LocalCatalogEpisodeArtwork(primary: info?.still ?? backdrop']:
+                  'LocalCatalogEpisodeArtwork(primary: info?.still ?? (info == nil ? backdrop : nil)']:
             self.assertIn(m,QUEUE)
         self.assertIn('case .danmaku, .danmakuList, .danmakuConfiguration: PlayerPopupLayout.commentsWidth', (UI/'MobilePlayer.swift').read_text())
 

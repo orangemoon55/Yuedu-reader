@@ -40,13 +40,16 @@ class NavigationTests(unittest.TestCase):
         self.assertNotIn('scrollSourceKey', home)
 
 class DockTests(unittest.TestCase):
-    def test_four_phone_docks_are_icon_only_and_27_point(self):
+    def test_four_phone_docks_are_captioned_and_27_point(self):
         host = src('Targets/Yuedu/SharedApp/ContentView.swift')
         reader = src('Modules/SharedUI/Adaptive/FloatingRootTabBar.swift')
         drama = src('Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/RootTabView.swift')
         film = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalNavigation.swift')
         chrome = src('Packages/ReadccMediaChrome/Sources/ReadccMediaChrome/MediaFloatingTabBar.swift')
-        self.assertIn('UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact || gs.rootTabHidesLabels', host)
+        policy = host.split('private var shouldHideRootTabLabels: Bool {', 1)[1].split('}', 1)[0]
+        self.assertEqual(''.join(s.split('//')[0].strip() for s in policy.splitlines()), 'gs.rootTabHidesLabels')
+        self.assertIn('private var hidesFloatingTabLabels: Bool {\n        false', drama)
+        self.assertIn('hidesLabels: Bool = false', chrome)
         self.assertIn('static let defaultIconSize: CGFloat = 27', reader)
         self.assertIn('vertical ? 21 : 27', drama)
         self.assertIn('if vertical {\n                    Text(title)', drama)
@@ -57,17 +60,17 @@ class DockTests(unittest.TestCase):
         self.assertIn('tabBarHidesLabels: shouldHideRootTabLabels', host)
 
 class BuildIdentityTests(unittest.TestCase):
-    def test_build_69_is_consistent_without_relaxing_native_evidence(self):
-        # Build 69 follows the successful 68 tree; native evidence stays required.
+    def test_build_70_is_consistent_without_relaxing_native_evidence(self):
+        # Build 70 follows the successful 69 tree; native evidence stays required.
         project = src('Yuedu-Reader.xcodeproj/project.pbxproj')
         versions = set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);', project))
-        self.assertEqual(versions, {'69'})
+        self.assertEqual(versions, {'70'})
         config = src('xcconfig/Yuedu-reader_version.xcconfig')
         self.assertIn('MARKETING_VERSION = 1.0.3', config)
-        self.assertIn('CURRENT_PROJECT_VERSION = 69', config)
+        self.assertIn('CURRENT_PROJECT_VERSION = 70', config)
         build = json.loads(src('Build/ReadccUnified/BUILD_METADATA.json'))
         self.assertEqual((build['branch'], build['version'], build['build']),
-                         ('minis/readcc69-feedback-20261230', '1.0.3', '69'))
+                         ('minis/readcc70-feedback-20270101', '1.0.3', '70'))
         about = src('Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/LocalSettingsView.swift')
         self.assertIn('ReadCC · 67 · iOS 17+', about)
         self.assertIn('film.about.revision.67', about)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import Perception
 import YingxiaFilmCore
 
@@ -21,14 +22,20 @@ import YingxiaFilmCore
     @AppStorage("danmakuAutoMatch", store: YingxiaFilmStorage.defaults) private var automatic = true
     @AppStorage(DanmakuStyle.opacityKey, store: YingxiaFilmStorage.defaults) private var opacity = DanmakuStyle.standardOpacity
 
+    // A host-local key can disambiguate blank or duplicate episode labels.
+    // It is never sent to a source or interpreted as an episode number.
+    private let episodeID: String?
     public init(title: String, episodeTitle: String, episodeNumber: Int?, position: Double,
-                isPlaying: Bool, isEnabled: Binding<Bool>, showsSettings: Binding<Bool>, rate: Double = 1) {
+                isPlaying: Bool, isEnabled: Binding<Bool>, showsSettings: Binding<Bool>, rate: Double = 1,
+                episodeID: String? = nil) {
         self.title = title; self.episodeTitle = episodeTitle; self.episodeNumber = episodeNumber
+        self.episodeID = episodeID
         self.position = position; self.isPlaying = isPlaying; self.rate = rate
         _isEnabled = isEnabled; _showsSettings = showsSettings
     }
     private var identity: String {
-        [title, episodeTitle, episodeNumber.map(String.init) ?? ""].map { "\($0.utf8.count):\($0)" }.joined(separator: "|")
+        [title, episodeTitle, episodeNumber.map(String.init) ?? "", episodeID ?? ""]
+            .map { "\($0.utf8.count):\($0)" }.joined(separator: "|")
     }
     private struct Request: Equatable {
         let identity: String, enabled: Bool, automatic: Bool, revision: Int
@@ -41,7 +48,7 @@ import YingxiaFilmCore
             let request = Request(identity: identity, enabled: isEnabled && sharedEnabled, automatic: automatic, revision: configurationRevision)
             let sample = Sample(identity: identity, position: position.isFinite ? position : 0, playing: isPlaying, rate: rate.isFinite ? rate : 1)
             ZStack {
-                if request.enabled, model.mediaKey == identity {
+                if request.enabled, model.mediaKey == identity, !model.comments.isEmpty {
                     DanmakuOverlay(external: clock, comments: model.comments, opacity: opacity,
                                    revision: model.revision, sourceID: model.revision)
                 }
@@ -88,6 +95,48 @@ import YingxiaFilmCore
     private var visibleEpisodes: [NativeDanmakuCatalogEpisode] {
         model.episodes.filter { episodeQuery.isEmpty || $0.title.localizedCaseInsensitiveContains(episodeQuery) }
     }
+    @ViewBuilder private var onlineSettings: some View {
+        let canSearch = model.canSearch
+        Section {
+            Toggle(L10n.text("Automatically match the current episode"), isOn: $automatic)
+            ForEach(model.sources) { source in
+                Toggle(source.name, isOn: Binding(get: { source.enabled }, set: { value in
+                    do { try NativeDanmakuCatalog.setEnabled(value, source: source) }
+                    catch { model.showError(error) }
+                }))
+            }
+            NavigationLink {
+                ScrollView { LocalDanmakuAPISettings().padding() }
+                    .navigationTitle(L10n.text("Danmaku Service"))
+            } label: {
+                Label(L10n.text("Danmaku Service") + " · API", systemImage: "gearshape")
+            }
+            .accessibilityIdentifier("reader.danmaku.apis")
+            Button(automatic && model.hasSource ? L10n.text("Retry automatic matching") : L10n.text("Refresh"), action: refresh)
+                .disabled(model.busy)
+        } footer: {
+            Text(L10n.text("Search sends only the title to the selected danmaku service. Choose the correct season and episode; some videos have no comments."))
+        }
+        if model.hasSource {
+            Section(L10n.text("Find Danmaku")) {
+                TextField(L10n.text("Search"), text: Binding(get: { model.keyword }, set: { model.keyword = $0 }))
+                    .onSubmit { model.search() }
+                Button(L10n.text("Search")) { model.search() }.disabled(!canSearch)
+                ForEach(model.results) { result in
+                    Button(result.title + " · " + result.source.name) { model.choose(result) }.disabled(!canSearch)
+                }
+            }
+            if let chosen = model.chosen {
+                Section(chosen.title) {
+                    TextField(L10n.text("Search"), text: $episodeQuery)
+                    ForEach(visibleEpisodes) { episode in
+                        Button(episode.title) { model.load(episode, result: chosen) }.disabled(!canSearch)
+                    }
+                }
+                .onChange(of: chosen.id, initial: true) { _, _ in episodeQuery = "" }
+            }
+        }
+    }
     var body: some View {
         WithPerceptionTracking {
             NavigationStack {
@@ -95,37 +144,16 @@ import YingxiaFilmCore
                     Section {
                         Toggle(L10n.text("Show Danmaku"), isOn: Binding(get: { isEnabled && sharedEnabled }, set: { isEnabled = $0; sharedEnabled = $0 }))
                             .accessibilityIdentifier("reader.danmaku.enabled")
-                        Toggle(L10n.text("Automatically match the current episode"), isOn: $automatic)
                         Text(model.status).accessibilityIdentifier("reader.danmaku.status")
-                        if model.busy { ProgressView() }
-                        Button(L10n.text("Retry automatic matching"), action: refresh).disabled(!isEnabled || !sharedEnabled)
-                        Button(L10n.text("Clear Danmaku"), role: .destructive) { model.clearTrack() }
-                    } footer: {
-                        Text(L10n.text("Matching comments appear automatically. If none match or the service is unavailable, the video stays clear."))
-                    }
-                    Section(L10n.text("Search")) {
-                        TextField(L10n.text("Search"), text: Binding(get: { model.keyword }, set: { model.keyword = $0 })).onSubmit { model.search() }
-                        Button(L10n.text("Search")) { model.search() }.disabled(model.busy || !isEnabled || !sharedEnabled)
-                        ForEach(model.sources) { source in
-                            Toggle(source.name, isOn: Binding(get: { source.enabled }, set: { value in
-                                do { try NativeDanmakuCatalog.setEnabled(value, source: source); refresh() }
-                                catch { model.showError(error) }
-                            }))
-                        }
-                        if model.sources.isEmpty {
-                            Text(L10n.text("Embedded danmaku has no enabled sources. Configure sources in Film settings."))
-                        }
-                        ForEach(model.results) { result in
-                            Button(result.title + " · " + result.source.name) { model.choose(result) }.disabled(model.busy)
+                        if model.busy || model.importing { ProgressView() }
+                        if !model.comments.isEmpty {
+                            Button(L10n.text("Clear Danmaku"), role: .destructive) { model.clearTrack() }
                         }
                     }
-                    if let chosen = model.chosen {
-                        Section(chosen.title) {
-                            TextField(L10n.text("Search"), text: $episodeQuery)
-                            ForEach(visibleEpisodes) { episode in
-                                Button(episode.title) { model.load(episode, result: chosen) }.disabled(model.busy || !isEnabled || !sharedEnabled)
-                            }
-                        }
+                    FilmEmbeddedDanmakuFiles(model: model, refresh: refresh)
+                        .disabled(!isEnabled || !sharedEnabled || model.importing)
+                    if !model.usingFile {
+                        onlineSettings.disabled(!isEnabled || !sharedEnabled || model.importing)
                     }
                     Section(L10n.text("Danmaku")) {
                         Picker(L10n.text("Text Size"), selection: $fontSize) {
@@ -146,6 +174,52 @@ import YingxiaFilmCore
                     Button { dismiss() } label: { Image(systemName: "xmark").accessibilityHidden(true) }
                         .accessibilityLabel(L10n.text("Close"))
                 } }
+            }
+        }
+    }
+}
+
+@MainActor private struct FilmEmbeddedDanmakuFiles: View {
+    let model: FilmEmbeddedDanmakuModel
+    var refresh: () -> Void
+    @State private var ticket: FilmEmbeddedDanmakuModel.FileTicket?
+    @State private var confirm = false
+    @State private var picking = false
+
+    var body: some View {
+        WithPerceptionTracking {
+            let usingFile = model.usingFile
+            Section {
+                Button {
+                    ticket = model.fileTicket
+                    if model.hasFile || !model.comments.isEmpty { confirm = true }
+                    else { picking = true }
+                } label: {
+                    Label(L10n.text("Import Danmaku File"), systemImage: "doc.badge.plus")
+                }
+                .accessibilityIdentifier("reader.danmaku.import")
+                if model.hasFile {
+                    Button(usingFile ? L10n.text("Embedded danmaku: switch to online sources") : L10n.text("Embedded danmaku: use this episode’s file")) {
+                        model.selectFile(!usingFile)
+                        refresh()
+                    }
+                    .accessibilityIdentifier("reader.danmaku.switch")
+                }
+                if let error = model.fileError {
+                    Text(error).foregroundStyle(.red).accessibilityIdentifier("reader.danmaku.import.error")
+                }
+            } footer: {
+                Text(L10n.text("Embedded danmaku: file formats and session limits"))
+            }
+            .alert(L10n.text("Embedded danmaku: replace this episode’s track?"), isPresented: $confirm) {
+                Button(L10n.text("Cancel"), role: .cancel) { ticket = nil }
+                Button(L10n.text("Import Danmaku File")) { picking = true }
+            }
+            .onChange(of: model.mediaKey) { _, _ in confirm = false; ticket = nil }
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.xml, .json]) { result in
+                guard let ticket else { return }
+                model.importFile(result, ticket: ticket)
+                self.ticket = nil
             }
         }
     }

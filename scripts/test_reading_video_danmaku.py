@@ -89,6 +89,83 @@ class SourceContracts(unittest.TestCase):
         self.assertIn('isPlaying ? ', self.clock)
         self.assertNotIn('Task.sleep', self.clock + self.model)
 
+    def test_readcc70_reader_reaches_real_renderer_and_settings(self):
+        host = (ROOT / 'Modules/Features/Reader/Video/VideoPlayerView.swift').read_text()
+        self.assertIn('FilmEmbeddedDanmaku(', host)
+        self.assertIn('showsSettings: $showsReadingDanmakuSettings', host)
+        self.assertIn('showsReadingDanmakuSettings = true', host)
+        self.assertIn('.sheet(isPresented: $showsSettings)', self.bridge)
+        self.assertIn('model.mediaKey == identity, !model.comments.isEmpty', self.bridge)
+        self.assertIn('FilmEmbeddedDanmakuFiles(model: model', self.bridge)
+        self.assertIn('episodeID: String? = nil', self.bridge)
+        self.assertIn('episodeID ?? ""', declaration(self.bridge, 'private var identity:'))
+        self.assertNotIn('episodeID', self.model)
+
+    def test_readcc70_offline_entry_and_api_management(self):
+        configure = declaration(self.model, 'func configure(')
+        self.assertIn('service.sources(includeDisabled: true)', configure)
+        self.assertLess(configure.index('guard model.hasSource'), configure.index('model.match('))
+        self.assertIn('model.status = model.noSource', configure)
+        self.assertIn('sources.contains(where: \\.enabled)', self.model)
+        self.assertIn('LocalDanmakuAPISettings()', self.bridge)
+        self.assertIn('NativeDanmakuCatalog.setEnabled', self.bridge)
+        self.assertIn('if model.hasSource', self.bridge)
+        picker = declaration(self.bridge, 'struct FilmEmbeddedDanmakuFiles:')
+        self.assertIn('allowedContentTypes: [.xml, .json]', picker)
+        self.assertNotIn('hasSource', picker)
+        self.assertNotIn('model.busy', picker)
+        self.assertIn('model.hasFile || !model.comments.isEmpty', picker)
+        self.assertIn('isPresented: $confirm', picker)
+
+    def test_readcc70_files_are_bounded_data_not_modules(self):
+        reader = declaration(self.model, 'static func readFile(')
+        for clause in ('url.isFileURL', '["xml", "json"].contains(ext)', 'startAccessingSecurityScopedResource()',
+                       'defer { if scoped { url.stopAccessingSecurityScopedResource()', 'info.isRegularFile == true',
+                       'info.isSymbolicLink != true', 'defer { try? handle.close()', 'CatalogDanmakuParser.maximumBytes',
+                       'limit + 1 - data.count', 'handle.read(upToCount: chunk)', 'guard data.count <= limit',
+                       '!data.contains(0)', 'encoding: .utf8', '<!DOCTYPE', '<!ENTITY', 'plainComments(data)', '!values.isEmpty'):
+            self.assertIn(clause, reader)
+        self.assertLess(reader.index('size > limit'), reader.index('FileHandle(forReadingFrom:'))
+        plain = declaration(self.model, 'static func plainComments(')
+        self.assertIn('CatalogDanmakuParser.parse(data)', plain)
+        self.assertIn('Danmaku(time: row.time', plain)
+        for item in ('Data(contentsOf:', 'readToEnd', 'NativeDanmakuDecoder', 'effect:', 'URLSession', 'URLRequest',
+                     'catPawRequest', 'ScriptRuntime', 'evaluateScript', 'JSContext', 'Python', 'UserDefaults'):
+            self.assertNotIn(item, reader + plain + declaration(self.model, 'func importFile('))
+        parser = (CORE / 'CatalogDanmaku.swift').read_text()
+        for clause in ('8 * 1024 * 1024', 'maximumComments = 30_000', 'shouldResolveExternalEntities = false',
+                       'time.isFinite', 'Mode(rawValue: mode)', 'prefix(120)', 'rows.prefix(maximumComments)',
+                       'parser.abortParsing()', 'UInt32(fields[3])', 'UInt32(fields[2])'):
+            self.assertIn(clause, parser)
+
+    def test_readcc70_no_stale_or_destructive_import(self):
+        picker = declaration(self.bridge, 'struct FilmEmbeddedDanmakuFiles:')
+        self.assertLess(picker.index('ticket = model.fileTicket'), picker.index('picking = true'))
+        self.assertIn('ticket = nil', picker)
+        self.assertIn('model.importFile(result, ticket: ticket)', picker)
+        method = declaration(self.model, 'func importFile(')
+        steps = ['ticket.key == mediaKey', 'try await Self.readFile(url)', 'self.mediaKey == ticket.key',
+                 'self.accepts(ticket.generation)', 'self.cancel()', 'self.files.removeAll',
+                 'self.files.insert(', 'self.install(values, track: title)']
+        order = [method.index(item) for item in steps]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('fileWork?.cancel()', declaration(self.model, 'private func cancel('))
+        self.assertNotIn('clearTrack()', method)
+        self.assertIn('self.fileError = error.localizedDescription', method)
+        self.assertNotIn('self.files', method.split('} catch {')[-1])
+
+    def test_readcc70_episode_local_selection_survives_refresh(self):
+        configure = declaration(self.model, 'func configure(')
+        self.assertLess(configure.index('install(local.comments'), configure.index('NativeDanmakuCatalog('))
+        self.assertIn('if let local, local.selected', configure)
+        self.assertIn('files.first { $0.key == mediaKey }', self.model)
+        self.assertIn('files.count > 3', self.model)
+        self.assertIn('!usingFile', declaration(self.model, 'private func run('))
+        self.assertIn('model.selectFile(!usingFile)', self.bridge)
+        self.assertIn('files[index].selected = selected', self.model)
+        self.assertIn('if usingFile { files.removeAll { $0.key == key } }', self.model)
+        self.assertNotIn('files.removeAll', declaration(self.model, 'func stop('))
+
     def test_new_localizations_exist_in_every_existing_package_language(self):
         keys = set(re.findall(r'L10n.text\("(Embedded danmaku[^"\\]*)"', self.model + self.bridge))
         self.assertGreaterEqual(len(keys), 7)

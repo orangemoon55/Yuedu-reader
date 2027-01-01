@@ -3,6 +3,23 @@ import Foundation
 @main
 private enum ReadOnlySourceFileFixtures {
     static func main() async throws {
+        // Actual production state machine, extracted by the Python runner.
+        for closeFirst in [false, true] {
+            for _ in 0..<2 {
+                var gate = ReadingPickerGate()
+                if closeFirst { gate.close() }
+                precondition(!gate.consume())
+                precondition(gate.receive())
+                precondition(!gate.receive())
+                if !closeFirst {
+                    precondition(!gate.consume())
+                    gate.close()
+                }
+                precondition(gate.consume())
+                gate.close()
+                precondition(!gate.receive() && !gate.consume())
+            }
+        }
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let external = root.appendingPathComponent("Downloads", isDirectory: true)

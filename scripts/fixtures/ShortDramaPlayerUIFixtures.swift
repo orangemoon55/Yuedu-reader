@@ -15,9 +15,6 @@ struct ShortDramaPlayerUIFixtures {
         assert(PlayerTransportPolicy.seekFraction(time: 15, delta: 15, duration: 60) == 0.5)
         assert(PlayerTransportPolicy.transportSeconds == 15)
         assert(PlayerTransportPolicy.doubleTapSeconds == 10)
-        assert(PlayerTransportLayout.skipVisibleSide == 54 && PlayerTransportLayout.skipHitSide == 72)
-        assert(PlayerTransportLayout.primaryVisibleSide == 54 && PlayerTransportLayout.primaryHitSide == 76)
-        assert(PlayerTransportLayout.skipHitSide * 2 + PlayerTransportLayout.primaryHitSide + PlayerTransportLayout.spacing * 2 <= 320)
         assert(PlayerTransportPolicy.canOperate(ready: true, firstFrame: true, buffering: false, failed: false))
         assert(!PlayerTransportPolicy.canOperate(ready: false, firstFrame: true, buffering: false, failed: false))
         assert(!PlayerTransportPolicy.canOperate(ready: true, firstFrame: false, buffering: false, failed: false))
@@ -33,13 +30,28 @@ struct ShortDramaPlayerUIFixtures {
         assert(PlayerTransportPolicy.pageStep(dy: -100, pageHeight: 800) == 1)
         assert(PlayerTransportPolicy.pageStep(dy: 100, pageHeight: 800) == -1)
         assert(PlayerTransportPolicy.pageStep(dy: 40, pageHeight: 800) == 0)
-        print("ShortDramaPlayerUIFixtures: 28 assertions passed")
+        assert(intent(2, 100, y: 43) == .none)
+        assert(intent(2, 100, y: 44) == .page)
+        assert(intent(2, -100, adjustmentZone: true, y: 756) == .adjust)
+        assert(intent(2, -100, adjustmentZone: true, y: 757) == .none)
+        assert(intent(100, 2, y: 20) == .seek)
+        assert(intent(.infinity, 2) == .none)
+        assert(side(35) == nil)
+        assert(side(36) == .brightness)
+        assert(side(79) == .brightness)
+        assert(side(80) == nil && side(320) == nil)
+        assert(side(321) == .volume && side(400) == .volume)
+        print("ShortDramaPlayerUIFixtures: passed")
+    }
+
+    private static func side(_ x: CGFloat) -> AdjustSide? {
+        PlayerTransportPolicy.adjustmentSide(x: x, width: 400, edge: 36)
     }
 
     private static func intent(_ dx: Double, _ dy: Double, edge: Bool = false,
                                adjustmentZone: Bool = false, canSeek: Bool = true,
-                               speedMode: Bool = false) -> PlayerTransportPolicy.PanIntent {
+                               speedMode: Bool = false, y: CGFloat = 300) -> PlayerTransportPolicy.PanIntent {
         PlayerTransportPolicy.panIntent(dx: dx, dy: dy, edge: edge, adjustmentZone: adjustmentZone,
-                                        canSeek: canSeek, speedMode: speedMode)
+                                        canSeek: canSeek, speedMode: speedMode, startY: y, height: 800)
     }
 }

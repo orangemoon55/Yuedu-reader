@@ -190,6 +190,25 @@ class RexFilmReplicaContracts(unittest.TestCase):
 ''' + anchor)
                 self.assertEqual(before.count(b'case .speed: 260\n'), 1)
                 before = before.replace(b'case .speed: 260\n', b'case .speed: 336\n')
+                # 70: the episode strip changes only the preferred size and alignment.
+                anchor = b'                    let panelSize = PlayerPopupLayout.size'
+                end = b'                    }.frame(maxWidth: .infinity, maxHeight: .infinity)'
+                start = b'                    let strip = panel == .episodes'
+                surface = path.read_bytes()
+                strip = surface[surface.index(start):surface.index(end, surface.index(start))]
+                self.assertEqual(hashlib.sha256(strip).hexdigest(), '630256238e27a6d46ec810c2237485fb2e1ce8feab6e70ec4b4a74043a1d91f3')
+                before = before[:before.index(anchor)] + strip + before[before.index(end, before.index(anchor)):]
+                # 70: pin just the two title slots. Keep exact comparison of every other byte.
+                surface = path.read_bytes()
+                for start, end, digest in (
+                    (b'    private var landscapeTitleLabel:', b'    private var landscapeQuickTools:',
+                     'a1f59230b02ce5f825a5445c80c73e5f776e74e8f6232537ad6bc3064792d3f6'),
+                    (b'    private var topRow:', b'                if playerSize.width > 600 {',
+                     'd1c103e2ae3d10d4e859f7c52d777110b5107f3a87423c3800b6745f4db07bfd'),
+                ):
+                    updated = surface[surface.index(start):surface.index(end, surface.index(start))]
+                    self.assertEqual(hashlib.sha256(updated).hexdigest(), digest)
+                    before = before[:before.index(start)] + updated + before[before.index(end, before.index(start)):]
             self.assertEqual(path.read_bytes(), before, filename + ' changed outside the approved chrome changes')
 
 
