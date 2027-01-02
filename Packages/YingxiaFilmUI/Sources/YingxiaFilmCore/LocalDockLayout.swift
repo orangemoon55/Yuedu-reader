@@ -7,9 +7,10 @@ public enum LocalDockLayout {
     public static let musicHeight: CGFloat = 56
     public static let musicSpacing: CGFloat = 8
 
-    /// Reading-style capsule (72pt touch row + 4pt top gap), and its optional music strip.
+    /// Initial 55pt visible row + 4pt breathing space. The live overlay reports
+    /// its actual height (including wrapped rows) as soon as it lays out.
     public static func inset(showsMusic: Bool) -> CGFloat {
-        76 + (showsMusic ? musicHeight + musicSpacing : 0)
+        59 + (showsMusic ? musicHeight + musicSpacing : 0)
     }
 
     public static func accessoryBottom(containerBottom: CGFloat, safeAreaBottom: CGFloat,

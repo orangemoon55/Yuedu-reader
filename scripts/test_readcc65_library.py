@@ -16,7 +16,7 @@ class LibraryContracts(unittest.TestCase):
         title=read('FilmTitleDestination')
         for s in ['DoubanCatalog.catalogMatches', 'DiscoverDetailView(item: match, openingSeason: opening, initialSource: seed,',
                   'direct: direct, rematch:', 'listing: FilmDetailListing(', 'FilmTitlePicker(initial: term,',
-                  'FilmTitlePolicy.accepts(', 'retry: { restart() }', 'hits.count == 1',
+                  'FilmTitlePolicy.accepts(', 'retry: { restart(force: true) }', 'hits.count == 1',
                   'generation == attempt', 'service == TMDBServiceSettings.identity']:
             self.assertIn(s,title)
         self.assertNotIn('provisional',title)

@@ -763,6 +763,8 @@ struct HomeView: View {
         .buttonStyle(PressScale(scale: 0.98))
     }
 
+    private enum ChannelResultsAnchor: Hashable { case top }
+
     /// Keep the native editor outside the results' drag/scroll hierarchy. Starting
     /// a UIKit editing session must not change this sheet's presentation options
     /// (or invalidate all of the result rows) during first-responder negotiation.
@@ -828,15 +830,18 @@ struct HomeView: View {
                     .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
                     .zIndex(1)
 
-                // Keep scrolled/reordering rows' hit regions inside the results
-                // viewport, including while the keyboard resizes the sheet.
-                ScrollView { content($query) }
-                    // Only the result subtree resets to its top when a committed term changes.
-                    .id(query.trimmingCharacters(in: .whitespacesAndNewlines))
-                    .contentShape(.interaction, Rectangle())
-                    .scrollDisabled(isDragging)
-                    .scrollDismissesKeyboard(.never)
-                    .accessibilityIdentifier("home.channelPanel.results")
+                // A new query scrolls the same viewport, rather than tearing down
+                // a scroll view (and its keyboard/drag interactions) per keystroke.
+                ScrollViewReader { proxy in
+                    ScrollView { content($query) }
+                        .contentShape(.interaction, Rectangle())
+                        .scrollDisabled(isDragging)
+                        .scrollDismissesKeyboard(.never)
+                        .accessibilityIdentifier("home.channelPanel.results")
+                        .onChange(of: query.trimmingCharacters(in: .whitespacesAndNewlines)) { _, _ in
+                            proxy.scrollTo(ChannelResultsAnchor.top, anchor: .top)
+                        }
+                }
             }
             // Keep presentation policy fixed across keyboard transitions. Dragging
             // results or selecting IME candidates must not close the panel; use ×.
@@ -1465,6 +1470,7 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 28)
+        .id(ChannelResultsAnchor.top)
     }
 
     private var onboardingSheet: some View {

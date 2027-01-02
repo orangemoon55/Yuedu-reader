@@ -13,7 +13,7 @@ struct CodaMusicDestination: View {
     let onReturnToBookshelf: (() -> Void)?
     let tabBarIconSize: CGFloat
     let tabBarHidesLabels: Bool
-    @ScaledMetric(relativeTo: .caption) private var labelLineHeight: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption2) private var labelLineHeight: CGFloat = 34.0 / 3.0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {

@@ -39,7 +39,7 @@ class Player67(unittest.TestCase):
         for token in ('artworkSize: CGFloat = 24', 'targetSize: CGFloat = 44', '.scaledToFit()', '.contentShape(Rectangle())'):
             self.assertIn(token, glyph)
 
-    def test_one_combined_header_and_one_search_surface(self):
+    def test_one_combined_header_and_only_line_controls(self):
         self.assertIn('CompactPlayerPopup(title: panel == .episodes ? nil : panel.title', PLAYER)
         self.assertIn('case .episodes: CompactPlayerQueuePanel(channel: channel) { localPanel = nil; poke() }', PLAYER)
         self.assertIn('panelContent.textFieldStyle(LocalGlassTextFieldStyle())\n            } else { panelContent }', PANELS)
@@ -47,37 +47,40 @@ class Player67(unittest.TestCase):
         header = QUEUE.split('private func queueHeader(', 1)[1].split('private func lineName(', 1)[0]
         for token in ('Text("选集")', 'value.episodes.count', 'lineChoice(value)', 'CompactPlayerCloseButton(close: close)'):
             self.assertIn(token, header)
-        self.assertEqual(QUEUE.count('TextField('), 1)
-        self.assertIn('.textFieldStyle(.plain).focused($editingSearch)', QUEUE)
+        self.assertNotIn('TextField(', QUEUE)
         self.assertNotIn('LocalGlassTextFieldStyle', QUEUE)
-        self.assertIn('if !editingSearch { queueHeader(value) }', QUEUE)
-        self.assertIn('.scrollDismissesKeyboard(.interactively)', QUEUE)
+        self.assertIn('queueHeader(value)', QUEUE)
+        self.assertEqual(QUEUE.count('CompactPlayerCloseButton(close: close)'), 1)
+        for removed in ('editingSearch', 'queueSearch', 'rangePicker', 'locateRevision',
+                        'descending', 'player.queue.layout', 'playbackSettings', 'Toggle('):
+            self.assertNotIn(removed, QUEUE)
 
-    def test_display_filters_never_replace_the_source_or_start_playback(self):
-        for token in ('PlayerQueueFilter.visibleIndices(names: names, query: query, group: group,',
-                      'let names = episodes.map(\\.name)', 'descending.toggle()', 'selectedFlag = item; group = 0',
-                      'selectedFlag = value.current?.flag', 'index / 100 + 1', 'locateRevision += 1',
-                      'group = index; query = ""', 'proxy.scrollTo(id, anchor: .center)',
-                      'private var viewMode = "cards"', 'let thumbnails = viewMode != "list"',
-                      'thumbnails && hasMetadata && sameSeason ? tmdb.episodes(episodes) : [:]',
-                      'value.thumbnails ? "list" : "cards"', 'player.queue.layout',
+    def test_browsing_keeps_source_order_and_only_cards_start_playback(self):
+        for token in ('let episodes = catalog.video.episodes.filter { $0.flag == flag }',
+                      'let names = episodes.map(\\.name)', 'selectedFlag = item',
+                      'visible: Array(episodes.indices)', 'proxy.scrollTo(id, anchor: .center)',
+                      'hasMetadata && sameSeason ? tmdb.episodes(episodes) : [:]',
                       'backdrop: value.preview?.work.backdrop ?? (value.hasMetadata ? tmdb.details?.backdrop : nil)',
-                      'fallback: catalog.video.poster, headers: catalog.video.posterHeaders',
-                      'store.autoPlayNext', 'local.playback.prefetchNext'):
+                      'fallback: catalog.video.poster, headers: catalog.video.posterHeaders'):
             self.assertIn(token, QUEUE)
+        for preference in ('@AppStorage', 'store.autoPlayNext', 'local.playback.prefetchNext', 'local.playback.queueView'):
+            self.assertNotIn(preference, QUEUE)
         self.assertEqual(QUEUE.count('store.selectEpisode('), 1)
-        button = QUEUE.split('private func episodeButton(', 1)[1].split('private func episodeTile(', 1)[0]
+        button = QUEUE.split('private func episodeButton(', 1)[1].split('private func thumbnail(', 1)[0]
         for token in ('let episode = value.episodes[index]', 'episode.id == value.current?.id',
                       'value.flag == value.current?.flag', 'guard !active, store.resolvingEpisode == nil',
                       'store.selectEpisode(episode, from: playing)', '.disabled(store.resolvingEpisode != nil)',
                       '.accessibilityAddTraits(active ? .isSelected : [])', 'CompactQueueLabels.sourceTitle(episode.name)'):
             self.assertIn(token, button)
 
-    def test_dense_tiles_are_still_tappable_and_selection_is_not_color_only(self):
-        grid = QUEUE.split('private func episodeGrid(', 1)[1].split('private func thumbnail(', 1)[0]
-        for token in ('GridItem(.adaptive(minimum: width), spacing: 6)', 'minHeight: 44',
-                      '.contentShape(Rectangle())', '"play.fill"', 'shape.strokeBorder', 'value.titles[index]'):
+    def test_cards_are_still_tappable_and_selection_is_not_color_only(self):
+        grid = QUEUE.split('private func episodeGrid(', 1)[1].split('private func lookup(', 1)[0]
+        for token in ('GridItem(.adaptive(minimum: max(134, tileWidth * 2.5)), spacing: 10)',
+                      '.contentShape(Rectangle())', 'systemImage: "play.fill"', 'shape.strokeBorder', 'value.titles[index]'):
             self.assertIn(token, grid)
+        # The card image's minimum grid width gives a 75pt 16:9 hit area,
+        # already taller than the removed dense tile's 44pt target.
+        self.assertIn('16.0 / 9.0', grid)
         self.assertNotIn('index + 1', grid)
         self.assertNotIn('String(format:', grid)
 

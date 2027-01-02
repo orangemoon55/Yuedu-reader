@@ -348,10 +348,11 @@ public enum TMDBMatch {
     }
 
     /// One work's details: a candidate the viewer picked.
-    public static func details(_ type: MediaType, id: Int, season: Int?, language: String = TMDBMatch.language, session: URLSession = .shared, refresh: Bool = false) async throws -> Details {
+    public static func details(_ type: MediaType, id: Int, season: Int?, language: String = TMDBMatch.language, session: URLSession = .shared,
+                               refresh: Bool = false, expectedService: String? = nil) async throws -> Details {
         guard id > 0 else { throw URLError(.badURL) }
-        try Task.checkCancellation()
-        if let custom = TMDBServiceSettings.load().custom {
+        let settings = try TMDBServiceSettings.load(expectedService: expectedService)
+        if let custom = settings.custom {
             return try await CustomTMDBService.details(type, id: id, season: season, language: language, config: custom, session: session, refresh: refresh)
         }
         // The hero and detail screen often request the same
@@ -422,17 +423,33 @@ public enum TMDBMatch {
     }
 
     /// TMDB's movies and series for a name, best first.
-    public static func search(_ query: String, language: String = TMDBMatch.language, session: URLSession = .shared) async throws -> [SearchResult] {
-        if let custom = TMDBServiceSettings.load().custom {
+    public static func search(_ query: String, language: String = TMDBMatch.language, session: URLSession = .shared,
+                              expectedService: String? = nil) async throws -> [SearchResult] {
+        let settings = try TMDBServiceSettings.load(expectedService: expectedService)
+        if let custom = settings.custom {
             return try await CustomTMDBService.search(query, language: language, config: custom, session: session)
         }
         return try await builtinSearch(query, language: language, session: session)
     }
 
-    static func builtinSearch(_ query: String, language: String, session: URLSession) async throws -> [SearchResult] {
+    /// The worker keys localized results separately. Only the built-in chart
+    /// flow, after a missing route, may request this second representation.
+    /// Names are candidates, never proof of identity or localized details.
+    public static func alternateChartTitles(_ title: String, service: String, session: URLSession) async throws -> [SearchResult] {
+        try Task.checkCancellation()
+        guard service == "builtin", service == TMDBServiceSettings.identity else { throw CancellationError() }
+        guard !title.isEmpty, title.count <= 200 else { throw URLError(.badURL) }
+        let rows = try await builtinSearch(title, language: "zh-TW", session: session, retry: false)
+        try Task.checkCancellation()
+        guard service == TMDBServiceSettings.identity else { throw CancellationError() }
+        return rows
+    }
+
+    static func builtinSearch(_ query: String, language: String, session: URLSession, retry: Bool = true) async throws -> [SearchResult] {
         var parts = URLComponents(url: base.appending(path: "search"), resolvingAgainstBaseURL: false)!
         parts.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "language", value: language)]
-        let rows = try await get([TMDBRow<SearchResult>].self, parts.url!, session: session)
+        let rows = try await get([TMDBRow<SearchResult>].self, parts.url!, session: session,
+                                 timeoutInterval: retry ? 15 : 10, retry: retry)
         let results = rows.compactMap(\.value)
         guard rows.isEmpty || !results.isEmpty else { throw URLError(.cannotParseResponse) }
         return results
@@ -481,6 +498,7 @@ public enum TMDBMatch {
         }
         for attempt in 0...1 {
             try Task.checkCancellation()
+            if attempt > 0, TMDBServiceSettings.load().custom != nil { throw CancellationError() }
             do {
                 let (data, response) = try await session.data(for: request)
                 try Task.checkCancellation()

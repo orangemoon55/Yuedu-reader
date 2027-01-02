@@ -6,23 +6,21 @@ import ReadccMediaChrome
 /// horizontal scroll view: on narrow widths it wraps into a second row instead of moving
 /// under the user's finger. Artwork stays compact; each control keeps a 48pt hit frame.
 struct FloatingRootTabBarLayout: Equatable {
-    static let minimumHitSize: CGFloat = 48
-    static let minimumContentHeight: CGFloat = 52
-    static let surfacePadding = DSSpacing.xs
-    static let topSpacing = DSSpacing.xs
+    static let minimumHitSize = FloatingMediaMetrics.minimumHitSize
+    static let minimumContentHeight = FloatingMediaMetrics.minimumContentHeight
+    static let surfacePadding = FloatingMediaMetrics.surfacePadding
+    static let topSpacing = FloatingMediaMetrics.topSpacing
     static let bottomSpacing: CGFloat = 0
     static let defaultIconSize: CGFloat = 27
-    static let compactHeight = DSLayout.minimumTapTarget + surfacePadding * 2
+    static let compactHeight = FloatingMediaMetrics.compactHeight
     static func visibleHeight(iconSize: CGFloat, lineHeight: CGFloat,
                               hidesLabels: Bool, accessibilityText: Bool) -> CGFloat {
-        let icon = RootTabIconRenderer.sanitizedIconSize(iconSize)
-        let text = hidesLabels ? 0 : lineHeight * (accessibilityText ? 2 : 1) + DSSpacing.xxs
-        return max(minimumContentHeight, icon + text + DSSpacing.xs) + surfacePadding * 2
+        FloatingMediaMetrics.visibleHeight(iconSize: iconSize, lineHeight: lineHeight,
+                                           hidesLabels: hidesLabels, accessibilityText: accessibilityText)
     }
-    static let maximumItemWidth: CGFloat = 80
-    static let threeTabItemWidth: CGFloat = 82
-    static let maximumWidth: CGFloat = 560
-    static let hitExpansion: CGFloat = 6
+    static let maximumItemWidth = FloatingMediaMetrics.maximumItemWidth
+    static let threeTabItemWidth = FloatingMediaMetrics.threeTabItemWidth
+    static let maximumWidth = FloatingMediaMetrics.maximumWidth
 
     let itemWidth: CGFloat
     let capsuleWidth: CGFloat
@@ -39,25 +37,21 @@ struct FloatingRootTabBarLayout: Equatable {
     let totalHeight: CGFloat
 
     init(availableWidth: CGFloat, mainTabCount: Int, hasSearch: Bool, height: CGFloat) {
-        let count = max(0, mainTabCount)
-        self.height = max(Self.compactHeight, height)
-        searchDiameter = hasSearch ? Self.compactHeight : 0
-        searchHitWidth = hasSearch ? searchDiameter + Self.hitExpansion * 2 : 0
-        gap = count > 0 && hasSearch ? DSSpacing.sm : 0
-        let padding = count > 0 ? Self.surfacePadding * 2 : 0
-        let available = max(0, availableWidth.isFinite ? availableWidth : 0)
-        let usable = max(0, min(available - DSSpacing.lg * 2, Self.maximumWidth))
-        let mainSpace = max(0, usable - searchHitWidth - gap - padding)
-        columns = count > 0 ? min(count, max(1, Int(mainSpace / Self.minimumHitSize))) : 0
-        rows = columns > 0 ? (count + columns - 1) / columns : 0
-        let itemLimit = count == 3 && columns == 3 ? Self.threeTabItemWidth : Self.maximumItemWidth
-        itemWidth = columns > 0 ? max(Self.minimumHitSize, min(itemLimit, mainSpace / CGFloat(columns))) : 0
-        capsuleWidth = columns > 0 ? CGFloat(columns) * itemWidth + padding : 0
-        contentWidth = capsuleWidth + gap + searchHitWidth
-        viewportWidth = contentWidth
-        touchHeight = self.height + Self.hitExpansion * 2
-        mainHeight = CGFloat(rows) * touchHeight + CGFloat(max(0, rows - 1)) * DSSpacing.xs
-        totalHeight = max(mainHeight, searchHitWidth)
+        let layout = FloatingMediaMetrics(availableWidth: availableWidth, mainCount: max(0, mainTabCount),
+                                          hasDetached: hasSearch, rowHeight: height)
+        self.height = layout.touchHeight
+        searchDiameter = layout.detachedHitWidth
+        searchHitWidth = layout.detachedHitWidth
+        gap = layout.gap
+        columns = layout.columns
+        rows = layout.rows
+        itemWidth = layout.itemWidth
+        capsuleWidth = layout.capsuleWidth
+        contentWidth = layout.contentWidth
+        viewportWidth = layout.contentWidth
+        touchHeight = layout.touchHeight
+        mainHeight = layout.mainHeight
+        totalHeight = layout.totalHeight
     }
 }
 

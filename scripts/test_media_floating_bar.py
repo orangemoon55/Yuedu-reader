@@ -22,23 +22,25 @@ class SharedBar(unittest.TestCase):
         source = BAR.read_text()
         selection = SELECTION.read_text()
         for expression in [
-            'public static let clearance: CGFloat = 76',
+            'public static let clearance: CGFloat = 59',
             'private var mainItems: [MediaFloatingTabBarItem] { items.filter { !$0.detached } }',
             'private var detachedItem: MediaFloatingTabBarItem? { items.first { $0.detached } }',
-            'MediaGlassSurface(shape: Capsule(style: .continuous)).padding(.vertical, 6)',
-            'MediaGlassSelectionSurface(\n                        shape: RoundedRectangle(cornerRadius: min(24, height / 2), style: .continuous),\n                        tint: tint\n                    )',
+            'MediaFloatingBarSurface(shape: Capsule(style: .continuous))',
+            'MediaGlassSelectionSurface(\n                        shape: Capsule(style: .continuous),\n                        tint: tint\n                    )',
             'MediaGlassSelectionSurface(shape: Circle(), tint: tint).padding(5)',
             '.matchedGeometryEffect(id: "media-tab-selection", in: selectionNamespace)',
             '.spring(response: 0.30, dampingFraction: 0.88)',
             'iconSize: CGFloat = 27', 'FloatingMediaMetrics.sanitizedIconSize(iconSize)',
             '.font(.system(size: drawnIconSize, weight: .regular))',
             '.symbolRenderingMode(.monochrome)', 'if let customIcon = item.customIcon',
-            '.padding(6)',
+            '.padding(.horizontal, 2)', '.padding(.vertical, 4)', '.contentShape(Circle())',
+            'MediaFloatingBarSurface(shape: Circle())', 'diameter: FloatingMediaMetrics.compactHeight',
         ]:
             self.assertIn(expression, source)
         ring = selection.split('public struct MediaGlassSelectionSurface', 1)[1]
         self.assertIn('shape.stroke(Color.primary.opacity(', ring)
-        self.assertNotIn('shape.fill(', ring)
+        self.assertIn('shape.fill(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))', ring)
+        self.assertIn('if contrast == .increased || differentiate {', ring)
         self.assertNotIn('MediaGlassSelectionTint.resolve(', ring)
         self.assertNotIn('.symbolRenderingMode(.hierarchical)', source)
         self.assertNotIn(' LiquidGlassGroup', source)
@@ -53,11 +55,11 @@ class SharedBar(unittest.TestCase):
 
     def test_caption_and_height_follow_reading_baseline(self):
         source = BAR.read_text()
-        self.assertIn('VStack(spacing: 2)', source)
-        self.assertIn('Text(item.title).font(.caption.weight(.semibold))', source)
-        self.assertIn('lineHeight * (accessibilityText ? 2 : 1) + 2', source)
+        self.assertIn('VStack(spacing: 0)', source)
+        self.assertIn('Text(item.title).font(.system(size: labelFontSize, weight: .semibold))', source)
+        self.assertIn('line * (accessibilityText ? 2 : 1) + 2', source)
         self.assertIn('FloatingMediaMetrics.visibleHeight(iconSize: drawnIconSize, lineHeight: labelLineHeight', source)
-        self.assertIn('max(Self.compactHeight, rowHeight) + Self.hitExpansion * 2', source)
+        self.assertIn('touchHeight = max(Self.compactHeight, rowHeight.isFinite ? rowHeight : Self.compactHeight)', source)
 
     def test_container_reserves_scroll_content_only(self):
         source = BAR.read_text()
@@ -148,7 +150,7 @@ class SettingsAndFavorites(unittest.TestCase):
 class FilmLayout(unittest.TestCase):
     def test_scroll_reservation_uses_measured_bar_height(self):
         source = LAYOUT.read_text()
-        self.assertIn('76 + (showsMusic ? musicHeight + musicSpacing : 0)', source)
+        self.assertIn('59 + (showsMusic ? musicHeight + musicSpacing : 0)', source)
         self.assertNotIn('topPadding + dockHeight + bottomPadding + (showsMusic', source)
         navigation = FILM.read_text()
         self.assertIn('LocalFloatingDockHeightKey.self, value: geometry.size.height', navigation)
@@ -184,7 +186,7 @@ class ReaderSettingsOwnership(unittest.TestCase):
 class RealSwiftGeometry(unittest.TestCase):
     @unittest.skipUnless(shutil.which('swiftc'), 'swiftc unavailable: real Swift geometry fixture NOT executed')
     def test_actual_media_and_reading_metrics_agree(self):
-        media = BAR.read_text().split('struct FloatingMediaMetrics {', 1)[1].split('private struct FloatingMediaContentsLayout', 1)[0]
+        media = BAR.read_text().split('public struct FloatingMediaMetrics: Equatable {', 1)[1].split('private struct FloatingMediaContentsLayout', 1)[0]
         baseline = (ROOT / 'Modules/SharedUI/Adaptive/FloatingRootTabBar.swift').read_text().split('struct FloatingRootTabBarLayout:', 1)[1].split('/// A presentation of', 1)[0]
         # Use the full real layout struct, stopping at its balanced closing brace.
         def balanced(text):
@@ -196,11 +198,19 @@ class RealSwiftGeometry(unittest.TestCase):
                     return text[:index + 1]
             raise AssertionError('unbalanced Swift struct')
         reading = balanced('struct FloatingRootTabBarLayout:' + baseline)
-        swift = '''import Foundation
-        enum DSSpacing { static let xs: CGFloat = 4; static let xxs: CGFloat = 2; static let sm: CGFloat = 8; static let lg: CGFloat = 16 }
-        enum DSLayout { static let minimumTapTarget: CGFloat = 44 }
-        enum RootTabIconRenderer { static func sanitizedIconSize(_ size: CGFloat) -> CGFloat { size } }
-        ''' + reading + '\nstruct FloatingMediaMetrics {' + media + '''
+        # Both declarations now use the product metrics, with no test doubles.
+        swift = 'import Foundation\n' + reading + '\npublic struct FloatingMediaMetrics: Equatable {' + media + '''
+        let normal = FloatingMediaMetrics.visibleHeight(lineHeight: 34.0 / 3, hidesLabels: false, accessibilityText: false)
+        precondition(normal == 55)
+        let ref = FloatingMediaMetrics(availableWidth: 393, mainCount: 4, hasDetached: true, rowHeight: normal)
+        let x = (393 - ref.contentWidth) / 2
+        let y = 852 - 34 + FloatingMediaMetrics.bottomOverlap(safeAreaBottom: 34) - ref.totalHeight
+        precondition(x == 21 && y == 776 && ref.capsuleWidth == 288 && ref.itemWidth == 71)
+        precondition(x + ref.capsuleWidth + ref.gap == 317 && ref.detachedHitWidth == 55)
+        precondition(ref.itemWidth - 4 == 67 && ref.touchHeight - 8 == 47)
+        precondition(FloatingMediaMetrics.bottomOverlap(safeAreaBottom: 0) == 0)
+        precondition(FloatingMediaMetrics.bottomOverlap(safeAreaBottom: .nan) == 0)
+        precondition(FloatingMediaMetrics.bottomOverlap(safeAreaBottom: 85) == 13)
         for width in [CGFloat(200), 240, 320, 390, 744] {
             for count in 0...5 {
                 for detached in [false, true] {
@@ -209,6 +219,9 @@ class RealSwiftGeometry(unittest.TestCase):
                         let m = FloatingMediaMetrics(availableWidth: width, mainCount: count, hasDetached: detached, rowHeight: height)
                         precondition(r.capsuleWidth == m.capsuleWidth && r.totalHeight == m.totalHeight)
                         precondition(r.columns == m.columns && r.rows == m.rows && r.contentWidth == m.contentWidth)
+                        precondition(m.contentWidth <= width && (count == 0 || m.itemWidth >= 48))
+                        precondition(!detached || m.detachedHitWidth == 55)
+                        precondition(count == 0 || m.mainHeight == CGFloat(m.rows) * max(55, height) + CGFloat(m.rows-1) * 4)
                     }
                 }
             }

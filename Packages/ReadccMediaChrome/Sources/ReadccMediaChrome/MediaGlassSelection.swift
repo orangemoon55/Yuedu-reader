@@ -83,9 +83,17 @@ public struct MediaGlassSelectionSurface<SelectionShape: Shape>: View {
         self.shape = shape
     }
 
+    @Environment(\.colorScheme) private var scheme
+
     public var body: some View {
-        shape.stroke(Color.primary.opacity(contrast == .increased || differentiate ? 0.85 : 0.23),
-                     lineWidth: contrast == .increased || differentiate ? 2 : 1)
+        // Light captures measure ~224 inside the pill against ~243 outside it.
+        // The wash follows the live background, including warm poster colours.
+        shape.fill(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))
+            .overlay {
+                if contrast == .increased || differentiate {
+                    shape.stroke(Color.primary.opacity(0.85), lineWidth: 2)
+                }
+            }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

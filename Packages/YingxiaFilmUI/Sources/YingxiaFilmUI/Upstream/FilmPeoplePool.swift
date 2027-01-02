@@ -48,6 +48,7 @@ enum FilmCatalogRace {
         primary: @escaping @Sendable () async throws -> Value,
         alternate: @escaping @Sendable () async throws -> Value,
         hasRows: @escaping @Sendable (Value) -> Bool = { _ in true },
+        preferFailure: @escaping @Sendable (Error) -> Bool = { _ in false },
         useful: @escaping @Sendable (Value) -> Bool,
         combine: @escaping @Sendable (Value, Value) -> Value) async throws -> Value {
         try Task.checkCancellation()
@@ -77,9 +78,14 @@ enum FilmCatalogRace {
                     else { partial = value }
                 case .failed(let error):
                     guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
-                    if fault == nil { fault = error }
+                    // A timeout racing a missing route must not make chart
+                    // recovery depend on which connection failed first.
+                    if fault == nil || preferFailure(error) { fault = error }
                 }
             }
+            // Only unused rows remain here: a useful exact result already won.
+            // Do not let unrelated rows mask the chart's missing-route recovery.
+            if let fault, preferFailure(fault) { throw fault }
             if let partial, fault == nil || hasRows(partial) { return partial }
             throw fault ?? URLError(.cannotParseResponse)
         }

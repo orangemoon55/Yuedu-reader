@@ -3,24 +3,17 @@ import SwiftUI
 import Perception
 import YingxiaFilmCore
 
-/// MacCat's queue: changing a line only browses it; choosing an episode starts that
-/// exact source entry. Search, reverse order and ranges never change playback order.
+/// Changing a line only browses it; choosing a card starts that exact source entry.
+/// Cards always retain source order, independently of global playback preferences.
 struct CompactPlayerQueuePanel: View {
     let channel: Channel
     let close: () -> Void
     @Environment(Store.self) private var store
-    @FocusState private var editingSearch: Bool
     @ScaledMetric(relativeTo: .subheadline) private var tileWidth: CGFloat = 50
     @State private var tmdb = TMDBLookup()
     @State private var selectedFlag: String?
-    @State private var query = ""
-    @State private var descending = false
-    @State private var group = 0
-    @State private var locateRevision = 0
     @State private var loadedIdentity: String?
     @State private var filled: FilmSeasonPreview?
-    @AppStorage("local.playback.queueView") private var viewMode = "cards"
-    @AppStorage("local.playback.prefetchNext") private var prefetch = true
     private var playing: Channel { store.playing.flatMap { store.catalog(for: $0) != nil ? $0 : nil } ?? channel }
     private var lookupIdentity: String {
         guard let catalog = store.catalog(for: playing) else { return playing.id }
@@ -34,7 +27,6 @@ struct CompactPlayerQueuePanel: View {
                     queueHeader(nil)
                     VStack(spacing: 12) { Image(systemName: "list.bullet.rectangle").font(.title2); Text("正在播放单个媒体") }
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    playbackSettings
                 }
 
             }
@@ -43,14 +35,6 @@ struct CompactPlayerQueuePanel: View {
                 loadedIdentity = nil; tmdb = TMDBLookup()
             }
         }
-    }
-    private var playbackSettings: some View {
-        VStack(spacing: 0) {
-            Toggle("播完自动播放下一集", isOn: Binding(get: { store.autoPlayNext }, set: { store.autoPlayNext = $0 })).padding(.vertical, 8)
-            Toggle("预缓存下一集", isOn: $prefetch).padding(.vertical, 8)
-        }.font(.system(size: 12)).toggleStyle(.switch).controlSize(.mini)
-            .padding(.top, 8).overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1) }
-            .padding(.horizontal, 16).padding(.bottom, 10)
     }
     private struct QueueSnapshot {
         let flags: [String]
@@ -62,7 +46,6 @@ struct CompactPlayerQueuePanel: View {
         let hasMetadata: Bool
         let preview: FilmSeasonPreview?
         let metadata: [Episode.ID: TMDBMatch.EpisodeInfo]
-        let thumbnails: Bool
     }
 
     private func snapshot(_ catalog: PlaybackCatalog) -> QueueSnapshot {
@@ -72,30 +55,28 @@ struct CompactPlayerQueuePanel: View {
         let episodes = catalog.video.episodes.filter { $0.flag == flag }
         let season = PlayerQueueFilter.season(flag) ?? PlayerQueueFilter.season(catalog.video.name)
         let names = episodes.map(\.name)
-        let visible = PlayerQueueFilter.visibleIndices(names: names, query: query, group: group,
-                                                      descending: descending, defaultSeason: season)
         let hasMetadata = loadedIdentity == lookupIdentity && tmdb.details != nil
-        // Do not switch grids when enrichment finishes or fails. Keep both old preferences.
-        let thumbnails = viewMode != "list"
+        // Always show cards, including while metadata is loading or unavailable.
+        // Do not read or overwrite the legacy queue layout preference.
         let inherited = catalog.preview.flatMap { $0.current ? $0 : nil }
         let preview = inherited ?? (hasMetadata && filled?.work == tmdb.details && filled?.current == true ? filled : nil)
         let metadata: [Episode.ID: TMDBMatch.EpisodeInfo]
-        if thumbnails, let preview {
+        if let preview {
             metadata = preview.entries(episodes, flag: flag, title: catalog.video.name)
         } else {
             let sameSeason = season == nil || tmdb.details?.season?.number == season
-            metadata = thumbnails && hasMetadata && sameSeason ? tmdb.episodes(episodes) : [:]
+            metadata = hasMetadata && sameSeason ? tmdb.episodes(episodes) : [:]
         }
         return QueueSnapshot(flags: flags, flag: flag, current: current, episodes: episodes,
-                             titles: CompactQueueLabels.titles(names), visible: visible,
-                             hasMetadata: hasMetadata, preview: preview, metadata: metadata, thumbnails: thumbnails)
+                             titles: CompactQueueLabels.titles(names), visible: Array(episodes.indices),
+                             hasMetadata: hasMetadata, preview: preview, metadata: metadata)
     }
 
     private func queue(_ catalog: PlaybackCatalog) -> some View {
         let value = snapshot(catalog)
         return GeometryReader { geometry in
             WithPerceptionTracking {
-                let wide = geometry.size.width >= 540 && value.thumbnails
+                let wide = geometry.size.width >= 540
                 queueContent(value, catalog: catalog, wide: wide)
             }
         }
@@ -103,13 +84,7 @@ struct CompactPlayerQueuePanel: View {
 
     private func queueContent(_ value: QueueSnapshot, catalog: PlaybackCatalog, wide: Bool) -> some View {
         VStack(spacing: 4) {
-            // Keep the field mounted as the keyboard appears. Give the header's 44pt
-            // back to the grid while typing, with Done and Close still in reach.
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
-            layout {
-                if !editingSearch { queueHeader(value) }
-                queueSearch(value, catalog: catalog)
-            }
+            queueHeader(value)
             ScrollViewReader { proxy in
                 WithPerceptionTracking {
                     queueScroll(value, catalog: catalog, wide: wide)
@@ -117,14 +92,6 @@ struct CompactPlayerQueuePanel: View {
                         .appOnChange(of: value.current?.id) { _, _ in scrollToCurrent(value, proxy: proxy) }
                         .onAppear { scrollToCurrent(value, proxy: proxy) }
                         .appOnChange(of: value.flag) { _, _ in scrollToFirst(value, proxy: proxy) }
-                        .appOnChange(of: value.visible.first) { _, _ in scrollToFirst(value, proxy: proxy) }
-                        .appOnChange(of: locateRevision) { _, _ in
-                            Task { @MainActor in
-                                await Task.yield()
-                                withAnimation { scrollToCurrent(value, proxy: proxy) }
-                            }
-                        }
-                        .appOnChange(of: query) { _, next in if !next.isEmpty { group = 0 } }
                 }
             }
         }.padding(.top, 4)
@@ -144,7 +111,7 @@ struct CompactPlayerQueuePanel: View {
                 VStack(spacing: 4) {
                     resolvingStatus
                     if value.visible.isEmpty {
-                        Text(value.episodes.isEmpty ? "当前线路暂无剧集" : "没有匹配的剧集")
+                        Text("当前线路暂无剧集")
                             .foregroundStyle(.secondary).padding()
                     } else if wide {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -160,10 +127,9 @@ struct CompactPlayerQueuePanel: View {
                     } else {
                         episodeGrid(value, catalog: catalog)
                     }
-                    playbackSettings
                 }.font(.system(size: 12))
             }
-        }.scrollDismissesKeyboard(.interactively)
+        }
     }
 
     private func queueHeader(_ value: QueueSnapshot?) -> some View {
@@ -176,15 +142,7 @@ struct CompactPlayerQueuePanel: View {
                 Text("\(value.episodes.count) 集").font(.system(size: 13).monospacedDigit()).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            if let value {
-                lineChoice(value)
-                Button { viewMode = value.thumbnails ? "list" : "cards" } label: {
-                    Image(systemName: value.thumbnails ? "square.grid.3x3" : "rectangle.grid.2x2")
-                        .font(.body.weight(.medium)).playerControlTarget()
-                }.buttonStyle(.plain)
-                    .accessibilityLabel(value.thumbnails ? "切换为紧凑网格" : "切换为剧照卡片")
-                    .accessibilityIdentifier("player.queue.layout")
-            }
+            if let value { lineChoice(value) }
             CompactPlayerCloseButton(close: close)
         }.lineLimit(1).padding(.leading, 16).padding(.trailing, 6)
     }
@@ -196,7 +154,7 @@ struct CompactPlayerQueuePanel: View {
         if value.flags.count > 1 {
             Menu {
                 ForEach(value.flags, id: \.self) { item in
-                    Button { selectedFlag = item; group = 0 } label: {
+                    Button { selectedFlag = item } label: {
                         if item == value.flag { Label(lineName(item), systemImage: "checkmark") }
                         else { Text(lineName(item)) }
                     }.accessibilityAddTraits(item == value.flag ? .isSelected : [])
@@ -218,68 +176,6 @@ struct CompactPlayerQueuePanel: View {
         }
     }
 
-    private func queueSearch(_ value: QueueSnapshot, catalog: PlaybackCatalog) -> some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("搜索剧集", text: $query).textFieldStyle(.plain).focused($editingSearch)
-                    .autocorrectionDisabled().textInputAutocapitalization(.never)
-                    .submitLabel(.search).onSubmit { editingSearch = false }
-                    .frame(minHeight: 44).accessibilityLabel("搜索当前线路剧集")
-                    .accessibilityIdentifier("player.queue.search")
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).playerControlTarget()
-                    }.buttonStyle(.plain).accessibilityLabel("清除搜索")
-                }
-            }
-            .padding(.leading, 10)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-            if editingSearch {
-                Button { editingSearch = false } label: { Text("完成").playerControlTarget() }.buttonStyle(.plain)
-                CompactPlayerCloseButton(close: close)
-            } else {
-                if value.episodes.count > 100 { rangePicker(count: value.episodes.count) }
-                Button { descending.toggle() } label: {
-                    Text(descending ? "倒序" : "正序").playerControlTarget()
-                }.buttonStyle(CompactPlayerControlStyle(selected: descending, inset: false))
-                    .accessibilityLabel("剧集显示顺序").accessibilityValue(descending ? "倒序" : "正序")
-                    .accessibilityAddTraits(descending ? .isSelected : [])
-                Button { locate(value, catalog: catalog) } label: {
-                    Image(systemName: "scope").font(.system(size: 17)).playerControlTarget()
-                }.buttonStyle(CompactPlayerControlStyle(inset: false))
-                    .disabled(value.current == nil).accessibilityLabel("定位到当前")
-            }
-        }.font(.system(size: 14)).padding(.horizontal, 12).padding(.bottom, 4)
-    }
-
-    private func locate(_ value: QueueSnapshot, catalog: PlaybackCatalog) {
-        selectedFlag = value.current?.flag
-        query = ""
-        let playingItems = catalog.video.episodes.filter { $0.flag == value.current?.flag }
-        let index = playingItems.firstIndex { $0.id == value.current?.id } ?? 0
-        group = playingItems.count > 100 ? index / 100 + 1 : 0
-        locateRevision += 1
-    }
-
-    private func rangePicker(count: Int) -> some View {
-        func title(_ index: Int) -> String {
-            index == 0 ? "全部区间" : "\((index - 1) * 100 + 1)–\(min(count, index * 100))"
-        }
-        return Menu {
-            ForEach(0...((count + 99) / 100), id: \.self) { index in
-                Button { group = index; query = "" } label: {
-                    if index == group { Label(title(index), systemImage: "checkmark") }
-                    else { Text(title(index)) }
-                }.accessibilityAddTraits(index == group ? .isSelected : [])
-            }
-        } label: {
-            Text(group == 0 ? "区间" : title(group)).font(.system(size: 12).monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 66).playerControlTarget()
-        }.buttonStyle(CompactPlayerControlStyle(selected: group != 0, inset: false))
-            .accessibilityLabel("剧集区间").accessibilityValue(title(group))
-    }
-
     private var resolvingStatus: some View {
         WithPerceptionTracking {
             if let error = store.episodeError { Text(error).foregroundStyle(.orange).font(.caption) }
@@ -287,11 +183,8 @@ struct CompactPlayerQueuePanel: View {
     }
 
     private func episodeGrid(_ value: QueueSnapshot, catalog: PlaybackCatalog) -> some View {
-        let longest = value.titles.lazy.map(\.count).max() ?? 0
-        let width = max(tileWidth, longest <= 3 ? 50 : longest <= 6 ? 84 : 120)
-        let columns = value.thumbnails ? [GridItem(.adaptive(minimum: max(134, tileWidth * 2.5)), spacing: 10)]
-                                       : [GridItem(.adaptive(minimum: width), spacing: 6)]
-        return LazyVGrid(columns: columns, spacing: value.thumbnails ? 12 : 6) {
+        let columns = [GridItem(.adaptive(minimum: max(134, tileWidth * 2.5)), spacing: 10)]
+        return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(value.visible, id: \.self) { index in
                 WithPerceptionTracking { episodeButton(index: index, value: value, catalog: catalog) }
             }
@@ -304,14 +197,11 @@ struct CompactPlayerQueuePanel: View {
         let pending = store.resolvingEpisode?.id == episode.id && store.resolvingEpisode?.flag == episode.flag
         return Button {
             guard !active, store.resolvingEpisode == nil else { return }
-            editingSearch = false
             store.selectEpisode(episode, from: playing)
         } label: {
-            if value.thumbnails {
-                thumbnail(episode, title: value.titles[index], info: value.metadata[episode.id], active: active,
-                          backdrop: value.preview?.work.backdrop ?? (value.hasMetadata ? tmdb.details?.backdrop : nil),
-                          fallback: catalog.video.poster, headers: catalog.video.posterHeaders)
-            } else { episodeTile(value.titles[index], active: active) }
+            thumbnail(episode, title: value.titles[index], info: value.metadata[episode.id], active: active,
+                      backdrop: value.preview?.work.backdrop ?? (value.hasMetadata ? tmdb.details?.backdrop : nil),
+                      fallback: catalog.video.poster, headers: catalog.video.posterHeaders)
         }.buttonStyle(CompactPlayerControlStyle(selected: active, inset: false))
             .overlay {
                 if pending {
@@ -325,21 +215,6 @@ struct CompactPlayerQueuePanel: View {
             .accessibilityAddTraits(active ? .isSelected : [])
             .accessibilityValue(pending ? "正在打开" : active ? "正在播放" : "")
             .contextMenu { Text(CompactQueueLabels.sourceTitle(episode.name)) }
-    }
-
-    private func episodeTile(_ title: String, active: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return HStack(spacing: 3) {
-            if active { Image(systemName: "play.fill").font(.system(size: 10)).accessibilityHidden(true) }
-            Text(title).font(.subheadline.weight(active ? .semibold : .regular).monospacedDigit())
-                .lineLimit(title.count <= 6 ? 1 : 2).minimumScaleFactor(0.8)
-                .truncationMode(.middle).multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 44)
-        .foregroundStyle(.white)
-        .background(active ? Color.accentColor.opacity(0.55) : Color.white.opacity(0.04), in: shape)
-        .overlay { if active { shape.strokeBorder(.white.opacity(0.9), lineWidth: 1.5) } }
-        .contentShape(Rectangle())
     }
 
     private func thumbnail(_ episode: Episode, title: String, info: TMDBMatch.EpisodeInfo?, active: Bool,

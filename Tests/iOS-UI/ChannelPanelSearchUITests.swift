@@ -127,6 +127,12 @@ final class ChannelPanelSearchUITests: XCTestCase {
             XCTAssertTrue(title.exists)
             XCTAssertLessThanOrEqual(title.frame.maxY, field.frame.minY)
             XCTAssertLessThanOrEqual(field.frame.maxY, results.frame.minY)
+            // This is the pinned, full-screen channel editor, not the legacy
+            // half sheet that moved the field when the keyboard appeared.
+            let workbench = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "频道工作台")).firstMatch
+            XCTAssertTrue(workbench.waitForExistence(timeout: 3))
+            XCTAssertLessThanOrEqual(field.frame.maxY, workbench.frame.minY)
+            let idleY = field.frame.minY
             XCTAssertFalse(keyboard.exists)
             XCTAssertEqual(field.frame.height, 46, accuracy: 1)
             XCTAssertEqual(field.frame.width, results.frame.width - 36, accuracy: 2)
@@ -137,8 +143,26 @@ final class ChannelPanelSearchUITests: XCTestCase {
                 .withOffset(CGVector(dx: x, dy: 0)).tap()
             XCTAssertTrue(keyboard.waitForExistence(timeout: 3), region)
             assertKeyboardStaysVisible(app, seconds: 1)
+            XCTAssertEqual(field.frame.minY, idleY, accuracy: 2)
             app.typeText("zz999notachannel")
             XCTAssertEqual(field.value as? String, "zz999notachannel")
+            XCTAssertEqual(field.frame.minY, idleY, accuracy: 2)
+            if region == "icon" {
+                // Switching tabs while the keyboard is visible must not cause a
+                // second focus negotiation or replace the user-entered term.
+                let order = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "顶栏排序")).firstMatch
+                XCTAssertTrue(order.waitForExistence(timeout: 3))
+                order.tap()
+                XCTAssertTrue(order.isSelected)
+                assertKeyboardStaysVisible(app, seconds: 0.5)
+                app.typeText("1")
+                XCTAssertEqual(field.value as? String, "zz999notachannel1")
+                workbench.tap()
+                XCTAssertTrue(workbench.isSelected)
+                assertKeyboardStaysVisible(app, seconds: 0.5)
+                app.typeText("2")
+                XCTAssertEqual(field.value as? String, "zz999notachannel12")
+            }
             if region == "placeholder" {
                 let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))

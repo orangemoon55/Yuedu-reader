@@ -36,7 +36,7 @@ struct ChannelPanelSearchField: UIViewControllerRepresentable {
         field.font = UIFont.preferredFont(forTextStyle: .body)
         field.adjustsFontForContentSizeCategory = true
         field.textColor = .label
-        field.tintColor = .systemGreen
+        field.tintColor = .systemBlue
         field.autocapitalizationType = .none
         field.autocorrectionType = .no
         field.spellCheckingType = .no
@@ -63,7 +63,6 @@ struct ChannelPanelSearchField: UIViewControllerRepresentable {
     static func dismantleUIViewController(_ owner: EditorController, coordinator: Coordinator) {
         let field = owner.field
         // Removal means the sheet is closing. Never write SwiftUI state at teardown.
-        coordinator.disconnect()
         field.trace("dismantle")
         field.delegate = nil
         field.removeTarget(coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
@@ -81,6 +80,12 @@ struct ChannelPanelSearchField: UIViewControllerRepresentable {
 
         func applyModel(to field: UITextField) {
             guard lastPublishedText != parent.text, field.markedTextRange == nil else { return }
+            // UIKit owns the live buffer, including selection and the gap between
+            // unmark and editingChanged. The only outside edit while active is
+            // the workbench's Reset button, and only on a settled commitment.
+            if field.isFirstResponder {
+                guard parent.text.isEmpty, field.text == lastPublishedText else { return }
+            }
             applyingModel = true
             defer { applyingModel = false }
             if field.text != parent.text { field.text = parent.text }
@@ -107,75 +112,23 @@ struct ChannelPanelSearchField: UIViewControllerRepresentable {
             publishCommittedText(textField)
         }
 
-        private var beganAt: TimeInterval?
-        private var finishing = false
-        private weak var editingField: UITextField?
-        private var keyboardVisible = false
-
-        // Scope the veto to this editor's software keyboard startup, not the
-        // lifetime of the sheet. Hardware input may never produce a didShow.
-        @objc private func keyboardShown(_ note: Notification) {
-            guard let field = editingField, field.isFirstResponder, let window = field.window,
-                  window.isKeyWindow, note.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool != false,
-                  let rect = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
-                  window.convert(rect, from: window.screen.coordinateSpace).intersects(window.bounds) else { return }
-            keyboardVisible = true
-            (field as? ChannelPanelTextField)?.trace("keyboard-shown")
-        }
-
-        func disconnect() {
-            NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardDidShowNotification, object: nil)
-            editingField = nil; beganAt = nil; keyboardVisible = false
-        }
-
-        static func protectsOpening(elapsed: TimeInterval, shown: Bool, finishing: Bool) -> Bool {
-            !shown && !finishing && (0..<0.8).contains(elapsed)
-        }
-
-        // The channel page contains one editor. Reject a spurious early end
-        // while the keyboard is opening, never reacquire a lost responder.
-        func textFieldShouldEndEditing(_ textField: UITextField) -> Bool {
-            guard editingField === textField, let beganAt, textField.isFirstResponder,
-                  let window = textField.window, window.isKeyWindow, !window.isHidden,
-                  window.windowScene?.activationState == .foregroundActive,
-                  !UIAccessibility.isVoiceOverRunning,
-                  Self.protectsOpening(elapsed: ProcessInfo.processInfo.systemUptime - beganAt,
-                                       shown: keyboardVisible, finishing: finishing) else { return true }
-            var next: UIResponder? = textField
-            while let node = next {
-                if let page = node as? UIViewController {
-                    if page.isBeingDismissed || page.isMovingFromParent || page.presentedViewController != nil { return true }
-                    if page.presentingViewController != nil && page.parent == nil { break }
-                }
-                next = node.next
-            }
-            (textField as? ChannelPanelTextField)?.trace("protected-opening")
-            return false
-        }
-
+        // Let UIKit negotiate the responder normally, including during a cold
+        // keyboard start, a switch of input method, hardware input and Close.
+        // No notification timing or parent traversal may veto an end request.
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            disconnect()
-            editingField = textField
-            beganAt = ProcessInfo.processInfo.systemUptime
-            finishing = false
-            NotificationCenter.default.addObserver(self, selector: #selector(keyboardShown(_:)),
-                name: UIResponder.keyboardDidShowNotification, object: nil)
             (textField as? ChannelPanelTextField)?.trace("begin")
             (textField as? ChannelPanelTextField)?.updateBorder(editing: true)
             parent.onFocusChanged(true)
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
-            (textField as? ChannelPanelTextField)?.trace(finishing ? "done" : keyboardVisible ? "end" : "end-before-show")
-            disconnect()
+            (textField as? ChannelPanelTextField)?.trace("end")
             (textField as? ChannelPanelTextField)?.updateBorder(editing: false)
             publishCommittedText(textField)
             parent.onFocusChanged(false)
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            finishing = true
-            defer { finishing = false }
             textField.unmarkText()
             publishCommittedText(textField)
             textField.resignFirstResponder()
@@ -236,7 +189,7 @@ final class ChannelPanelTextField: UITextField {
     }
 
     func updateBorder(editing: Bool) {
-        let color = editing ? UIColor.systemGreen.withAlphaComponent(0.55) : UIColor.separator.withAlphaComponent(0.16)
+        let color = editing ? UIColor.systemBlue.withAlphaComponent(0.55) : UIColor.separator.withAlphaComponent(0.16)
         layer.borderColor = color.resolvedColor(with: traitCollection).cgColor
     }
 
@@ -252,8 +205,8 @@ final class ChannelPanelTextField: UITextField {
         // publish the pinyin that the user just chose to discard.
         discardingDraft = true
         unmarkText()
-        discardingDraft = false
         text = ""
+        discardingDraft = false
         updateClearButton()
         sendActions(for: .editingChanged)
     }

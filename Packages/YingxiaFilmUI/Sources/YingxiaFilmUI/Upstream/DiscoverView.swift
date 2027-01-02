@@ -69,7 +69,7 @@ private enum FilmHomeResults {
     @PerceptionIgnored private var peopleTask: Task<Void, Never>?
     @PerceptionIgnored private var peopleGeneration = UUID()
     private var carouselLoading = false
-    private var serviceIdentity = TMDBServiceSettings.identity + "|" + TMDBMatch.language
+    private(set) var serviceIdentity = TMDBServiceSettings.identity + "|" + TMDBMatch.language
     /// This week's airing calendars (the Airing Today shelves). One that fails is just left out.
     private(set) var calendar: [TMDBCalendar.Kind: TMDBCalendar.Week] = [:]
     static let feeds: [TMDBCatalog.Feed] = [.featured, .trending, .nowPlaying, .onTheAir, .variety, .chinese, .animation, .topMovies, .topTelevision, .family, .kids, .netflix, .disney, .appleTV, .hbo, .warner, .universal, .paramount, .sony]
@@ -2348,7 +2348,7 @@ private struct DoubanTitleView: View {
     let model: DiscoverModel
     var body: some View {
         WithPerceptionTracking {
-            FilmTitleDestination(douban: item, known: model.pages.values.flatMap(\.items))
+            FilmTitleDestination(douban: item, known: model.pages.values.flatMap(\.items), knownScope: model.serviceIdentity)
         }
     }
 }

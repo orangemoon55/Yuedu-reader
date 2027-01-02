@@ -166,9 +166,9 @@
       "sha256": "e20dcece4c9191cf0953b20a2c41dc546a78d31fd5effc5dd7524038e1a133c3"
     },
     "Modules/Features/Music/CodaMusicDestination.swift": {
-      "bytes": 6832,
+      "bytes": 6841,
       "mode": 420,
-      "sha256": "6ff4aaad0f86a4e03afc59240567716dffb72a10fc6842be377d622a5d082800"
+      "sha256": "1fa5b3ec33fa88fddb0fdb56fb688a5335b44b52109f57a37252a1040c3b2858"
     },
     "Modules/Features/Music/MediaHubKind.swift": {
       "bytes": 1672,
@@ -1801,9 +1801,9 @@
       "sha256": "a171707bb5bc4903a2e7a1fdf728a080ca949ee7c4db7b2362a0ed4d46cfe6d6"
     },
     "Packages/CodaMusic/Sources/Coda/EmbeddedTabBarPolicy.swift": {
-      "bytes": 3767,
+      "bytes": 3827,
       "mode": 420,
-      "sha256": "a3b3d45bdb5c65c9e0de8f66b10f10e773b84ecf8e5cb6157547feabccc336f7"
+      "sha256": "6d28d7872d7d3562a6d539ec94561098a784a30d17a51e89a55ebd7242f568a0"
     },
     "Packages/CodaMusic/Sources/Coda/Features/Detail/AlbumDetailView.swift": {
       "bytes": 13089,

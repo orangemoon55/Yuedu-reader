@@ -1,4 +1,5 @@
 import SwiftUI
+import ReadccMediaChrome
 
 private struct FloatingRootScrollBottomInsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
@@ -33,12 +34,14 @@ struct FloatingRootTabBarContainer<Bar: View>: ViewModifier {
             .environment(\.floatingRootScrollBottomInset, isPresented ? barHeight : 0)
             .overlay(alignment: .bottom) {
                 if isPresented {
-                    bar()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                            guard height.isFinite, height > 0, abs(height - barHeight) > 0.5 else { return }
-                            barHeight = height
-                        }
+                    MediaFloatingBarPlacement {
+                        bar()
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                guard height.isFinite, height > 0, abs(height - barHeight) > 0.5 else { return }
+                                barHeight = height
+                            }
+                    }
                 }
             }
     }

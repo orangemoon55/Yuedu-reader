@@ -43,7 +43,9 @@ class Feedback70(unittest.TestCase):
         for token in ['.symbolRenderingMode(.monochrome)', 'Text(item.title)', 'weight: .regular', 'item.customIcon', 'button.contextMenu', 'hidesLabels: Bool = false']:
             self.assertIn(token,bar)
         lens=(chrome/'MediaGlassSelection.swift').read_text().split('public struct MediaGlassSelectionSurface',1)[1]
-        self.assertNotIn('shape.fill',lens)
+        self.assertIn('shape.fill(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))', lens)
+        self.assertIn('if contrast == .increased || differentiate {', lens)
+        self.assertNotIn('shape.fill(tint', lens)
         self.assertIn('shape.stroke(Color.primary',lens)
         music=(ROOT/'Modules/Features/Music/CodaMusicDestination.swift').read_text()
         self.assertIn('showsLabels: !tabBarHidesLabels', music)

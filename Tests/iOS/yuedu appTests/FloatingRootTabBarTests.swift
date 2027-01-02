@@ -12,7 +12,7 @@ final class FloatingRootTabBarTests: XCTestCase {
         let layout = FloatingRootTabBarLayout(availableWidth: 390, mainTabCount: 3, hasSearch: true, height: 64)
         XCTAssertGreaterThanOrEqual(layout.itemWidth, 48)
         XCTAssertGreaterThanOrEqual(layout.touchHeight, 44)
-        XCTAssertEqual(layout.searchHitWidth, 64)
+        XCTAssertEqual(layout.searchHitWidth, 55)
         XCTAssertEqual(RootTabIconRenderer.sanitizedIconSize(28), 28)
     }
 
@@ -24,25 +24,25 @@ final class FloatingRootTabBarTests: XCTestCase {
                         let shelf = FloatingRootTabBarLayout.visibleHeight(iconSize: icon, lineHeight: line,
                             hidesLabels: hidden, accessibilityText: accessibility)
                         let music = ReadccTabBarMetrics(iconSize: icon, labelLineHeight: line,
-                            showsLabels: !hidden, accessibilityText: accessibility)
+                            showsLabels: !hidden, accessibilityText: accessibility, reservesSharedDock: true)
                         XCTAssertEqual(shelf, music.height)
                     }
                 }
             }
         }
         XCTAssertEqual(FloatingRootTabBarLayout.visibleHeight(iconSize: 24, lineHeight: 15,
-            hidesLabels: false, accessibilityText: false), 60)
+            hidesLabels: false, accessibilityText: false), 55)
         let iconOnlyMediaDock = ReadccTabBarMetrics(iconSize: 27, labelLineHeight: 15,
-            showsLabels: false, accessibilityText: false)
-        XCTAssertEqual(iconOnlyMediaDock.contentHeight, 52)
-        XCTAssertEqual(iconOnlyMediaDock.height, 60)
+            showsLabels: false, accessibilityText: false, reservesSharedDock: true)
+        XCTAssertEqual(iconOnlyMediaDock.contentHeight, 47)
+        XCTAssertEqual(iconOnlyMediaDock.height, 55)
         XCTAssertEqual(FloatingRootTabBarLayout.visibleHeight(iconSize: 27, lineHeight: 15,
             hidesLabels: true, accessibilityText: false), iconOnlyMediaDock.height)
         XCTAssertEqual(ReadccTabBarMetrics(iconSize: 27, showsLabels: false).iconSize, 27)
-        let musicIconOnly = ReadccTabBarMetrics(iconSize: 27, showsLabels: false)
+        let musicIconOnly = ReadccTabBarMetrics(iconSize: 27, showsLabels: false, reservesSharedDock: true)
         XCTAssertFalse(musicIconOnly.showsLabels)
-        XCTAssertEqual(musicIconOnly.contentHeight, 52)
-        XCTAssertEqual(musicIconOnly.height, 60)
+        XCTAssertEqual(musicIconOnly.contentHeight, 47)
+        XCTAssertEqual(musicIconOnly.height, 55)
     }
 
     func testWidthsKeepHitTargetsForOneThroughFiveTabs() {
@@ -64,9 +64,9 @@ final class FloatingRootTabBarTests: XCTestCase {
         }
         let three = FloatingRootTabBarLayout(availableWidth: 390, mainTabCount: 3, hasSearch: true, height: 64)
         XCTAssertEqual(three.itemWidth, 82)
-        XCTAssertEqual(three.capsuleWidth, 254)
-        XCTAssertEqual(three.capsuleWidth / 390, 254 / 390, accuracy: 0.001)
-        XCTAssertEqual(three.searchDiameter, 52)
+        XCTAssertEqual(three.capsuleWidth, 250)
+        XCTAssertEqual(three.capsuleWidth / 390, 250 / 390, accuracy: 0.001)
+        XCTAssertEqual(three.searchDiameter, 55)
         XCTAssertGreaterThanOrEqual(three.itemWidth, 48)
         let five = FloatingRootTabBarLayout(availableWidth: 744, mainTabCount: 5, hasSearch: true, height: 64)
         XCTAssertEqual(five.itemWidth, FloatingRootTabBarLayout.maximumItemWidth)
@@ -76,13 +76,13 @@ final class FloatingRootTabBarTests: XCTestCase {
         XCTAssertGreaterThan(narrow.rows, 1, "Narrow layouts wrap instead of scrolling")
         let searchOnly = FloatingRootTabBarLayout(availableWidth: 320, mainTabCount: 0, hasSearch: true, height: 64)
         XCTAssertEqual(searchOnly.capsuleWidth, 0)
-        XCTAssertEqual(searchOnly.searchDiameter, 52)
-        XCTAssertEqual(searchOnly.searchHitWidth, 64)
+        XCTAssertEqual(searchOnly.searchDiameter, 55)
+        XCTAssertEqual(searchOnly.searchHitWidth, 55)
         let compact = FloatingRootTabBarLayout(availableWidth: 390, mainTabCount: 2, hasSearch: true, height: 56)
         XCTAssertEqual(compact.height, 56)
         XCTAssertEqual(compact.itemWidth, 80)
-        XCTAssertEqual(compact.contentWidth, 240)
-        XCTAssertEqual(compact.touchHeight, 68)
+        XCTAssertEqual(compact.contentWidth, 227)
+        XCTAssertEqual(compact.touchHeight, 56)
         XCTAssertEqual(compact.rows, 1)
         XCTAssertGreaterThanOrEqual(compact.height - FloatingRootTabBarLayout.surfacePadding * 2, 44)
     }
@@ -102,7 +102,7 @@ final class FloatingRootTabBarTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(buttons.count, 4)
             for button in buttons {
                 XCTAssertGreaterThanOrEqual(button.accessibilityFrame.width, 48)
-                XCTAssertGreaterThanOrEqual(button.accessibilityFrame.height, 64)
+                XCTAssertGreaterThanOrEqual(button.accessibilityFrame.height, 55)
             }
             for first in buttons.indices {
                 for second in buttons.indices where second > first {
@@ -196,7 +196,7 @@ final class FloatingRootTabBarTests: XCTestCase {
             host.view.layoutIfNeeded()
             await Task.yield()
             XCTAssertEqual(size.width, 320, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(size.height, 64)
+            XCTAssertGreaterThanOrEqual(size.height, 60)
             XCTAssertLessThan(size.height, 300)
             XCTAssertEqual(drawn, Set([.explore, .bookshelf, .settings, .search]))
             let image = UIGraphicsImageRenderer(size: size).image { _ in

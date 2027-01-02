@@ -23,9 +23,13 @@ struct FilmTitleDestination: View {
     @State private var matchIssue: String?
     @State private var candidates: [TMDBCatalog.Item] = []
     @State private var rejected = false
+    @State private var refresh = false
+    @State private var automatic = false
+    @State private var pendingSave: (identity: FilmDetailIdentity, ticket: MediaCache.Ticket)?
+    private let knownScope: String?
 
-    init(douban item: DoubanCatalog.Item, known: [TMDBCatalog.Item]) {
-        douban = item; self.known = known; seed = nil
+    init(douban item: DoubanCatalog.Item, known: [TMDBCatalog.Item], knownScope: String) {
+        douban = item; self.known = known; self.knownScope = knownScope; seed = nil
         direct = nil; alternate = nil; season = nil
         let listing = Video(id: item.id, name: item.title, poster: item.cover, year: item.year.map(String.init),
                       remarks: item.episodesInfo, synopsis: item.overview)
@@ -35,7 +39,7 @@ struct FilmTitleDestination: View {
          alternate: String? = nil, season: Int? = nil) {
         self.direct = direct; self.alternate = alternate; self.season = season
         lookup = FilmLookupName(direct?.preloaded ?? video)
-        self.video = video; known = []; douban = nil
+        self.video = video; known = []; knownScope = nil; douban = nil
         seed = client.map { LocalFilmSourceOption(id: SearchVideoResult(site: $0.site, video: video).id,
             video: video, site: $0.site, origin: $0.origin, jarURL: $0.jarURL) }
     }
@@ -79,7 +83,8 @@ struct FilmTitleDestination: View {
                                listing: FilmDetailListing(video: video, chart: douban, query: term,
                                    year: year, kind: media, resolving: resolving,
                                    issue: matchIssue, rejected: rejected, choices: candidates.count,
-                                   retry: { restart() }))
+                                   retry: { restart(force: true) }, automatic: automatic, refresh: refresh,
+                                   validated: { [attempt] item in await saveValidated(item, generation: attempt) }))
             .onAppear { visible = true }
             .onDisappear { visible = false }
             .preference(key: FilmDetailChromeKey.self, value: visible && active)
@@ -91,6 +96,7 @@ struct FilmTitleDestination: View {
                 FilmTitlePicker(initial: term, candidates: candidates) { title in
                     guard active, title.id > 0 else { return }
                     attempt = UUID(); resolving = false; rejected = false; matchIssue = nil
+                    automatic = false; pendingSave = nil; refresh = false
                     let chosenSeason = title.mediaType == .tv ? season ?? lookup.season : nil
                     selectedSeason = chosenSeason; match = title; selecting = false
                     if let key = matchKey {
@@ -105,9 +111,19 @@ struct FilmTitleDestination: View {
     private func showPicker() {
         attempt = UUID(); resolving = false; selecting = true
     }
-    private func restart() {
+    private func restart(force: Bool = false) {
         match = nil; selectedSeason = nil; selecting = false; candidates = []
+        refresh = force; automatic = false; pendingSave = nil
         rejected = false; resolving = true; matchIssue = nil; attempt = UUID()
+    }
+
+    // Search proves a unique candidate, not that its details exist. Persist a
+    // new automatic mapping only after this generation's verified detail GET.
+    private func saveValidated(_ item: TMDBCatalog.Item, generation: UUID) async {
+        guard !Task.isCancelled, generation == attempt, automatic, match?.key == item.key,
+              let pendingSave, pendingSave.identity.key == identity?.key else { return }
+        self.pendingSave = nil
+        await pendingSave.identity.save(item, ticket: pendingSave.ticket)
     }
 
     private func resolve() async {
@@ -129,8 +145,9 @@ struct FilmTitleDestination: View {
             }
         }
         guard !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
-        // An explicit exclusion or correction always outranks hints and automatic answers.
-        if !denied, preferred == nil, let lookupKey {
+        // A retry may bypass an automatic link, never a correction, exclusion or source hint.
+        let mayMatch = !denied && preferred == nil
+        if mayMatch, !refresh, douban == nil || year != nil, let lookupKey {
             preferred = await lookupKey.read()
         }
         guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
@@ -160,11 +177,10 @@ struct FilmTitleDestination: View {
         } catch { issue = FilmQueryStatus.message(error) }
         if let note = issue { issue = "匹配失败 · " + note }
         guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
-        if let found, preferred == nil, let lookupKey {
-            // Cache unique automatic hits only, not user overrides, stale tasks or failures.
-            await lookupKey.save(found, ticket: ticket)
-            guard active, visible, !Task.isCancelled, generation == attempt, service == TMDBServiceSettings.identity else { return }
-        }
+        automatic = mayMatch && found != nil
+        if automatic, preferred == nil, let lookupKey {
+            pendingSave = (lookupKey, ticket)
+        } else { pendingSave = nil }
         var seen = Set<String>()
         candidates = rows.filter { seen.insert($0.key).inserted }; rejected = denied; matchIssue = issue
         selectedSeason = preferred?.season; match = found; resolving = false
@@ -175,8 +191,15 @@ struct FilmTitleDestination: View {
             try Task.checkCancellation()
             guard service == TMDBServiceSettings.identity else { throw CancellationError() }
         }
+        try check()
+        let scope = FilmPeoplePool.scope
         var rows = [TMDBCatalog.Item]()
-        let shelf = known + FilmCatalogRecall.shared.titleSnapshot(scope: FilmPeoplePool.scope)
+        // The chart may outlive a service change; never use its old model's
+        // shelf as evidence for a new service. Include concurrent shelf loads.
+        func snapshot() -> [TMDBCatalog.Item] {
+            (knownScope == scope ? known : []) + FilmCatalogRecall.shared.titleSnapshot(scope: scope)
+        }
+        var shelf = snapshot()
         let local = douban.map { DoubanCatalog.catalogMatches($0, in: shelf) } ?? []
         // A failed connection cannot negate a unique exact match already on the shelf.
         // Preserve ambiguity if two different IDs fit the same year, kind and name.
@@ -185,20 +208,25 @@ struct FilmTitleDestination: View {
         // on the built-in catalog may issue a delayed, same-service second GET.
         // Do not let a custom endpoint's query escape to the built-in service.
         if service == "builtin", let kind = media {
-            let wantedYear = year
+            let wantedYear = year, entry = douban
             do {
                 rows = try await FilmCatalogRace.first(primary: {
                     guard service == TMDBServiceSettings.identity else { throw CancellationError() }
-                    let hits = try await TMDBMatch.search(title, language: "zh-CN", session: session)
+                    let hits = try await TMDBMatch.search(title, language: "zh-CN", session: session, expectedService: service)
                     return hits.map(\.catalogItem)
                 }, alternate: {
                     guard service == TMDBServiceSettings.identity else { throw CancellationError() }
                     let page = try await TMDBCatalog.search(query: title, kind: kind == .movie ? .movie : .tv,
-                                                            language: "zh-CN", session: session)
-                    guard page.page == 1 else { throw URLError(.cannotParseResponse) }
+                                                            language: "zh-CN", session: session, expectedService: service)
+                    guard page.page == 1, page.items.allSatisfy({ $0.mediaType == kind }) else {
+                        throw URLError(.cannotParseResponse)
+                    }
                     return page.items
-                }, hasRows: { !$0.isEmpty }, useful: { values in
-                    values.contains { row in
+                }, hasRows: { !$0.isEmpty }, preferFailure: { error in
+                    entry != nil && FilmSearchRecovery.missingRoute(error)
+                }, useful: { values in
+                    if let entry { return !DoubanCatalog.catalogMatches(entry, in: values).isEmpty }
+                    return values.contains { row in
                         FilmTitlePolicy.accepts(title, year: wantedYear, kind: kind.rawValue, id: row.id,
                             name: row.name, original: row.originalName, candidateYear: row.year,
                             candidateKind: row.mediaType.rawValue)
@@ -207,34 +235,26 @@ struct FilmTitleDestination: View {
             } catch {
                 try check()
                 guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
-                if !local.isEmpty {
-                    rows = local
+                shelf += snapshot()
+                let current = douban.map { DoubanCatalog.catalogMatches($0, in: shelf) } ?? []
+                if !current.isEmpty {
+                    rows = current
                 } else {
-                    // A chart entry can still be on /catalog while both search routes are unavailable.
-                    // Only one public first page, no query forwarded, no cross-service requests.
-                    guard let chart = douban, let failure = error as? TMDBMatch.Failure,
-                          failure.code == "http", ["HTTP 404", "HTTP 405"].contains(failure.message),
+                    guard let chart = douban, FilmSearchRecovery.missingRoute(error),
                           service == "builtin", title == term else { throw error }
                     let chartFeed = FilmSearchRecovery.feed(title, kind: kind)
-                    let page = try await TMDBCatalog.page(chartFeed, page: 1, language: "zh-CN", session: session)
-                    try check()
-                    guard page.page == 1 else { throw URLError(.cannotParseResponse) }
-                    let hits = DoubanCatalog.catalogMatches(chart, in: page.items + shelf)
-                    if !hits.isEmpty { rows = hits }
-                    else {
-                        let options = page.items.filter {
-                            FilmTitlePolicy.accepts(title, year: nil, kind: kind.rawValue, id: $0.id,
-                                name: $0.name, original: $0.originalName, candidateYear: $0.year,
-                                candidateKind: $0.mediaType.rawValue)
-                        }
-                        guard !options.isEmpty else { throw error }
-                        return (nil, options)
-                    }
+                    return try await FilmSearchRecovery.chart(chart, error: error, shelf: shelf, check: check, firstPage: {
+                        try await TMDBCatalog.page(chartFeed, page: 1, language: "zh-CN", session: session,
+                                                   refresh: true, expectedService: service)
+                    }, localized: {
+                        let hits = try await TMDBMatch.alternateChartTitles(title, service: service, session: session)
+                        return hits.map(\.catalogItem)
+                    })
                 }
             }
         } else {
             do {
-                let more = try await TMDBMatch.search(title, language: "zh-CN", session: session)
+                let more = try await TMDBMatch.search(title, language: "zh-CN", session: session, expectedService: service)
                 rows = more.map(\.catalogItem)
             } catch {
                 try check()
@@ -253,7 +273,7 @@ struct FilmTitleDestination: View {
             if let kind = media, !rows.contains(where: { accepts($0, title: title) }) {
                 do {
                     let page = try await TMDBCatalog.search(query: title, kind: kind == .movie ? .movie : .tv,
-                                                            language: "zh-CN", session: session)
+                                                            language: "zh-CN", session: session, expectedService: service)
                     rows += page.items
                 } catch {
                     try check()
@@ -266,11 +286,13 @@ struct FilmTitleDestination: View {
         try check()
         // A compact row may lack a year which the grouped row supplies.
         // Prefer fully matching evidence before collapsing duplicate work IDs.
-        let exact = rows.filter { accepts($0, title: title) }
+        let exact = douban.map { DoubanCatalog.catalogMatches($0, in: rows) } ?? rows.filter { accepts($0, title: title) }
         rows = exact + rows
         var seen = Set<String>()
         let remote = rows.filter { $0.id > 0 && seen.insert($0.key).inserted }
-        if let item = douban, item.year != nil {
+        if let item = douban {
+            // A missing Douban year is manual-only, including shortened queries.
+            shelf += snapshot()
             let hits = DoubanCatalog.catalogMatches(item, in: remote + shelf)
             guard hits.count == 1, let hit = hits.first else { return (nil, hits.isEmpty ? remote : hits) }
             return (hit, hits)
@@ -279,7 +301,8 @@ struct FilmTitleDestination: View {
         guard hits.count == 1, let hit = hits.first else { return (nil, hits.isEmpty ? remote : hits) }
         if let season = opening, season > 0 {
             guard hit.mediaType == .tv else { return (nil, hits) }
-            let details = try await TMDBMatch.details(.tv, id: hit.id, season: season, session: session)
+            let details = try await TMDBMatch.details(.tv, id: hit.id, season: season, session: session,
+                                                       refresh: refresh, expectedService: service)
             try check()
             guard details.id == hit.id, details.mediaType == .tv,
                   details.seasons.contains(where: { $0.number == season }) || details.season?.number == season
@@ -297,6 +320,57 @@ struct FilmTitleDestination: View {
 
 /// A typed id must be entered explicitly. Never interpret a bare number, site id or URL as a TMDB id.
 enum FilmSearchRecovery {
+    static func missingRoute(_ error: Error) -> Bool {
+        guard let failure = error as? TMDBMatch.Failure, failure.code == "http" else { return false }
+        return ["HTTP 404", "HTTP 405"].contains(failure.message)
+    }
+
+    /// Recovery is bounded: one fresh public chart, then at most one differently
+    /// localized search for the original title. A page miss is not a negative
+    /// answer. Never resolve a tie by rank or accept just a shortened title.
+    static func chart(_ chart: DoubanCatalog.Item, error: Error, shelf: [TMDBCatalog.Item],
+                      check: () throws -> Void, firstPage: () async throws -> TMDBCatalog.Page,
+                      localized: () async throws -> [TMDBCatalog.Item]) async throws
+        -> (TMDBCatalog.Item?, [TMDBCatalog.Item]) {
+        try check()
+        guard missingRoute(error) else { throw error }
+        var fault = error
+        var options = [TMDBCatalog.Item]()
+        func named(_ row: TMDBCatalog.Item) -> Bool {
+            FilmTitlePolicy.accepts(chart.title, year: nil, kind: chart.mediaType.rawValue, id: row.id,
+                name: row.name, original: row.originalName, candidateYear: row.year, candidateKind: row.mediaType.rawValue)
+        }
+        do {
+            let page = try await firstPage()
+            try check()
+            guard page.page == 1 else { throw URLError(.cannotParseResponse) }
+            let hits = DoubanCatalog.catalogMatches(chart, in: page.items + shelf)
+            if !hits.isEmpty { return (hits.count == 1 ? hits.first : nil, hits) }
+            options = page.items.filter(named)
+        } catch {
+            try check()
+            guard TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
+            fault = error
+        }
+        try check()
+        let others: [TMDBCatalog.Item]
+        do {
+            others = try await localized()
+            try check()
+        } catch {
+            try check()
+            // The first page may still contain useful manual choices. A second
+            // missing route must not erase them or promote them automatically.
+            guard TMDBCatalog.canRecoverTitleSearch(error), !options.isEmpty else { throw error }
+            return (nil, options)
+        }
+        let hits = DoubanCatalog.catalogMatches(chart, in: others + shelf)
+        if !hits.isEmpty { return (hits.count == 1 ? hits.first : nil, hits) }
+        options += others.filter(named)
+        guard !options.isEmpty else { throw fault }
+        return (nil, options)
+    }
+
     static func feed(_ title: String, kind: TMDBMatch.MediaType) -> TMDBCatalog.Feed {
         if kind == .movie { return .movies }
         return title.range(of: #"\p{Han}"#, options: .regularExpression) == nil ? .television : .chinese
@@ -318,7 +392,7 @@ enum FilmSearchRecovery {
             try Task.checkCancellation()
             guard service == "builtin", service == TMDBServiceSettings.identity else { throw CancellationError() }
             do {
-                let page = try await TMDBCatalog.search(query: title, kind: kind, language: "zh-CN", session: session)
+                let page = try await TMDBCatalog.search(query: title, kind: kind, language: "zh-CN", session: session, expectedService: service)
                 guard service == TMDBServiceSettings.identity else { throw CancellationError() }
                 guard page.page == 1, page.items.allSatisfy({ $0.mediaType.rawValue == kind.rawValue }) else {
                     throw URLError(.cannotParseResponse)

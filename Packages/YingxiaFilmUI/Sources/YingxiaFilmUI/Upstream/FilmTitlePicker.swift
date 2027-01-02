@@ -73,14 +73,14 @@ struct FilmTitlePicker: View {
         do {
             let rows: [TMDBCatalog.Item]
             if let (kind, number) = FilmSearchRecovery.reference(name) {
-                let work = try await TMDBMatch.details(kind, id: number, season: nil, refresh: true)
+                let work = try await TMDBMatch.details(kind, id: number, season: nil, refresh: true, expectedService: service)
                 guard work.id == number, work.mediaType == kind, !work.name.isEmpty else { throw URLError(.cannotParseResponse) }
                 rows = [TMDBCatalog.Item(id: work.id, mediaType: kind, name: work.name, originalName: work.originalName,
                     year: work.year, overview: work.overview, poster: work.poster, backdrop: work.backdrop,
                     rating: work.rating, genreIDs: [], date: work.date)]
             } else {
                 do {
-                    rows = try await TMDBMatch.search(name).map(\.catalogItem)
+                    rows = try await TMDBMatch.search(name, expectedService: service).map(\.catalogItem)
                 } catch {
                     guard service == "builtin", TMDBCatalog.canRecoverTitleSearch(error) else { throw error }
                     let fallback = try await FilmSearchRecovery.groups(name, service: service, session: FilmCatalogRace.session)

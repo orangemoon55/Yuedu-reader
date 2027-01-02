@@ -165,6 +165,7 @@ struct LocalAppNavigation: View {
                                         Color.clear.preference(key: LocalFloatingDockHeightKey.self, value: geometry.size.height)
                                     }
                                 }
+                                .offset(y: MediaFloatingTabBar.bottomOverlap(safeAreaBottom: viewport.safeAreaInsets.bottom))
                                 .disabled(sourcePicker.blocksInput)
                                 .allowsHitTesting(!sourcePicker.blocksInput)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -482,22 +483,35 @@ struct LocalAppNavigation: View {
         }, set: { selectDockItem($0) })
     }
 
+    /// Only the avatar and the four isolated 3× ink masks are artwork. Labels,
+    /// live glass, selection and button semantics remain native. Missing assets
+    /// return nil so the original symbol still works in reduced resource builds.
+    private func dockArtwork(_ name: String, original: Bool = false) -> AnyView? {
+        guard let image = UIImage(named: "FilmDock" + name, in: .module, compatibleWith: nil),
+              let pixels = image.cgImage else { return nil }
+        return AnyView(Image(uiImage: image)
+            .renderingMode(original ? .original : .template)
+            .resizable().interpolation(.high)
+            .frame(width: CGFloat(pixels.width) / 3, height: CGFloat(pixels.height) / 3)
+            .accessibilityHidden(true))
+    }
+
     private var floatingDockItems: [MediaFloatingTabBarItem] {
         let menu = categoryMenu.map { AnyView($0) }
         let adding = current == .resourceLibrary && libraryRootVisible
         return [
             .init(id: "home", title: "发现", symbol: "safari.fill", contextMenu: menu,
-                  accessibilityIdentifier: "local.dock.home"),
+                  accessibilityIdentifier: "local.dock.home", customIcon: dockArtwork("Discover", original: true)),
             .init(id: "profile", title: "我的", symbol: AppSection.profile.icon, contextMenu: menu,
-                  accessibilityIdentifier: "local.dock.profile"),
+                  accessibilityIdentifier: "local.dock.profile", customIcon: dockArtwork("Profile")),
             .init(id: "library", title: "资源库", symbol: AppSection.resourceLibrary.icon, contextMenu: menu,
-                  accessibilityIdentifier: "local.dock.library"),
+                  accessibilityIdentifier: "local.dock.library", customIcon: dockArtwork("Drive")),
             .init(id: "settings", title: AppSection.settings.title, symbol: "gearshape.fill", contextMenu: menu,
-                  accessibilityIdentifier: "local.dock.settings"),
+                  accessibilityIdentifier: "local.dock.settings", customIcon: dockArtwork("Gear")),
             adding ? .init(id: "add", title: "添加资源库", symbol: "externaldrive.badge.plus", detached: true,
                            accessibilityIdentifier: "local.library.add") :
                 .init(id: "search", title: "搜索", symbol: "magnifyingglass", detached: true, contextMenu: menu,
-                      accessibilityIdentifier: "local.search")
+                      accessibilityIdentifier: "local.search", customIcon: dockArtwork("Search"))
         ]
     }
 

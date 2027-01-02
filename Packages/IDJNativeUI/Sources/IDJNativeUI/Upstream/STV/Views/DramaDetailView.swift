@@ -366,17 +366,20 @@ struct DramaDetailView: View {
             HStack(spacing: 0) {
                 DSBackButton(tone: overArt ? .overlay : .glass) { dismiss() }
                 Spacer(minLength: 0)
-                ShareLink(item: shareText) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 15.5, weight: .semibold))
-                        .foregroundStyle(overArt ? .white : STVTheme.text)
-                        .frame(width: 40, height: 40)
-                        .ymControlSurface(Circle(), onMedia: overArt, floating: true)
-                        .contentShape(Circle().inset(by: -2))
+                if let share = DramaShare(series: series, detailTitle: detail?.title) {
+                    ShareLink(item: share.url, subject: Text(share.caption), message: Text(share.caption),
+                              preview: SharePreview(share.caption)) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 15.5, weight: .semibold))
+                            .foregroundStyle(overArt ? .white : STVTheme.text)
+                            .frame(width: 40, height: 40)
+                            .ymControlSurface(Circle(), onMedia: overArt, floating: true)
+                            .contentShape(Circle().inset(by: -2))
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel(share.isSearch ? "分享剧名搜索链接" : "分享")
+                    .accessibilityIdentifier("detail.share")
                 }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("分享")
-                .accessibilityIdentifier("detail.share")
             }
         }
         .frame(height: 44)
@@ -388,11 +391,6 @@ struct DramaDetailView: View {
     /// Bars sit over dark imagery (Dark Mode, or 16:9 widescreen hero). In Light Mode portrait detail pages,
     /// the top artwork dissolves into bright cream behind dark status-bar text, so light frosted buttons blend cleanly.
     private var overArt: Bool { !pinned && !isTabletLayout && (colorScheme == .dark || series.isLandscapeCover) }
-
-    private var shareText: String {
-        let page = series.page.flatMap { $0.hasPrefix("http") ? "\n" + $0 : nil } ?? ""
-        return "《\(title)》 · \(series.source.label)\(page)"
-    }
 
     /// Sticky actions: play capsule + coral heart once the inline action row scrolls off-screen.
     private var playBar: some View {
@@ -1120,6 +1118,97 @@ struct DramaDetailView: View {
     }
 }
 
+// MARK: - Public series sharing
+
+private struct DramaShare {
+    let url: URL
+    let caption: String
+    let isSearch: Bool
+
+    init?(series: HGSeries, detailTitle: String?) {
+        let hongguo = series.source == .hongguo || series.source.pluginID == "com.iduanju.hongguo"
+        let label = hongguo ? DramaSource.hongguo.label : (series.source.isDynamic ? "" : series.source.label)
+        let name = Self.safeTitle(detailTitle) ?? Self.safeTitle(series.title)
+        let description = name.map { "《\($0)》" + (label.isEmpty ? "" : " · \(label)") } ?? label
+        if let page = hongguo ? Self.hongguoPage(series.seriesId) : Self.builtinPage(series) {
+            url = page
+            caption = description
+            isSearch = false
+        } else {
+            guard let name, name != series.seriesId,
+                  var search = URLComponents(string: "https://cn.bing.com/search") else { return nil }
+            search.queryItems = [URLQueryItem(name: "q", value: "\"\(name)\"")]
+            // Search engines decode a literal '+' as a space in form-style queries.
+            search.percentEncodedQuery = search.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+            guard let link = search.url else { return nil }
+            url = link
+            caption = "按剧名搜索：" + description
+            isSearch = true
+        }
+    }
+
+    // A provider may use a URL, file path or request data as a placeholder title.
+    private static func safeTitle(_ raw: String?) -> String? {
+        let unsafe = #"(?i)[/\\\p{Cc}]|%[0-9a-f]{2}|(?:token|cookie|auth(?:orization)?|pass(?:word)?|secret|key|sign?(?:ature)?)\s*[:=]|\.(?:mp4|m3u8|mpd)\b"#
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+              text.utf8.count <= 512, text.range(of: unsafe, options: .regularExpression) == nil else { return nil }
+        return text
+    }
+
+    // Same public HTML route as HongguoClient.webDetail; never an episode or stream.
+    private static func hongguoPage(_ id: String) -> URL? {
+        guard HongguoClient.looksSID(id), id.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return URL(string: HongguoClient.webOrigin + "/player/" + id)
+    }
+
+    // HGSeries.page is optional and not a trust boundary. Match built-in origins and
+    // only their public detail routes, including the current series' own identifier.
+    private static func builtinPage(_ series: HGSeries) -> URL? {
+        guard !series.source.isDynamic, let page = series.page, page.utf8.count <= 1024,
+              let parts = URLComponents(string: page), parts.scheme == "https", let host = parts.host,
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil else { return nil }
+        let origin = "https://" + host
+        let route = parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+        guard page == origin + route else { return nil }
+        let id = series.seriesId
+        let pattern: String
+        if series.source == .huangguo {
+            let (kind, ref) = HuangguoClient.split(id)
+            switch kind {
+            case .ai:
+                guard HuangguoClient.aiMirrors.contains(origin), validID(ref) else { return nil }
+                pattern = "/(?:detail|video)/\(ref)/?"
+            case .video:
+                guard origin == HuangguoClient.videoBase,
+                      ref.range(of: #"\A(?:series|video)/[A-Za-z0-9_-]{1,128}\z"#, options: .regularExpression) != nil else { return nil }
+                pattern = "/\(ref)/?"
+            case .legacy: return nil
+            }
+        } else {
+            guard series.source.siteHosts.contains(host), validID(id) else { return nil }
+            switch series.source {
+            case .jable: pattern = "/videos/\(id)/?"
+            case .missav: pattern = "/(?:[a-z]{2}/)?\(id)/?"
+            case .supjav: pattern = "/(?:[a-z]{2}/)?\(id)\\.html"
+            case .hanime1: pattern = "/watch\\?v=\(id)"
+            case .eporner: pattern = "/video-\(id)/(?:[A-Za-z0-9_-]+/?)?"
+            case .xvideos, .xnxx: pattern = "/video[.-]\(id)/(?:[A-Za-z0-9_-]+/?)?"
+            case .pornhub: pattern = "/view_video\\.php\\?viewkey=\(id)"
+            case .youporn: pattern = "/watch/\(id)/(?:[A-Za-z0-9_-]+/?)?"
+            case .redtube: pattern = "/\(id)/?"
+            case .hqporner: pattern = "/hdporn/\(id)-[A-Za-z0-9_-]+\\.html"
+            default: return nil
+            }
+        }
+        guard route.range(of: "\\A\(pattern)\\z", options: .regularExpression) != nil else { return nil }
+        return parts.url
+    }
+
+    private static func validID(_ id: String) -> Bool {
+        id.range(of: #"\A[A-Za-z0-9_-]{1,128}\z"#, options: .regularExpression) != nil
+    }
+}
+
 // MARK: - Editorial Header Badges & Metrics
 
 private struct DetailSourceBadge: View {
@@ -1556,9 +1645,8 @@ private struct RichBlockLightboxView: View {
 }
 
 /// Cinema primary CTA with embedded progress bar:
-/// - Light Mode (both themes): harmonious brand accent fill (botanical olive in Doodle, Apple Blue in Liquid Glass)
-///   with crisp white text so it never sits like a heavy black brick on light surfaces.
-/// - Dark Mode: luminous white ink pill in Doodle, brand accent glass pill in Liquid Glass.
+/// - Light Mode (both themes): native System Blue fill with white text and visible white progress.
+/// - Dark Mode: luminous neutral ink pill with blue progress; surface geometry is unchanged.
 private struct DetailPlayButton: View {
     let series: HGSeries
     let multi: Bool
@@ -1592,7 +1680,8 @@ private struct DetailPlayButton: View {
         let bgFill: Color = useAccentFill ? STVTheme.accent : STVTheme.text
         let fgColor: Color = useAccentFill ? STVTheme.onAccent : STVTheme.bg
         let progTrack: Color = useAccentFill ? Color.white.opacity(0.24) : STVTheme.accent.opacity(0.24)
-        let progFill: Color = scheme == .light ? YMTheme.lime : STVTheme.accent
+        // White progress stays visible on a blue light-mode CTA; dark neutral CTA uses blue.
+        let progFill: Color = useAccentFill ? STVTheme.onAccent : STVTheme.accent
 
         NavigationLink(value: Route.play(series, resume?.episodeIndex)) {
             let label = HStack(spacing: 8) {

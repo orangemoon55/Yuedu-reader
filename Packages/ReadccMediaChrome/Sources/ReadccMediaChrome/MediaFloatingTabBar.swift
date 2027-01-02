@@ -29,7 +29,13 @@ public struct MediaFloatingTabBarItem: Identifiable {
 /// It uses the same capsule, item widths, hit targets, icon sizing, search bubble,
 /// wrapping rules, selection motion and scroll-only reservation geometry.
 public struct MediaFloatingTabBar: View {
-    public static let clearance: CGFloat = 76 // 72pt touch row + 4pt top spacing
+    public static let clearance: CGFloat = 59 // 55pt measured surface + 4pt top spacing
+
+    /// The reference surface ends 21pt above the display bottom, not at the
+    /// 34pt home-indicator safe-area boundary. Never use a screen-global window.
+    public static func bottomOverlap(safeAreaBottom: CGFloat) -> CGFloat {
+        FloatingMediaMetrics.bottomOverlap(safeAreaBottom: safeAreaBottom)
+    }
 
     public let items: [MediaFloatingTabBarItem]
     @Binding private var selection: String
@@ -42,7 +48,8 @@ public struct MediaFloatingTabBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.readccMediaGlassEnabled) private var glassEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .caption) private var labelLineHeight: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption2) private var labelLineHeight: CGFloat = 34.0 / 3.0
+    @ScaledMetric(relativeTo: .caption2) private var labelFontSize: CGFloat = 9
     @Namespace private var selectionNamespace
 
     public init(items: [MediaFloatingTabBarItem], selection: Binding<String>,
@@ -72,13 +79,13 @@ public struct MediaFloatingTabBar: View {
         FloatingMediaContentsLayout(mainCount: mainItems.count, hasDetached: detachedItem != nil,
                                     rowHeight: barHeight) {
             if !mainItems.isEmpty {
-                FloatingMediaMainItemsLayout(rowHeight: barHeight + 12) {
+                FloatingMediaMainItemsLayout(rowHeight: barHeight) {
                     ForEach(mainItems) { item in tabButton(item, height: barHeight - 8) }
                 }
-                .padding(.horizontal, 4)
-                .background { MediaGlassSurface(shape: Capsule(style: .continuous)).padding(.vertical, 6).allowsHitTesting(false) }
+                .padding(.horizontal, FloatingMediaMetrics.mainHorizontalPadding)
+                .background { MediaFloatingBarSurface(shape: Capsule(style: .continuous)).allowsHitTesting(false) }
             }
-            if let detachedItem { detachedButton(detachedItem, diameter: 52) }
+            if let detachedItem { detachedButton(detachedItem, diameter: FloatingMediaMetrics.compactHeight) }
         }
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("mediaTab.floatingBar")
@@ -87,31 +94,36 @@ public struct MediaFloatingTabBar: View {
 
     private func tabButton(_ item: MediaFloatingTabBarItem, height: CGFloat) -> some View {
         let button = Button { select(item.id) } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
+                // 29pt icon slot + 34px caption at 3×. Keep artwork centred in the slot,
+                // not baseline-aligned with the caption or stretched to the hit frame.
                 icon(for: item)
                     .frame(width: drawnIconSize, height: drawnIconSize)
+                    .padding(.vertical, 1)
                 if !drawnLabelsHidden {
-                    Text(item.title).font(.caption.weight(.semibold))
+                    Text(item.title).font(.system(size: labelFontSize, weight: .semibold))
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                         .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .minimumScaleFactor(0.85)
+                        .frame(height: labelLineHeight * (dynamicTypeSize.isAccessibilitySize ? 2 : 1))
                 }
             }
             .foregroundStyle(Color.primary)
-            .padding(.horizontal, 3)
+            .padding(.horizontal, 1)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .background {
                 if selection == item.id {
                     MediaGlassSelectionSurface(
-                        shape: RoundedRectangle(cornerRadius: min(24, height / 2), style: .continuous),
+                        shape: Capsule(style: .continuous),
                         tint: tint
                     )
                     .matchedGeometryEffect(id: "media-tab-selection", in: selectionNamespace)
                 }
             }
             .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.88), value: selection)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 2)
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -131,7 +143,7 @@ public struct MediaFloatingTabBar: View {
             Image(systemName: item.symbol)
                 .font(.system(size: drawnIconSize, weight: .regular))
                 .symbolRenderingMode(.monochrome)
-                .imageScale(.medium)
+                .imageScale(!drawnLabelsHidden && drawnIconSize == FloatingMediaMetrics.iconSize ? .small : .medium)
                 .accessibilityHidden(true)
         }
     }
@@ -139,7 +151,7 @@ public struct MediaFloatingTabBar: View {
     private func detachedButton(_ item: MediaFloatingTabBarItem, diameter: CGFloat) -> some View {
         let button = Button { select(item.id) } label: {
             ZStack {
-                MediaGlassSurface(shape: Circle())
+                MediaFloatingBarSurface(shape: Circle())
                 if selection == item.id {
                     MediaGlassSelectionSurface(shape: Circle(), tint: tint).padding(5)
                         .matchedGeometryEffect(id: "media-tab-selection", in: selectionNamespace)
@@ -150,8 +162,7 @@ public struct MediaFloatingTabBar: View {
             }
             .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.88), value: selection)
             .frame(width: diameter, height: diameter)
-            .padding(6)
-            .contentShape(Rectangle())
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -168,48 +179,55 @@ public struct MediaFloatingTabBar: View {
     }
 }
 
-/// Measurements are deliberately the same as FloatingRootTabBarLayout.
-struct FloatingMediaMetrics {
-    static let minimumHitSize: CGFloat = 48
-    static let minimumContentHeight: CGFloat = 52
-    static let surfacePadding: CGFloat = 4
-    static let minimumTapTarget: CGFloat = 44
-    static let iconSize: CGFloat = 27
-    static let maximumItemWidth: CGFloat = 80
-    static let threeTabItemWidth: CGFloat = 82
-    static let maximumWidth: CGFloat = 560
-    static let hitExpansion: CGFloat = 6
-    static let compactHeight: CGFloat = minimumTapTarget + surfacePadding * 2
-    static let compactHitWidth: CGFloat = compactHeight + hitExpansion * 2
-    static let topSpacing: CGFloat = 4
+/// One layout model for media and reading hosts. The detached button's 55pt
+/// frame is the visible circle; extra hit padding must never grow the 8pt gap.
+public struct FloatingMediaMetrics: Equatable {
+    public static let minimumHitSize: CGFloat = 48
+    public static let minimumContentHeight: CGFloat = 47
+    public static let surfacePadding: CGFloat = 4
+    static let mainHorizontalPadding: CGFloat = 2
+    static let horizontalMargin: CGFloat = 21
+    public static let iconSize: CGFloat = 27
+    public static let maximumItemWidth: CGFloat = 80
+    public static let threeTabItemWidth: CGFloat = 82
+    public static let maximumWidth: CGFloat = 560
+    public static let compactHeight: CGFloat = minimumContentHeight + surfacePadding * 2
+    public static let topSpacing: CGFloat = 4
     static let rowSpacing: CGFloat = 4
+
+    static func bottomOverlap(safeAreaBottom: CGFloat) -> CGFloat {
+        guard safeAreaBottom.isFinite else { return 0 }
+        return min(13, max(0, safeAreaBottom - 21))
+    }
 
     static func sanitizedIconSize(_ value: CGFloat) -> CGFloat {
         guard value.isFinite else { return Self.iconSize }
         return min(max(value, 20), 36)
     }
 
-    static func visibleHeight(iconSize: CGFloat = Self.iconSize, lineHeight: CGFloat,
-                              hidesLabels: Bool, accessibilityText: Bool) -> CGFloat {
-        let text = hidesLabels ? 0 : lineHeight * (accessibilityText ? 2 : 1) + 2
-        return max(minimumContentHeight, sanitizedIconSize(iconSize) + text + surfacePadding) + surfacePadding * 2
+    public static func visibleHeight(iconSize: CGFloat = Self.iconSize, lineHeight: CGFloat,
+                                     hidesLabels: Bool, accessibilityText: Bool) -> CGFloat {
+        let line = lineHeight.isFinite ? max(0, lineHeight) : 34.0 / 3.0
+        let text = hidesLabels ? 0 : line * (accessibilityText ? 2 : 1) + 2
+        return max(minimumContentHeight, sanitizedIconSize(iconSize) + text + 3) + surfacePadding * 2
     }
 
-    let capsuleWidth: CGFloat
-    let detachedHitWidth: CGFloat
-    let gap: CGFloat
-    let contentWidth: CGFloat
-    let rows: Int
-    let columns: Int
-    let itemWidth: CGFloat
-    let mainHeight: CGFloat
-    let totalHeight: CGFloat
+    public let capsuleWidth: CGFloat
+    public let detachedHitWidth: CGFloat
+    public let gap: CGFloat
+    public let contentWidth: CGFloat
+    public let rows: Int
+    public let columns: Int
+    public let itemWidth: CGFloat
+    public let mainHeight: CGFloat
+    public let totalHeight: CGFloat
+    public let touchHeight: CGFloat
 
-    init(availableWidth: CGFloat, mainCount: Int, hasDetached: Bool, rowHeight: CGFloat) {
-        let usable = max(0, min(max(0, availableWidth.isFinite ? availableWidth : 0) - 32, Self.maximumWidth))
-        detachedHitWidth = hasDetached ? Self.compactHitWidth : 0
+    public init(availableWidth: CGFloat, mainCount: Int, hasDetached: Bool, rowHeight: CGFloat) {
+        let usable = max(0, min(max(0, availableWidth.isFinite ? availableWidth : 0) - Self.horizontalMargin * 2, Self.maximumWidth))
+        detachedHitWidth = hasDetached ? Self.compactHeight : 0
         gap = mainCount > 0 && hasDetached ? 8 : 0
-        let padding = mainCount > 0 ? Self.surfacePadding * 2 : 0
+        let padding = mainCount > 0 ? Self.mainHorizontalPadding * 2 : 0
         let mainSpace = max(0, usable - detachedHitWidth - gap - padding)
         columns = mainCount > 0 ? min(mainCount, max(1, Int(mainSpace / Self.minimumHitSize))) : 0
         rows = columns > 0 ? (mainCount + columns - 1) / columns : 0
@@ -217,7 +235,7 @@ struct FloatingMediaMetrics {
         itemWidth = columns > 0 ? max(Self.minimumHitSize, min(limit, mainSpace / CGFloat(columns))) : 0
         capsuleWidth = columns > 0 ? CGFloat(columns) * itemWidth + padding : 0
         contentWidth = capsuleWidth + gap + detachedHitWidth
-        let touchHeight = max(Self.compactHeight, rowHeight) + Self.hitExpansion * 2
+        touchHeight = max(Self.compactHeight, rowHeight.isFinite ? rowHeight : Self.compactHeight)
         mainHeight = CGFloat(rows) * touchHeight + CGFloat(max(0, rows - 1)) * Self.rowSpacing
         totalHeight = max(mainHeight, detachedHitWidth)
     }
@@ -281,6 +299,22 @@ private struct FloatingMediaMainItemsLayout: Layout {
     }
 }
 
+/// Only the overlay uses this adjustment. Never extend the navigation stack,
+/// the keyboard observer, or the scroll view into the home-indicator region.
+public struct MediaFloatingBarPlacement<Bar: View>: View {
+    private let bar: () -> Bar
+
+    public init(@ViewBuilder bar: @escaping () -> Bar) { self.bar = bar }
+
+    public var body: some View {
+        GeometryReader { viewport in
+            bar()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .offset(y: MediaFloatingTabBar.bottomOverlap(safeAreaBottom: viewport.safeAreaInsets.bottom))
+        }
+    }
+}
+
 private struct MediaFloatingBarHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
@@ -305,12 +339,14 @@ public struct MediaFloatingTabBarContainer<Bar: View>: ViewModifier {
             .contentMargins(.bottom, isPresented ? barHeight : 0, for: .scrollIndicators)
             .overlay(alignment: .bottom) {
                 if isPresented {
-                    bar().fixedSize(horizontal: false, vertical: true)
-                        .background {
-                            GeometryReader { geometry in
-                                Color.clear.preference(key: MediaFloatingBarHeightKey.self, value: geometry.size.height)
+                    MediaFloatingBarPlacement {
+                        bar().fixedSize(horizontal: false, vertical: true)
+                            .background {
+                                GeometryReader { geometry in
+                                    Color.clear.preference(key: MediaFloatingBarHeightKey.self, value: geometry.size.height)
+                                }
                             }
-                        }
+                    }
                 }
             }
             .onPreferenceChange(MediaFloatingBarHeightKey.self) { height in

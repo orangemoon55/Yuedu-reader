@@ -32,9 +32,12 @@ struct FilmDetailIdentity: Sendable {
     }
 
     func read() async -> MediaMetadataHint? {
+        let revision = MediaCache.shared.revision
         guard !Task.isCancelled, service == TMDBServiceSettings.identity,
               let data = MediaCache.shared.data(for: key, kind: .lookup), data.count <= 256,
-              let record = try? JSONDecoder().decode(Record.self, from: data), valid(record) else { return nil }
+              !Task.isCancelled, service == TMDBServiceSettings.identity,
+              let record = try? JSONDecoder().decode(Record.self, from: data), valid(record),
+              revision == MediaCache.shared.revision else { return nil }
         return MediaMetadataHint(id: record.id, mediaType: record.kind, season: season)
     }
 

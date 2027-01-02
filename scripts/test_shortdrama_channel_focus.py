@@ -17,8 +17,12 @@ class ChannelFocusTests(unittest.TestCase):
         self.assertEqual(FIELD.count('ChannelPanelTextField(frame:'), 1)
         self.assertEqual(FIELD.count('container.addSubview(field)'), 1)
         self.assertIn('return owner', FIELD)
-        self.assertEqual(FIELD.count('presentedViewController'), 1)
-        self.assertIn('page.presentedViewController != nil { return true }', FIELD)
+        # A parent may always present or dismiss, even during keyboard startup.
+        # Ban the veto entirely instead of testing one exception in that veto.
+        for token in ('presentedViewController', 'textFieldShouldEndEditing', 'protectsOpening',
+                      'keyboardDidShowNotification', 'NotificationCenter', 'systemUptime',
+                      'override var canResignFirstResponder'):
+            self.assertNotIn(token, FIELD)
         self.assertIn('icon.isUserInteractionEnabled = false', FIELD)
         for token in ('hitTest(', 'point(inside', 'touchesBegan', 'touchesEnded', 'touchesCancelled',
                       'touchesMoved', 'beginEditingForPress', 'beginTracking', 'sendEvent(', '.touchDown'):
@@ -46,6 +50,19 @@ class ChannelFocusTests(unittest.TestCase):
         self.assertIn('XCTAssertEqual(model.focus, [true, false, true])', tests)
         self.assertIn('XCTAssertEqual(model.commits, ["中"]', tests)
         self.assertIn('XCTAssertEqual(model.commits, commits + [""]', tests)
+
+    def test_steady_viewport_and_native_input_ownership(self):
+        panel = HOME.split('private struct ChannelPanelScrollView', 1)[1].split('private var channelPanel:', 1)[0]
+        self.assertNotIn('.id(', panel)
+        self.assertLess(panel.index('ChannelPanelSearchField('), panel.index('ScrollViewReader { proxy in'))
+        self.assertIn('proxy.scrollTo(ChannelResultsAnchor.top, anchor: .top)', panel)
+        self.assertEqual(HOME.count('.id(ChannelResultsAnchor.top)'), 1)
+        apply = FIELD.split('func applyModel(', 1)[1].split('@objc func changed', 1)[0]
+        self.assertLess(apply.index('if field.isFirstResponder'), apply.index('field.text = parent.text'))
+        self.assertIn('guard parent.text.isEmpty, field.text == lastPublishedText', apply)
+        clear = FIELD.split('@objc private func clearQuery()', 1)[1]
+        self.assertLess(clear.index('text = ""'), clear.index('discardingDraft = false'))
+        self.assertLess(clear.index('discardingDraft = false'), clear.index('sendActions(for: .editingChanged)'))
 
     def test_search_not_under_scroll_or_decorative_hit_regions(self):
         panel = HOME.split('private struct ChannelPanelScrollView', 1)[1].split('private var channelPanel:', 1)[0]

@@ -15,6 +15,10 @@ struct FilmDetailListing {
     let rejected: Bool
     let choices: Int
     let retry: () -> Void
+    /// A stale automatic link may be rediscovered; a manual choice may not.
+    let automatic: Bool
+    let refresh: Bool
+    let validated: (TMDBCatalog.Item) async -> Void
 
     var name: String { query.isEmpty ? video.name : query }
     var overview: String { video.synopsis.trimmingCharacters(in: .whitespacesAndNewlines) }

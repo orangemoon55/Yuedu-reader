@@ -55,8 +55,10 @@ extension TMDBCatalog {
 
     public static func search(query: String = "", kind: SearchKind = .movie, page: Int = 1, feed: SearchFeed = .week,
                               filter: Filter? = nil, personID: Int? = nil, keywords: Bool = false,
-                              language: String = TMDBMatch.language, session: URLSession = .shared) async throws -> SearchPage {
-        if let custom = TMDBServiceSettings.load().custom {
+                              language: String = TMDBMatch.language, session: URLSession = .shared,
+                              expectedService: String? = nil) async throws -> SearchPage {
+        let settings = try TMDBServiceSettings.load(expectedService: expectedService)
+        if let custom = settings.custom {
             return try await CustomTMDBService.catalogSearch(query: query, kind: kind, page: page, feed: feed,
                 filter: filter, personID: personID, keywords: keywords, language: language, config: custom, session: session)
         }

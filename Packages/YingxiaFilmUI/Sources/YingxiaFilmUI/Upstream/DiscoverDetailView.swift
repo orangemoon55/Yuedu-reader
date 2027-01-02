@@ -167,7 +167,8 @@ struct DiscoverDetailView: View {
             .task(id: loadKey) { [loadKey] in
                 guard !Task.isCancelled else { return }
                 if let item = work {
-                    await model.load(item, fallback: listing?.video, refresh: loadKey.retry > 0)
+                    await model.load(item, fallback: listing?.video, refresh: loadKey.retry > 0 || listing?.refresh == true,
+                                     validated: listing?.validated)
                 } else {
                     await model.showListing(listing?.video)
                 }
@@ -329,6 +330,11 @@ struct DiscoverDetailView: View {
                                             Label(details == nil ? "重新加载 TMDB 资料" : "更新 TMDB 资料", systemImage: "arrow.clockwise")
                                                 .font(.footnote.weight(.medium)).frame(minHeight: 44)
                                         }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.horizontal, 18)
+                                        if model.missingWork, let listing, listing.automatic {
+                                            Button("重新匹配 TMDB", action: listing.retry)
+                                                .buttonStyle(.plain).font(.footnote).padding(.horizontal, 18)
+                                                .frame(minHeight: 44).accessibilityIdentifier("detail.retryIdentity")
+                                        }
                                         #else
                                         Button(L10n.text("Try Again")) { Task { await model.load(item) } }.padding(.horizontal, 20)
                                         #endif
@@ -952,6 +958,7 @@ struct DiscoverDetailView: View {
     private var displayedKey: String?
     private var displayedScope = ""
     var lastIssue: String?
+    var missingWork = false
     private var paintedURL: URL?
     private var listingImage: DiscoverPaint?
     private var listingResource: PosterResource?
@@ -994,20 +1001,22 @@ struct DiscoverDetailView: View {
         generation += 1
         let token = generation
         displayedKey = nil; details = nil; paint = nil; paintedURL = nil
-        loading = false; failed = false
+        loading = false; failed = false; missingWork = false; lastIssue = nil
         await loadListingArtwork(video, generation: token)
     }
 
-    func load(_ item: TMDBCatalog.Item, fallback: Video? = nil, refresh: Bool = false) async {
+    func load(_ item: TMDBCatalog.Item, fallback: Video? = nil, refresh: Bool = false,
+              validated: ((TMDBCatalog.Item) async -> Void)? = nil) async {
         generation += 1
         let token = generation
-        let scope = FilmPeoplePool.scope
+        let service = TMDBServiceSettings.identity, language = TMDBMatch.language
+        let scope = service + "|" + language
         if displayedKey != item.key || displayedScope != scope {
             displayedScope = scope
             displayedKey = item.key; paint = nil; paintedURL = nil
             details = FilmCatalogRecall.shared.recentDetails(item, scope: scope)
         }
-        loading = true; failed = false; lastIssue = nil
+        loading = true; failed = false; missingWork = false; lastIssue = nil
         defer { if token == generation { loading = false } }
         async let initial: Void = loadArtwork([item.poster, item.backdrop], generation: token, upgrade: false)
         async let original: Void = loadListingArtwork(fallback, generation: token)
@@ -1018,17 +1027,23 @@ struct DiscoverDetailView: View {
             }
             guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
             let transport = scope.hasPrefix("builtin|") ? FilmCatalogRace.session : URLSession.shared
-            let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil, session: transport, refresh: refresh)
+            let value = try await TMDBMatch.details(item.mediaType, id: item.id, season: nil, language: language,
+                                                    session: transport, refresh: refresh, expectedService: service)
             guard token == generation, !Task.isCancelled else { return }
             guard scope == FilmPeoplePool.scope else { return }
             guard value.id == item.id, value.mediaType == item.mediaType else { throw URLError(.badServerResponse) }
             FilmCatalogRecall.shared.remember(value, for: item, scope: scope)
             details = value; catalogRevision += 1; loading = false
+            await validated?(item)
+            guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
             let alternatives: [URL?] = [value.heroPoster, value.poster, item.poster,
                                         value.posters?.first, value.backdrop, item.backdrop, value.stills?.first]
             await loadArtwork(alternatives, generation: token, upgrade: true)
         } catch {
             guard token == generation, !Task.isCancelled, scope == FilmPeoplePool.scope else { return }
+            if let failure = error as? TMDBMatch.Failure, failure.code == "http" {
+                missingWork = ["HTTP 404", "HTTP 405"].contains(failure.message)
+            }
             lastIssue = "详情更新失败：\(FilmQueryStatus.message(error))"
             failed = true; loading = false
         }

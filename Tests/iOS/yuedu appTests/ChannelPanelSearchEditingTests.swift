@@ -45,15 +45,8 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
     }
 
     func testParentRedrawKeepsSameEditorAndDoesNotEndEditing() {
-        typealias Policy = ChannelPanelSearchField.Coordinator
-        for t in [0.0, 0.15, 0.167, 0.20, 0.45, 0.799] {
-            XCTAssertTrue(Policy.protectsOpening(elapsed: t, shown: false, finishing: false))
-            XCTAssertFalse(Policy.protectsOpening(elapsed: t, shown: true, finishing: false))
-            XCTAssertFalse(Policy.protectsOpening(elapsed: t, shown: false, finishing: true))
-        }
-        for t: TimeInterval in [-1, 0.8, 5, .nan, .infinity] {
-            XCTAssertFalse(Policy.protectsOpening(elapsed: t, shown: false, finishing: false))
-        }
+        // Actual early releases must work immediately, with or without a
+        // keyboard notification. There is no responder lockout period.
         let (model, window, host, editor) = render()
         defer { window.isHidden = true }
         guard let native = editor as? ChannelPanelTextField else { return XCTFail("Expected a native editor") }
@@ -82,6 +75,17 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertEqual(model.query, "a")
         XCTAssertEqual(model.focus, [true])
         XCTAssertEqual(editor.bounds.height, 46, accuracy: 1)
+        // Exercise immediate release/re-entry on this same field, without
+        // simulating elapsed time or depending on a software keyboard.
+        for _ in 0..<3 {
+            XCTAssertTrue(editor.resignFirstResponder())
+            XCTAssertFalse(editor.isFirstResponder)
+            XCTAssertTrue(editor.becomeFirstResponder())
+            XCTAssertTrue(editor.isFirstResponder)
+            XCTAssertTrue(field(in: host.view) === editor)
+        }
+        XCTAssertEqual(model.focus, [true, false, true, false, true, false, true])
+        XCTAssertEqual(model.commits, ["a"])
     }
 
     private func checkWindowGeometryChangesKeepTheSameActiveEditor() {
@@ -128,6 +132,22 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         editor.sendActions(for: .editingChanged)
         XCTAssertEqual(model.commits, ["中"], "Neither drafts nor duplicate commits drive filtering")
         XCTAssertTrue(editor.isFirstResponder)
+        // A stale redraw may not replace committed UIKit text or move the caret.
+        model.query = "stale"
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        XCTAssertEqual(editor.text, "中")
+        editor.insertText("文")
+        XCTAssertEqual(model.query, "中文")
+        // The workbench reset is the one allowed programmatic change while editing.
+        model.query = ""
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        XCTAssertEqual(editor.text, "")
+        XCTAssertTrue(editor.isFirstResponder)
+        editor.insertText("再输")
+        XCTAssertEqual(model.query, "再输")
+        XCTAssertEqual(model.focus, [true])
     }
 
     func testNativeClearKeepsResponderAndDoneEndsIt() {

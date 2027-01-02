@@ -3,7 +3,7 @@
 import hashlib,json,pathlib,re,stat,subprocess,sys,os,importlib.util
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BASE='28d590a6813d2df7f8cc78389ec9f5e710349381'
-MUSIC_CURRENT_SHA='4df54953a01b6ff55b0679beecede9f715923d24cc071cac909f33f847beee46'
+MUSIC_CURRENT_SHA='1be5f35341b31e650414486e6dc3bf3320e327b3ea5d9a5c53d32476edd434a5'
 HISTORICAL={'MUSIC86_ORIGINAL.json':'c1d84e83f9b6aedfa50b12c4741184fd57ccef02e1fe33ffb902b9737d9a87a2','MUSIC86.json':'f2dfc043220bc9e190824d1895e5f9f632385a4406c562f47ddffa92440d9f06','MUSIC86_AMENDMENT.json':'f807746b5083e944ab764f0d0ad780fe6da52cae1b94af21279d1d109d04eb68','PREREQUISITES17.json':'84467022cc467730c4abb0dcefb604977497f02e705f4fd32f53cb0107bc3e7d'}
 def need(b,s):
  if not b:raise ValueError(s)
@@ -414,6 +414,41 @@ def verify_review70(m,paths):
  prior=subprocess.check_output(['git','-C',str(ROOT),'show',REVIEW70_BASE+':'+REVIEW69])
  need(old==prior,'historical ReadCC69 source review changed')
 
+
+REVIEW71='Build/ReadccUnified/READCC71_SOURCE_REVIEW.json'
+# Exact successful shipped70 tree; remote commit is not needed for tree-bound review.
+REVIEW71_BASE='7240cf0de4ed5e36a50757434c947015fdd6dd1c'
+
+def verify_review70_historical(m,paths):
+    """Freeze original 70 bytes and validate its inputs in the published 70 tree."""
+    prior=subprocess.check_output(['git','-C',str(ROOT),'show',f'{REVIEW71_BASE}:{REVIEW70}'])
+    current=native(REVIEW70).read_bytes()
+    need(current==prior,'historical ReadCC70 source review changed')
+    review=json.loads(prior); old_build=json.loads(subprocess.check_output(
+        ['git','-C',str(ROOT),'show',f'{REVIEW71_BASE}:Build/ReadccUnified/BUILD_METADATA.json']))
+    need(review.get('status')=='ACCEPTED_FOR_NATIVE_VALIDATION' and review.get('reviewer'),'ReadCC70 source review not accepted')
+    need(review.get('candidate_baseline')==REVIEW70_BASE,'ReadCC70 candidate baseline drift')
+    need(review.get('native_validation')=='PENDING_REQUIRED_IN_WORKFLOW','ReadCC70 native validation must remain pending')
+    need(review.get('build_identity')==old_build,'ReadCC70 historical build identity drift')
+    inputs=review.get('inputs'); need(isinstance(inputs,dict) and inputs,'ReadCC70 reviewed inputs missing')
+    delta={n for n in subprocess.check_output(['git','-C',str(ROOT),'diff','--name-only','-z',REVIEW70_BASE,REVIEW71_BASE]).decode().split('\0') if n}
+    delta -= {'COMBINED_SOURCE_MANIFEST.json',REVIEW70}
+    need(set(inputs)==delta,'ReadCC70 historical input set mismatch extra='+repr(sorted(delta-set(inputs)))+' missing='+repr(sorted(set(inputs)-delta)))
+    digest=sha(json.dumps(inputs,sort_keys=True,separators=(',',':')).encode())
+    need(review.get('input_delta_sha256')==digest,'ReadCC70 historical input-delta drift')
+    need(m['acceptance'].get('historical_readcc70_review_sha256')==sha(prior),'ReadCC70 historical evidence digest drift')
+    for n,e in inputs.items():
+        need(n in paths and historical_record(REVIEW71_BASE,n)==e,'ReadCC70 historical input drift: '+n)
+
+def reviewed_delta71(inputs,paths):
+ return _candidate_delta(inputs,paths,REVIEW71_BASE,REVIEW71)
+
+def verify_review71(m,paths):
+ _verify_candidate(m,paths,REVIEW71_BASE,REVIEW71,reviewed_delta71,'ReadCC71')
+ old=native(REVIEW70).read_bytes()
+ prior=subprocess.check_output(['git','-C',str(ROOT),'show',REVIEW71_BASE+':'+REVIEW70])
+ need(old==prior,'historical ReadCC70 source review changed')
+
 def main():
  raw=native('COMBINED_SOURCE_MANIFEST.json').read_bytes();m=json.loads(raw)
  need(m.get('schema')==1 and m.get('base_commit')==BASE and m.get('verified_remote')=='https://github.com/orangemoon55/Yuedu-reader.git','manifest identity')
@@ -438,11 +473,11 @@ def main():
   need(record(n)==e,'approved music/UI/lease/routing drift: '+n)
   if n in paths:need(all(paths[n][k]==e[k] for k in ('sha256','bytes','mode')),'manifest music digest drift')
  for n,e in exceptions.items():need(e.get('original')==original[n] and e.get('current')==current[n] and e.get('reason'),'music exception provenance')
- build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='minis/readcc70-feedback-20270101' and build.get('version')=='1.0.3' and build.get('build')=='70','fixed build identity')
- project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'70'},'project build drift')
+ build=read('Build/ReadccUnified/BUILD_METADATA.json');need(build.get('branch')=='minis/readcc71-nativeblue-20270102' and build.get('version')=='1.0.3' and build.get('build')=='71','fixed build identity')
+ project=native('Yuedu-Reader.xcodeproj/project.pbxproj').read_text();need(set(re.findall(r'CURRENT_PROJECT_VERSION\s*=\s*([^;]+);',project))=={'71'},'project build drift')
  need(set(re.findall(r'MARKETING_VERSION\s*=\s*([^;]+);',project))=={'1.0.3'},'project marketing version drift')
  config=native('xcconfig/Yuedu-reader_version.xcconfig').read_text().splitlines()
- need('MARKETING_VERSION = 1.0.3' in config and 'CURRENT_PROJECT_VERSION = 70' in config,'base version drift')
+ need('MARKETING_VERSION = 1.0.3' in config and 'CURRENT_PROJECT_VERSION = 71' in config,'base version drift')
  env=dict(__import__('os').environ,GIT_OPTIONAL_LOCKS='0',GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0')
  def git(*args):return subprocess.check_output(['git','-C',str(ROOT),*args],env=env).decode().split('\0')
  changed={n for n in git('diff','--name-only','-z',BASE,'--')+git('ls-files','--others','--exclude-standard','-z') if n}
@@ -456,7 +491,8 @@ def main():
  verify_review67_historical(m,paths)
  verify_review68_historical(m,paths)
  verify_review69_historical(m,paths)
- verify_review70(m,paths)
+ verify_review70_historical(m,paths)
+ verify_review71(m,paths)
  need(build['distribution']==m['distribution'],'build distribution drift')
  print(json.dumps({'result':'EXACT_COMBINED_SOURCE_GATE_PASS','base_commit':BASE,'manifest_sha256':sha(raw),'included_paths':len(paths),'music86':86,'music_exceptions':len(exceptions),'music_current_sha256':sha(music_raw),'native_tests':'REQUIRED_NEXT_NOT_CLAIMED_BY_THIS_GATE','network_calls':0,'node24_state':node_state},indent=2))
 if __name__=='__main__':

@@ -19,6 +19,15 @@ public struct TMDBServiceSettings: Codable, Equatable, Sendable {
     private static let key = "local.tmdb.custom.v1"
     public static let changed = Notification.Name("readcc.yingxia.film.LocalTMDBConfigurationChanged")
     public static var identity: String { load().serviceIdentity }
+
+    /// A delayed search or retry belongs to the service selected at the start
+    /// of the operation. Check and dispatch from one snapshot, not two loads.
+    static func load(expectedService: String?) throws -> Self {
+        try Task.checkCancellation()
+        let settings = load()
+        if let expectedService, expectedService != settings.serviceIdentity { throw CancellationError() }
+        return settings
+    }
     public var serviceIdentity: String {
         guard var service = custom else { return "builtin" }
         // Image quality must not invalidate manual title matching and exclusions.

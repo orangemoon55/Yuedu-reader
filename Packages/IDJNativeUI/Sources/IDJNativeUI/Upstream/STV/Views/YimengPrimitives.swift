@@ -2,11 +2,10 @@ import ReadccMediaChrome
 import SwiftUI
 import UIKit
 
-// MARK: - Yimeng Original Design System Tokens (1:1 with yimeng/ios/Yimeng/Theme.swift & Doodle.swift)
+// MARK: - Short-drama Doodle Tokens (original shapes retained; accent follows native System Blue)
 
 enum YMTheme {
-    static let lime = Color(red: 0.784, green: 0.961, blue: 0.259)       // #C8F542
-    static let limeLight = Color(red: 0.310, green: 0.420, blue: 0.000)  // #4F6B00
+    static let blue = STVTheme.accent
     static let heart = Color(red: 1.0, green: 0.373, blue: 0.659)        // #FF5FA8
     static let gold = Color(red: 0.949, green: 0.718, blue: 0.020)       // #F2B705
     static let silver = Color(red: 0.604, green: 0.643, blue: 0.698)     // #9AA4B2
@@ -14,7 +13,7 @@ enum YMTheme {
     static let paper = Color(red: 0.969, green: 0.945, blue: 0.902)      // #F7F1E6
     static let paperInk = Color(white: 0.10)
 
-    static func accent(_ s: ColorScheme) -> Color { s == .dark ? lime : limeLight }
+    static func accent(_ _: ColorScheme) -> Color { blue }
     static func base(_ s: ColorScheme) -> Color {
         s == .dark
             ? Color(red: 0.039, green: 0.039, blue: 0.047)
@@ -399,7 +398,7 @@ extension View {
     func ymCard(radius: CGFloat = 20) -> some View { modifier(YMCardModifier(radius: radius)) }
 }
 
-/// Hand-drawn lime crayon-wave toggle (`YMToggleStyle` from yimeng).
+/// Hand-drawn native-blue crayon-wave toggle (original `YMToggleStyle` shape retained).
 struct YMToggleStyle: ToggleStyle {
     @Environment(\.colorScheme) private var scheme
     func makeBody(configuration: Configuration) -> some View {

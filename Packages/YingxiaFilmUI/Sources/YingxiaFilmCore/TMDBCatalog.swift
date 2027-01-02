@@ -149,9 +149,11 @@ public enum TMDBCatalog {
     }
 
 
-    public static func page(_ feed: Feed, page: Int = 1, language: String = TMDBMatch.language, session: URLSession = .shared, refresh: Bool = false) async throws -> Page {
+    public static func page(_ feed: Feed, page: Int = 1, language: String = TMDBMatch.language, session: URLSession = .shared,
+                            refresh: Bool = false, expectedService: String? = nil) async throws -> Page {
+        let settings = try TMDBServiceSettings.load(expectedService: expectedService)
         if feed == .featured { return try await FeaturedCatalog.page(language: language, session: session, refresh: refresh) }
-        if let custom = TMDBServiceSettings.load().custom {
+        if let custom = settings.custom {
             return try await CustomTMDBService.page(feed, page: page, language: language, config: custom, session: session, refresh: refresh)
         }
         return try await builtinPage(feed, page: page, language: language, session: session, refresh: refresh)
@@ -162,12 +164,18 @@ public enum TMDBCatalog {
         parts.queryItems = [URLQueryItem(name: "feed", value: feed.rawValue), URLQueryItem(name: "page", value: String(page)),
                             URLQueryItem(name: "language", value: language)]
         var request = URLRequest(url: parts.url!, timeoutInterval: feed == .featured ? 8 : 30)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.cachePolicy = refresh ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy
         if refresh { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
+        try Task.checkCancellation()
         let (data, response) = try await session.data(for: request)
+        try Task.checkCancellation()
         guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
+            // A failed /catalog response must not outlive a manual retry.
+            session.configuration.urlCache?.removeCachedResponse(for: request)
             throw TMDBMatch.Failure(code: "http", message: "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
         }
+        guard data.count <= 12 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
         return try JSONDecoder().decode(Page.self, from: data)
     }
 }

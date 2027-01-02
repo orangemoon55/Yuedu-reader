@@ -51,6 +51,38 @@ private struct LiveMediaBackdrop: UIViewRepresentable {
     }
 }
 
+/// Tab-only material. One live backdrop per disconnected surface, with an
+/// inside edge so the rim does not enlarge the measured 55pt silhouette.
+struct MediaFloatingBarSurface<Surface: InsettableShape>: View {
+    let shape: Surface
+    @Environment(\.readccMediaGlassEnabled) private var enabled
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var opaque: Bool { !enabled || reduceTransparency || contrast == .increased }
+    private var dark: Bool { scheme == .dark }
+
+    var body: some View {
+        Group {
+            if opaque {
+                shape.fill(Color(uiColor: .secondarySystemGroupedBackground))
+            } else {
+                LiveMediaBackdrop(dark: dark)
+                    .overlay { shape.fill(Color(uiColor: .systemGray6).opacity(dark ? 0.18 : 0.12)) }
+                    .clipShape(shape)
+            }
+        }
+        .overlay {
+            shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.40 : (dark ? 0.09 : 0.047)),
+                               lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(opaque ? 0 : (dark ? 0.21 : 0.11)), radius: 19, x: 0, y: 9)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The same public-API live material and optical palette as existing Readcc controls.
 /// Supported systems deliberately share one renderer; this is not a fake snapshot blur.
 public struct MediaGlassSurface<SurfaceShape: Shape>: View {

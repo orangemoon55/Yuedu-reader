@@ -85,7 +85,7 @@ jobs:
     if: ${{ !inputs.regressions_only }}
     name: 编译并生成真机测试 IPA
     runs-on: xcode-27
-    timeout-minutes: 240
+    timeout-minutes: 60
     concurrency:
       group: readcc-ipa-${{ github.ref }}
       cancel-in-progress: false
@@ -131,6 +131,7 @@ jobs:
           python3 -B -m unittest discover -s scripts -p test_channel_search_native.py -v
           python3 -B -m unittest discover -s scripts -p test_readcc61_validation_runner.py -v
           python3 -B -m unittest discover -s scripts -p test_readcc70_validation_runner.py -v
+          python3 -B -m unittest discover -s scripts -p test_readcc71_validation_runner.py -v
           python3 -B -m unittest discover -s scripts -p test_readcc61_manifest.py -v
           python3 -B scripts/test_rex_film_replica.py -v RexFilmReplicaContracts
           python3 -B -c 'from tree_sitter import Language, Parser; import tree_sitter_swift as s; Parser(Language(s.language()))'
@@ -147,6 +148,12 @@ jobs:
           command -v swiftc
           test "$(uname -s)" = Darwin
           python3 -B scripts/run_readcc70_validation.py --require-swift --root "$GITHUB_WORKSPACE" --output trollstore-output/readcc70-validation
+      - name: Run ReadCC 71 TMDB, sharing and native-blue fixtures with zero skips (not full-app UI)
+        run: |
+          export DEVELOPER_DIR="$(python3 scripts/prepare_trollstore_test.py select-xcode)"
+          command -v swiftc
+          test "$(uname -s)" = Darwin
+          python3 -B scripts/run_readcc71_validation.py --require-swift --root "$GITHUB_WORKSPACE" --output trollstore-output/readcc71-validation
       - name: Run real native Short Drama package tests before packaging
         run: bash scripts/test_short_drama.sh
       - name: Compile the unified application and enforce strictly unsigned output
@@ -167,7 +174,9 @@ jobs:
             Build/ReadccUnified/READCC68_SOURCE_REVIEW.json
             Build/ReadccUnified/READCC69_SOURCE_REVIEW.json
             Build/ReadccUnified/READCC70_SOURCE_REVIEW.json
+            Build/ReadccUnified/READCC71_SOURCE_REVIEW.json
             trollstore-output/readcc70-validation/summary.json
+            trollstore-output/readcc71-validation/summary.json
             trollstore-output/short-drama-evidence.json
             trollstore-output/channel-search-native/channel-search-native-evidence.json
             trollstore-output/readcc61-validation/summary.json
@@ -189,6 +198,9 @@ jobs:
             trollstore-output/readcc61-validation/*.json
             trollstore-output/readcc61-validation/*.log
             trollstore-output/readcc70-validation/
+            trollstore-output/readcc71-validation/summary.json
+            trollstore-output/readcc71-validation/*.json
+            trollstore-output/readcc71-validation/*.log
             trollstore-output/channel-search-native/
             build/Native4/work/BUILD_RECEIPT.json
             build/Native4/work/builder-*.log

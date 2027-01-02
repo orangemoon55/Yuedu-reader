@@ -6,8 +6,8 @@ public struct ReadccTabBarMetrics: Equatable, Sendable {
     public let labelLineHeight: CGFloat
     public let showsLabels: Bool
     public let accessibilityText: Bool
-    // Embedded shared chrome owns 6pt of additional hit area on each side.
-    // Its enclosing window and scroll clearance must reserve that area too.
+    // Embedded shared chrome and original Coda have different visible rows.
+    // Keep the standalone policy unchanged; only the host uses the 55pt shelf.
     private let reservesSharedDock: Bool
     public init(iconSize: CGFloat = 24, labelLineHeight: CGFloat = 15,
                 showsLabels: Bool = true, accessibilityText: Bool = false,
@@ -20,9 +20,10 @@ public struct ReadccTabBarMetrics: Equatable, Sendable {
     }
     public var contentHeight: CGFloat {
         let text = showsLabels ? labelLineHeight * (accessibilityText ? 2 : 1) + 2 : 0
+        if reservesSharedDock { return max(47, max(20, min(36, iconSize)) + text + 3) }
         return max(52, iconSize + text + 4)
     }
-    public var height: CGFloat { contentHeight + 8 + (reservesSharedDock ? 12 : 0) }
+    public var height: CGFloat { contentHeight + 8 }
 }
 
 public enum CodaEmbeddedUIPolicy {

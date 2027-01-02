@@ -488,10 +488,10 @@ struct PosterHero: View {
         return HStack(alignment: .center, spacing: expanded ? 28 : 20) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 5) {
-                    YMDoodleSparkle().fill(YMTheme.lime).frame(width: 10, height: 10)
+                    YMDoodleSparkle().fill(YMTheme.blue).frame(width: 10, height: 10)
                     Text(kicker(rank))
                         .font(.system(size: 12, weight: .heavy)).tracking(0.6)
-                        .foregroundStyle(YMTheme.lime)
+                        .foregroundStyle(YMTheme.blue)
                         .lineLimit(1)
                 }
                 Text(s.title)
@@ -532,8 +532,8 @@ struct PosterHero: View {
                             if let p = prog, p.fraction > 0.01 {
                                 GeometryReader { g in
                                     ZStack(alignment: .leading) {
-                                        YMTheme.lime.opacity(0.22)
-                                        YMTheme.lime
+                                        YMTheme.blue.opacity(0.22)
+                                        YMTheme.blue
                                             .frame(width: g.size.width * CGFloat(min(max(p.fraction, 0.06), 1)))
                                     }
                                 }
@@ -635,9 +635,9 @@ struct PosterHero: View {
     private func info(_ s: HGSeries, rank: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                YMDoodleSparkle().fill(YMTheme.lime).frame(width: 9, height: 9)
+                YMDoodleSparkle().fill(YMTheme.blue).frame(width: 9, height: 9)
                 Text(kicker(rank)).font(.system(size: 11, weight: .heavy)).tracking(0.6)
-                    .foregroundStyle(YMTheme.lime).lineLimit(1)
+                    .foregroundStyle(YMTheme.blue).lineLimit(1)
             }
             Text(s.title).font(.system(size: 20, weight: .bold)).foregroundStyle(.white).lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -665,7 +665,7 @@ struct PosterHero: View {
     private var dots: some View {
         HStack(spacing: 4) {
             ForEach(picks.indices, id: \.self) { i in
-                Capsule().fill(i == index ? YMTheme.lime : Color.white.opacity(0.38)).frame(width: i == index ? 16 : 5, height: 5)
+                Capsule().fill(i == index ? YMTheme.blue : Color.white.opacity(0.38)).frame(width: i == index ? 16 : 5, height: 5)
             }
         }
         .animation(DS.motion(DS.select, reduce: reduceMotion), value: index)
