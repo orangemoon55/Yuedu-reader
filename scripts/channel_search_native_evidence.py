@@ -20,12 +20,13 @@ import tempfile
 from typing import Any
 
 from run_readcc61_validation import scrub
+import channel_search_native_project as harness
 
-PACKAGE_NAME = "ChannelSearchNativeHarness"
-MODULE_NAME = "IDJNativeUI"
-TEST_TARGET = "ChannelPanelSearchEditingTests"
-FIELD_REL = "Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/ChannelPanelSearchField.swift"
-TEST_REL = "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift"
+PROJECT_NAME = harness.PROJECT_NAME
+MODULE_NAME = harness.MODULE_NAME
+TEST_TARGET = harness.TEST_TARGET
+FIELD_REL = harness.FIELD_REL
+TEST_REL = harness.TEST_REL
 MANIFEST_REL = "COMBINED_SOURCE_MANIFEST.json"
 EXPECTED_TESTS = (
     "testParentRedrawKeepsSameEditorAndDoesNotEndEditing",
@@ -39,6 +40,7 @@ RESULT_NAME = "channel-search-native.xcresult"
 INPUTS_NAME = "channel-search-native-inputs.json"
 METADATA_NAME = "channel-search-native-metadata.json"
 EVIDENCE_NAME = "channel-search-native-evidence.json"
+HARNESS_NAME = "channel-search-native-harness.json"
 
 
 def need(condition: bool, message: str) -> None:
@@ -66,21 +68,27 @@ def file_record(root: P.Path, relative: str) -> dict[str, Any]:
 
 
 def input_snapshot(root: P.Path) -> dict[str, Any]:
-    """Return the exact source inputs; no source is generated or rewritten."""
+    """Bind the exact real sources, generator, runner and generated host project."""
     return {
-        "schema": 1,
-        "package_name": PACKAGE_NAME,
+        "schema": 2,
+        "harness_kind": harness.HARNESS_KIND,
+        "project_name": PROJECT_NAME,
         "module_name": MODULE_NAME,
         "test_target": TEST_TARGET,
         "expected_tests": list(EXPECTED_TESTS),
         "product_field": file_record(root, FIELD_REL),
         "editing_test": file_record(root, TEST_REL),
+        "host_source": file_record(root, harness.HOST_REL),
+        "project_generator": file_record(root, harness.GENERATOR_REL),
+        "runner": file_record(root, "scripts/test_channel_search_native.sh"),
+        "evidence_helper": file_record(root, "scripts/channel_search_native_evidence.py"),
+        "generated_harness": harness.receipt(harness.expected_files(root)),
         "manifest": file_record(root, MANIFEST_REL),
     }
 
 
 def native_command_environment() -> dict[str, str]:
-    """This dependency-free UIKit package does not need CI/service credentials."""
+    """This dependency-free UIKit host does not need CI/service credentials."""
     allowed = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "TERM",
                "DEVELOPER_DIR", "TOOLCHAINS", "__CF_USER_TEXT_ENCODING"}
     return {key: value for key, value in os.environ.items()
@@ -121,16 +129,29 @@ def _scheme_lists(value: Any) -> list[list[str]]:
     return found
 
 
-def choose_scheme(payload: dict[str, Any], package_name: str = PACKAGE_NAME) -> str:
-    """Choose only an exact generated package scheme from xcodebuild -list JSON."""
-    lists = _scheme_lists(payload)
-    need(lists, "xcodebuild -list -json contains no scheme list")
-    schemes = {scheme for values in lists for scheme in values}
-    for candidate in (f"{package_name}-Package", package_name, MODULE_NAME):
-        if candidate in schemes:
-            return candidate
-    available = ", ".join(sorted(schemes)) or "<none>"
-    raise ValueError(f"generated package scheme not found ({package_name}-Package or {package_name}); available: {available}")
+def choose_scheme(payload: dict[str, Any]) -> str:
+    """Require the exact shared app-hosted project scheme; reject SwiftPM schemes."""
+    project = payload.get("project")
+    need(isinstance(project, dict) and project.get("name") == PROJECT_NAME,
+         "xcodebuild -list JSON is not the generated hosted project")
+    schemes = project.get("schemes")
+    need(isinstance(schemes, list) and PROJECT_NAME in schemes,
+         "generated app-hosted scheme not found in xcodebuild -list JSON")
+    return PROJECT_NAME
+
+
+def validate_host_metadata(metadata: dict[str, Any]) -> None:
+    need(metadata.get("schema") == 2 and metadata.get("harness_kind") == harness.HARNESS_KIND,
+         "unhosted or legacy native metadata rejected")
+    for key, expected in {
+        "project_name": PROJECT_NAME, "project_file": harness.PROJECT_FILE,
+        "module_name": MODULE_NAME, "test_target": TEST_TARGET,
+        "scheme": PROJECT_NAME, "host_target": harness.HOST_NAME,
+        "host_bundle_id": harness.HOST_ID, "test_host": harness.TEST_HOST,
+        "bundle_loader": "$(TEST_HOST)", "expected_tests": list(EXPECTED_TESTS),
+        "simulator_created": False,
+    }.items():
+        need(metadata.get(key) == expected, "hosted run metadata mismatch: " + key)
 
 
 def _runtime_key(runtime: str) -> tuple[int, int, str]:
@@ -201,7 +222,10 @@ def summary_counts(summary: dict[str, Any]) -> dict[str, int]:
 
 
 def command_and_log_checks(log_path: P.Path, metadata: dict[str, Any]) -> str:
+    validate_host_metadata(metadata)
     text = log_path.read_text(encoding="utf-8", errors="replace")
+    need(harness.HOST_MARKER in text, "actual UIApplication launch marker missing")
+    need("UIApp is nil" not in text, "UIKit reports missing UIApplicationMain")
     lines = text.splitlines()
     invocations: list[str] = []
     for index, line in enumerate(lines[:-1]):
@@ -214,7 +238,10 @@ def command_and_log_checks(log_path: P.Path, metadata: dict[str, Any]) -> str:
     scheme = str(metadata.get("scheme", ""))
     device = str(metadata.get("device_udid", ""))
     arch = str(metadata.get("simulator_arch", ""))
-    need(f"-scheme {scheme}" in command, "xcodebuild command does not use discovered package scheme")
+    need(f"-scheme {scheme}" in command, "xcodebuild command does not use discovered hosted scheme")
+    need(f"-project {harness.PROJECT_FILE}" in command, "xcodebuild command does not select the hosted project")
+    need("-parallel-testing-enabled NO" in command, "hosted XCTest must run serially")
+    need(not re.search(r"\b(?:TEST_HOST|BUNDLE_LOADER)\s*=", command), "test host settings may not be overridden")
     need("platform=iOS Simulator" in command and f"id={device}" in command, "xcodebuild command is not the selected iPhone simulator")
     need("-sdk iphonesimulator" in command, "xcodebuild command does not select the iOS Simulator SDK")
     need(f"ARCHS={arch}" in command and "ONLY_ACTIVE_ARCH=YES" in command, "simulator architecture is not explicit")
@@ -269,10 +296,12 @@ def build_evidence(root: P.Path) -> dict[str, Any]:
     current_inputs = input_snapshot(root)
     need(saved_inputs == current_inputs, "source, test, or manifest input hash changed during native run")
     metadata = load_json(metadata_path)
-    need(metadata.get("package_name") == PACKAGE_NAME and metadata.get("module_name") == MODULE_NAME,
-         "unexpected temporary package identity")
-    need(metadata.get("test_target") == TEST_TARGET and metadata.get("simulator_created") is False,
-         "unexpected test target or simulator lifecycle")
+    validate_host_metadata(metadata)
+    generated = load_json(out / HARNESS_NAME)
+    need(generated == current_inputs["generated_harness"],
+         "actual generated project/host/field/test inventory differs from current exact harness")
+    need(choose_scheme(load_json(out / "channel-search-native-schemes.json")) == metadata["scheme"],
+         "hosted scheme inventory does not match metadata")
     counts = summary_counts(load_json(summary_path))
     actual_command = command_and_log_checks(log_path, metadata)
     run_id_text = os.environ.get("GITHUB_RUN_ID", "")
@@ -285,14 +314,16 @@ def build_evidence(root: P.Path) -> dict[str, Any]:
     manifest_sha = current_inputs["manifest"]["sha256"]
     records = xcresult_inventory(result_path)
     return {
-        "schema": 1,
+        "schema": 2,
         "kind": "REAL_XCODEBUILD_XCTEST_CHANNEL_SEARCH_EVIDENCE",
         "acceptance": "PASS",
         "run_id": int(run_id_text),
         "run_attempt": int(attempt_text),
         "head_sha": head,
         "manifest_sha256": manifest_sha,
-        "package": {"name": PACKAGE_NAME, "module": MODULE_NAME, "test_target": TEST_TARGET},
+        "harness": {"name": PROJECT_NAME, "kind": harness.HARNESS_KIND,
+                    "module": MODULE_NAME, "test_target": TEST_TARGET, "host": harness.HOST_NAME},
+        "generated_harness_sha256": sha256(out / HARNESS_NAME),
         "metadata": metadata,
         "inputs": current_inputs,
         "test_methods": list(EXPECTED_TESTS),
@@ -339,7 +370,6 @@ def main() -> None:
 
     schemes = sub.add_parser("select-scheme")
     schemes.add_argument("--json", required=True, type=P.Path)
-    schemes.add_argument("--package-name", default=PACKAGE_NAME)
 
     devices = sub.add_parser("select-device")
     devices.add_argument("--json", required=True, type=P.Path)
@@ -366,12 +396,15 @@ def main() -> None:
     elif args.command == "inputs":
         write_json_new(args.output, input_snapshot(args.root.resolve()))
     elif args.command == "select-scheme":
-        print(choose_scheme(load_json(args.json), args.package_name))
+        print(choose_scheme(load_json(args.json)))
     elif args.command == "select-device":
         write_json_new(args.output, choose_device(load_json(args.json)))
     elif args.command == "metadata":
         write_json_new(args.output, {
-            "schema": 1, "package_name": PACKAGE_NAME, "module_name": MODULE_NAME,
+            "schema": 2, "project_name": PROJECT_NAME, "module_name": MODULE_NAME,
+            "harness_kind": harness.HARNESS_KIND, "project_file": harness.PROJECT_FILE,
+            "host_target": harness.HOST_NAME, "host_bundle_id": harness.HOST_ID,
+            "test_host": harness.TEST_HOST, "bundle_loader": "$(TEST_HOST)",
             "test_target": TEST_TARGET, "scheme": args.scheme, "device_udid": args.device_udid,
             "device_name": args.device_name, "runtime": args.runtime,
             "sdk_path": args.sdk_path, "sdk_version": args.sdk_version,

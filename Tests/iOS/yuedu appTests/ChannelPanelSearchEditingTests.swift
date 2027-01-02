@@ -44,7 +44,14 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         return (model, window, host, field(in: host.view)!)
     }
 
-    func testParentRedrawKeepsSameEditorAndDoesNotEndEditing() {
+    private func requireApplicationHost() throws {
+        _ = try XCTUnwrap(UIApplication.shared.delegate, "UIKit tests require UIApplicationMain and an app delegate")
+        XCTAssertEqual(Bundle.main.bundleURL.pathExtension, "app", "XCTest must be injected into a real application")
+        XCTAssertTrue(Thread.isMainThread)
+    }
+
+    func testParentRedrawKeepsSameEditorAndDoesNotEndEditing() throws {
+        try requireApplicationHost()
         // Actual early releases must work immediately, with or without a
         // keyboard notification. There is no responder lockout period.
         let (model, window, host, editor) = render()
@@ -60,7 +67,7 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
             XCTAssertFalse(hit is UIButton)
         }
         XCTAssertTrue(model.focus.isEmpty)
-        // Hostless XCTest can exercise UIKit editing, not synthesize a real tap.
+        // App-hosted XCTest exercises real UIKit control dispatch, not physical taps.
         // The one-tap/keyboard assertions live in ChannelPanelSearchUITests.
         XCTAssertTrue(native.becomeFirstResponder())
         XCTAssertTrue(native.isFirstResponder)
@@ -110,7 +117,8 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertEqual(model.focus, [true])
     }
 
-    func testMarkedDraftSurvivesModelRedrawAndCommitsOnce() {
+    func testMarkedDraftSurvivesModelRedrawAndCommitsOnce() throws {
+        try requireApplicationHost()
         checkWindowGeometryChangesKeepTheSameActiveEditor()
         let (model, window, host, editor) = render()
         defer { window.isHidden = true }
@@ -150,19 +158,19 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         XCTAssertEqual(model.focus, [true])
     }
 
-    func testNativeClearKeepsResponderAndDoneEndsIt() {
+    func testNativeClearKeepsResponderAndDoneEndsIt() throws {
+        try requireApplicationHost()
         let (model, window, _, editor) = render()
         defer { window.isHidden = true }
         XCTAssertTrue(editor.becomeFirstResponder())
         editor.insertText("红果")
         XCTAssertEqual(model.query, "红果")
         let clear = editor.rightView as! UIButton
-        // A hostless XCTest has no UIApplicationMain, so UIKit cannot dispatch a
-        // control event (`UIApp is nil`). Verify the real wiring, then invoke the
-        // same target action directly. This covers clearQuery, not event routing.
+        // Exercise the actual button -> clearQuery -> editingChanged event chain.
+        // A real UIApplication host is required for both UIKit dispatch steps.
         XCTAssertTrue(clear.allTargets.contains(editor))
         XCTAssertEqual(clear.actions(forTarget: editor, forControlEvent: .touchUpInside), ["clearQuery"])
-        _ = editor.perform(NSSelectorFromString("clearQuery"))
+        clear.sendActions(for: .touchUpInside)
         XCTAssertEqual(model.query, "")
         XCTAssertEqual(editor.text, "")
         XCTAssertTrue(editor.isFirstResponder)
@@ -171,7 +179,7 @@ final class ChannelPanelSearchEditingTests: XCTestCase {
         let commits = model.commits
         editor.setMarkedText("xin", selectedRange: NSRange(location: 3, length: 0))
         XCTAssertNotNil(editor.markedTextRange)
-        _ = editor.perform(NSSelectorFromString("clearQuery"))
+        clear.sendActions(for: .touchUpInside)
         XCTAssertNil(editor.markedTextRange)
         XCTAssertEqual(model.commits, commits + [""], "Clear must not briefly publish the marked draft")
         XCTAssertEqual(editor.text, "")

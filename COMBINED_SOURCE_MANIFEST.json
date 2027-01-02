@@ -11,8 +11,8 @@
     "historical_readcc68_review_sha256": "250f448df33357bda919bcca6491f3fe61ba275c28cf2f1df50eefa535474501",
     "historical_readcc69_review_sha256": "33a15d2b777e4efb61353ab465321ab36b756f2a1fbcee9e22eeb84280b0d634",
     "historical_readcc70_review_sha256": "3b8b49591c2047532b7ba13f4e1f072f50e93a20ea08c0e621e6cf6491523aa2",
-    "main_readiness_evidence_sha256": "1cdc7be56e5b4744fb4482318a66caa85cc8b761ca6743bdad2e3f58bac7aff9",
-    "metadata_input_delta_sha256": "b21534ec96f66706e8d6cc79ba474dbc4fff075c8f2d6fa7744b895cc2f78528",
+    "main_readiness_evidence_sha256": "54f3d5d5600fd0ea847a261c1d2c37de856558774e4055de883257ab18d8dc66",
+    "metadata_input_delta_sha256": "7afd2666c3038b99ae477ba7c5c09b7484d91e8ea1a930f525ac6431de5d681b",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -109,7 +109,13 @@
         "scripts/test_readcc71_tmdb.py",
         "scripts/test_readcc71_validation_runner.py",
         "scripts/test_shortdrama_native_blue.py",
-        "scripts/verify_combined_manifest.py"
+        "scripts/verify_combined_manifest.py",
+        "scripts/channel_search_native_evidence.py",
+        "scripts/channel_search_native_project.py",
+        "scripts/fixtures/ChannelSearchNativeHost.swift",
+        "scripts/test_channel_search_native.py",
+        "scripts/test_channel_search_native.sh",
+        "scripts/test_channel_search_native_project.py"
       ],
       "reviewer": "Minis source and regression review; Xcode 27 owns native compilation and evidence",
       "status": "ACCEPTED"
@@ -502,11 +508,11 @@
       "sha256": "3b8b49591c2047532b7ba13f4e1f072f50e93a20ea08c0e621e6cf6491523aa2"
     },
     "Build/ReadccUnified/READCC71_SOURCE_REVIEW.json": {
-      "bytes": 17081,
+      "bytes": 23233,
       "category": "provenance",
       "mode": 420,
       "reason": "ReadCC71 exact pinned blue candidate or explicitly reviewed release tooling; native validation pending.",
-      "sha256": "1cdc7be56e5b4744fb4482318a66caa85cc8b761ca6743bdad2e3f58bac7aff9"
+      "sha256": "54f3d5d5600fd0ea847a261c1d2c37de856558774e4055de883257ab18d8dc66"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -17739,12 +17745,12 @@
       "sha256": "85ce74f856bf4afbc35a60496b47ad7296779f62c4b1eef6169e42dd7ceaa44c"
     },
     "Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift": {
-      "bytes": 10031,
+      "bytes": 10388,
       "category": "test",
       "mode": 420,
       "owner": "ReadCC 69 integration",
       "reason": "69 reviewed source, release identity or regression gate: ChannelPanelSearchEditingTests.swift",
-      "sha256": "ed12ae31ea129643c0c856b0a677a138b728386443a2e8d4c3d731ab89495ca5"
+      "sha256": "f551c8e5e5ce7779e80474c1eaac524b94c9457f7ab20d44b1dcd3b5b451a67d"
     },
     "Tests/iOS/yuedu appTests/DiscoverViewModelReloadTests.swift": {
       "bytes": 6269,
@@ -17847,12 +17853,19 @@
       "sha256": "2fe004cd067c0e481222806ef8f8db4d56d96acce7e0997586e9b802e86c5270"
     },
     "scripts/channel_search_native_evidence.py": {
-      "bytes": 18314,
+      "bytes": 20216,
       "category": "build",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "ReadCC61 exact build/test wiring: channel_search_native_evidence.py; retain unsigned policy, full source gate and same-run evidence.",
-      "sha256": "828d68ad4928c2654aa3c652ad0d2f878afb47510b402363cb7591b1ee53547c"
+      "sha256": "e1eecf2a160590a76a3a949bab351764bcc841b320063137fe58a60144bb1d23"
+    },
+    "scripts/channel_search_native_project.py": {
+      "bytes": 12539,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC71 explicit app-hosted UIKit gate generator/host/offline contract; real native execution pending.",
+      "sha256": "07da0545468282898dc6206ee203ff3594211b7e5c027814ca3d411c2823325e"
     },
     "scripts/check_media_fixes_syntax.py": {
       "bytes": 1813,
@@ -17874,6 +17887,13 @@
       "mode": 420,
       "reason": "ReadCC 59 WIP source change; local regression evidence recorded before any build.",
       "sha256": "442b14f3d64e5937c51ee0ff3c70e32dc2036cefcd261961cdfa01899cd7c144"
+    },
+    "scripts/fixtures/ChannelSearchNativeHost.swift": {
+      "bytes": 773,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC71 explicit app-hosted UIKit gate generator/host/offline contract; real native execution pending.",
+      "sha256": "d0bf1f020db0040c0343913e0d1bd1e68efb2d162ffa0df3c7de13aa5460504e"
     },
     "scripts/fixtures/ShortDramaPlayerUIFixtures.swift": {
       "bytes": 3538,
@@ -18229,20 +18249,27 @@
       "sha256": "976f8042baaca2e32d9b0bd448c40dd7a808d1510a11cab2859894b6120f1a5e"
     },
     "scripts/test_channel_search_native.py": {
-      "bytes": 7558,
+      "bytes": 9992,
       "category": "test",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "ReadCC61 reviewed regression entry test_channel_search_native.py; preserves negative cases and records source-vs-native limits.",
-      "sha256": "66b5370737c335afc409f78970ca7c9c1d6949c18a5adc14ca7d624ea3a47e9c"
+      "sha256": "ae5dd238d9cb19004736892fe7c6ceeac752b8f1e0e9ba62869e94cf6832d9ea"
     },
     "scripts/test_channel_search_native.sh": {
-      "bytes": 7887,
+      "bytes": 7147,
       "category": "build",
       "mode": 420,
       "owner": "main61 source executor",
       "reason": "ReadCC61 exact build/test wiring: test_channel_search_native.sh; retain unsigned policy, full source gate and same-run evidence.",
-      "sha256": "a13a3cc6066269179c48773d25ecc49147c438e01eec9426fcebf0c74b82c44b"
+      "sha256": "ee558a44956229cb65ae1caa3701701795aa9d843ec21c2ffefcb24f04ea380a"
+    },
+    "scripts/test_channel_search_native_project.py": {
+      "bytes": 8393,
+      "category": "test",
+      "mode": 420,
+      "reason": "ReadCC71 explicit app-hosted UIKit gate generator/host/offline contract; real native execution pending.",
+      "sha256": "6c3c0d8552bced481aebef27ad19ee638477e6bf8f9b364fddb61498e1ebd6a7"
     },
     "scripts/test_coda_daily_recommendation.py": {
       "bytes": 6088,
@@ -19551,6 +19578,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc71-source-only:b21534ec96f66706e8d6cc79ba474dbc4fff075c8f2d6fa7744b895cc2f78528",
+  "snapshot_created": "readcc71-source-only:7afd2666c3038b99ae477ba7c5c09b7484d91e8ea1a930f525ac6431de5d681b",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }

@@ -59,28 +59,44 @@ class ChannelSearchNativeHarnessOfflineTests(unittest.TestCase):
 
     def test_real_inputs_are_present_and_hashed(self):
         snapshot = evidence.input_snapshot(ROOT)
-        self.assertEqual(snapshot["package_name"], "ChannelSearchNativeHarness")
+        self.assertEqual(snapshot["project_name"], "ChannelSearchNativeHarness")
+        self.assertEqual(snapshot["harness_kind"], "APP_HOSTED_UIKIT_XCTEST")
         self.assertEqual(snapshot["module_name"], "IDJNativeUI")
         self.assertEqual(snapshot["test_target"], "ChannelPanelSearchEditingTests")
         self.assertEqual(len(snapshot["expected_tests"]), 3)
-        for key in ("product_field", "editing_test", "manifest"):
+        for key in ("product_field", "editing_test", "host_source", "project_generator", "runner", "evidence_helper", "manifest"):
             self.assertRegex(snapshot[key]["sha256"], r"^[0-9a-f]{64}$")
             self.assertGreater(snapshot[key]["bytes"], 0)
 
     def test_scheme_is_discovered_not_guessed(self):
-        payload = {"package": {"schemes": ["Other-Package", "ChannelSearchNativeHarness-Package"]}}
-        self.assertEqual(evidence.choose_scheme(payload), "ChannelSearchNativeHarness-Package")
-        self.assertEqual(evidence.choose_scheme({"workspace": {"schemes": ["IDJNativeUI"]}}), "IDJNativeUI")
-        with self.assertRaises(ValueError):
-            evidence.choose_scheme({"package": {"schemes": ["Other-Package"]}})
+        payload = {"project": {"name": evidence.PROJECT_NAME, "schemes": [evidence.PROJECT_NAME]}}
+        self.assertEqual(evidence.choose_scheme(payload), evidence.PROJECT_NAME)
+        for bad in (
+            {"package": {"schemes": ["ChannelSearchNativeHarness-Package"]}},
+            {"workspace": {"schemes": ["IDJNativeUI"]}},
+            {"project": {"name": "Other", "schemes": [evidence.PROJECT_NAME]}},
+            {"project": {"name": evidence.PROJECT_NAME, "schemes": ["IDJNativeUI"]}},
+        ):
+            with self.assertRaises(ValueError):
+                evidence.choose_scheme(bad)
+
+    def hosted_metadata(self):
+        h = evidence.harness
+        return dict(schema=2, harness_kind=h.HARNESS_KIND, project_name=h.PROJECT_NAME,
+                    project_file=h.PROJECT_FILE, module_name=h.MODULE_NAME,
+                    test_target=h.TEST_TARGET, scheme=h.PROJECT_NAME, host_target=h.HOST_NAME,
+                    host_bundle_id=h.HOST_ID, test_host=h.TEST_HOST, bundle_loader="$(TEST_HOST)",
+                    expected_tests=list(evidence.EXPECTED_TESTS), simulator_created=False,
+                    device_udid="00000000-0000-0000-0000-000000000002", simulator_arch="arm64")
 
     def test_command_requires_target_class_method_not_two_components(self):
-        meta = {"scheme": "IDJNativeUI", "device_udid": "00000000-0000-0000-0000-000000000002", "simulator_arch": "arm64"}
+        meta = self.hosted_metadata()
         prefix = f"-only-testing:{evidence.TEST_TARGET}/{evidence.TEST_TARGET}/"
-        command = "xcodebuild test -scheme IDJNativeUI -destination platform=iOS Simulator,id=" + meta["device_udid"]
-        command += " -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO "
+        command = "xcodebuild test -project " + evidence.harness.PROJECT_FILE
+        command += " -scheme " + evidence.PROJECT_NAME + " -destination platform=iOS Simulator,id=" + meta["device_udid"]
+        command += " -sdk iphonesimulator -parallel-testing-enabled NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO "
         command += " ".join(prefix + method for method in evidence.EXPECTED_TESTS)
-        text = "Command line invocation:\n    " + command + "\n"
+        text = "Command line invocation:\n    " + command + "\n" + evidence.harness.HOST_MARKER + "\n"
         text += "\n".join("Test Case '" + method + "' passed." for method in evidence.EXPECTED_TESTS)
         text += "\nExecuted 3 tests, with 0 failures\n** TEST SUCCEEDED **\n"
         with tempfile.TemporaryDirectory() as directory:
@@ -90,6 +106,30 @@ class ChannelSearchNativeHarnessOfflineTests(unittest.TestCase):
             log.write_text(text.replace(prefix, f"-only-testing:{evidence.TEST_TARGET}/"), encoding="utf-8")
             with self.assertRaises(ValueError):
                 evidence.command_and_log_checks(log, meta)
+            for bad_text in (
+                text.replace(evidence.harness.HOST_MARKER, ""),
+                text + "\nUIApp is nil\n",
+                text.replace("-project " + evidence.harness.PROJECT_FILE, ""),
+                text.replace("-parallel-testing-enabled NO", ""),
+                text.replace("ARCHS=arm64", "TEST_HOST= ARCHS=arm64"),
+                text.replace("** TEST SUCCEEDED **", "** TEST FAILED **"),
+                text.replace("Executed 3 tests", "Executed 2 tests"),
+                text + "\nTest Case 'unexpected' skipped\n",
+            ):
+                log.write_text(bad_text)
+                with self.assertRaises(ValueError):
+                    evidence.command_and_log_checks(log, meta)
+
+    def test_metadata_rejects_unhosted_or_incomplete_identity(self):
+        good = self.hosted_metadata()
+        evidence.validate_host_metadata(good)
+        for key in ("schema", "harness_kind", "test_host", "bundle_loader", "host_target",
+                    "host_bundle_id", "project_file", "scheme", "expected_tests", "simulator_created"):
+            for value in (None, "", "hostless"):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    evidence.validate_host_metadata(dict(good, **{key: value}))
+        with self.assertRaises(ValueError):
+            evidence.validate_host_metadata({"schema": 1, "package_name": "ChannelSearchNativeHarness"})
 
     def test_device_selection_is_existing_available_iphone_only(self):
         payload = {"devices": {

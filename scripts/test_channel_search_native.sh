@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the real ChannelPanelSearchField XCTest in a temporary, dependency-free
-# SwiftPM iOS package.  This script intentionally never runs a host swiftc test.
+# Xcode framework + UIKit host app + injected test bundle (never host swiftc).
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,6 +22,7 @@ for artifact in \
   channel-search-native-inputs.json \
   channel-search-native-metadata.json \
   channel-search-native-evidence.json \
+  channel-search-native-harness.json \
   channel-search-native-schemes.json; do
   if [[ -e "$OUT/$artifact" ]]; then
     echo "Refusing to replace existing native evidence artifact: $OUT/$artifact" >&2
@@ -31,7 +32,8 @@ done
 
 PRIVATE="$(mktemp -d "${RUNNER_TEMP:-/tmp}/readcc-channel-search-native.XXXXXX")"
 trap 'rm -rf "$PRIVATE"' EXIT
-PACKAGE_DIR="$PRIVATE/ChannelSearchNativeHarness"
+HARNESS_DIR="$PRIVATE/ChannelSearchNativeHarness"
+PROJECT='ChannelSearchNativeHarness.xcodeproj'
 FIELD_REL='Packages/IDJNativeUI/Sources/IDJNativeUI/Upstream/STV/Views/ChannelPanelSearchField.swift'
 TEST_REL='Tests/iOS/yuedu appTests/ChannelPanelSearchEditingTests.swift'
 FIELD="$ROOT/$FIELD_REL"
@@ -77,52 +79,24 @@ PY
 )"
 [[ -n "$DEVICE" && -n "$DEVICE_NAME" && -n "$RUNTIME" ]] || reject 'selected simulator metadata is incomplete'
 
-# The temporary package has exactly one source file and one test source.  The
-# two cp operations are intentional: they preserve the real files byte-for-byte.
-mkdir -p "$PACKAGE_DIR/Sources/IDJNativeUI" "$PACKAGE_DIR/Tests/ChannelPanelSearchEditingTests"
-cp "$FIELD" "$PACKAGE_DIR/Sources/IDJNativeUI/ChannelPanelSearchField.swift"
-cp "$TEST" "$PACKAGE_DIR/Tests/ChannelPanelSearchEditingTests/ChannelPanelSearchEditingTests.swift"
-cmp "$FIELD" "$PACKAGE_DIR/Sources/IDJNativeUI/ChannelPanelSearchField.swift" >/dev/null || reject 'product field copy is not byte-identical'
-cmp "$TEST" "$PACKAGE_DIR/Tests/ChannelPanelSearchEditingTests/ChannelPanelSearchEditingTests.swift" >/dev/null || reject 'editing XCTest copy is not byte-identical'
-
-cat > "$PACKAGE_DIR/Package.swift" <<'SWIFT'
-// swift-tools-version: 5.9
-import PackageDescription
-
-let package = Package(
-    name: "ChannelSearchNativeHarness",
-    platforms: [.iOS(.v17)],
-    products: [
-        .library(name: "IDJNativeUI", targets: ["IDJNativeUI"])
-    ],
-    targets: [
-        .target(
-            name: "IDJNativeUI",
-            path: "Sources/IDJNativeUI",
-            sources: ["ChannelPanelSearchField.swift"]
-        ),
-        .testTarget(
-            name: "ChannelPanelSearchEditingTests",
-            dependencies: ["IDJNativeUI"],
-            path: "Tests/ChannelPanelSearchEditingTests",
-            sources: ["ChannelPanelSearchEditingTests.swift"]
-        )
-    ],
-    swiftLanguageVersions: [.v5]
-)
-SWIFT
+# Generate three real targets and a shared app launch/test scheme. The generator
+# copies the field/test/host byte-for-byte and seals all six generated files.
+python3 scripts/channel_search_native_project.py --root "$ROOT" --output "$HARNESS_DIR" \
+  --receipt "$OUT/channel-search-native-harness.json" || reject 'app-hosted project generation failed'
+cmp "$FIELD" "$HARNESS_DIR/Sources/ChannelPanelSearchField.swift" >/dev/null || reject 'product field copy is not byte-identical'
+cmp "$TEST" "$HARNESS_DIR/Tests/ChannelPanelSearchEditingTests.swift" >/dev/null || reject 'editing XCTest copy is not byte-identical'
 
 python3 scripts/channel_search_native_evidence.py inputs \
   --root "$ROOT" --output "$OUT/channel-search-native-inputs.json" || reject 'input SHA snapshot failed'
 
-# Discover the generated package scheme from xcodebuild JSON; never guess it.
+# Discover only the shared app-hosted scheme from the generated project JSON.
 (
-  cd "$PACKAGE_DIR"
-  xcodebuild -list -json > "$OUT/channel-search-native-schemes.json"
-) || reject 'xcodebuild -list -json failed for temporary package'
+  cd "$HARNESS_DIR"
+  xcodebuild -list -json -project "$PROJECT" > "$OUT/channel-search-native-schemes.json"
+) || reject 'xcodebuild -list -json failed for temporary hosted project'
 SCHEME="$(python3 scripts/channel_search_native_evidence.py select-scheme \
-  --json "$OUT/channel-search-native-schemes.json" --package-name ChannelSearchNativeHarness)" \
-  || reject 'generated package scheme was not found in -list JSON'
+  --json "$OUT/channel-search-native-schemes.json")" \
+  || reject 'generated hosted scheme was not found in -list JSON'
 python3 scripts/channel_search_native_evidence.py metadata \
   --output "$OUT/channel-search-native-metadata.json" \
   --scheme "$SCHEME" --device-udid "$DEVICE" --device-name "$DEVICE_NAME" \
@@ -133,15 +107,17 @@ LOG="$OUT/channel-search-native.log"
 RESULT="$OUT/channel-search-native.xcresult"
 set +e
 (
-  cd "$PACKAGE_DIR"
+  cd "$HARNESS_DIR"
   python3 -B "$ROOT/scripts/channel_search_native_evidence.py" run-logged --output "$LOG" -- \
     xcodebuild test \
+    -project "$PROJECT" \
     -scheme "$SCHEME" \
     -destination "platform=iOS Simulator,id=$DEVICE" \
     -sdk iphonesimulator \
     -derivedDataPath "$PRIVATE/DerivedData" \
     -resultBundlePath "$RESULT" \
     -disableAutomaticPackageResolution \
+    -parallel-testing-enabled NO \
     -only-testing:ChannelPanelSearchEditingTests/ChannelPanelSearchEditingTests/testParentRedrawKeepsSameEditorAndDoesNotEndEditing \
     -only-testing:ChannelPanelSearchEditingTests/ChannelPanelSearchEditingTests/testMarkedDraftSurvivesModelRedrawAndCommitsOnce \
     -only-testing:ChannelPanelSearchEditingTests/ChannelPanelSearchEditingTests/testNativeClearKeepsResponderAndDoneEndsIt \
