@@ -70,11 +70,27 @@ func chart(_ year: Int? = 2026) -> DoubanCatalog.Item {
         rating:nil,cover:nil,mediaType:.tv)
 }
 func http(_ code: Int) -> TMDBMatch.Failure { .init(code:"http",message:"HTTP \(code)") }
+// An independent actor proves recovery inherits its caller, not just MainActor.
+actor RecoveryProbe {
+    private var calls = [String]()
+    func run() async throws {
+        let result = try await FilmSearchRecovery.chart(chart(), error:http(404), shelf:[], check:{
+            self.assertIsolated()
+        }, firstPage:{
+            self.assertIsolated(); self.calls.append("page"); return page([])
+        }, localized:{
+            self.assertIsolated(); self.calls.append("localized"); return [row(76)]
+        })
+        precondition(result.0?.id == 76 && calls == ["page", "localized"])
+    }
+}
 @main struct Replay {
     static func main() async throws {
         var calls = [String]()
-        let a = try await FilmSearchRecovery.chart(chart(), error:http(404), shelf:[], check:{}, firstPage:{
-            calls.append("page"); return page([row(71)])
+        let a = try await FilmSearchRecovery.chart(chart(), error:http(404), shelf:[], check:{
+            MainActor.assertIsolated()
+        }, firstPage:{
+            MainActor.assertIsolated(); calls.append("page"); return page([row(71)])
         }, localized:{ calls.append("localized"); return [] })
         precondition(a.0?.id == 71 && calls == ["page"])
         calls = []
@@ -115,6 +131,13 @@ func http(_ code: Int) -> TMDBMatch.Failure { .init(code:"http",message:"HTTP \(
 ''', REPLAY_TAIL])
 
 REPLAY_TAIL = r'''
+        try await RecoveryProbe().run()
+        // A genuinely nonisolated caller must also retain the nil isolation path.
+        try await Task.detached {
+            let value = try await FilmSearchRecovery.chart(chart(), error:http(404), shelf:[],
+                check:{ precondition(#isolation == nil) }, firstPage:{ page([row(77)]) }, localized:{ [] })
+            precondition(value.0?.id == 77)
+        }.value
         for reversed in [false,true] {
             do {
                 let _: [TMDBCatalog.Item] = try await FilmCatalogRace.first(delay:0,primary:{
@@ -181,6 +204,16 @@ class TMDB71(unittest.TestCase):
         self.assertNotIn('HTTP 429', missing)
 
     def test_recovery_bounded_first_page_then_localized(self):
+        # Swift 6 must not send caller-isolated, non-Sendable closures to the
+        # generic executor; nor should recovery force every caller to MainActor.
+        signature = CHART.split('async throws\n        ->', 1)[0]
+        self.assertIn('isolation: isolated (any Actor)? = #isolation,', signature)
+        for forbidden in ['@MainActor', '@Sendable', '@unchecked', 'nonisolated(unsafe)']:
+            self.assertNotIn(forbidden, CHART)
+        replay = swift_replay()
+        for token in ['MainActor.assertIsolated()', 'actor RecoveryProbe', 'self.assertIsolated()',
+                      'try await RecoveryProbe().run()', 'try await Task.detached', '#isolation == nil']:
+            self.assertIn(token, replay)
         self.assertEqual(CHART.count('try await firstPage()'), 1)
         self.assertEqual(CHART.count('try await localized()'), 1)
         self.assertLess(CHART.index('try await firstPage()'), CHART.index('try await localized()'))

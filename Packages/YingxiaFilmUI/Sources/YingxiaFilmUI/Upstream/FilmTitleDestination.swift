@@ -328,7 +328,10 @@ enum FilmSearchRecovery {
     /// Recovery is bounded: one fresh public chart, then at most one differently
     /// localized search for the original title. A page miss is not a negative
     /// answer. Never resolve a tie by rank or accept just a shortened title.
+    /// Stay on the caller's actor while invoking its non-Sendable closures.
+    /// Do not force MainActor: recovery also supports other actors or no actor.
     static func chart(_ chart: DoubanCatalog.Item, error: Error, shelf: [TMDBCatalog.Item],
+                      isolation: isolated (any Actor)? = #isolation,
                       check: () throws -> Void, firstPage: () async throws -> TMDBCatalog.Page,
                       localized: () async throws -> [TMDBCatalog.Item]) async throws
         -> (TMDBCatalog.Item?, [TMDBCatalog.Item]) {

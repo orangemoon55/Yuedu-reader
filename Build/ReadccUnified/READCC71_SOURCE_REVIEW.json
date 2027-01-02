@@ -1,5 +1,6 @@
 {
   "approval_scope": {
+    "exact_unchanged_pinned_candidate_paths": 47,
     "explicitly_reviewed_release_inputs": [
       ".github/workflows/trollstore-test.yml",
       "scripts/run_readcc71_validation.py",
@@ -8,6 +9,10 @@
       "scripts/test_readcc71_validation_runner.py",
       "scripts/test_readcc_56.py",
       "scripts/verify_combined_manifest.py"
+    ],
+    "justified_repair_paths": [
+      "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitleDestination.swift",
+      "scripts/test_readcc71_tmdb.py"
     ],
     "music_integration_paths": [
       "Modules/Features/Music/CodaMusicDestination.swift",
@@ -28,14 +33,15 @@
   },
   "candidate_baseline": "7240cf0de4ed5e36a50757434c947015fdd6dd1c",
   "changes": [
-    "Preserve exact49-path blue candidate342a8a59: TMDB recovery, public-series sharing and semantic native-blue short-drama chrome.",
+    "Preserve 47 of the original49 blue candidate342a8a59 paths byte-for-byte; only FilmTitleDestination.swift and test_readcc71_tmdb.py receive the explicit caller-isolation failure repair. Public-series sharing and semantic native-blue short-drama chrome remain unchanged.",
     "Music86, historical61-70 source reviews and10 Git120000 symlink targets unchanged; only two reviewed existing Music integration digest updates.",
     "Version1.0.3 build71 across all12 Xcode configurations and xcconfig; public branch identity minis/readcc71-nativeblue-20270102.",
     "Cloud71 fixture gate requires29 tests, two explicit production Swift runtime IDs and zero skips, bound to head/run/attempt/manifest and stable source snapshot. Existing70 and61 fixture suites unchanged.",
-    "One parent-authorized build_only cloud build <=60minutes; no local network/upload/push/dispatch/install. Native full-app compile, device behavior and UI validation remain pending."
+    "One parent-authorized build_only cloud build <=60minutes; no local network/upload/push/dispatch/install. Native full-app compile, device behavior and UI validation remain pending.",
+    "Run53305593392 real TMDB Swift6 failure: inherit caller actor via isolated (any Actor)? = #isolation; preserve all original preconditions and add main/custom/nil actor replay contracts. No Swift/Xcode pass claimed locally."
   ],
   "input_delta_definition": "Exact successful shipped70 tree7240 to ReadCC71; excludes only current71 review and combined manifest.",
-  "input_delta_sha256": "3acc3d4be3465cc34f533f9555efa3f1a7ac7479d62b5dec95ead1038cd07c59",
+  "input_delta_sha256": "b21534ec96f66706e8d6cc79ba474dbc4fff075c8f2d6fa7744b895cc2f78528",
   "inputs": {
     ".github/workflows/trollstore-test.yml": {
       "bytes": 9673,
@@ -228,9 +234,9 @@
       "sha256": "f161bfad74f42d003f979a1cda7d1538bb9c3d63ab1a49881616c8f5ef17479f"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitleDestination.swift": {
-      "bytes": 23055,
+      "bytes": 23282,
       "mode": 420,
-      "sha256": "e04232d05c48bcbee0ec0d7c4845636a93139d61ed7cbe803101c1af29f1c83e"
+      "sha256": "c72acd293da672e6d44f87a72243e8cc20fb7256691065f53300e1dd55e73c8b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitlePicker.swift": {
       "bytes": 5109,
@@ -303,9 +309,9 @@
       "sha256": "66bcd11a32df92b89ed0bd6cf3db0d5646d6289cab722403902b7152bd298e29"
     },
     "scripts/test_readcc71_tmdb.py": {
-      "bytes": 17702,
+      "bytes": 19527,
       "mode": 420,
-      "sha256": "7695e03b2ef23dcbe36063175616c642af90bc5f522ced7cb07edc916a2570e9"
+      "sha256": "3abedca205f1514b824b1fef82d3c4066308e1aeb82e45ada548b380897f6b7d"
     },
     "scripts/test_readcc71_validation_runner.py": {
       "bytes": 7769,
@@ -342,10 +348,45 @@
     "device_tested": false,
     "full_app_ui_tested": false,
     "native_compilation": false,
-    "scope": "Final portable regression and manifest results are external release71 receipts; no Swift/Xcode pass claimed by source seal."
+    "scope": "External repair71 receipts: portable/source tests only; no local swiftc, Xcode, full-app compile, device test or IPA. Parent review and fresh strict native cloud run required."
   },
   "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
-  "reviewer": "Minis exact blue49 source and release-gate review; native validation pending",
+  "repair": {
+    "failed_run": "53305593392",
+    "frozen_head": "4de14f248f7a5734105217d67d465c2a9bc76148",
+    "frozen_tree": "99b917a9f33876c99b8137516aafe6c6f20b975f",
+    "paths": {
+      "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitleDestination.swift": {
+        "after": {
+          "bytes": 23282,
+          "mode": 420,
+          "sha256": "c72acd293da672e6d44f87a72243e8cc20fb7256691065f53300e1dd55e73c8b"
+        },
+        "before": {
+          "bytes": 23055,
+          "mode": 420,
+          "sha256": "e04232d05c48bcbee0ec0d7c4845636a93139d61ed7cbe803101c1af29f1c83e"
+        },
+        "reason": "Inherit caller actor for non-Sendable sequential recovery callbacks; preserve Swift6 and strengthen exact-actor replay coverage."
+      },
+      "scripts/test_readcc71_tmdb.py": {
+        "after": {
+          "bytes": 19527,
+          "mode": 420,
+          "sha256": "3abedca205f1514b824b1fef82d3c4066308e1aeb82e45ada548b380897f6b7d"
+        },
+        "before": {
+          "bytes": 17702,
+          "mode": 420,
+          "sha256": "7695e03b2ef23dcbe36063175616c642af90bc5f522ced7cb07edc916a2570e9"
+        },
+        "reason": "Inherit caller actor for non-Sendable sequential recovery callbacks; preserve Swift6 and strengthen exact-actor replay coverage."
+      }
+    },
+    "schema": 1,
+    "source_patch_sha256": "d86e60c1dcad7cc24b05d099e97918d5858ba23a035e5a0072aec6d207cb03ea"
+  },
+  "reviewer": "Minis exact blue49 plus two-path Swift6 caller-isolation failure repair review; native validation pending",
   "schema": 1,
   "status": "ACCEPTED_FOR_NATIVE_VALIDATION"
 }

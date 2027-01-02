@@ -11,8 +11,8 @@
     "historical_readcc68_review_sha256": "250f448df33357bda919bcca6491f3fe61ba275c28cf2f1df50eefa535474501",
     "historical_readcc69_review_sha256": "33a15d2b777e4efb61353ab465321ab36b756f2a1fbcee9e22eeb84280b0d634",
     "historical_readcc70_review_sha256": "3b8b49591c2047532b7ba13f4e1f072f50e93a20ea08c0e621e6cf6491523aa2",
-    "main_readiness_evidence_sha256": "983b5fb8c74a4b19d52d5756adc6a55ac2103d048e6d579b7e26b17bed38997b",
-    "metadata_input_delta_sha256": "3acc3d4be3465cc34f533f9555efa3f1a7ac7479d62b5dec95ead1038cd07c59",
+    "main_readiness_evidence_sha256": "1cdc7be56e5b4744fb4482318a66caa85cc8b761ca6743bdad2e3f58bac7aff9",
+    "metadata_input_delta_sha256": "b21534ec96f66706e8d6cc79ba474dbc4fff075c8f2d6fa7744b895cc2f78528",
     "native_validation": "PENDING_REQUIRED_IN_WORKFLOW",
     "source_ready_for_single_build": true,
     "source_review": {
@@ -502,11 +502,11 @@
       "sha256": "3b8b49591c2047532b7ba13f4e1f072f50e93a20ea08c0e621e6cf6491523aa2"
     },
     "Build/ReadccUnified/READCC71_SOURCE_REVIEW.json": {
-      "bytes": 14986,
+      "bytes": 17081,
       "category": "provenance",
       "mode": 420,
       "reason": "ReadCC71 exact pinned blue candidate or explicitly reviewed release tooling; native validation pending.",
-      "sha256": "983b5fb8c74a4b19d52d5756adc6a55ac2103d048e6d579b7e26b17bed38997b"
+      "sha256": "1cdc7be56e5b4744fb4482318a66caa85cc8b761ca6743bdad2e3f58bac7aff9"
     },
     "Build/ReadccUnified/SHADERC_BUNDLE_ID_ACCEPTANCE.json": {
       "bytes": 956,
@@ -14982,12 +14982,12 @@
       "sha256": "89cd71a90b4f7923720b59c426cd3ee973c0ae1175e7680841e75f22d81a6592"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitleDestination.swift": {
-      "bytes": 23055,
+      "bytes": 23282,
       "category": "film",
       "mode": 420,
       "owner": "ReadCC 68 integration",
       "reason": "68 reviewed source, release identity or regression gate: FilmTitleDestination.swift",
-      "sha256": "e04232d05c48bcbee0ec0d7c4845636a93139d61ed7cbe803101c1af29f1c83e"
+      "sha256": "c72acd293da672e6d44f87a72243e8cc20fb7256691065f53300e1dd55e73c8b"
     },
     "Packages/YingxiaFilmUI/Sources/YingxiaFilmUI/Upstream/FilmTitlePicker.swift": {
       "bytes": 5109,
@@ -18573,11 +18573,11 @@
       "sha256": "66bcd11a32df92b89ed0bd6cf3db0d5646d6289cab722403902b7152bd298e29"
     },
     "scripts/test_readcc71_tmdb.py": {
-      "bytes": 17702,
+      "bytes": 19527,
       "category": "test",
       "mode": 420,
       "reason": "ReadCC71 exact pinned blue candidate or explicitly reviewed release tooling; native validation pending.",
-      "sha256": "7695e03b2ef23dcbe36063175616c642af90bc5f522ced7cb07edc916a2570e9"
+      "sha256": "3abedca205f1514b824b1fef82d3c4066308e1aeb82e45ada548b380897f6b7d"
     },
     "scripts/test_readcc71_validation_runner.py": {
       "bytes": 7769,
@@ -19551,6 +19551,6 @@
     },
     "unowned_wip_included": []
   },
-  "snapshot_created": "readcc71-source-only:3acc3d4be3465cc34f533f9555efa3f1a7ac7479d62b5dec95ead1038cd07c59",
+  "snapshot_created": "readcc71-source-only:b21534ec96f66706e8d6cc79ba474dbc4fff075c8f2d6fa7744b895cc2f78528",
   "verified_remote": "https://github.com/orangemoon55/Yuedu-reader.git"
 }
